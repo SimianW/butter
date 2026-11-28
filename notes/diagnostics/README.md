@@ -154,6 +154,25 @@ the turn discarded what had been measured. From `+unseen-notice.9` such blocks k
 box and get a flagged formula estimate instead (cache items carry `approx: true`); see the
 [run report](../runs/2026-11-06-math-pending-long-answer/report.md).
 
+## Scrolling freezes for a moment
+
+Use [capture-scroll-freeze.js](capture-scroll-freeze.js) on the ChatGPT tab where scrolling
+freezes or flashes. It records for 60 s while you scroll as usual, then prints a table and copies
+one JSON object: every long animation frame (50 ms or more) with how much of it was ChatGPT's
+script, an extension's script and rendering, whether a turn came into the page in it and whether
+it came as a scroll started, plus jumps of more than a screen. It reads no chat text, ids or
+URLs, only times, counts, pixel distances, Butter's switches that are off and extension script
+paths, and it sends nothing.
+
+1. Open DevTools on that tab, select **Console**, and keep the JavaScript context on **top**.
+2. Paste the entire file and press Enter. It says "Butter capture: recording for 60 s".
+3. Scroll the chat as you usually do until the 60 s are over.
+4. Paste the clipboard into your reply. For a comparison, reload with Butter's main switch off
+   and capture again.
+
+For another length, run `window.__butterFreezeSecs = 120` before pasting. It needs Chrome 123 or
+later. It was checked on a synthetic page in headless Chromium, not yet on a live ChatGPT page.
+
 ## Bug files from the dev build
 
 The dev build saves everything the four snippets above report, plus the last 30 s of seek, press
