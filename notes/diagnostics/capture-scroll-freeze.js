@@ -4,20 +4,32 @@
 // more) with how much of it was ChatGPT's script, an extension's script and rendering, whether a
 // turn came into the page in it, and whether it came as a scroll started. At the end it prints a
 // table and copies one JSON object to the clipboard.
-// It reads no chat text, ids or URLs: times, counts, pixel distances, Butter's switches that are
-// off, and extension script paths (such as stream/offscreen.js) only. It sends nothing.
+// It reads no chat text, no conversation or message id and not the page's address. Of a script's
+// address it keeps only whether the script is ChatGPT's, and an extension script's path (such as
+// stream/offscreen.js). The rest is times, counts, pixel distances and Butter's switches that are
+// off. It sends nothing.
 // Another length: set window.__butterFreezeSecs = 120 before pasting.
 (async () => {
   const SECS = Number(window.__butterFreezeSecs) || 60;
+  // The Console's copy() is in scope only until the first await: keep it now for the end.
+  const toClipboard = typeof copy === 'function' ? copy : null;
   const sc = [...document.querySelectorAll('.thread-scroll-container')].find((s) => s.clientHeight > 0);
   if (!sc) return console.log('Butter capture: no chat is open in this tab.');
   if (!PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame'))
     return console.log('Butter capture: this browser does not report long animation frames (needs Chrome 123 or later).');
   const t0 = performance.now(), r1 = (v) => Math.round(v * 10) / 10;
   const EXT = /^chrome-extension:\/\/[a-p]{32}\//;
+  // A script's address is absolute, so its host is read without the page's own address.
+  const host = (u) => {
+    try {
+      return new URL(u).hostname;
+    } catch {
+      return '';
+    }
+  };
   const src = (u) =>
     !u ? 'other' : EXT.test(u) ? 'extension:' + u.replace(EXT, '').replace(/[?#].*$/, '')
-      : /(^|\.)(chatgpt\.com|oaistatic\.com|oaiusercontent\.com)$/.test(new URL(u, location.href).hostname) ? 'chatgpt' : 'other';
+      : /(^|\.)(chatgpt\.com|oaistatic\.com|oaiusercontent\.com)$/.test(host(u)) ? 'chatgpt' : 'other';
   const frames = [], wheels = [], mounts = [], jumps = [];
   const po = new PerformanceObserver((list) => {
     for (const e of list.getEntries()) {
@@ -39,7 +51,9 @@
   let lastY = sc.scrollTop, lastAt = performance.now();
   const onScroll = () => {
     const y = sc.scrollTop, now = performance.now();
-    if (Math.abs(y - lastY) > vh && now - lastAt < 200) jumps.push({ at: r1(now - t0), px: Math.round(y - lastY) });
+    // More than a screen between two scroll events, also after a pause (`sinceMs`, the time since
+    // the scroll event before it): a jump while the chat should stand still counts too.
+    if (Math.abs(y - lastY) > vh) jumps.push({ at: r1(now - t0), px: Math.round(y - lastY), sinceMs: Math.round(now - lastAt) });
     lastY = y;
     lastAt = now;
   };
@@ -64,13 +78,14 @@
     f.scrollStart = starts.some((t) => t >= f.at - 100 && t <= f.at + f.ms);
     f.whileScrolling = wheels.some((t) => t >= f.at - 300 && t <= f.at + f.ms);
   }
-  const html = document.documentElement, st = window.__heightCacheDump?.().stats;
+  const html = document.documentElement;
   const count = (sel) => document.querySelectorAll(sel).length;
   const out = {
     kind: 'butter-scroll-freeze', schema: 1, seconds: SECS, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio,
     butter: { off: html.getAttribute('data-butter-off'), disabled: html.hasAttribute('data-butter-disabled'),
       seen: count('[data-butter-seen]'), unrendered: count('[data-butter-unrendered]'), veil: count('[data-butter-veil]'),
-      restored: st?.restored ?? null, restoreHooks: st?.hooks ?? null },
+      // Turns that remount restore gave their recorded sizes carry them as inline styles.
+      restoredTurns: count('.thread-scroll-container [data-turn-key][style*="content-visibility"]') },
     chat: { height: sc.scrollHeight, turnsMounted: count('.thread-scroll-container [data-turn-key]') },
     wheelEvents: wheels.length, scrollStarts: starts.length, turnMounts: mounts.length, jumps, frames,
   };
@@ -80,10 +95,10 @@
     render: f.render, 'scroll start': f.scrollStart, 'turn mount': f.turnMount })));
   console.log(`Butter capture: ${scrolling.length} long frames while scrolling (${scrolling.filter((f) => f.scrollStart).length} at a scroll start, ${scrolling.filter((f) => f.turnMount).length} with a turn coming into the page), ${starts.length} scroll starts, ${jumps.length} jumps of more than a screen.`);
   try {
-    copy(JSON.stringify(out));
+    toClipboard(JSON.stringify(out));
     console.log('Butter capture: JSON copied to the clipboard. Paste it into your reply.');
   } catch {
-    console.log('Butter capture: could not copy; the JSON follows.');
+    console.log('Butter capture: could not copy. Copy the JSON on the next line instead.');
     console.log(JSON.stringify(out));
   }
   return out;

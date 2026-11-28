@@ -160,24 +160,29 @@ Use [capture-scroll-freeze.js](capture-scroll-freeze.js) on the ChatGPT tab wher
 freezes or flashes. It records for 60 s while you scroll as usual, then prints a table and copies
 one JSON object: every long animation frame (50 ms or more) with how much of it was ChatGPT's
 script, an extension's script and rendering, whether a turn came into the page in it and whether
-it came as a scroll started, plus jumps of more than a screen. It reads no chat text, ids or
-URLs, only times, counts, pixel distances, Butter's switches that are off and extension script
-paths, and it sends nothing.
+it came as a scroll started, plus every move of more than a screen between two scroll events. It
+reads no chat text, no conversation or message id and not the page's address; of a script's
+address it keeps only whether the script is ChatGPT's, and an extension script's path. The rest
+is times, counts, pixel distances and Butter's switches that are off. It sends nothing.
 
 1. Open DevTools on that tab, select **Console**, and keep the JavaScript context on **top**.
 2. Paste the entire file and press Enter. It says "Butter capture: recording for 60 s".
 3. Scroll the chat as you usually do until the 60 s are over.
-4. Paste the clipboard into your reply. For a comparison, reload with Butter's main switch off
-   and capture again.
+4. When it says "JSON copied to the clipboard", paste the clipboard into your reply; if it says
+   it could not copy, copy the JSON line it printed. For a comparison, reload with Butter's main
+   switch off and capture again.
+
+The table lists the long frames during wheel or trackpad scrolling; the JSON holds all of them.
 
 For another length, run `window.__butterFreezeSecs = 120` before pasting. It needs Chrome 123 or
 later. It was checked on a synthetic page in headless Chromium, not yet on a live ChatGPT page.
 
 ## Bug files from the dev build
 
-The dev build saves everything the four snippets above report, plus the last 30 s of seek, press
-and preview decisions and of rail jumps, as one JSON file per bug. A tester never needs to paste a snippet into a dev
-build. The snippets stay for store builds.
+The dev build saves everything the first four snippets above report, plus the last 30 s of seek, press
+and preview decisions and of rail jumps, as one JSON file per bug. A tester never needs to paste one of those four into a dev
+build. The scroll-freeze capture is the exception: the bug file holds no long frames yet (#192), so
+it is pasted in a dev build too. The snippets stay for store builds.
 
 ### Build and install
 

@@ -40,8 +40,8 @@ the old names: 0.0.1-alpha is now 0.1.0-alpha, 0.0.2-alpha is 0.1.0-alpha.1, and
 ## Before a release: the real-use test
 
 Before the version change of any release, alpha builds included, stop and tell the user it is time
-for the real-use test on their MacBook, and wait for its result. Give them the commit to test and
-point them to [real-use-test.md](real-use-test.md), which the agent on the MacBook follows with
+for the real-use test on their MacBook, and wait for its result. Give them the commit to test,
+pushed to `origin`, and point them to [real-use-test.md](real-use-test.md), which the agent on the MacBook follows with
 computer use. The lab does not stand in for this test: it renders in software, on another account,
 with scripted input.
 
