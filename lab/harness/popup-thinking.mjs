@@ -13,7 +13,7 @@
 // Verdict lines, exit 1 on any FAIL, 2 on a setup error:
 //   thinking-not-a-fault   the row never shows the fault while the answer has no text, and no
 //                          failure is stored
-//   writing-not-a-fault    nor while the text comes through the smoother's callback
+//   writing-not-a-fault    nor while the text comes through the smoother's callback, or after
 //   mismatch-is-a-fault    the row shows the fault once text has come another way for a few seconds
 // OUT also writes a GIF of the first chat and the popup side by side (800 px wide), from frames
 // taken every FRAME_MS; the same steps on another build give a PR's before and after.
@@ -195,7 +195,7 @@ try {
   const afterWriting = await stored();
   console.log(`REPORT smoother callbacks matched while writing: ${JSON.stringify(stats)}; row "${(await row()).line}"`);
   verdict(
-    stats?.smootherFrames > 0 && !tail.bad && !afterWriting.streaming,
+    stats?.smootherFrames > 0 && !writingRow.bad && !tail.bad && !afterWriting.streaming,
     'writing-not-a-fault',
     `__butterStats ${JSON.stringify(stats)}; the row showed the fault in ${writingRow.bad} of ${writingRow.n} samples while writing and ${tail.bad} of ${tail.n} after; stored failures ${JSON.stringify(afterWriting)}`,
   );

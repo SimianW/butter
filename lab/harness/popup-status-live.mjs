@@ -9,7 +9,8 @@
 // ChatGPT tab as it is (another script is driving it, such as stream-replay-live.mjs) and only
 // polls. Each second prints one `REPORT t=<s>` line: the three states, the recorded failures of
 // the streaming group, and the facts. `PASS`/`FAIL streaming-never-failed` closes the run. Exit 1
-// on a FAIL, 2 on a setup error.
+// on a FAIL, 2 on a setup error: a run with no poll answered by a page that shows a chat judges
+// nothing (the tab has no content script, or the chat did not load).
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
@@ -102,12 +103,14 @@ try {
     );
   const start = Date.now();
   let failed = 0,
+    answered = 0,
     last = '';
   for (let i = 0; i <= SECONDS; i++) {
     const [s, f] = await Promise.all([status(), page.evaluate(facts).catch(() => null)]);
     const st = s?.states || {};
     const line = `states container=${st.container} cv=${st.cv} throttle=${st.throttle} failures=${JSON.stringify(s?.failures?.streaming || {})} facts=${JSON.stringify(f)}${s?.error ? ' error=' + s.error : ''}`;
     if (s?.failures?.streaming) failed++;
+    if (s?.states && f?.turns > 0) answered++;
     // A line per change, and one every tenth second, keeps a long stream readable.
     const key = line.replace(/"stats":\{[^}]*\}/, '').replace(/"busyBlocks":\d+/, '');
     if (key !== last || i % 10 === 0) console.log(`REPORT t=${((Date.now() - start) / 1000).toFixed(1)} ${line}`);
@@ -120,6 +123,8 @@ try {
     return JSON.stringify(butterFailures || {});
   });
   console.log(`REPORT stored failures at the end ${row}`);
+  console.log(`REPORT polls answered by a page that shows a chat: ${answered} of ${SECONDS + 1}`);
+  if (!answered) throw Error('no poll was answered by a page that shows a chat: nothing to judge');
   console.log(
     failed
       ? `FAIL streaming-never-failed: the streaming group was recorded failed in ${failed} of ${SECONDS + 1} polls`

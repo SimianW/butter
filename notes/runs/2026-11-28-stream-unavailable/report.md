@@ -109,7 +109,7 @@ asking it for its status (right). The answer starts, has no text for 4.5 s, then
 | Seam | Command | Before | After |
 |---|---|---|---|
 | Unit | `node --test test/status-throttle-probe.test.mjs` | 4 of 4 failed (the fifth test came with the pause allowance) | 5 of 5 pass |
-| Fixture harness | `[EXT_DIR=<origin/main>/extension] node lab/harness/popup-thinking.mjs` | `FAIL thinking-not-a-fault` (the fault in 9 of 36 samples), exit 1: [fixture-before.log](fixture-before.log) | 3 PASS, exit 0: [fixture-after.log](fixture-after.log) |
+| Fixture harness | `[EXT_DIR=<origin/main>/extension] node lab/harness/popup-thinking.mjs` | `FAIL thinking-not-a-fault` (the fault in 17 of 36 samples) and `FAIL writing-not-a-fault` (it stays for the first second of the text), exit 1: [fixture-before.log](fixture-before.log) | 3 PASS, exit 0: [fixture-after.log](fixture-after.log) |
 | Live lab | held replay (`HOLD=6:20000`) with `popup-status-live.mjs`, as run 4 | `FAIL streaming-never-failed` (19 of 176 polls), exit 1 | `PASS streaming-never-failed`, exit 0; `idle` for the whole wait, `ok` from the first text: [status-fix-hold6-ats12.log](status-fix-hold6-ats12.log) |
 | Fixture in the lab browser | `CDP=http://127.0.0.1:9223 node lab/harness/popup-probes.mjs` | (its old check expected `fail` for any turn in progress 2 s) | 7 PASS: [popup-probes-fix.log](popup-probes-fix.log) |
 
@@ -134,6 +134,13 @@ replay `veil-none-rendered` failed on one sample again (see the side observation
   check counts the switches from `ButterStatus.keys` (it waited for 6, and there are 9).
 
 With the hold, `popup-status-live.mjs` exits 1 on alpha.23: it is the live red command for this bug.
+
+After the review, two verdicts were tightened. `popup-status-live.mjs` now ends in a setup error
+(exit 2) when no poll was answered by a page that shows a chat, where it printed `PASS`: on the
+fixture chat, 6 of 6 polls and `PASS` ([status-check-chat.log](status-check-chat.log)); on the
+lab's home page, 0 of 4 and `SETUP-ERROR` ([status-check-no-chat.log](status-check-no-chat.log)).
+`popup-thinking.mjs` counts a fault shown while the text is being written against
+`writing-not-a-fault`. The runs above were before that; the fixture logs and GIFs are from after.
 
 ## Runs
 
