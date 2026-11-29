@@ -5,4 +5,4 @@ REPORT stored failures at the end {}
 REPORT polls answered by a page that shows a chat: 6 of 6
 PASS streaming-never-failed
 exit=0
-REPORT tabs after the run: 1 page(s), 0 popup tab(s)
+# shell: tabs after the run: 1 page(s), 0 popup tab(s)
