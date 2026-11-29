@@ -1,8 +1,9 @@
 # Real-use test
 
 The test a release waits for ([releasing.md](releasing.md)). An agent runs it on the user's
-MacBook with computer use: real Chrome, the user's ChatGPT account, the real trackpad path and a
-real GPU. It looks for what the lab cannot show: how the build feels in use.
+MacBook with computer use: real Chrome in a profile kept for this test, the user's ChatGPT
+account, the real trackpad path and a real GPU. It looks for what the lab cannot show: how the
+build feels in use.
 
 ## What computer use can and cannot judge
 
@@ -24,26 +25,33 @@ frame. Do not report "smooth" from screenshots.
 - Chat text is private: never copy, quote or save it. Screenshots and recordings stay on the
   MacBook; the report holds times, counts and what you saw, in your own words.
 - Send messages only in a chat made for this test, and at most the one message step 4 names.
-- Change no ChatGPT setting, and nothing in the installed Butter but its on/off switch in
-  `chrome://extensions`.
+- Work only in the Chrome profile named **Butter test**. Open, change and install nothing in any
+  other profile: the user's own Butter is there, with their bookmarks, saved layouts and
+  shortcuts, and removing or replacing an extension deletes its data for good.
+- Change no ChatGPT setting: the account is the user's own.
 
 ## Set-up
 
-1. In the repo on the MacBook: `git fetch`, check out the commit the user was given, and run
-   `python3 scripts/package.py --dev`.
-2. Open the installed Butter's popup and note which switches are on, on both of its pages. Then,
-   in `chrome://extensions`, switch the installed Butter off. Never remove it: removing an
-   extension deletes its data, here the user's bookmarks and saved layouts, and nothing brings
-   them back.
-3. Load the unzipped `butter/` folder unpacked. The test build has its own empty storage (no
-   bookmarks, no saved layouts, default switches): set its switches to the ones noted in step 2.
-4. Record Chrome's version and the build's `version_name` from the popup.
+1. In the repo on the MacBook: `git fetch`, check out the commit the user was given, run
+   `python3 scripts/package.py --dev`, and unzip the result into a new, empty folder.
+2. Open Chrome's **Butter test** profile. If there is none, or ChatGPT is not signed in there,
+   stop and ask the user: they make the profile and sign in once. Never type their credentials.
+3. In that profile's `chrome://extensions`, remove the Butter left from the last test (in this
+   profile it holds test data only) and load the unzipped `butter/` folder unpacked. In
+   `chrome://extensions/shortcuts`, check that its four commands have their keys (Option+Shift+M,
+   Q, O and B) and set any that is empty.
+4. The test build starts with default switches and no bookmarks or saved layouts. Ask the user
+   which Butter switches they have on (they read them from Butter's popup in their own profile)
+   and set the test build's to match; if they say to use the defaults, keep them.
+5. Open ChatGPT in a new tab, and reload any ChatGPT tab that was already open: a tab keeps the
+   scripts it loaded with.
+6. Record Chrome's version and the build's `version_name` from the popup.
 
 ## Steps
 
-Run every step with the settings the user normally has, then steps 1 and 2 again with Smoother
-scrolling switched the other way. Where a step needs a switch the user has off (the question rail
-in step 2, Bookmarks in step 6), switch it on in the test build for that step and off again
+Run every step with the switches from set-up step 4, then steps 1 and 2 again with Smoother
+scrolling switched the other way. Where a step needs a switch that is off (the question rail in
+steps 2, 3 and 6; Bookmarks and Ask in branch in step 6), switch it on for that step and off again
 after it, and say so in the report.
 
 1. **Scroll a long chat.** Open a chat of ten or more turns with long answers. Scroll up with the
@@ -56,9 +64,11 @@ after it, and say so in the report.
    at its end, with the rail filled in.
 4. **A streamed answer.** In the test chat, send one message that asks for a long answer with
    formulas. While it streams, scroll up and down and type in the message box. When it finishes,
-   scroll up through the whole answer at once, then again 15 s later. Take two captures: one
-   started before you send, and one started as the answer finishes, with
-   `window.__butterFreezeSecs = 120` set first so that it covers both scrolls.
+   scroll up through the whole answer at once, then again 15 s later. Take two captures and set
+   each one's length first: `window.__butterFreezeSecs = 180` for the one started just before you
+   send (if the answer still streams when it ends, start another), and `= 120` for the one started
+   as the answer finishes, which covers both scrolls. After the step, run
+   `delete window.__butterFreezeSecs`.
 5. **This release's changes.** Try each bullet under `## [Unreleased]` in `CHANGELOG.md` once, as
    a reader would meet it.
 6. **Everything else once.** The three shortcuts: bookmark (Option+Shift+M), Ask in branch
@@ -70,5 +80,5 @@ after it, and say so in the report.
 
 One line per step: passed, or what went wrong, with the recording's file name and the capture's
 numbers for that moment (frame length, whether a turn was coming into the page, whose script it
-was). End with the build, Chrome's version and the settings used. Then remove the test build and
-switch the installed Butter back on.
+was). End with the build, Chrome's version and the switches used. Leave the test build in the
+Butter test profile; the next test replaces it.

@@ -161,9 +161,10 @@ freezes or flashes. It records for 60 s while you scroll as usual, then prints a
 one JSON object: every long animation frame (50 ms or more) with how much of it was ChatGPT's
 script, an extension's script and rendering, whether a turn came into the page in it and whether
 it came as a scroll started, plus every move of more than a screen between two scroll events. It
-reads no chat text, no conversation or message id and not the page's address; of a script's
-address it keeps only whether the script is ChatGPT's, and an extension script's path. The rest
-is times, counts, pixel distances and Butter's switches that are off. It sends nothing.
+keeps no chat text, no conversation or message id and no address. It reads each script's address
+to tell whose script it is (for a script written into the page, that is the page's own address)
+and keeps only `chatgpt`, `other` or an extension script's path. The rest is times, counts, pixel
+distances and Butter's switches that are off. It sends nothing.
 
 1. Open DevTools on that tab, select **Console**, and keep the JavaScript context on **top**.
 2. Paste the entire file and press Enter. It says "Butter capture: recording for 60 s".
@@ -174,7 +175,8 @@ is times, counts, pixel distances and Butter's switches that are off. It sends n
 
 The table lists the long frames during wheel or trackpad scrolling; the JSON holds all of them.
 
-For another length, run `window.__butterFreezeSecs = 120` before pasting. It needs Chrome 123 or
+For another length, run `window.__butterFreezeSecs = 120` before pasting; it stays set until the
+tab reloads or you run `delete window.__butterFreezeSecs`. It needs Chrome 123 or
 later. It was checked on a synthetic page in headless Chromium, not yet on a live ChatGPT page.
 
 ## Bug files from the dev build

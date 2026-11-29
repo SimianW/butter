@@ -4,8 +4,9 @@
 // more) with how much of it was ChatGPT's script, an extension's script and rendering, whether a
 // turn came into the page in it, and whether it came as a scroll started. At the end it prints a
 // table and copies one JSON object to the clipboard.
-// It reads no chat text, no conversation or message id and not the page's address. Of a script's
-// address it keeps only whether the script is ChatGPT's, and an extension script's path (such as
+// It keeps no chat text, no conversation or message id and no address. It reads each script's
+// address to tell whose script it is (for a script written into the page, that is the page's own
+// address) and keeps only "chatgpt", "other" or an extension script's path (such as
 // stream/offscreen.js). The rest is times, counts, pixel distances and Butter's switches that are
 // off. It sends nothing.
 // Another length: set window.__butterFreezeSecs = 120 before pasting.
