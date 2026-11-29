@@ -6,6 +6,8 @@
   let path = '',
     chatSince = 0,
     streamSince = 0,
+    streamLength = -1,
+    streamGrewAt = 0,
     cvSince = 0;
   const apply = () => {
     const html = document.documentElement;
@@ -68,6 +70,7 @@
     if (path !== location.pathname) {
       path = location.pathname;
       chatSince = streamSince = cvSince = 0;
+      streamLength = -1;
     }
     const visible = (el) => {
       if (!el.getClientRects().length) return false;
@@ -97,8 +100,22 @@
         ...blocks.map((b) => `[data-talvt-turn-state="in_progress"] ${b}${keep}`),
       ].join(', '),
     );
-    const streaming = !!scope.querySelector('[data-talvt-turn-state="in_progress"]');
-    streamSince = streaming ? streamSince || now : 0;
+    // ChatGPT's smoother, which the throttle matches, runs only while answer text arrives. A turn
+    // is also in progress while the model thinks or runs a tool, with no text or none new, and that
+    // says nothing about the throttle. So the throttle counts as exercised only while the streaming
+    // answer's text keeps growing: streamSince is the poll that first found it longer than the poll
+    // before, and it starts over once no poll has found new text for PAUSE_MS (a single poll may
+    // find none: text comes in steps, and two popups can ask the same tab).
+    const PAUSE_MS = 1500;
+    const busy = scope.querySelector('[data-talvt-turn-state="in_progress"]');
+    const length = busy
+      ? [...busy.querySelectorAll(column)].reduce((n, el) => n + el.textContent.length, 0)
+      : -1;
+    const grew = streamLength >= 0 && length > streamLength;
+    if (grew) streamGrewAt = now;
+    const writing = grew || (busy && streamSince && now - streamGrewAt <= PAUSE_MS);
+    streamSince = writing ? streamSince || now : 0;
+    streamLength = length;
     chatSince = turns.length ? chatSince || now : 0;
     cvSince = turns.length ? cvSince || now : 0;
     const main = mainFacts();
