@@ -3,3 +3,5 @@ REPORT t=0.0 states container=idle cv=idle throttle=idle failures={} facts={"scr
 REPORT stored failures at the end {}
 REPORT polls answered by a page that shows a chat: 0 of 4
 SETUP-ERROR no poll was answered by a page that shows a chat: nothing to judge
+exit=2
+REPORT tabs after the run: 1 page(s), 0 popup tab(s)

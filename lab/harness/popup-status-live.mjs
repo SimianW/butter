@@ -57,6 +57,7 @@ function facts() {
 }
 
 let browser,
+  popup,
   exit = 0;
 try {
   if (env.EXT !== undefined && !attach) {
@@ -76,7 +77,7 @@ try {
     context.pages().find((p) => p.url().startsWith('https://chatgpt.com')) ||
     (attach ? null : await context.newPage());
   if (!page) throw Error('no ChatGPT tab to attach to');
-  const popup = await context.newPage();
+  popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId(dir)}/popup/popup.html`);
   console.log(`REPORT build ${await popup.evaluate(() => chrome.runtime.getManifest().version_name)}`);
   await page.bringToFront();
@@ -142,11 +143,12 @@ try {
     console.log(`REPORT popup rows: ${JSON.stringify(await popup.locator('.row').evaluateAll((rows) => rows.map((r) => [r.querySelector('.n')?.textContent, r.classList.contains('bad'), r.querySelector('.d')?.textContent])))}`);
     await page.bringToFront();
   }
-  await popup.close();
 } catch (e) {
   console.error(`SETUP-ERROR ${e.message}`);
   exit = 2;
 } finally {
+  // The popup tab polls the active tab once a second: never leave it in the shared lab browser.
+  await popup?.close().catch(() => {});
   await browser?.close().catch(() => {});
 }
 process.exit(exit);

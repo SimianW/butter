@@ -139,6 +139,8 @@ After the review, two verdicts were tightened. `popup-status-live.mjs` now ends 
 (exit 2) when no poll was answered by a page that shows a chat, where it printed `PASS`: on the
 fixture chat, 6 of 6 polls and `PASS` ([status-check-chat.log](status-check-chat.log)); on the
 lab's home page, 0 of 4 and `SETUP-ERROR` ([status-check-no-chat.log](status-check-no-chat.log)).
+It also closes its popup tab on every way out, the setup error included: both logs end with the
+lab browser's tabs after the run, read from its CDP list by the shell (1 page, no popup tab).
 `popup-thinking.mjs` counts a fault shown while the text is being written against
 `writing-not-a-fault`. The runs above were before that; the fixture logs and GIFs are from after.
 
