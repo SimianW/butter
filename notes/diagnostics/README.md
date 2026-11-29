@@ -154,11 +154,38 @@ the turn discarded what had been measured. From `+unseen-notice.9` such blocks k
 box and get a flagged formula estimate instead (cache items carry `approx: true`); see the
 [run report](../runs/2026-11-06-math-pending-long-answer/report.md).
 
+## Scrolling freezes for a moment
+
+Use [capture-scroll-freeze.js](capture-scroll-freeze.js) on the ChatGPT tab where scrolling
+freezes or flashes. It records for 60 s while you scroll as usual, then prints a table and copies
+one JSON object: every long animation frame (50 ms or more) with how much of it was ChatGPT's
+script, an extension's script and rendering, whether a turn came into the page in it and whether
+it came as a scroll started, plus every move of more than a screen between two scroll events. It
+keeps no chat text, no conversation or message id and no address. It reads each script's address
+to tell whose script it is (for a script written into the page, that is the page's own address)
+and keeps only `chatgpt`, `other` or an extension script's path. The rest is times, counts, pixel
+distances and Butter's switches that are off. It sends nothing.
+
+1. Open DevTools on that tab, select **Console**, and keep the JavaScript context on **top**.
+2. Paste the entire file and press Enter. It says "Butter capture: recording for 60 s". If the
+   Console refuses the paste, type `allow pasting` first, as its warning says.
+3. Scroll the chat as you usually do until the 60 s are over.
+4. When it says "JSON copied to the clipboard", paste the clipboard into your reply; if it says
+   it could not copy, copy the JSON line it printed. For a comparison, reload with Butter's main
+   switch off and capture again.
+
+The table lists the long frames during wheel or trackpad scrolling; the JSON holds all of them.
+
+For another length, run `window.__butterFreezeSecs = 120` before pasting; it stays set until the
+tab reloads or you run `delete window.__butterFreezeSecs`. The capture needs Chrome 123 or
+later. It was checked on a synthetic page in headless Chromium, not yet on a live ChatGPT page.
+
 ## Bug files from the dev build
 
-The dev build saves everything the four snippets above report, plus the last 30 s of seek, press
-and preview decisions and of rail jumps, as one JSON file per bug. A tester never needs to paste a snippet into a dev
-build. The snippets stay for store builds.
+The dev build saves everything the first four snippets above report, plus the last 30 s of seek, press
+and preview decisions and of rail jumps, as one JSON file per bug. A tester never needs to paste one of those four into a dev
+build. The scroll-freeze capture is the exception: the bug file holds no long frames yet (#192), so
+it is pasted in a dev build too. The snippets stay for store builds.
 
 ### Build and install
 
