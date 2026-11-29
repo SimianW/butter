@@ -13,7 +13,8 @@ frame. Do not report "smooth" from screenshots.
 - **Freezes** come from a recording: before each scroll step, paste
   [capture-scroll-freeze.js](../../notes/diagnostics/capture-scroll-freeze.js)
   into the DevTools Console and keep its JSON. It records for 60 s; a step that takes longer
-  starts another. Also press the bug-file shortcut (Option+Shift+B) right after anything that
+  starts another. In a new profile the Console refuses the first paste until you type
+  `allow pasting`, as its warning says. Also press the bug-file shortcut (Option+Shift+B) right after anything that
   looks wrong.
 - **Flashes and jumps** come from a screen recording of the step (macOS screen recording), which
   you then read frame by frame.
@@ -36,12 +37,14 @@ frame. Do not report "smooth" from screenshots.
    `python3 scripts/package.py --dev`, and unzip the result into a new, empty folder.
 2. Open Chrome's **Butter test** profile. If there is none, or ChatGPT is not signed in there,
    stop and ask the user: they make the profile and sign in once. Never type their credentials.
-3. In that profile's `chrome://extensions`, remove the Butter left from the last test (in this
-   profile it holds test data only) and load the unzipped `butter/` folder unpacked. In
+3. In that profile's `chrome://extensions`, turn on Developer mode if it is off, remove the
+   Butter left from the last test if there is one (in this profile it holds test data only), and
+   load the unzipped `butter/` folder unpacked. In
    `chrome://extensions/shortcuts`, check that its four commands have their keys (Option+Shift+M,
    Q, O and B) and set any that is empty.
 4. The test build starts with default switches and no bookmarks or saved layouts. Ask the user
-   which Butter switches they have on (they read them from Butter's popup in their own profile)
+   which Butter switches they have on (they read them from both pages of Butter's popup in their
+   own profile)
    and set the test build's to match; if they say to use the defaults, keep them.
 5. Open ChatGPT in a new tab, and reload any ChatGPT tab that was already open: a tab keeps the
    scripts it loaded with.

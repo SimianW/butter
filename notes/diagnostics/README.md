@@ -167,7 +167,8 @@ and keeps only `chatgpt`, `other` or an extension script's path. The rest is tim
 distances and Butter's switches that are off. It sends nothing.
 
 1. Open DevTools on that tab, select **Console**, and keep the JavaScript context on **top**.
-2. Paste the entire file and press Enter. It says "Butter capture: recording for 60 s".
+2. Paste the entire file and press Enter. It says "Butter capture: recording for 60 s". If the
+   Console refuses the paste, type `allow pasting` first, as its warning says.
 3. Scroll the chat as you usually do until the 60 s are over.
 4. When it says "JSON copied to the clipboard", paste the clipboard into your reply; if it says
    it could not copy, copy the JSON line it printed. For a comparison, reload with Butter's main
@@ -176,7 +177,7 @@ distances and Butter's switches that are off. It sends nothing.
 The table lists the long frames during wheel or trackpad scrolling; the JSON holds all of them.
 
 For another length, run `window.__butterFreezeSecs = 120` before pasting; it stays set until the
-tab reloads or you run `delete window.__butterFreezeSecs`. It needs Chrome 123 or
+tab reloads or you run `delete window.__butterFreezeSecs`. The capture needs Chrome 123 or
 later. It was checked on a synthetic page in headless Chromium, not yet on a live ChatGPT page.
 
 ## Bug files from the dev build
