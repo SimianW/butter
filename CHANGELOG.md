@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a far jump from the question rail sometimes snapping the last part of its slide onto the
+  question instead of sliding all the way.
+
 ## [0.1.0-alpha.23] - 2026-11-27
 
 ### Added

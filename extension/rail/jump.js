@@ -19,7 +19,7 @@
 //   its tick, and the dots' card goes away;
 // - `trace(step, fields)` (optional): the dev build's trace hook, given each step of a jump
 //   (dev/rail-trace.js); `fields()` runs only in the dev build.
-// test/rail-jump.test.mjs drives it directly.
+// test/rail-jump.test.mjs drives it directly; test/rail-jump-slide.test.mjs, through its slide-in.
 (() => {
   const TOP_INSET = 64; // a jumped-to question lands this far below the scroller's top
   const PAGE_AT = 240; // ChatGPT loads earlier messages when scrolled within ~230px of the top
@@ -82,12 +82,9 @@
       const ro = new ResizeObserver((entries) => {
         // A remount gets observed by butterNavTurn; retain the logical id, not the old element.
         for (const e of entries) if (!e.target.isConnected) ro.unobserve(e.target);
-        if (tok !== jumpTok || !model.pinned) return;
-        const el = turns.el(id);
-        if (el) {
-          const t = targetTop(el, anchor.off);
-          if (Math.abs(t - sc().scrollTop) > 2) sc().scrollTop = t;
-        }
+        // While the slide-in runs, a write would stop its smooth scroll short (#160); see `arrive` below.
+        if (tok !== jumpTok || !model.pinned || anchor.sliding) return;
+        align(id, anchor.off);
       });
       anchor = { ro, observe, off };
       turns.each(observe);
@@ -127,6 +124,12 @@
             landOff(el),
         ),
       );
+    // Puts question `id`'s turn, if mounted, `off` px past its landing spot, unless within 2 px.
+    const align = (id, off = 0) => {
+      const el = turns.el(id),
+        t = el && targetTop(el, off);
+      if (el && Math.abs(t - sc().scrollTop) > 2) sc().scrollTop = t;
+    };
     // Where the turn tracker's estimate puts question `i` at its landing spot (it is not mounted).
     const estimatedTop = (i) => Math.max(0, turns.estimate(i) - TOP_INSET);
     const waits = (globalThis.ButterRailReadiness || require('./readiness.js'))(
@@ -380,7 +383,14 @@
         flash(el);
         landed = true;
         anchor.off = 0;
+        // The pin holds off while a slide-in runs (arrive scrolls with a lead, from 1 px away or more):
+        // its write would stop the slide and land the rest in one frame (#160). Once stopped, align at
+        // once, also past the deadline, when settle doesn't. Any way out replaces or drops the anchor.
+        const slide = anchor;
+        slide.sliding = !!lead && Math.abs(targetTop(el) - sc().scrollTop) >= 1;
         await trip().arrive(lead, () => targetTop(el));
+        slide.sliding = false;
+        if (tok === jumpTok && model.pinned) align(id);
         if (tok === jumpTok) {
           landedAt(); // stopped moving; settle only nudges by a few px
           washAt(el);
