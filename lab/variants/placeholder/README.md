@@ -7,12 +7,15 @@ until it comes into view. These patches are the candidate fixes, kept as `git di
 `extension/` so they follow the current code; `leave` (today's build, no patch) is the control.
 
 - `fixed.patch`: changes only `containment.css`. The answer-block rule's `auto 120px` becomes
-  `auto 42.5px`, a fixed value nearer the real blocks' heights; the turn rule (`auto 1500px`)
-  stays. The half pixel is deliberate. The veil's height watch (`offscreen.js`, `sized`) unveils a
-  block when its height leaves the placeholder, so a block whose real height equals the
-  placeholder gets no report, and real blocks have whole-pixel heights far more often (see the
-  collision table of `harness/placeholder-sim.mjs`). 42.5 px is the best fixed value in the survey of
-  45 real answers ([stage 1](../../../notes/runs/2026-11-30-placeholder-height/stage-1-survey/summary.md)).
+  `auto 34px`; the turn rule (`auto 1500px`) stays. The value sizes the block's content box, so a
+  display-math block (32 px of padding) is held at 66 px. 34 px is 1.5 to 3 px above the best fixed
+  values in the survey of 45 real answers (31 to 32.5 px), and no surveyed block has that content
+  height: the veil's height watch (`offscreen.js`, `sized`) unveils a block when its height leaves
+  the placeholder, so a block whose real content height equals the placeholder gets no report
+  (32 and 32.5 px match about 2% of real blocks). See the collision table of
+  `harness/placeholder-sim.mjs` and
+  [stage 1](../../../notes/runs/2026-11-30-placeholder-height/stage-1-survey/sim2-summary.md).
+  Stage 3 ran this patch at 42.5 px (`--px 42.5`), the first estimate.
 - `adaptive.patch`: `containment.css` reads the placeholder from `var(--butter-ph, 120px)`.
   `offscreen.js` sets `--butter-ph` on an answer root (the block's parent) the first time one of
   its blocks is skipped before it ever rendered in a streaming turn, just before that block is
@@ -29,7 +32,7 @@ node lab/harness/placeholder-variants.mjs <leave|fixed|adaptive> ~/snap/chromium
 ```
 
 This copies `extension/` to `<dir>/butter`, applies the patch (`leave` applies none) and appends
-`+ph.<name>` to the manifest's `version_name` (`+ph.fixed42.5`, `+ph.adaptive`), so
+`+ph.<name>` to the manifest's `version_name` (`+ph.fixed34`, `+ph.adaptive`), so
 `chrome://extensions` shows which build is loaded. `--px` sets the fixed variant's value instead
 of the patch's. When a patch does not apply, or leaves a file it names unchanged, the script exits
 1 and leaves no build, so a variant is never silently the unpatched build. Update the patch when

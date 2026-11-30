@@ -4,7 +4,7 @@
 //
 // node lab/harness/placeholder-variants.mjs <leave|fixed|adaptive> <out dir> [--px <N>]
 //   leave     today's build, no patch (+ph.leave)
-//   fixed     fixed.patch: the never-rendered block placeholder 42.5px, or --px <N> (+ph.fixed<N>)
+//   fixed     fixed.patch: the never-rendered block placeholder 34px, or --px <N> (+ph.fixed<N>)
 //   adaptive  adaptive.patch: the placeholder from the answer's rendered blocks (+ph.adaptive)
 // The lab's Chromium is a snap: give an out dir under ~/snap/chromium/common/, never a hidden
 // folder or /tmp. Prints `built <variant> <dir> <version_name>`. Exits 1 with a message when a

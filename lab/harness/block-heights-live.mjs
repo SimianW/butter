@@ -18,7 +18,9 @@
 // Per turn: its ordinal in the chat (index in ChatGPT's turn list), its height, and per answer root
 // (an element whose children are answer blocks: the blocks Butter's rule targets, copied from
 // extension/stream/offscreen.js) its width, height and blocks in order: border-box height (not
-// rounded), margin-top, margin-bottom, tag name, and whether it holds .katex-display, pre or table.
+// rounded), margin-top, margin-bottom, `pv` (vertical padding plus border, not rounded: a held
+// block's border box is its placeholder plus pv), tag name, and whether it holds .katex-display,
+// pre or table.
 // Wide blocks ([data-wide-block], TableFrame-) are kept in place with `wide: true`, since they take
 // room, and counted apart; Butter never skips them. Numbers, tag names and fixture names only: no
 // chat text, ids, keys or URLs leave the page.
@@ -71,8 +73,9 @@ export function blockProbe() {
       for (const c of r.children) {
         const block = c.matches(BLOCKS), wide = !block && c.matches(WIDE);
         if (!block && !wide) continue; // the Dil source wrapper
-        const cs = getComputedStyle(c);
-        blocks.push({ h: c.getBoundingClientRect().height, mt: parseFloat(cs.marginTop) || 0, mb: parseFloat(cs.marginBottom) || 0,
+        const cs = getComputedStyle(c), px = (k) => parseFloat(cs[k]) || 0;
+        const pv = px('paddingTop') + px('paddingBottom') + px('borderTopWidth') + px('borderBottomWidth');
+        blocks.push({ h: c.getBoundingClientRect().height, mt: parseFloat(cs.marginTop) || 0, mb: parseFloat(cs.marginBottom) || 0, pv,
           tag: c.tagName.toLowerCase(), katex: has(c, '.katex-display'), pre: has(c, 'pre'), table: has(c, 'table'), ...(wide ? { wide: true } : {}) });
       }
       out.push({ width: rb.width, height: rb.height, wide: blocks.filter((b) => b.wide).length, blocks });

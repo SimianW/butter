@@ -1,18 +1,23 @@
 // The placeholder simulator's arithmetic (lab/harness/placeholder-sim.mjs, issue #131): where each
-// answer block starts, which blocks render while streaming and which are held, the height a rule
-// predicts for a finished answer, and the statistics over answers. Pure functions, no page.
+// answer block starts, which blocks render while streaming, which are held and which are never held
+// (hr, no content height), each block's padding (surveyed pv or assumed by tag, PAD_TAGS), the
+// height a rule predicts for a finished answer (a held block measures placeholder + padding), the
+// collisions on content heights, and the statistics over answers. Pure functions, no page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   adaptivePlaceholder,
   bestFixed,
+  blockPad,
   blockTops,
   collisionTable,
   commonHeights,
   fixedCandidates,
+  parsePadTags,
   predict,
   quantile,
   ratioStats,
+  report,
   simulate,
   splitRendered,
 } from '../lab/harness/placeholder-sim.mjs';
@@ -32,15 +37,73 @@ test('negative margins collapse as in CSS: the largest positive plus the most ne
   assert.deepEqual(blockTops([b(10, 0, 20), b(10, -5, 0), b(10, -4, 0)]), [0, 25, 31]);
 });
 
+test("a block's padding is its surveyed pv (vertical padding plus border) when it has one", () => {
+  assert.equal(blockPad(b(80, 0, 0, { tag: 'span', pv: 20.5 })), 20.5);
+  assert.equal(blockPad(b(30, 0, 0, { pv: 0 })), 0); // a surveyed 0 wins over any tag default
+  assert.equal(blockPad(b(30, 0, 0, { tag: 'span', pv: 0 })), 0);
+});
+
+test('without pv, the padding is assumed by tag: 32 for span, 0 for every other tag', () => {
+  assert.equal(blockPad(b(90, 0, 0, { tag: 'span' })), 32);
+  for (const tag of ['p', 'h1', 'h2', 'h3', 'ul', 'ol', 'blockquote', 'hr', 'div'])
+    assert.equal(blockPad(b(30, 0, 0, { tag })), 0, tag);
+  assert.equal(blockPad(b(90, 0, 0, { tag: 'blockquote' }), { blockquote: 16 }), 16); // a given table
+  assert.equal(blockPad(b(90, 0, 0, { tag: 'span' }), { blockquote: 16 }), 0); // which replaces the default
+});
+
+test('PAD_TAGS parses as tag:px pairs; unset gives the default table; a bad pair is null', () => {
+  assert.deepEqual(parsePadTags('span:32,blockquote:0'), { span: 32, blockquote: 0 });
+  assert.deepEqual(parsePadTags(' SPAN:20.5 , hr:1 '), { span: 20.5, hr: 1 });
+  assert.deepEqual(parsePadTags(undefined), { span: 32 });
+  assert.deepEqual(parsePadTags(''), {}); // set but empty: no tag is padded
+  for (const bad of ['span', 'span:', 'span:x', 'span:-1', ':4', 'span:4,,p:0'])
+    assert.equal(parsePadTags(bad), null, bad);
+});
+
 test('blocks whose top is within RENDERED_PX render; every later answer block is held', () => {
   const blocks = [b(100), b(100), b(100), b(100)]; // tops 0, 100, 200, 300
-  assert.deepEqual(splitRendered(blocks, 250), { rendered: [0, 1, 2], held: [3] });
-  assert.deepEqual(splitRendered(blocks, 200), { rendered: [0, 1], held: [2, 3] });
+  assert.deepEqual(splitRendered(blocks, 250), {
+    rendered: [0, 1, 2],
+    held: [3],
+    unheld: [],
+    sample: [0, 1, 2],
+  });
+  assert.deepEqual(splitRendered(blocks, 200), {
+    rendered: [0, 1],
+    held: [2, 3],
+    unheld: [],
+    sample: [0, 1],
+  });
+});
+
+test('an hr, or a block with no content height, is never held: neither rendered nor held', () => {
+  // tops 0, 100, 101, 201, 233, 333; RENDERED_PX 150: the first hr rendered, the rest are later.
+  const blocks = [
+    b(100),
+    b(1, 0, 0, { tag: 'hr' }),
+    b(100),
+    b(32, 0, 0, { tag: 'span' }), // 32 tall, 32 of it padding: content 0
+    b(100, 0, 0, { tag: 'p', pv: 0 }),
+    b(1, 0, 0, { tag: 'hr' }),
+  ];
+  assert.deepEqual(splitRendered(blocks, 150), {
+    rendered: [0, 2],
+    held: [4],
+    unheld: [1, 3, 5],
+    sample: [0, 1, 2], // the adaptive sample: rendered blocks and the rendered never-held hr
+  });
+  // Its own padding decides: with no span padding, the 32 px span has content and is held.
+  assert.deepEqual(splitRendered(blocks, 150, {}).held, [3, 4]);
 });
 
 test('a wide block is never held and never counts as a rendered sample', () => {
   const blocks = [b(100), b(100, 0, 0, { wide: true }), b(100), b(100, 0, 0, { wide: true })];
-  assert.deepEqual(splitRendered(blocks, 150), { rendered: [0], held: [2] });
+  assert.deepEqual(splitRendered(blocks, 150), {
+    rendered: [0],
+    held: [2],
+    unheld: [],
+    sample: [0],
+  });
 });
 
 test('adaptive: the mean of the rendered blocks, to one decimal, off any integer, clamped', () => {
@@ -85,6 +148,66 @@ test("adaptive takes its sample from the rendered blocks; oracle is the held blo
   assert.equal(o.predicted, 1000);
   assert.equal(o.blockError, 20);
   assert.equal(predict(mixed, { kind: 'adaptive', fallback: 60.5 }, 100).placeholder, 60.5);
+});
+
+// The live check (#131, the replayed answer) in small: a placeholder sizes the content box, so a
+// held block's border box is the placeholder plus its padding (display math, span: 32 px, here
+// assumed by tag or surveyed as pv), and an hr is never held. Four 50 px paragraphs render
+// (tops 0..150, RENDERED_PX 200); then p 60, span 100 (pad 32 by tag), hr 1, h2 40, span 90
+// (pv 30). Held border boxes 60 + 100 + 40 + 90 = 290; the hr keeps its 1 px.
+const live = {
+  height: 2000,
+  blocks: [
+    ...Array(4).fill(b(50)),
+    b(60, 16, 16),
+    b(100, 0, 0, { tag: 'span' }),
+    b(1, 24, 24, { tag: 'hr' }),
+    b(40, 20, 8, { tag: 'h2' }),
+    b(90, 0, 0, { tag: 'span', pv: 30 }),
+  ],
+};
+
+test('the live check: a held block measures placeholder + padding; an hr keeps its height', () => {
+  const at = (px) => predict(live, { kind: 'fixed', px }, 200);
+  // 120: 120 + (120 + 32) + 120 + (120 + 30) = 542 in place of 290.
+  assert.equal(at(120).held, 4);
+  assert.equal(at(120).predicted, 2000 - 290 + 542);
+  // 42.5: 42.5 + 74.5 + 42.5 + 72.5 = 232.
+  const p = at(42.5);
+  assert.equal(p.predicted, 2000 - 290 + 232);
+  assert.equal(p.blockError, (17.5 + 25.5 + 2.5 + 17.5) / 4); // |h - (placeholder + pad)|
+  // oracle: the mean content height (60, 68, 40, 60) = 57, which makes the answer exact.
+  const o = predict(live, { kind: 'oracle' }, 200);
+  assert.equal(o.placeholder, 57);
+  assert.equal(o.predicted, 2000);
+  assert.equal(o.blockError, (3 + 11 + 17 + 3) / 4);
+});
+
+test('adaptive: the mean border box of the blocks that rendered, a rendered hr included', () => {
+  // Six 40 px paragraphs, a 104 px span and a 1 px hr render (tops 0..344, RENDERED_PX 345):
+  // 345 / 8 = 43.125 -> 43.1, the content-box placeholder. Then p 60 and span 100 are held.
+  const blocks = [
+    ...Array(6).fill(b(40)),
+    b(104, 0, 0, { tag: 'span' }),
+    b(1, 0, 0, { tag: 'hr' }),
+    b(60),
+    b(100, 0, 0, { tag: 'span' }),
+  ];
+  const a = predict(
+    { height: 1000, blocks },
+    { kind: 'adaptive', fallback: 120, minSample: 8 },
+    345,
+  );
+  assert.equal(a.rendered, 7); // the hr is in the sample, not among the rendered blocks
+  assert.equal(a.placeholder, 43.1);
+  assert.ok(Math.abs(a.predicted - (1000 - 160 + 43.1 + (43.1 + 32))) < 1e-9);
+  // Without the hr's 1 px in the sample, 7 blocks are too few: the fallback.
+  const seven = predict(
+    { height: 1000, blocks: blocks.filter((x) => x.tag !== 'hr') },
+    { kind: 'adaptive', fallback: 120, minSample: 8 },
+    344,
+  );
+  assert.equal(seven.placeholder, 120);
 });
 
 test('an answer with no held block has no prediction', () => {
@@ -199,4 +322,90 @@ test('simulate: per answer and rule, the predicted height against the real one',
 test('simulate: a second survey at another width is its own group', () => {
   const r = simulate([survey, { ...survey, width: 600 }], { renderedPx: 200 });
   assert.deepEqual(Object.keys(r.byFixture), ['one', 'two', 'one@600', 'two@600']);
+});
+
+// One answer with display math: two 100 px paragraphs render (RENDERED_PX 150), then a 104 px span
+// (pad 32 by tag), a 72 px span surveyed with pv 0, a 1 px hr and a 72 px paragraph. Every held
+// block's content height is 72.
+const mathSurvey = {
+  kind: 'block-heights',
+  width: null,
+  fixtures: {
+    m: {
+      listed: 2,
+      collected: 2,
+      missing: [],
+      turns: [
+        {
+          ordinal: 1,
+          roots: [
+            {
+              width: 700,
+              height: 1000,
+              wide: 0,
+              blocks: [
+                b(100),
+                b(100),
+                b(104, 0, 0, { tag: 'span' }),
+                b(72, 0, 0, { tag: 'span', pv: 0 }),
+                b(1, 0, 0, { tag: 'hr' }),
+                b(72),
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+test('simulate: padding from pv or by tag, never-held blocks counted, held at placeholder + pad', () => {
+  const r = simulate([mathSurvey], { renderedPx: 150 });
+  assert.deepEqual([r.answers[0].rendered, r.answers[0].held], [2, 3]);
+  assert.deepEqual(r.padding, { surveyed: 1, assumed: 5, assumedPadded: 1, tags: { span: 32 } });
+  assert.deepEqual(r.unheld, { blocks: 1, hr: 1, empty: 0 });
+  // fixed 72: 1000 - (104 + 72 + 72) + ((72 + 32) + 72 + 72) = 1000.
+  assert.deepEqual(r.rules['fixed 72'].ratios, [1]);
+  assert.equal(r.bestFixed.px, 72);
+  assert.equal(r.rules.oracle.ratios[0], 1);
+  // With no span padding assumed, the 104 px span is held as 72 + 0.
+  const flat = simulate([mathSurvey], { renderedPx: 150, padTags: {} });
+  assert.deepEqual(flat.rules['fixed 72'].ratios, [(1000 - 32) / 1000]);
+  assert.deepEqual(flat.padding.tags, {});
+});
+
+test('collisions and common heights are content heights (h - pad), as the height watch sees them', () => {
+  const r = simulate([mathSurvey], { renderedPx: 150 });
+  // Content heights 100, 100, 72, 72, 1, 72: the 104 px span collides with 72, not 104.
+  assert.equal(r.collisions.find((c) => c.px === 72).share, 3 / 6);
+  assert.equal(r.collisions.find((c) => c.px === 104).share, 0);
+  assert.deepEqual(r.commonHeights[0], { h: 72, count: 3, share: 3 / 6 });
+});
+
+test('report: where the padding came from, the never-held blocks, and the rules it shows', () => {
+  const lines = [];
+  report(simulate([mathSurvey], { renderedPx: 150 }), (l) => lines.push(l));
+  const line = (head) => lines.filter((l) => l.startsWith(head));
+  assert.deepEqual(line('REPORT padding'), [
+    'REPORT padding pv surveyed for 1 of 6 blocks; assumed by tag (span:32, any other 0) for 5, of which 1 padded',
+  ]);
+  assert.deepEqual(line('REPORT never-held'), [
+    'REPORT never-held 1 of 6 blocks (hr 1, no content height 0)',
+  ]);
+  const rules = line('REPORT rule ').map((l) => l.slice(12, l.indexOf(':')));
+  assert.deepEqual(rules, [
+    'fixed 120',
+    'fixed 72',
+    'fixed 60.5',
+    'fixed 42.5',
+    'fixed 34',
+    'adaptive',
+    'adaptive fb 72',
+    'oracle',
+  ]);
+  assert.match(
+    line('REPORT common-heights')[0],
+    /^REPORT common-heights \(content height\) 72=3\(50\.0%\)/,
+  );
+  assert.deepEqual(line('REPORT collision 72'), ['REPORT collision 72: 50.0%']);
 });
