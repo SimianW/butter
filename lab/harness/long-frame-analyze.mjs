@@ -146,7 +146,7 @@ export function table(dirs) {
     }
   }
   const out = ['| Window | Arm | Repeats | Longest task per repeat (ms) | Median | Range | Tasks ≥500 / ≥1000 / ≥2000 ms | Forced style+layout in the longest (ms) |', '|---|---|---|---|---|---|---|---|'];
-  const order = ['completion', 'sweep-up', 'sweep-down', 'reload-nav', 'reload-ready'];
+  const order = ['stream-late', 'completion', 'sweep-up', 'sweep-down', 'reload-nav', 'reload-ready'];
   for (const r of [...rows.values()].sort((a, b) => order.indexOf(a.win) - order.indexOf(b.win) || a.arm.localeCompare(b.arm)))
     out.push(`| ${r.win} | ${r.arm} | ${r.longest.length} | ${r.longest.join(', ')} | ${median(r.longest)} | ${Math.min(...r.longest)}–${Math.max(...r.longest)} | ${r.c[500]} / ${r.c[1000]} / ${r.c[2000]} | ${r.forced.join(', ')} |`);
   return out.join('\n');

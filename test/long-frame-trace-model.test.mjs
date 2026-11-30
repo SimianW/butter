@@ -379,3 +379,18 @@ test('the profiler start stall is listed apart and never scored; an inline scrip
   assert.equal(w.counts[2000], 0);
   assert.equal(reduceUrl(`https://chatgpt.com/g/g-p-abc/c/${UUID}`), 'chatgpt:(document)');
 });
+
+test('the traced lead before the completion window is its own window, stream-late', () => {
+  const events = [
+    X('RunTask', 1 * S, 900_000), // 39 s before in-progress-gone: the lead
+    X('RunTask', 33 * S, 700_000), // 7 s before: the completion window
+    mark('in-progress-gone', 40 * S),
+    mark('completion-end', 45 * S),
+  ];
+  const [completion, late] = analyzeSegment(events, 'completion').windows;
+  assert.deepEqual(
+    [completion.name, completion.fromMs, completion.tasks[0].durMs],
+    ['completion', -8000, 700],
+  );
+  assert.deepEqual([late.name, late.toMs, late.tasks[0].durMs], ['stream-late', -8000, 900]);
+});

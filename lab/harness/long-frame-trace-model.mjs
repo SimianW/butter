@@ -64,9 +64,10 @@ export function readMarks(events) {
   return marks;
 }
 
-// The scored windows of a segment, from its marks: [name, from mark, from offset ms, to mark, key mark].
+// The scored windows of a segment, from its marks: [name, from mark, from offset ms, to mark, key mark,
+// to offset ms]. No from mark = the trace's start. `stream-late` is the traced lead before `completion`.
 const WINDOWS = {
-  completion: [['completion', null, 0, 'completion-end', 'in-progress-gone']], // from the trace's start (TRACE_LEAD_MS before the terminal chunk)
+  completion: [['completion', 'in-progress-gone', -8000, 'completion-end', 'in-progress-gone'], ['stream-late', null, 0, 'in-progress-gone', 'in-progress-gone', -8000]],
   'sweep-up': [['sweep-up', 'sweep-up-start', 0, 'sweep-up-end', 'sweep-up-start']],
   'sweep-down': [['sweep-down', 'sweep-down-start', 0, 'sweep-down-end', 'sweep-down-start']],
   reload: [['reload-nav', 'reload-start', 0, 'fixture-ready', 'reload-start'], ['reload-ready', 'fixture-ready', 0, 'reload-settle', 'fixture-ready']],
@@ -278,14 +279,15 @@ export function analyzeSegment(events, segment, { top = 5 } = {}) {
   const tasks = outerTasks(evs, edge);
   const stalls = evs.filter((e) => e.name === 'V8.InvokeApiInterruptCallbacks' && e.ph === 'X' && e.dur >= 100_000);
   const { samples, profiles } = readSamples(events, threads);
-  const windows = (WINDOWS[segment] || []).map(([name, fromMark, fromOff, toMark, keyMark]) => {
+  const windows = (WINDOWS[segment] || []).map(([name, fromMark, fromOff, toMark, keyMark, toOff = 0]) => {
     // A trace that filled up loses its end mark: the window then runs to the trace's edge, `truncated`.
     const truncated = !marks.has(toMark) && [fromMark, keyMark].every((m) => !m || marks.has(m)) && !!fromMark;
     const missing = [fromMark, truncated ? null : toMark, keyMark].filter((m) => m && !marks.has(m));
     if (missing.length) return { name, missing: [...new Set(missing)] };
-    const lo = fromMark ? marks.get(fromMark).ts + fromOff * 1000 : edge.lo, hi = truncated ? edge.hi : marks.get(toMark).ts, key = marks.get(keyMark).ts;
+    const lo = fromMark ? marks.get(fromMark).ts + fromOff * 1000 : edge.lo, hi = truncated ? edge.hi : marks.get(toMark).ts + toOff * 1000, key = marks.get(keyMark).ts;
     // The V8 profiler's start stalls the main thread for seconds (an API interrupt callback, right
     // after Tracing.start): a task that is mostly that is the tracer's, listed apart, never scored.
+    if (hi <= lo) return null; // a lead shorter than the completion window leaves no `stream-late`
     const stalled = (t) => stalls.reduce((s, e) => s + Math.max(0, Math.min(t.end, e.ts + e.dur) - Math.max(t.ts, e.ts)), 0) >= (t.end - t.ts) / 2;
     const inWin = tasks.filter((t) => t.end > lo && t.ts < hi && (t.ts >= lo || Math.min(t.end, hi) - lo >= (t.end - t.ts) / 2));
     const tracerStart = inWin.filter(stalled).map((t) => ({ startMs: r1(t.ts - key), durMs: r1(t.end - t.ts) }));
@@ -305,7 +307,7 @@ export function analyzeSegment(events, segment, { top = 5 } = {}) {
         return { startMs: r1(t.ts - key), durMs: r1(t.end - t.ts), clipped: t.clipped, thread: t.thread, ts: t.ts, end: t.end, ...t.detail, profile: { samples: tp.samples, selfMs: tp.selfMs, butterInclusiveMs: tp.butterInclusiveMs, butterFns: tp.topFns(3) } };
       }),
     };
-  });
+  }).filter(Boolean);
   const inEdge = samples.filter((x) => x.ts >= edge.lo && x.ts <= edge.hi).length;
   // Trace clock minus page clock per document, from its real marks; `spreadMs` > 0 means they disagree.
   const docs = new Map();
