@@ -35,8 +35,8 @@ This copies `extension/` to `<dir>/butter`, applies the patch (`leave` applies n
 `+ph.<name>` to the manifest's `version_name` (`+ph.fixed34`, `+ph.adaptive`), so
 `chrome://extensions` shows which build is loaded. `--px` sets the fixed variant's value instead
 of the patch's. When a patch does not apply, or leaves a file it names unchanged, the script exits
-1 and leaves no build, so a variant is never silently the unpatched build. Update the patch when
-that happens.
+1 and builds nothing, so a variant is never silently the unpatched build; an earlier build in
+that folder stays as it was. Update the patch when that happens.
 
 The lab's Chromium is a snap and cannot read hidden folders or `/tmp`: put builds under
 `~/snap/chromium/common/`, then load one with `EXT=~/snap/chromium/common/<dir>/butter`.

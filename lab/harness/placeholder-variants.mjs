@@ -10,7 +10,9 @@
 // folder or /tmp. Prints `built <variant> <dir> <version_name>`. Exits 1 with a message when a
 // patch does not apply or leaves a file it names unchanged (a variant is never silently the
 // unpatched build), and 2 on a usage error. An existing <out dir>/butter is replaced only when an
-// earlier run of this script built it.
+// earlier run of this script built it, and only once the new build is whole: the variant is built
+// beside it (<out dir>/butter.building) and swapped in, so a rebuild that fails leaves the earlier
+// build, which lab evidence may have been measured on, as it was.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -62,28 +64,31 @@ export function buildVariant(name, outDir, { px, extension = path.join(root, 'ex
       built = /\+ph\./.test(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version_name);
     } catch {}
     if (!built) throw new VariantError(`${dir} exists and is not a build of this script: remove it or choose another out dir`);
-    fs.rmSync(dir, { recursive: true });
   }
+  const work = `${dir}.building`; // beside the build it will replace
+  fs.rmSync(work, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(dir), { recursive: true });
-  fs.cpSync(extension, dir, { recursive: true });
+  fs.cpSync(extension, work, { recursive: true });
   try {
     let tag = name;
-    if (name !== 'leave') apply(path.join(PATCHES, `${name}.patch`), dir);
+    if (name !== 'leave') apply(path.join(PATCHES, `${name}.patch`), work);
     if (name === 'fixed') {
       // The answer-block rule's line as the patch wrote it (the turn rule's `auto 1500px` stays).
-      const css = path.join(dir, 'stream/containment.css'), text = fs.readFileSync(css, 'utf8');
+      const css = path.join(work, 'stream/containment.css'), text = fs.readFileSync(css, 'utf8');
       const line = `contain-intrinsic-size: auto ${patchPx()}px;`, hits = text.split(line).length - 1;
       if (hits !== 1) throw new VariantError(`the fixed build's containment.css has ${hits} \`${line}\` lines, not 1`);
       px ??= patchPx();
       fs.writeFileSync(css, text.replace(line, `contain-intrinsic-size: auto ${px}px;`));
       tag = `fixed${px}`;
     }
-    const mf = path.join(dir, 'manifest.json'), m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+    const mf = path.join(work, 'manifest.json'), m = JSON.parse(fs.readFileSync(mf, 'utf8'));
     m.version_name = `${m.version_name || m.version}+ph.${tag}`;
     fs.writeFileSync(mf, JSON.stringify(m, null, 2) + '\n');
+    fs.rmSync(dir, { recursive: true, force: true }); // the earlier build goes only now
+    fs.renameSync(work, dir);
     return { dir, versionName: m.version_name, px: name === 'fixed' ? px : null };
   } catch (e) {
-    fs.rmSync(dir, { recursive: true, force: true }); // never leave a half-built variant behind
+    fs.rmSync(work, { recursive: true, force: true }); // never leave a half-built variant behind
     throw e;
   }
 }
