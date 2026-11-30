@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed the popup saying Smoother streaming is "Unavailable for now" after you opened it while an
+  answer was still thinking and had no text yet. Smoother streaming was working all along; the
+  popup now waits for the answer's text before it judges.
+
 ### Removed
 
 - Removed the "Branched from … · original unchanged" line that covered ChatGPT's own "ChatGPT can
