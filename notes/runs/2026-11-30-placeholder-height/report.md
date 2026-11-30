@@ -103,7 +103,7 @@ corrected one (stages 4 and 5). Ranges are over the runs named in the last row.
 
 | | Leave (120 px) | Fixed 42.5 px | **Fixed 34 px** | Adaptive |
 |---|---:|---:|---:|---:|
-| Answer height at completion (native 36,911 px) | 84,986 to 85,148 px | 41,205 px | **36,386 to 36,396 px** | 47,495 and 48,009 px |
+| Answer height at completion (native 36,911 px) | 84,986 to 85,148 px | 41,205 px | **36,386 to 36,404 px** (all 11 `ats12` runs) | 47,495 and 48,009 px |
 | the same, against native | 2.30 to 2.31 | 1.12 | **0.99** | 1.29 and 1.30 |
 | Second recording (`math9`, 675 blocks, native 37,120 px) | 91,642 px, 2.47 | not run | **38,580 px, 1.04** | not run |
 | Wheel up: drawn frames against the wheel | 1 (33 px) | 0 and 1 (98 px) | 1 (33 px) | 0 and 3 (281 px the largest) |
@@ -272,9 +272,9 @@ the drag's backward motion under a quarter of `main`'s. On the veil acceptance's
 three runs a build: no more blank frames than `main`; blank time no more than 100 ms over
 `main`'s (50 ms over was measured here over seven runs a build; single pairs differed by up to
 102 ms); no jump over 4 px after drawing; the view ending within 2 blocks of the block it aimed
-at. On its find stage (D), that stage's own rule, on the medians of its nine calls a build:
-`window.find` within twice `main`'s time or 150 ms over, and the same select-all length. A
-fixture test that the rule's value and any copy of it agree.
+at. On its find stage (D), that stage's own rules: the median of a build's nine `window.find`
+calls within twice `main`'s or 150 ms over, and the same select-all length in every run of both
+builds. A fixture test that the rule's value and any copy of it agree.
 
 **If the answer is "leave it".** Nothing breaks: wheeling and reading are clean today. The drag
 stays as measured. The chat's scroll range is about twice too long at completion (95.6k against
@@ -346,7 +346,7 @@ has the commands, exit codes and the restore and release output. 37 replays and 
   changed `extension/shared/settings.js` only; nothing under `extension/stream/`.
 - **Spread.** Two to seven runs a build. Between runs of today's build the answer's height at
   completion differs by up to 162 px and the held count by up to 2 blocks (a block or two more
-  renders before completion in some runs); the 34 px runs differ by up to 10 px, and the
+  renders before completion in some runs); the 34 px runs differ by up to 18 px, and the
   adaptive variant's two by 514 px, because its value differed. The drag's largest gap and its
   starting scrollHeight were the same in both runs of a build; its ending scrollHeight differed
   by 8 px on 34 px. Timings are noisier (the completion frame's range is about 80 ms a build).

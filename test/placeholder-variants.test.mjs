@@ -2,7 +2,7 @@
 // rebuild that fails must leave the earlier build in the out dir as it was, since lab evidence
 // was measured on it, and must leave no half-built variant beside it. Pure Node and git: no
 // browser, no lab.
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -75,5 +75,41 @@ test('a first build whose patch does not apply leaves no build', () => {
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
     fs.rmSync(ext, { recursive: true, force: true });
+  }
+});
+
+test('a finished build that cannot be put in place brings the earlier build back', () => {
+  const out = scratch();
+  try {
+    const first = buildVariant('fixed', out, { px: 34 });
+    // The one rename that installs the new build fails; the others (aside, and back) work.
+    const rename = fs.renameSync;
+    mock.method(fs, 'renameSync', (from, to) => {
+      if (path.basename(to) === 'butter' && !from.endsWith('.old'))
+        throw Object.assign(new Error('EACCES: permission denied, rename'), { code: 'EACCES' });
+      return rename(from, to);
+    });
+    assert.throws(() => buildVariant('adaptive', out), /EACCES/);
+    mock.restoreAll();
+    assert.equal(versionName(first.dir), first.versionName);
+    assert.deepEqual(fs.readdirSync(out), ['butter']);
+  } finally {
+    mock.restoreAll();
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('a folder beside the build that the builder did not make is left alone', () => {
+  const out = scratch();
+  try {
+    const mine = path.join(out, 'butter.building');
+    fs.mkdirSync(mine);
+    fs.writeFileSync(path.join(mine, 'keep.txt'), 'mine');
+    buildVariant('leave', out);
+    buildVariant('leave', out);
+    assert.equal(fs.readFileSync(path.join(mine, 'keep.txt'), 'utf8'), 'mine');
+    assert.deepEqual(fs.readdirSync(out).sort(), ['butter', 'butter.building']);
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
   }
 });

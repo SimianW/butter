@@ -11,8 +11,9 @@
 // patch does not apply or leaves a file it names unchanged (a variant is never silently the
 // unpatched build), and 2 on a usage error. An existing <out dir>/butter is replaced only when an
 // earlier run of this script built it, and only once the new build is whole: the variant is built
-// beside it (<out dir>/butter.building) and swapped in, so a rebuild that fails leaves the earlier
-// build, which lab evidence may have been measured on, as it was.
+// beside it, in a folder of its own (<out dir>/butter.building-XXXXXX), and swapped in, so a
+// rebuild that fails, also at the swap, leaves the earlier build, which lab evidence may have been
+// measured on, as it was.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -65,11 +66,10 @@ export function buildVariant(name, outDir, { px, extension = path.join(root, 'ex
     } catch {}
     if (!built) throw new VariantError(`${dir} exists and is not a build of this script: remove it or choose another out dir`);
   }
-  const work = `${dir}.building`; // beside the build it will replace
-  fs.rmSync(work, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(dir), { recursive: true });
-  fs.cpSync(extension, work, { recursive: true });
+  const work = fs.mkdtempSync(`${dir}.building-`); // this run's own, beside the build it replaces
   try {
+    fs.cpSync(extension, work, { recursive: true });
     let tag = name;
     if (name !== 'leave') apply(path.join(PATCHES, `${name}.patch`), work);
     if (name === 'fixed') {
@@ -84,8 +84,16 @@ export function buildVariant(name, outDir, { px, extension = path.join(root, 'ex
     const mf = path.join(work, 'manifest.json'), m = JSON.parse(fs.readFileSync(mf, 'utf8'));
     m.version_name = `${m.version_name || m.version}+ph.${tag}`;
     fs.writeFileSync(mf, JSON.stringify(m, null, 2) + '\n');
-    fs.rmSync(dir, { recursive: true, force: true }); // the earlier build goes only now
-    fs.renameSync(work, dir);
+    // The earlier build steps aside, and comes back if the new one cannot take its place.
+    const old = fs.existsSync(dir) ? `${work}.old` : null;
+    if (old) fs.renameSync(dir, old);
+    try {
+      fs.renameSync(work, dir);
+    } catch (e) {
+      if (old) fs.renameSync(old, dir);
+      throw e;
+    }
+    if (old) fs.rmSync(old, { recursive: true, force: true });
     return { dir, versionName: m.version_name, px: name === 'fixed' ? px : null };
   } catch (e) {
     fs.rmSync(work, { recursive: true, force: true }); // never leave a half-built variant behind
