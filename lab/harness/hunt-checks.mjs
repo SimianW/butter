@@ -1,0 +1,74 @@
+// Decisions of the real-send hunt (hunt-live.mjs) that need no lab or browser, kept pure so
+// test/hunt-checks.test.mjs can check them: who holds the lab lock, whether a turn got a new answer,
+// what the server's copy of the conversation says about a turn's marker, and the SYNC barrier that
+// pairs two labs turn by turn.
+import fs from 'node:fs';
+import path from 'node:path';
+
+// The lock owner's name (the owner file's first line), or null when the file is missing, unreadable
+// or empty: the caller treats that as a setup error.
+export function readLockOwner(lockPath) {
+  try {
+    return fs.readFileSync(path.join(lockPath, 'owner'), 'utf8').split('\n')[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+// A turn is scored only when the last answer on the page is a new one: present, and not the answer
+// that was last before the send (else the checks would score the previous turn's answer).
+export function isNewAnswer(beforeId, msgId) {
+  return !!msgId && msgId !== beforeId;
+}
+
+const userTexts = (c) =>
+  Object.values(c.mapping)
+    .map((n) => n.message)
+    .filter((m) => m && m.author.role === 'user' && m.content?.content_type === 'text');
+const copiesOf = (users, marker) =>
+  users.filter((m) => m.content.parts?.some((p) => typeof p === 'string' && p.startsWith(marker)))
+    .length;
+
+// The server's copy of a conversation (backend-api/conversation/<id>) reduced to what the audit
+// needs: text questions on all branches, saved copies of the turn's marker, and the answer `msgId`
+// (else the newest text answer) with its model and text.
+export function readConversation(c, msgId, marker) {
+  const msgs = Object.values(c.mapping).map((n) => n.message).filter(Boolean);
+  const users = userTexts(c);
+  const answers = msgs.filter((x) => x.author.role === 'assistant' && x.content?.content_type === 'text');
+  const m = (msgId && c.mapping[msgId]?.message) || answers.sort((a, b) => a.create_time - b.create_time).at(-1);
+  const text = (m?.content?.parts || []).filter((p) => typeof p === 'string').join('\n');
+  return { users: users.length, promptCopies: copiesOf(users, marker), model: m?.metadata?.model_slug || c.default_model_slug, len: text.length, text };
+}
+
+// Whether a turn's marker (`[h<i>] `) already has a saved copy: a resumed run must not send it again.
+export function markerSaved(c, marker) {
+  return copiesOf(userTexts(c), marker) > 0;
+}
+
+// Barrier files (`lab<N>-<turn>`) this lab already left in `dir` for a turn in from..to: a reused
+// SYNC dir would satisfy the barrier at once and unpair the runs.
+export function staleBarrierFiles(dir, lab, from, to) {
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const re = new RegExp(`^lab${lab}-(\\d+)$`);
+  return names.filter((f) => { const m = re.exec(f); return m && +m[1] >= from && +m[1] <= to; }).sort();
+}
+
+// Marks this lab ready for `turn` and waits until `peers` labs are; throws on the timeout, so the
+// caller never sends unpaired.
+export async function barrier({ dir, lab, turn, peers = 2, timeoutMs = 15 * 60000, pollMs = 500, stamp = '' }) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `lab${lab}-${turn}`), stamp);
+  const t0 = Date.now();
+  for (;;) {
+    const ready = fs.readdirSync(dir).filter((f) => f.endsWith(`-${turn}`)).length;
+    if (ready >= peers) return;
+    if (Date.now() - t0 >= timeoutMs) throw Error(`SYNC barrier for turn ${turn}: ${ready} of ${peers} labs ready after ${Math.round(timeoutMs / 1000)}s`);
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+}

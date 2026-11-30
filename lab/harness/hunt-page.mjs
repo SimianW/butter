@@ -3,7 +3,7 @@
 // Butter, ChatGPT or other by script source), keystroke-to-frame latency, the scroller's distance
 // from the end every frame (pinned phase) and an on-screen anchor's drift (scrolled-up phase), and
 // it checks a finished answer: blocks drawn invisible, Butter marks left behind, rendered text
-// against the server's, and the rail's ticks. It returns numbers and attribute names, never text.
+// against the server's, and the rail's ticks and earlier stop. It returns numbers and attribute names, never text.
 export function installHunt() {
   if (window.__hunt) return;
   const USER = '[data-user-message-bubble]', ANSWER = '[data-markdown-text-style="assistant-message"]';
@@ -151,10 +151,13 @@ export function installHunt() {
       for (const el of document.querySelectorAll('[data-butter-settle], [data-butter-veil], [data-butter-unrendered]'))
         for (const a of ['data-butter-settle', 'data-butter-veil', 'data-butter-unrendered']) if (el.hasAttribute(a)) page[a] = (page[a] || 0) + 1;
       const navRoot = document.querySelector('chatgpt-butter-nav')?.shadowRoot;
+      const more = navRoot?.querySelector('button.more');
       return {
         blocks: blocks.length, invisible, invisibleInView, cvAuto, marks, pageMarks: page,
         textLen: md?.innerText.length ?? 0,
         ticks: navRoot ? navRoot.querySelectorAll('.tick').length : null,
+        // The rail's earlier stop (the three dots): shown while older history is not loaded.
+        earlier: navRoot ? !!more && !more.hidden && !!vis(more) : null,
         msgId: md?.closest('[data-chatgpt-selection-message-id]')?.getAttribute('data-chatgpt-selection-message-id') || null,
       };
     },

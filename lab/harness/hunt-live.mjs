@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { installHunt, coverage } from './hunt-page.mjs';
+import { readLockOwner, isNewAnswer, readConversation, markerSaved, barrier as syncBarrier, staleBarrierFiles } from './hunt-checks.mjs';
 import { extensionId } from './runner/options.mjs';
 import { butterDriver } from './driver/butter.mjs';
 import prompts from './hunt-prompts.mjs';
@@ -34,9 +35,12 @@ const report = (s) => console.log(`REPORT lab${lab.id} ${s}`);
 const jsonl = (o) => fs.appendFileSync(path.join(OUT, `lab${lab.id}.jsonl`), JSON.stringify(o) + '\n');
 
 if (env.ALLOW_SENDS !== '1') { console.error('SETUP-ERROR: real sends need ALLOW_SENDS=1'); process.exit(2); }
-const owner = fs.readFileSync(path.join(lab.lockPath, 'owner'), 'utf8').split('\n')[0];
+const owner = readLockOwner(lab.lockPath);
+if (!owner) { console.error(`SETUP-ERROR: lab${lab.id} has no readable lock owner file; take its lock first`); process.exit(2); }
 if (!env.LAB_OWNER || owner !== env.LAB_OWNER) { console.error(`SETUP-ERROR: take lab${lab.id}'s lock first (owner ${owner})`); process.exit(2); }
 L.sendsAllowed(lab, true); // throws on a "never" lab
+const stale = env.SYNC ? staleBarrierFiles(env.SYNC, lab.id, FROM, TO) : [];
+if (stale.length) { console.error(`SETUP-ERROR: SYNC ${env.SYNC} already holds ${stale.join(', ')} for turns ${FROM}..${TO}; use a fresh SYNC dir`); process.exit(2); }
 
 const EXT = env.EXT ?? '';
 const arm = EXT ? 'butter' : 'none';
@@ -91,26 +95,31 @@ async function open(url) {
 async function toEnd() {
   for (let i = 0; i < 8; i++) { const g = await H('geo()'); if (!g || g.fromEnd < 4) return; await page.evaluate(() => { const s = [...document.querySelectorAll('.thread-scroll-container')].find((e) => e.getClientRects().length); s.scrollTop = s.scrollHeight; }); await pause(400); }
 }
-// The session route is not one Butter's MAIN-world fetch hook reads (its `PAGE` and `SEND` patterns
-// in extension/history/conversation-main.js), so the token can come from the page.
+// Butter's MAIN-world fetch hook does read the session route (extension/history/conversation-main.js
+// hashes its account id and dispatches `butter-account`), but the same account leaves its listeners
+// unchanged, so the token can come from the page.
 async function token() { return page.evaluate(async () => (await (await fetch('/api/auth/session')).json()).accessToken); }
 // The server's copy of the conversation, read outside the page with the context's cookies: an
 // in-page fetch of this route passes through Butter's fetch hook, which feeds the response to the
 // rail and so changes what the audit measures.
-async function serverAnswer(convId, msgId, marker) {
+async function serverConversation(convId) {
   const tok = await token();
   const r = await context.request.get(`https://chatgpt.com/backend-api/conversation/${convId}`, {
     headers: { Authorization: `Bearer ${tok}`, 'Cache-Control': 'no-store' },
   });
-  if (!r.ok()) return { status: r.status() };
-  const c = await r.json();
-  const msgs = Object.values(c.mapping).map((n) => n.message).filter(Boolean);
-  const users = msgs.filter((m) => m.author.role === 'user' && m.content?.content_type === 'text');
-  const promptCopies = users.filter((m) => m.content.parts?.some((part) =>
-    typeof part === 'string' && part.startsWith(marker))).length;
-  const m = (msgId && c.mapping[msgId]?.message) || msgs.filter((x) => x.author.role === 'assistant' && x.content?.content_type === 'text').sort((a, b) => a.create_time - b.create_time).at(-1);
-  const text = (m?.content?.parts || []).filter((p) => typeof p === 'string').join('\n');
-  return { status: 200, users: users.length, promptCopies, model: m?.metadata?.model_slug || c.default_model_slug, len: text.length, text };
+  return r.ok() ? { status: 200, c: await r.json() } : { status: r.status() };
+}
+async function serverAnswer(convId, msgId, marker) {
+  const { status, c } = await serverConversation(convId);
+  return c ? { status, ...readConversation(c, msgId, marker) } : { status };
+}
+// A resumed run (or a crash after a send) must not send a turn whose marker is already saved.
+async function assertUnsent(i, marker) {
+  const convId = (/\/c\/([0-9a-f-]{36})/.exec(new URL(page.url()).pathname) || [])[1];
+  if (!convId) return;
+  const { status, c } = await serverConversation(convId);
+  if (!c) throw Error(`turn ${i}: cannot check whether ${marker.trim()} is already saved (conversation status ${status}); not sending`);
+  if (markerSaved(c, marker)) throw Error(`turn ${i}: ${marker.trim()} is already saved in this chat; not sending it again (resume with FROM=${i + 1})`);
 }
 async function wheelTo(dir, maxSteps) {
   const b = await H('box()');
@@ -139,12 +148,9 @@ async function waitDone(maxMs = 6 * 60000) {
   }
   return { ms: Date.now() - t0, seen, timeout: true };
 }
+// Throws on its 15-min timeout, so a turn is never sent unpaired.
 async function barrier(i) {
-  if (!env.SYNC) return;
-  fs.mkdirSync(env.SYNC, { recursive: true });
-  fs.writeFileSync(path.join(env.SYNC, `lab${lab.id}-${i}`), t());
-  const peers = +(env.PEERS || 2), t0 = Date.now();
-  while (fs.readdirSync(env.SYNC).filter((f) => f.endsWith(`-${i}`)).length < peers && Date.now() - t0 < 15 * 60000) await pause(500);
+  if (env.SYNC) await syncBarrier({ dir: env.SYNC, lab: lab.id, turn: i, peers: +(env.PEERS || 2), stamp: t() });
 }
 
 const results = [];
@@ -156,6 +162,7 @@ try {
   for (let i = FROM; i <= TO; i++) {
     const p = prompts[i], r = { i, kind: p.kind, arm, lab: lab.id, at: new Date().toISOString() };
     const marker = `[h${i}] `;
+    await assertUnsent(i, marker);
     await barrier(i);
     await toEnd();
     const beforeId = (await H('lastAnswer()')).id;
@@ -197,18 +204,21 @@ try {
     const c = await H('counts()');
     const ck = await H('check()');
     r.counts = c; r.check = { ...ck };
-    const sv = c.convId ? await serverAnswer(c.convId, ck.msgId, marker) : { status: 'no-id' };
+    // Only a new answer belongs to this turn; else every check below would score the previous one.
+    r.fresh = isNewAnswer(beforeId, ck.msgId);
+    const tag = arm === 'butter' ? '' : 'control ';
+    verdict(!r.timeout && r.fresh, `${tag}turn ${i} completes`, r.timeout ? 'still streaming after 6 min' : `no new answer (last answer id ${ck.msgId ? 'unchanged' : 'missing'})`);
+    const sv = c.convId ? await serverAnswer(c.convId, r.fresh ? ck.msgId : null, marker) : { status: 'no-id' };
     if (sv.promptCopies !== 1) {
       throw Error(`turn ${i}: expected one saved prompt marker, got ${sv.promptCopies ?? 'unknown'} (conversation status ${sv.status})`);
     }
     r.server = { status: sv.status, users: sv.users, model: sv.model, len: sv.len };
-    r.coverage = sv.text ? await ev(coverage, [sv.text, ck.msgId]) : null;
+    r.coverage = r.fresh && sv.text ? await ev(coverage, [sv.text, ck.msgId]) : null;
     r.heapMB = await heapMB();
     if (i === FROM && !env.CHAT && c.convId) fs.writeFileSync(path.join(OUT, `chat-lab${lab.id}.txt`), page.url());
     const s = r.stream;
-    report(`turn ${i} ${p.kind}: done ${(r.doneMs / 1000).toFixed(1)}s ttft ${r.ttftMs}ms model ${sv.model} | frames p95 ${s.p95} max ${s.max} >50ms ${s.over50} | LoAF n ${s.loafN} block ${s.loafBlock}ms max ${s.loafMax}ms script ${JSON.stringify(s.scriptBySrc)} | keys p50 ${s.keyP50} p95 ${s.keyP95} max ${s.keyMax} | pin max ${s.pinMax} over ${s.pinOver}/${s.pinN} | drift max ${s.driftMax} over ${s.driftOver}/${s.driftN} | blocks ${ck.blocks} invisible ${ck.invisible} inView ${ck.invisibleInView} cvAuto ${ck.cvAuto} | coverage dom ${r.coverage?.ratio} inner ${r.coverage?.innerRatio} sel ${r.coverage?.selRatio} | ticks ${ck.ticks} users ${sv.users} | heap ${r.heapMB}MB nodes ${c.nodes}`);
-    const tag = arm === 'butter' ? '' : 'control ';
-    verdict(!r.timeout, `${tag}turn ${i} completes`, 'still streaming after 6 min');
+    report(`turn ${i} ${p.kind}: done ${(r.doneMs / 1000).toFixed(1)}s ttft ${r.ttftMs}ms model ${sv.model} | frames p95 ${s.p95} max ${s.max} >50ms ${s.over50} | LoAF n ${s.loafN} block ${s.loafBlock}ms max ${s.loafMax}ms script ${JSON.stringify(s.scriptBySrc)} | keys p50 ${s.keyP50} p95 ${s.keyP95} max ${s.keyMax} | pin max ${s.pinMax} over ${s.pinOver}/${s.pinN} | drift max ${s.driftMax} over ${s.driftOver}/${s.driftN} | blocks ${ck.blocks} invisible ${ck.invisible} inView ${ck.invisibleInView} cvAuto ${ck.cvAuto} | coverage dom ${r.coverage?.ratio} inner ${r.coverage?.innerRatio} sel ${r.coverage?.selRatio} | ticks ${ck.ticks} questions ${sv.users} earlier ${ck.earlier} | heap ${r.heapMB}MB nodes ${c.nodes}`);
+    if (!r.fresh) report(`turn ${i} ${tag}coverage skipped: no new answer for this turn, so the page's last answer is the previous turn's`);
     verdict(ck.invisibleInView === 0, `${tag}turn ${i} no-invisible-blocks-in-view`, `${ck.invisibleInView} answer blocks in view compute opacity 0 / hidden (${ck.invisible} of ${ck.blocks} in all)`);
     if (r.coverage) {
       const cv = r.coverage;
@@ -217,7 +227,9 @@ try {
       if (cv.innerRatio < 0.9) report(`turn ${i} ${tag}innerText covers ${cv.innerRatio} (${cv.innerLen} of ${cv.domLen} chars)`);
     }
     if (arm === 'butter') {
-      verdict(ck.ticks === sv.users, `turn ${i} rail-ticks`, `${ck.ticks} ticks for ${sv.users} questions`);
+      // Not a verdict: after a reload the rail shows the newest page plus the earlier stop by design
+      // (docs/history-rail.md), and the server counts questions on every branch.
+      report(`turn ${i} rail: ticks ${ck.ticks}, questions ${sv.users}, earlier stop ${ck.earlier == null ? 'no rail' : ck.earlier ? 'shown' : 'hidden'}`);
       report(`turn ${i} butter marks in page: ${JSON.stringify(ck.pageMarks)}`);
     }
     if (s.driftOver > 3) report(`turn ${i} ${tag}view drift while scrolled up: ${s.driftOver} frames over 40px, max ${s.driftMax}px`);
@@ -242,10 +254,10 @@ try {
       await H("start('reload')");
       await pause(7000);
       const st = await H('stop()'), g = await H('geo()'), ck2 = await H('check()');
-      r.reload = { loadMs, stats: st, geo: g, ticks: ck2.ticks };
+      r.reload = { loadMs, stats: st, geo: g, ticks: ck2.ticks, earlier: ck2.earlier };
       report(`turn ${i} reload: ${loadMs}ms to last answer, fromEnd ${g?.fromEnd}, post-load LoAF block ${st.loafBlock}ms max ${st.loafMax}ms script ${JSON.stringify(st.scriptBySrc)}, ticks ${ck2.ticks}`);
       verdict((g?.fromEnd ?? 0) < 200, `${tag}turn ${i} reload-opens-at-end`, `fromEnd ${g?.fromEnd}`);
-      if (arm === 'butter') verdict(ck2.ticks === sv.users, `turn ${i} reload-rail-ticks`, `${ck2.ticks} ticks for ${sv.users} questions`);
+      if (arm === 'butter') report(`turn ${i} reload rail: ticks ${ck2.ticks}, questions ${sv.users}, earlier stop ${ck2.earlier == null ? 'no rail' : ck2.earlier ? 'shown' : 'hidden'}`);
     }
     r.errors = { butter: errors.butter.length, chatgpt: errors.chatgpt, http: [...httpErr] };
     httpErr.length = 0;
