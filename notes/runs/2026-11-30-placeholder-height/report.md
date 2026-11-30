@@ -14,12 +14,13 @@ value in `extension/stream/containment.css`. Do not size it from the blocks that
 - **34 px** puts the answer at 0.99 and 1.04 of its real height on the two replayed answers, and
   between 0.90 and 1.11 of it on every surveyed answer with held blocks. The same drag has
   backward frames of at most 54 px (1,007 and 1,114 px in total against 7,388 and 7,402 px) and
-  ends 285 px from the thumb.
+  is never more than 285 px from where the thumb points.
 - **What it costs.** A jump into held blocks in the first seconds after completion stays blank
   about 50 ms longer (312 against 262 ms, 7 runs each), because more blocks fit in the view; it
-  then stays on the block it aimed at instead of drifting 16 blocks on. Nothing else measured got
-  worse: the veil's verdicts pass with 566 to 567 blocks veiled, the completion frame is 666 to
-  720 ms against 635 to 713 ms, and no real block of 15,133 surveyed has a 34 px content height.
+  then stays on the block it aimed at instead of drifting 16 blocks on. The first find was 120
+  against 101 ms in the one run a build. The veil is not affected: its verdicts pass with 566 to
+  567 blocks veiled, the completion frame is 666 to 720 ms against 635 to 713 ms, and no real
+  block of 15,133 surveyed has a 34 px content height.
 - **Sizing from the rendered blocks (adaptive) is worse and costs more.** It needs code in the
   marker, set its placeholder to 53.6 and 54.5 px in two runs of the same replay, and left the
   answer at 1.29 and 1.30 of its real height.
@@ -39,7 +40,7 @@ had no rule set beforehand, so they are `REPORT`, not `PASS` or `FAIL`.
 | Stage | Runs | Exit | Verdict lines |
 |---|---|---|---|
 | [1 survey](stage-1-survey/summary.md) | 4 | 0, 0, 0, 0 | `PASS collected <fixture>` ×7 |
-| [2 reader](stage-2-reader/summary.md) | native ×2 | 1, 1 | 7 PASS each; `FAIL veil-none-rendered` (1 of 122 samples, no extension loaded) |
+| [2 reader](stage-2-reader/summary.md) | native ×2 | 1, 1 | 7 PASS each; `FAIL veil-none-rendered` (1 of 122 and 2 of 119 samples, no extension loaded) |
 | | leave ×3 | 0, 0, 0 | 14 PASS each |
 | [3 candidates](stage-3-candidates/summary.md) | leave, fixed 42.5 ×2, adaptive ×2 | 0 ×5 | 14 PASS each |
 | [4 held](stage-4-held/summary.md) | native | 1 | 7 PASS; `FAIL veil-none-rendered` (2 of 116 samples) |
@@ -60,12 +61,12 @@ explained further here: the capture does not record whose opacity it found.
 ## What a reader sees today
 
 `ats12`, the replayed 612-block answer, today's build (`leave`, `main` at `7f31108`) against no
-extension. 567 of the 612 blocks are held at completion.
+extension. 565 to 567 of the 612 blocks are held at completion.
 
 | | No extension | Today |
 |---|---:|---:|
-| The answer's height at completion | 36,911 px | 85,080 to 85,148 px (2.31×) |
-| The chat's scrollHeight | 47,381 px | 95,582 to 95,650 px |
+| The answer's height at completion | 36,911 px | 84,986 to 85,148 px (2.30 to 2.31×) |
+| The chat's scrollHeight | 47,381 px | 95,488 to 95,650 px |
 | Scrollbar thumb, proportional length on an 871 px track | 17 px | 8.5 px (both under the 20 px minimum) |
 | Thumb position with the view at the new question | 21% down | 10% down |
 | **Wheel up from the end**, 55 to 60 steps: drawn frames with text against the wheel | 0 | 1 (33 px, above the answer) |
@@ -102,8 +103,8 @@ corrected one (stages 4 and 5). Ranges are over the runs named in the last row.
 
 | | Leave (120 px) | Fixed 42.5 px | **Fixed 34 px** | Adaptive |
 |---|---:|---:|---:|---:|
-| Answer height at completion (native 36,911 px) | 85,080 to 85,148 px | 41,205 px | **36,386 to 36,396 px** | 47,495 and 48,009 px |
-| the same, against native | 2.31 | 1.12 | **0.99** | 1.29 and 1.30 |
+| Answer height at completion (native 36,911 px) | 84,986 to 85,148 px | 41,205 px | **36,386 to 36,396 px** | 47,495 and 48,009 px |
+| the same, against native | 2.30 to 2.31 | 1.12 | **0.99** | 1.29 and 1.30 |
 | Second recording (`math9`, 675 blocks, native 37,120 px) | 91,642 px, 2.47 | not run | **38,580 px, 1.04** | not run |
 | Wheel up: drawn frames against the wheel | 1 (33 px) | 0 and 1 (98 px) | 1 (33 px) | 0 and 3 (281 px the largest) |
 | Wheel up: steps off by more than 4 px (px) | −510, −33 | −98, −33 | −6, −61, +237, −33 | −178 to −187, −282, −207, −33 |
@@ -128,9 +129,11 @@ No extension, for scale: completion frame 742 to 786 ms, blocking over the strea
   corrections fall from 48 steps of about 850 px to 28 steps of about 7 px.
 - **Drag.** 34 px leaves a seventh of today's backward motion, and the gap to the thumb falls from
   6,619 to 285 px.
-- **The veil keeps its gain on every candidate.** The adaptive variant only keeps it because it
-  sets its value once, before the answer's first block is veiled; a headless check
-  (`placeholder-variants-dry.mjs`) shows that a value set 200 ms later unveils blocks.
+- **The veil keeps its gain on every candidate.** For the adaptive variant that rests on when it
+  sets its value: once, before the answer's first block is veiled. The height watch unveils a
+  block whose height leaves the placeholder it first reported
+  (`extension/stream/offscreen.js:62-75`), so a value changed after blocks are veiled would
+  unveil them. No run here changed it later; that case is argued from the code, not measured.
 - **Adaptive's value is not repeatable.** 53.6 and 54.5 px on the same replay. Its sample is the
   blocks that had rendered when the first block was skipped: headings and the first paragraphs,
   with their padding, measured mid-stream.
@@ -214,7 +217,7 @@ rendered while streaming, 768 px column:
 | **Fixed 34 px** | **1.03** | **0.91 to 1.10** | **100%** | **10.6 px** |
 | Fixed 32.5 px (best) | 1.01 | 0.90 to 1.07 | 100% | 9.7 px |
 | Adaptive | 1.11 | 0.93 to 1.33 | 81.6% | 15.4 px |
-| Oracle (each answer's own best number) | 1.00 | | 100% | 9.1 px |
+| Oracle (each answer's own mean, which makes its height exact) | 1.00 | | 100% | 9.1 px |
 
 - The best fixed value is 31 to 32.5 px at every depth (1500, 2700, 4000 px) and both column
   widths; per fixture 28 to 32 px at 2700 px.
@@ -225,8 +228,12 @@ rendered while streaming, 768 px column:
   15,133, at either width; 30.5 and 31 px match none either and sit 1 to 2% under instead of 3%
   over. Any of these is within the survey's noise. 34 px is the one that ran in the lab. Over
   the three depths and two widths its ratio runs from 0.90 to 1.11.
-- **One number is nearly as good as any.** The oracle's error a block is 9.1 px; 34 px gives
-  10.6 px. A rule per answer cannot gain more than that.
+- **A number per answer could do somewhat better a block, not on height.** The oracle gets every
+  answer's height exact, with a mean error of 9.1 px a block; 34 px gives 10.6 px. The oracle is
+  not the floor for that error: each answer's median held height would give 6.5 px (6.4 px at
+  the narrow width), at the cost of the height. Both need to know the held blocks' real heights,
+  which is what the placeholder stands in for; the adaptive rule, which guesses them from the
+  rendered blocks, gives 15.4 px.
 
 ## Recommendation
 
@@ -259,11 +266,16 @@ rendered while streaming, 768 px column:
 **Acceptance for the fix's PR.** On `ats12`, three runs a build against `main`, in one lock
 sequence: the answer's height within ±10% of native; `veil-effective` and `veil-none-rendered`
 PASS with the veiled count unchanged; the completion frame and blocking within the runs' spread;
-the drag's backward motion under a quarter of `main`'s; veil acceptance stages C2 (jump) and D
-(find) no worse than `main`. A fixture test that the rule's value and any copy of it agree.
+the drag's backward motion under a quarter of `main`'s. The veil acceptance's jump stage (C2):
+no more blank frames than `main`, blank time no more than 100 ms over `main`'s (50 ms over was
+measured here), no jump over 4 px after drawing, and the view ending within 2 blocks of the
+block it aimed at. Its find stage (D): `window.find` within twice `main`'s time or 150 ms over,
+that stage's own rule, and the same select-all length. A fixture test that the rule's value and
+any copy of it agree.
 
 **If the answer is "leave it".** Nothing breaks: wheeling and reading are clean today. The drag
-stays as measured, the scroll range stays 2.3 times too long until the reader has scrolled
+stays as measured, the chat's scroll range stays about twice too long (95.6k against 47.4k px
+here, the answer itself 2.3 times) until the reader has scrolled
 through the answer, and ChatGPT keeps correcting scrollTop on most wheel steps.
 
 ## How this bears on the long-frame trace (#195)
@@ -329,8 +341,11 @@ has the commands, exit codes and the restore and release output. 37 replays and 
 - **Stage 6's two slow stretches** have no load log; see above.
 - **The lab's `main`.** The builds are `main` at `7f31108`. `main` has since moved (#194), which
   changed `extension/shared/settings.js` only; nothing under `extension/stream/`.
-- **Spread.** Two to seven runs a build. Heights, held counts and the drag's numbers repeat to the
-  pixel between runs; timings are noisier (the completion frame's range is about 80 ms a build).
+- **Spread.** Two to seven runs a build. Between runs of one build the answer's height at
+  completion differs by up to 162 px and the held count by up to 2 blocks (a block or two more
+  renders before completion in some runs); the drag's gap and scrollHeight figures were the same
+  in both runs of a build. Timings are noisier (the completion frame's range is about 80 ms a
+  build).
 - **Lab 2 renders in software.** Times are for comparing builds, not a reader's machine.
 - **Wheel-up on 42.5 px and 34 px came from different lock sequences** (stages 3 and 5).
 

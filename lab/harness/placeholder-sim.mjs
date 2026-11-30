@@ -17,7 +17,7 @@
 // of the answer's blocks that rendered, rendered hr included, as the adaptive variant rounds it,
 // clamped to 24..240, then used as the content-box N; falling back to 120 when fewer than
 // MIN_SAMPLE (8) rendered; `adaptive fb N` falls back to the best fixed N instead) and `oracle`
-// (the held blocks' mean content height: the best any one number can do).
+// (the held blocks' mean content height: the one number that makes the answer's height exact).
 // Output: `REPORT padding` (pv surveyed or assumed, for how many blocks), `REPORT never-held`,
 // `REPORT answer ...` per answer (blocks, rendered, held, real and predicted heights), `REPORT rule
 // ...` per shown rule (fixed 120, 60.5, 42.5, 34, the best; predicted/real ratio: median, p10, p90,
@@ -106,8 +106,8 @@ export function adaptivePlaceholder(heights, { minSample = 8, fallback = 120, lo
 
 // One rule's placeholder (a content-box height) for an answer. rule: { kind: 'fixed', px } |
 // { kind: 'adaptive', fallback, minSample } (from the sample's border-box heights, as the variant
-// measures them) | { kind: 'oracle' } (the held blocks' mean content height: the best one number
-// does).
+// measures them) | { kind: 'oracle' } (the held blocks' mean content height: the one number that
+// makes the answer's height exact).
 function placeholderFor(rule, sampleHeights, heldContent) {
   if (rule.kind === 'fixed') return rule.px;
   if (rule.kind === 'oracle') return mean(heldContent);
