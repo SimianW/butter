@@ -152,14 +152,17 @@ try {
       return { bad: r.classList.contains('bad'), line: r.querySelector('.d').textContent };
     });
   const stored = () => worker.evaluate(async () => (await chrome.storage.session.get('butterFailures')).butterFailures || {});
-  // Samples the row every FRAME_MS until `until` resolves, with a frame of both tabs when recording.
+  // Samples the row every FRAME_MS until `until` settles, with a frame of both tabs when recording.
+  // An `until` that rejects (the chat page closed, its script threw) ends the sampling and is
+  // thrown from here, to the setup error below.
   const frames = [];
   let recording = false;
   const watch = async (until) => {
     let over = false,
       bad = 0,
       n = 0;
-    const finished = Promise.resolve(until).then(() => (over = true));
+    const finished = Promise.resolve(until).finally(() => (over = true));
+    finished.catch(() => {}); // awaited after the loop; not an unhandled rejection until then
     while (!over) {
       const at = Date.now();
       if (recording) {

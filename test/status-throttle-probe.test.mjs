@@ -102,6 +102,20 @@ test('answer text that stops growing is not a throttle failure either', async ()
     assert.deepEqual(await poll(at), { throttle: 'idle', failed: false }, `at ${at} ms`);
 });
 
+test('answer text that grows for a second and then stops is not a throttle failure at the next poll', async () => {
+  const { page, poll } = chat();
+  page.answer = '';
+  await poll(1000);
+  page.answer = 'One';
+  await poll(2000);
+  page.answer = 'One two';
+  await poll(3000);
+  // The model stops to run a tool. The poll at 4100 ms finds no new text: it comes over 2 s after
+  // the first poll that found some, but the text was only seen growing for 1 s.
+  for (const at of [4100, 5100, 6100, 20000])
+    assert.deepEqual(await poll(at), { throttle: 'idle', failed: false }, `at ${at} ms`);
+});
+
 test('answer text that grows for over 2 s with no smoother callback matched is a throttle failure', async () => {
   const { page, poll } = chat();
   page.answer = '';

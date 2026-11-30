@@ -105,7 +105,9 @@
     // says nothing about the throttle. So the throttle counts as exercised only while the streaming
     // answer's text keeps growing: streamSince is the poll that first found it longer than the poll
     // before, and it starts over once no poll has found new text for PAUSE_MS (a single poll may
-    // find none: text comes in steps, and two popups can ask the same tab).
+    // find none: text comes in steps, and two popups can ask the same tab). The 2 s it must have
+    // grown for run from that poll to the last one that found new text (streamGrewAt), so a poll
+    // that finds none is never the first to report a failure.
     const PAUSE_MS = 1500;
     const busy = scope.querySelector('[data-talvt-turn-state="in_progress"]');
     const length = busy
@@ -134,7 +136,7 @@
         failed: true,
       },
       throttle: {
-        exercised: !!streamSince && now - streamSince > 2000 && main.throttle?.configured,
+        exercised: !!streamSince && streamGrewAt - streamSince > 2000 && main.throttle?.configured,
         engaged: main.throttle?.engaged,
         failed: main.throttle?.available === false || main.throttle?.matched === false,
       },
