@@ -97,6 +97,7 @@ export function analyzeRun(dir) {
         name: w.name, keyMark: w.keyMark, fromMs: w.fromMs, toMs: w.toMs, clippedByTrace: w.clippedByTrace, truncated: w.truncated || undefined, tracerStart: w.tracerStart,
         counts: w.counts, taskCount: w.taskCount, totalTaskMs: w.totalTaskMs, totalForcedMs: w.totalForcedMs,
         cpu: { samples: w.profile.samples, selfMs: w.profile.selfMs, butterInclusiveMs: w.profile.butterInclusiveMs, butterByFile: w.profile.butterByFile, butterFns: w.profile.butterFns },
+        butterTasks: w.butterTasks,
         tasks: w.tasks.map((t) => taskSummary(t, nodes)),
       }),
     };

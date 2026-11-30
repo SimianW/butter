@@ -92,8 +92,11 @@ def rail_on(s):
     return bool(e.get("enabled") and (e.get("opts") or {}).get("rail"))
 
 
-def butter_task(t):
-    return "butter:" in json.dumps([t.get("callback"), t["forcedStacks"][:1]])
+def butter_tasks(s, own=True, only=None, skip=None):
+    """A run's tasks of 200 ms or more with forced work under Butter's code (the analyzer lists them
+    for every task of a window, not only the five longest). own=True: Butter's own; False: the
+    page's read passing through a Butter wrapper."""
+    return [(w, t) for w, x in s["_wins"].items() for t in x.get("butterTasks", []) if t["own"] == own and (only is None or w == only) and w != skip]
 
 
 def conclusions(runs, clock):
@@ -127,13 +130,14 @@ def conclusions(runs, clock):
     traced = [s for s in runs if "reload-nav" in s["_wins"]]
     for g in ("cv on", "cv off"):
         rs = [s for s in traced if group(s) == g and rail_on(s)]
-        ts = [t for s in rs for t in s["_wins"]["reload-nav"]["tasks"] if t["durMs"] >= 200 and butter_task(t)]
-        out.append(f"reload-nav, {g}, the rail on: a task of Butter's own (dark in rail/rail.js, on visibilitychange) in {len(ts)} of {len(rs)} runs: {rng([t['durMs'] for t in ts])}, forced {rng([t['forcedMs'] for t in ts])}, {min(t['style']['elementCount'] for t in ts)}–{max(t['style']['elementCount'] for t in ts)} elements restyled")
+        hit = [s for s in rs if butter_tasks(s, only="reload-nav")]
+        ts = [t for s in rs for _, t in butter_tasks(s, only="reload-nav")]
+        out.append(f"reload-nav, {g}, the rail on: a task that Butter's own code forces (dark in rail/rail.js, on visibilitychange) in {len(hit)} of {len(rs)} runs: {rng([t['durMs'] for t in ts])}, forced {rng([t['butterForcedMs'] for t in ts])}, {min(t['styleElements'] for t in ts)}–{max(t['styleElements'] for t in ts)} elements restyled")
     rest = [s for s in traced if not rail_on(s)]
-    n = sum(1 for s in rest for w in s["_wins"].values() for t in w["tasks"] if t["durMs"] >= 200 and butter_task(t))
-    out.append(f"reload-nav, the rail off, the master switch off or no extension: {n} such tasks in {len(rest)} runs")
-    other = sum(1 for s in runs for w, x in s["_wins"].items() for t in x["tasks"] if t["durMs"] >= 200 and butter_task(t) and w != "reload-nav")
-    out.append(f"every other window of every run: {other} tasks of 200 ms or more that Butter's own code encloses or forces")
+    out.append(f"reload-nav, the rail off, the master switch off or no extension: {sum(len(butter_tasks(s, only='reload-nav')) for s in rest)} such tasks in {len(rest)} runs")
+    out.append(f"every other window of every run: {sum(len(butter_tasks(s, skip='reload-nav')) for s in runs)} tasks of 200 ms or more with 10 ms or more of style or layout forced by Butter's own code, or 50 ms or more of its script time (every task of a window is checked)")
+    thru = [(s["label"], w, t) for s in runs for w, t in butter_tasks(s, own=False)]
+    out.append(f"the page's own reads through a Butter getter wrapper (seek/layout-cache-main.js; the page forces that layout without Butter too): {len(thru)} tasks of 200 ms or more with 10 ms or more forced that way" + (f", at most {round(max(t['butterForcedMs'] for _, _, t in thru))} ms, in {', '.join(sorted({f'{lab} {w}' for lab, w, _ in thru}))}" if thru else ""))
     d_runs = [s for s in clock if "sweep-up" in s["_wins"] and s["label"] not in SKIP_SWEEP]
     d_all = all((s["_wins"]["sweep-up"]["tasks"][0].get("callback") or {}).get("fn") == "D" for s in d_runs)
     out.append(f"hunt signature, sweep: the longest task of the sweep up is ChatGPT's callback D of 226913.*.js in {'every one' if d_all else 'not all'} of {len(d_runs)} runs, forced {rng(longest('sweep-up', 'none', lambda t: t['forcedMs']) + longest('sweep-up', 'cv on', lambda t: t['forcedMs']) + longest('sweep-up', 'cv off', lambda t: t['forcedMs']))}: reproduced with and without Butter")
@@ -147,10 +151,11 @@ def conclusions(runs, clock):
     for s in runs:
         x = (s.get("samplers") or {}).get("completion")
         if x and s["label"] != "A-1":  # the pilot's sampler started 12 s before completion, not at Enter
-            blk.setdefault(("no extension" if group(s) == "none" else "every option on or defaults" if s["_arm"] in ("all-on", "off:layout,older,seek") else None, "untraced" in s["_mode"]), []).append(x["loafBlockingMs"])
-    for (g, untraced), v in sorted((k, v) for k, v in blk.items() if k[0]):
+            mode = {"clock": "traced", "clock untraced": "untraced", "layout": "traced, layout reads in the sampler"}[s["_mode"]]
+            blk.setdefault(("no extension" if group(s) == "none" else "every option on or defaults" if s["_arm"] in ("all-on", "off:layout,older,seek") else None, mode), []).append(x["loafBlockingMs"])
+    for (g, mode), v in sorted((k, v) for k, v in blk.items() if k[0]):
         span = f"{min(v) / 1000:.1f}–{max(v) / 1000:.1f} s in {len(v)} runs" if len(v) > 1 else f"{v[0] / 1000:.1f} s in 1 run"
-        out.append(f"stream, {g}, {'untraced' if untraced else 'traced'}: long-animation-frame blocking from Enter to 5 s after completion {span} (the tracer's start frame left out)")
+        out.append(f"stream, {g}, {mode}: long-animation-frame blocking from Enter to 5 s after completion {span} (the tracer's start frame left out)")
     return out
 
 
@@ -210,19 +215,18 @@ def main():
             ts = s["_wins"]["sweep-up"]["tasks"][:5]
             print(f"| {ARMS[arm].split(',')[0]} | `{s['label']}` | {' · '.join(f'{round(t['startMs'])}: {t['durMs']:g}, {t['forcedMs']:g}; {t['layout']['dirtyObjects']}/{t['layout']['totalObjects']}' for t in ts)} |")
 
-    print("\n## Tasks of 200 ms or more that Butter's own code encloses or forces\n")
-    print("| Run | Arm | Phase | Start | Task | Forced | Callback | Top forced stack | Style: elements |")
-    print("|---|---|---|---:|---:|---:|---|---|---:|")
+    print("\n## Tasks of 200 ms or more with forced work under Butter's code\n")
+    print("Every task of a window is checked, not only the five longest: 10 ms or more of style or layout forced under a Butter frame, or 50 ms or more of Butter's script time. \"Through a wrapper\" is the page's own read passing through a Butter getter hook.\n")
+    print("| Run | Arm | Phase | Start | Task | Forced under Butter's code | Butter script time | Whose | Event | Stack | Style: elements |")
+    print("|---|---|---|---:|---:|---:|---:|---|---|---|---:|")
     n = 0
     for s in runs:
-        for w, x in s["_wins"].items():
-            for t in x["tasks"]:
-                if t["durMs"] >= 200 and "butter:" in json.dumps([t.get("callback"), t["forcedStacks"][:1]]):
-                    n += 1
-                    st = t["forcedStacks"][0]["stack"] if t["forcedStacks"] else "none"
-                    print(f"| `{s['label']}` | {ARMS.get(s['_arm'], s['_arm']).split(',')[0]} | {w} | {t['startMs']:g} | {t['durMs']:g} | {t['forcedMs']:g} | {cb(t)} | `{st}` | {t['style']['elementCount']} |")
+        for own in (True, False):
+            for w, t in butter_tasks(s, own=own):
+                n += 1
+                print(f"| `{s['label']}` | {ARMS.get(s['_arm'], s['_arm']).split(',')[0]} | {w} | {t['startMs']:g} | {t['durMs']:g} | {t['butterForcedMs']:g} | {t['butterSelfMs']:g} | {'Butter' if own else 'through a wrapper'} | {t['event'] or ''} | `{t['stack']}` | {t['styleElements']} |")
     if not n:
-        print("| none | | | | | | | | |")
+        print("| none | | | | | | | | | | |")
 
     print("\n## Butter's own script time (V8 CPU profile, self time in `butter:` sources, both worlds)\n")
     print("| Run | Arm | " + " | ".join(WINDOWS) + " | Top functions over the run |")

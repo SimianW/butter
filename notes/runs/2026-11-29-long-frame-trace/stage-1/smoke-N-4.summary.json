@@ -404,6 +404,7 @@
       "butterByFile": {},
       "butterFns": []
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 4761.5,
@@ -715,6 +716,7 @@
       "butterByFile": {},
       "butterFns": []
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 2215.5,

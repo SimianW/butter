@@ -144,7 +144,7 @@ const bump = (map, key, ms, extra = {}) => {
 // enclosing callback, layout roots and (with invalidation tracking) invalidated nodes.
 function taskDetail(task, evs) {
   const open = [], excl = new Map();
-  const d = { unionUs: 0, forcedUs: 0, lifeUs: 0, layout: { count: 0, dirtyObjects: 0, totalObjects: 0, partial: 0 }, style: { count: 0, elementCount: 0 }, stacks: new Map(), callbacks: new Map(), roots: new Map(), inval: new Map() };
+  const d = { unionUs: 0, forcedUs: 0, lifeUs: 0, butterUs: 0, butter: null, layout: { count: 0, dirtyObjects: 0, totalObjects: 0, partial: 0 }, style: { count: 0, elementCount: 0 }, stacks: new Map(), callbacks: new Map(), roots: new Map(), inval: new Map() };
   for (const e of evs) {
     while (open.length && open.at(-1).ts + open.at(-1).dur <= e.ts) open.pop();
     if (INVALIDATIONS.has(e.name)) {
@@ -172,8 +172,18 @@ function taskDetail(task, evs) {
         if (st.length || chain.length) {
           d.forcedUs += e.dur;
           const cb = describeCallback(chain);
-          bump(d.stacks, st.length ? stackKey(st) : `(no stack) in ${cb.event}${cb.type ? ' ' + cb.type : cb.fn ? ' ' + cb.fn : ''}`, e.dur);
+          const stack = st.length ? stackKey(st) : `(no stack) in ${cb.event}${cb.type ? ' ' + cb.type : cb.fn ? ' ' + cb.fn : ''}`;
+          bump(d.stacks, stack, e.dur);
           bump(d.callbacks, JSON.stringify(cb), e.dur, { cb });
+          // Forced under Butter's code: a frame of the stack, or the callback, is a `butter:` source.
+          // `own` = every frame is Butter's; otherwise the page's read passes through a Butter wrapper
+          // (a MAIN-world getter hook), and the page would force the same layout without it.
+          if (stack.includes('butter:') || /^butter:/.test(cb.src || '')) {
+            d.butterUs += e.dur;
+            const ev = chain[0] ? `${chain[0].name}${chain[0].args?.data?.type ? ' ' + scrub(chain[0].args.data.type) : ''}` : null;
+            const own = st.length ? st.slice(0, 4).every((f) => reduceUrl(f.url).startsWith('butter:')) : true;
+            if (!d.butter || e.dur > d.butter.dur) d.butter = { dur: e.dur, stack, event: ev, own };
+          }
         } else d.lifeUs += e.dur;
       }
     }
@@ -185,6 +195,7 @@ function taskDetail(task, evs) {
   const cb = top(d.callbacks, 1, ([, v]) => ({ ...v.cb, forcedMs: r1(v.ms) }))[0] || null;
   return {
     styleLayoutMs: r1(d.unionUs), forcedMs: r1(d.forcedUs), lifecycleMs: r1(d.lifeUs),
+    butterForcedMs: r1(d.butterUs), butterForced: d.butter && { stack: d.butter.stack, event: d.butter.event, own: d.butter.own },
     layout: { count: d.layout.count, exclMs: r1(lExcl), dirtyObjects: d.layout.dirtyObjects, totalObjects: d.layout.totalObjects, partial: d.layout.partial },
     style: { count: d.style.count, exclMs: r1(sExcl), elementCount: d.style.elementCount },
     forcedStacks: top(d.stacks, 5, ([stack, v]) => ({ stack, ms: r1(v.ms), count: v.count })),
@@ -313,6 +324,14 @@ export function analyzeSegment(events, segment, { top = 5, tails = {} } = {}) {
       totalTaskMs: r1(inside.reduce((s, t) => s + Math.min(t.end, hi) - Math.max(t.ts, lo), 0)),
       totalForcedMs: r1(inside.reduce((s, t) => s + t.detail.forcedMs * 1000, 0)),
       profile: { samples: ps.samples, selfMs: ps.selfMs, butterInclusiveMs: ps.butterInclusiveMs, butterByFile: ps.butterByFile, butterFns: ps.topFns(10) },
+      // Every task of 200 ms or more (not only the longest `top`) with 10 ms or more of style or
+      // layout forced under Butter's code, or 50 ms or more of Butter's own script time. `own` is
+      // false when the largest such forced work is the page's read through a Butter wrapper.
+      butterTasks: inside.filter((t) => t.end - t.ts >= 200_000).map((t) => {
+        const self = sampleStats(samples, t.ts, t.end, t.thread).selfMs.butter ?? 0;
+        const b = t.detail.butterForced;
+        return { startMs: r1(t.ts - key), durMs: r1(t.end - t.ts), forcedMs: t.detail.forcedMs, butterForcedMs: t.detail.butterForcedMs, butterSelfMs: self, own: b ? b.own : true, stack: b?.stack ?? null, event: b?.event ?? null, styleElements: t.detail.style.elementCount };
+      }).filter((t) => t.butterForcedMs >= 10 || t.butterSelfMs >= 50),
       tasks: longest.map((t) => {
         const tp = sampleStats(samples, t.ts, t.end, t.thread);
         return { startMs: r1(t.ts - key), durMs: r1(t.end - t.ts), clipped: t.clipped, thread: t.thread, ts: t.ts, end: t.end, ...t.detail, profile: { samples: tp.samples, selfMs: tp.selfMs, butterInclusiveMs: tp.butterInclusiveMs, butterFns: tp.topFns(3) } };

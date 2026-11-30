@@ -930,6 +930,7 @@
        }
       ]
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": -693.8,
@@ -1229,6 +1230,7 @@
        }
       ]
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": -9374.7,
@@ -1677,6 +1679,7 @@
        }
       ]
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 8987.2,
@@ -2272,6 +2275,30 @@
        }
       ]
      },
+     "butterTasks": [
+      {
+       "startMs": 37426.3,
+       "durMs": 3611,
+       "forcedMs": 2834.4,
+       "butterForcedMs": 366.2,
+       "butterSelfMs": 8.8,
+       "own": false,
+       "stack": "get@butter:seek/layout-cache-main.js:711:24 < $@chatgpt:878875.0ff6ed6a93.js:1:1019514 < aa@chatgpt:878875.0ff6ed6a93.js:1:1019589 < anchorX@chatgpt:878875.0ff6ed6a93.js:1:1020430",
+       "event": "FunctionCall",
+       "styleElements": 54796
+      },
+      {
+       "startMs": 41042.8,
+       "durMs": 207.9,
+       "forcedMs": 42.4,
+       "butterForcedMs": 26.6,
+       "butterSelfMs": 1.5,
+       "own": false,
+       "stack": "get@butter:seek/layout-cache-main.js:711:24 < be@chatgpt:878875.0ff6ed6a93.js:1:1043809",
+       "event": "FireAnimationFrame",
+       "styleElements": 227
+      }
+     ],
      "tasks": [
       {
        "startMs": 15139.9,
@@ -2879,6 +2906,19 @@
        }
       ]
      },
+     "butterTasks": [
+      {
+       "startMs": 717,
+       "durMs": 467.3,
+       "forcedMs": 364.3,
+       "butterForcedMs": 364.3,
+       "butterSelfMs": 364.8,
+       "own": true,
+       "stack": "dark@butter:rail/rail.js:174:65",
+       "event": "EventDispatch visibilitychange",
+       "styleElements": 8876
+      }
+     ],
      "tasks": [
       {
        "startMs": 5063,
@@ -3318,6 +3358,7 @@
        }
       ]
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 3158.5,

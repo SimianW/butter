@@ -1007,6 +1007,7 @@
       "butterByFile": {},
       "butterFns": []
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": -702.6,
@@ -1360,6 +1361,7 @@
       "butterByFile": {},
       "butterFns": []
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": -26498.6,
@@ -1847,6 +1849,7 @@
       "butterByFile": {},
       "butterFns": []
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 12705.6,
@@ -2267,6 +2270,7 @@
       "butterByFile": {},
       "butterFns": []
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 10995.9,
@@ -2778,6 +2782,7 @@
       "butterByFile": {},
       "butterFns": []
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 5556.9,
@@ -3090,6 +3095,7 @@
       "butterByFile": {},
       "butterFns": []
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 2313.3,

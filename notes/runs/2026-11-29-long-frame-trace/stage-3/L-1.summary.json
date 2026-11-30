@@ -928,6 +928,7 @@
        }
       ]
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": -724.5,
@@ -1270,6 +1271,7 @@
        }
       ]
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": -27606.9,
@@ -1715,6 +1717,7 @@
        }
       ]
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 13102.6,
@@ -2264,6 +2267,7 @@
        }
       ]
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 10573.9,
@@ -2810,6 +2814,19 @@
        }
       ]
      },
+     "butterTasks": [
+      {
+       "startMs": 516.4,
+       "durMs": 399.2,
+       "forcedMs": 306,
+       "butterForcedMs": 306,
+       "butterSelfMs": 306.5,
+       "own": true,
+       "stack": "dark@butter:rail/rail.js:174:65",
+       "event": "EventDispatch visibilitychange",
+       "styleElements": 7635
+      }
+     ],
      "tasks": [
       {
        "startMs": 4669.7,
@@ -3248,6 +3265,7 @@
        }
       ]
      },
+     "butterTasks": [],
      "tasks": [
       {
        "startMs": 2184.3,

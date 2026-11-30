@@ -19,16 +19,19 @@ REPORT reload-nav, cv off: longest task 2140–2402 ms in 7 runs; no extension 2
 REPORT reload-ready, cv on: longest task 2460–3414 ms in 8 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 18 ms over: not longer
 REPORT reload-ready, cv off: longest task 3014–3554 ms in 7 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 158 ms over: not longer
 REPORT sweep-up: tasks of 2000 ms or more per leg: [4] with no extension, [1] with cv on, [3] with cv off
-REPORT reload-nav, cv on, the rail on: a task of Butter's own (dark in rail/rail.js, on visibilitychange) in 9 of 9 runs: 399–467 ms, forced 299–364 ms, 7634–8876 elements restyled
-REPORT reload-nav, cv off, the rail on: a task of Butter's own (dark in rail/rail.js, on visibilitychange) in 5 of 5 runs: 1651–1752 ms, forced 1555–1656 ms, 48054–48078 elements restyled
+REPORT reload-nav, cv on, the rail on: a task that Butter's own code forces (dark in rail/rail.js, on visibilitychange) in 9 of 9 runs: 399–467 ms, forced 299–364 ms, 7634–8876 elements restyled
+REPORT reload-nav, cv off, the rail on: a task that Butter's own code forces (dark in rail/rail.js, on visibilitychange) in 5 of 5 runs: 1651–1752 ms, forced 1555–1656 ms, 48054–48078 elements restyled
 REPORT reload-nav, the rail off, the master switch off or no extension: 0 such tasks in 7 runs
-REPORT every other window of every run: 0 tasks of 200 ms or more that Butter's own code encloses or forces
+REPORT every other window of every run: 0 tasks of 200 ms or more with 10 ms or more of style or layout forced by Butter's own code, or 50 ms or more of its script time (every task of a window is checked)
+REPORT the page's own reads through a Butter getter wrapper (seek/layout-cache-main.js; the page forces that layout without Butter too): 2 tasks of 200 ms or more with 10 ms or more forced that way, at most 366 ms, in A-1 sweep-down
 REPORT hunt signature, sweep: the longest task of the sweep up is ChatGPT's callback D of 226913.*.js in every one of 11 runs, forced 3230–3673 ms: reproduced with and without Butter
 REPORT hunt signature, reload: after the page is ready the longest task is a forced layout in ChatGPT's code in 15 of 19 runs (2399–3163 ms forced) and a layout in the rendering steps in the other 4 (2617–2780 ms lifecycle: M-2, MR-1, MS-1, X-1)
 REPORT hunt signature, completion: not reproduced at 2000 ms. Longest frame from 8 s before the answer completes to 5 s after: 841–1027 ms with no extension (6 runs), 703–1027 ms with cv on (10), 1710–1942 ms with cv off (10)
-REPORT stream, every option on or defaults, traced: long-animation-frame blocking from Enter to 5 s after completion 18.7–19.8 s in 4 runs (the tracer's start frame left out)
+REPORT stream, every option on or defaults, traced: long-animation-frame blocking from Enter to 5 s after completion 18.7–19.8 s in 3 runs (the tracer's start frame left out)
+REPORT stream, every option on or defaults, traced, layout reads in the sampler: long-animation-frame blocking from Enter to 5 s after completion 19.3 s in 1 run (the tracer's start frame left out)
 REPORT stream, every option on or defaults, untraced: long-animation-frame blocking from Enter to 5 s after completion 17.9 s in 1 run (the tracer's start frame left out)
-REPORT stream, no extension, traced: long-animation-frame blocking from Enter to 5 s after completion 60.0–61.5 s in 5 runs (the tracer's start frame left out)
+REPORT stream, no extension, traced: long-animation-frame blocking from Enter to 5 s after completion 60.0–61.3 s in 4 runs (the tracer's start frame left out)
+REPORT stream, no extension, traced, layout reads in the sampler: long-animation-frame blocking from Enter to 5 s after completion 61.5 s in 1 run (the tracer's start frame left out)
 REPORT stream, no extension, untraced: long-animation-frame blocking from Enter to 5 s after completion 62.4 s in 1 run (the tracer's start frame left out)
 ```
 
@@ -246,24 +249,28 @@ Each cell lists every repeat. Forced = style and layout forced from script insid
 | K | `K-1` | 20791: 4102.4, 3284.1; 102754/124664 · 27241: 489.7, 425.1; 126/9970 · 28127: 389.3, 289.5; 79/8947 · 24893: 378.7, 0.2; 93/124664 · 28720: 349.1, 282.3; 38/8202 |
 | M | `M-1` | 12712: 4476.2, 3579.9; 102754/124737 · 19582: 2981.1, 2913.8; 126/105804 · 22981: 2895.5, 2828.9; 38/105779 · 17188: 392.1, 0.2; 93/124737 · 22587: 274.9, 148.4; 73/105804 |
 
-## Tasks of 200 ms or more that Butter's own code encloses or forces
+## Tasks of 200 ms or more with forced work under Butter's code
 
-| Run | Arm | Phase | Start | Task | Forced | Callback | Top forced stack | Style: elements |
-|---|---|---|---:|---:|---:|---|---|---:|
-| `A-1` | A | reload-nav | 717 | 467.3 | 364.3 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 8876 |
-| `A-2` | A | reload-nav | 509.6 | 415.8 | 313.3 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 7635 |
-| `A-3` | A | reload-nav | 517.9 | 405.5 | 308.9 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 7635 |
-| `D-1` | D | reload-nav | 514.1 | 402.3 | 299.3 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 7634 |
-| `C-1` | C | reload-nav | 1854.5 | 1670.4 | 1569.9 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 48054 |
-| `K-1` | K | reload-nav | 722.6 | 424.5 | 331.1 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 7635 |
-| `L-1` | L | reload-nav | 516.4 | 399.2 | 306 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 7635 |
-| `S-1` | S | reload-nav | 515.8 | 406.9 | 308.1 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 7634 |
-| `T-1` | T | reload-nav | 526.3 | 405.6 | 307.3 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 7635 |
-| `A-L` | A | reload-nav | 498.8 | 404.2 | 308.8 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 7643 |
-| `M-1` | M | reload-nav | 1895.9 | 1650.6 | 1555.2 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 48062 |
-| `M-2` | M | reload-nav | 299.5 | 1735.3 | 1633.2 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 48078 |
-| `MB-1` | MB | reload-nav | 1859.2 | 1689 | 1591 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 48078 |
-| `MS-1` | MS | reload-nav | 1822.1 | 1752 | 1655.6 | EventDispatch visibilitychange `dark` butter:rail/rail.js | `dark@butter:rail/rail.js:174:65` | 48077 |
+Every task of a window is checked, not only the five longest: 10 ms or more of style or layout forced under a Butter frame, or 50 ms or more of Butter's script time. "Through a wrapper" is the page's own read passing through a Butter getter hook.
+
+| Run | Arm | Phase | Start | Task | Forced under Butter's code | Butter script time | Whose | Event | Stack | Style: elements |
+|---|---|---|---:|---:|---:|---:|---|---|---|---:|
+| `A-1` | A | reload-nav | 717 | 467.3 | 364.3 | 364.8 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 8876 |
+| `A-1` | A | sweep-down | 37426.3 | 3611 | 366.2 | 8.8 | through a wrapper | FunctionCall | `get@butter:seek/layout-cache-main.js:711:24 < $@chatgpt:878875.0ff6ed6a93.js:1:1019514 < aa@chatgpt:878875.0ff6ed6a93.js:1:1019589 < anchorX@chatgpt:878875.0ff6ed6a93.js:1:1020430` | 54796 |
+| `A-1` | A | sweep-down | 41042.8 | 207.9 | 26.6 | 1.5 | through a wrapper | FireAnimationFrame | `get@butter:seek/layout-cache-main.js:711:24 < be@chatgpt:878875.0ff6ed6a93.js:1:1043809` | 227 |
+| `A-2` | A | reload-nav | 509.6 | 415.8 | 313.3 | 313.8 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 7635 |
+| `A-3` | A | reload-nav | 517.9 | 405.5 | 308.9 | 309.4 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 7635 |
+| `D-1` | D | reload-nav | 514.1 | 402.3 | 299.3 | 299.8 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 7634 |
+| `C-1` | C | reload-nav | 1854.5 | 1670.4 | 1569.9 | 1570.3 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 48054 |
+| `K-1` | K | reload-nav | 722.6 | 424.5 | 331.1 | 331.9 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 7635 |
+| `L-1` | L | reload-nav | 516.4 | 399.2 | 306 | 306.5 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 7635 |
+| `S-1` | S | reload-nav | 515.8 | 406.9 | 308.1 | 309 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 7634 |
+| `T-1` | T | reload-nav | 526.3 | 405.6 | 307.3 | 308 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 7635 |
+| `A-L` | A | reload-nav | 498.8 | 404.2 | 308.8 | 309.4 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 7643 |
+| `M-1` | M | reload-nav | 1895.9 | 1650.6 | 1555.2 | 1555.7 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 48062 |
+| `M-2` | M | reload-nav | 299.5 | 1735.3 | 1633.2 | 1633.7 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 48078 |
+| `MB-1` | MB | reload-nav | 1859.2 | 1689 | 1591 | 1591.8 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 48078 |
+| `MS-1` | MS | reload-nav | 1822.1 | 1752 | 1655.6 | 1656.3 | Butter | EventDispatch visibilitychange | `dark@butter:rail/rail.js:174:65` | 48077 |
 
 ## Butter's own script time (V8 CPU profile, self time in `butter:` sources, both worlds)
 
