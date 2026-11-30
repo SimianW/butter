@@ -5,7 +5,7 @@ import { inShadow } from '../driver.mjs';
 
 export default {
   name: 'cancel-sending',
-  description: "Esc while the filled branch waits for ChatGPT's delayed Send button: card gone, nothing sent, no ready line; not a failure",
+  description: "Esc while the filled branch waits for ChatGPT's delayed Send button: card gone, nothing sent, no line; not a failure",
   async run({ open, ask, failures, pass }) {
     const page = await open();
     const dest = await ask(page, { fixture: 'senddelay=2500' });
@@ -16,7 +16,7 @@ export default {
     assert.equal(await inShadow(dest, '.scrim').count(), 0, 'cover gone at once');
     await dest.waitForTimeout(2500 + 1000);
     assert.equal(await dest.evaluate(() => fixture.sent.length), 0, 'sent after Esc');
-    assert.equal(await inShadow(dest, '.line').count(), 0, 'no ready line after cancel');
+    assert.equal(await inShadow(dest, '.line').count(), 0, 'no line after cancel');
     await dest.close();
     await page.close();
     assert.deepEqual(await failures(), {}, 'a cancel while sending is not a failure');

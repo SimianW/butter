@@ -246,7 +246,7 @@ queue. Rows live in `chrome.storage.session` under `butterBranch.<id>` as `{ at,
 
 | Request `type` | Fields | Response |
 |---|---|---|
-| `butter-branch-put` | `id` (UUID), `job: { original, title?, quote, question }` | `{ ok: true }`, or `{ error: 'invalid' }` when the sender's tab doesn't show `original` |
+| `butter-branch-put` | `id` (UUID), `job: { original, quote, question }` | `{ ok: true }`, or `{ error: 'invalid' }` when the sender's tab doesn't show `original` |
 | `butter-branch-claim` | `id` | `{ job }` once; then `{ missing: true }`. `{ error: 'expired' }` after 60 s, `{ error: 'sender' }` from the original tab or another conversation (the row is deleted either way) |
 
 The settings key is `opts.branch` (on unless `false`); there is no popup row or status group yet.

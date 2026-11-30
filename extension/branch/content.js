@@ -2,8 +2,8 @@
 // - original tab: the Ask in branch cell of the selection pill (selection/pill.js, next to
 //   ChatGPT's "Ask ChatGPT") for a selection in a reply, the question box, and the handoff (new
 //   tab opened inside the gesture, job through the worker);
-// - new tab: claims the job once, covers the page while run.js makes and verifies the branch,
-//   then shows the line above the composer.
+// - new tab: claims the job once and covers the page while run.js makes and verifies the branch;
+//   a sent question leaves ChatGPT's page as it is, an unsent one (unsure) shows the line.
 // Nothing here types into or sends in the original tab.
 (() => {
   const B = ButterBranch,
@@ -155,10 +155,7 @@
   // Runs inside the Enter/click gesture: window.open must stay synchronous here.
   const submit = (current, question) => {
     const id = crypto.randomUUID();
-    const raw = document.title.trim();
-    const title =
-      raw && raw !== 'ChatGPT' ? raw.replace(/\s*[|–-]\s*ChatGPT$/, '').slice(0, 200) : undefined;
-    const job = { original: current.identity, title, quote: current.quote, question };
+    const job = { original: current.identity, quote: current.quote, question };
     ui.question.reason(null);
     const put = send({ type: 'butter-branch-put', id, job });
     const url = new URL(location.href);
@@ -289,27 +286,21 @@
     };
   })();
 
-  // The line in the row of ChatGPT's disclaimer, covering it while shown; the disclaimer shows
-  // again once the line goes. With no disclaimer, 8 px above the composer. The ready line fades out once
-  // ChatGPT's reply to the sent question starts to show. Any line goes at once when the user sends
-  // their own next message, presses ×, or leaves this conversation. ChatGPT saving the branch
-  // after its first message (unsaved local-chatgpt id → saved id) is not leaving it.
+  // The unsure line: in the row of ChatGPT's disclaimer, covering it while shown; the disclaimer
+  // shows again once the line goes. With no disclaimer, 8 px above the composer. It goes when the
+  // user sends their own message, presses ×, or leaves this conversation. ChatGPT saving the
+  // branch after its first message (unsaved local-chatgpt id → saved id) is not leaving it.
   const line = (() => {
     // How far above the composer ChatGPT's disclaimer is looked for: the band the line used to
     // take (its 22 px row and 8 px gap), so it finds the same text as before.
     const BAND = 30;
     let timer = 0,
-      route = null,
-      replies = null; // reply keys just before Butter's send click, for the ready line
+      route = null;
     const place = () => {
       const id = B.identity(location.href);
       if (id !== route) {
         if (!(route && !B.saved(route) && B.saved(id))) return hide();
         route = id;
-      }
-      if (replies && B.replyStarted(replies, P.replyKeys({ written: true }))) {
-        stop();
-        return ui?.note.fade();
       }
       const box = P.composerBox();
       if (box) ui?.note.place(P.disclaimerRow(box, BAND) || { ...box.toJSON(), below: true });
@@ -317,7 +308,6 @@
     const stop = () => {
       clearInterval(timer);
       timer = 0;
-      replies = null;
       removeEventListener('resize', place);
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('keydown', onKey, true);
@@ -345,14 +335,10 @@
         hide();
     };
     return {
-      // before: every reply key just before Butter's send click. Taken after it, they would hold
-      // the empty reply ChatGPT mounts at the click, and its text would never count; that empty
-      // reply is not the reply starting either, so place() counts only replies with text.
-      show(kind, title, before) {
+      show() {
         hide();
         route = B.identity(location.href);
-        if (kind === 'ready') replies = before;
-        getUI().note.show({ kind, title, onClose: stop });
+        getUI().note.show({ onClose: stop });
         place();
         timer = setInterval(place, 200);
         addEventListener('resize', place);
@@ -425,17 +411,9 @@
     stopRun = cancel;
     u.overlay.working({ question: job.question, onCancel: cancel });
     tabTitle.set(u.strings().creating);
-    const page = P.adapter();
-    let before = null;
     run = ButterBranchRun.start({
       job,
-      page: {
-        ...page,
-        send(button) {
-          before = P.replyKeys();
-          return page.send(button);
-        },
-      },
+      page: P.adapter(),
       clock,
       onState(state, info) {
         if (state === 'waiting-for-reply' || state === 'branching') {
@@ -445,14 +423,15 @@
           tabTitle.set(u.strings()[waiting ? 'waiting' : 'creating']);
         } else if (state === 'ready') {
           // The card and its cancel stay through sending: until the click, cancel still stops it.
+          // Sent: nothing of Butter's stays on ChatGPT's page.
           end();
           u.overlay.remove();
-          line.show('ready', job.title, before);
+          line.hide();
           globalThis.ButterSettings?.report('branch', { exercised: true, engaged: true });
         } else if (state === 'unsure') {
           end();
           u.overlay.remove();
-          line.show('unsure');
+          line.show();
         } else if (state === 'failed') {
           // Reached only after the run's re-check found no branch.
           end();

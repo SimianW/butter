@@ -2,7 +2,7 @@
 // working card's waiting variant per the mockup, then branches from the finished latest reply and
 // sends there.
 import assert from 'node:assert/strict';
-import { cardGeometry, heading, inShadow } from '../driver.mjs';
+import { cardGeometry, heading, sentInBranch } from '../driver.mjs';
 
 export default {
   name: 'streaming',
@@ -23,7 +23,7 @@ export default {
     assert.equal(Math.round(g.scrim.height), 800, 'scrim covers the full height');
     assert.equal(await dest.evaluate(() => fixture.branchedFrom.length), 0, 'no branch while streaming');
     // Then branches from the finished latest reply and sends there.
-    await inShadow(dest, '.line').waitFor({ timeout: 20000 });
+    await sentInBranch(dest, { timeout: 20000 });
     assert.equal(await dest.evaluate(() => fixture.streamEnded), true);
     assert.deepEqual(await dest.evaluate(() => fixture.branchedFrom), ['m-latest']);
     assert.deepEqual(await dest.evaluate(() => fixture.branchedText), [LATEST], 'finished reply');

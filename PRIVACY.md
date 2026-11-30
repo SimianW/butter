@@ -78,8 +78,8 @@ information, and is cleared when that feature works again or when you quit Chrom
 
 **4. Ask in branch handoff,** in Chrome's session storage (`chrome.storage.session`), which is kept
 in memory and never written to disk. When you ask in a branch, Butter opens a new tab and passes it,
-through the extension, the text you selected, your question, the original chat's title and its
-conversation id. The new tab takes this once and it is deleted at that moment. If the new tab
+through the extension, the text you selected, your question and the original chat's conversation
+id. The new tab takes this once and it is deleted at that moment. If the new tab
 doesn't take it, it expires after one minute and is deleted the next time the extension runs; it is
 also gone when you quit Chrome. Nothing else about the branch is stored.
 

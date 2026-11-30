@@ -59,7 +59,7 @@ function worker(
 }
 const origin = { tab: { id: 1, url: `https://chatgpt.com/c/${ORIGINAL}` } };
 const dest = { tab: { id: 2, url: `https://chatgpt.com/c/${ORIGINAL}#butter-branch=${ID}` } };
-const job = { original: ORIGINAL, title: 'T', quote: 'q', question: 'why?' };
+const job = { original: ORIGINAL, quote: 'q', question: 'why?' };
 
 test('the worker stores a job in session storage only and hands it out once', async () => {
   const session = {},

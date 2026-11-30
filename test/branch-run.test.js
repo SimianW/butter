@@ -5,7 +5,7 @@ const { start, TIMING } = require('../extension/branch/run.js');
 
 const ORIGINAL = '6ae40607-3240-83ea-8f5b-c8c6b15f1e78';
 const BRANCH = 'local-chatgpt:0f9e2c4a-1b2c-4d3e-8f4a-5b6c7d8e9f00';
-const job = { original: ORIGINAL, title: 'Explain', quote: 'line one\nline two', question: 'Why?' };
+const job = { original: ORIGINAL, quote: 'line one\nline two', question: 'Why?' };
 const MESSAGE = '> line one\n> line two\n\nWhy?';
 
 // A ChatGPT-like page in virtual time. Each option models one way the real page behaves.

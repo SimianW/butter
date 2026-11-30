@@ -333,8 +333,16 @@ try {
   stream.screenshot = await shot(dest, `waiting-1280${sfx}.png`);
   // Branch only after the stream ends.
   await dest.waitForFunction(() => window.__aib29Stream?.end, null, { timeout: STREAM_MS + 30000 });
+  // End: sent (a send click in the branch, the card gone: a ready run draws nothing), the unsure
+  // line, or the failure card.
   const end = await Promise.race([
-    dest.locator(`${HOST} .line.ready`).waitFor({ timeout: 60000 }).then(() => 'ready'),
+    dest
+      .waitForFunction(
+        (host) => (window.__aib29Sends || []).some((c) => c.inBranch) && !document.querySelector(host)?.shadowRoot?.querySelector('.card'),
+        HOST,
+        { timeout: 60000 },
+      )
+      .then(() => 'ready'),
     dest.locator(`${HOST} .line.unsure`).waitFor({ timeout: 60000 }).then(() => 'unsure'),
     dest.locator(`${HOST} .card.err`).waitFor({ timeout: 60000 }).then(() => 'failed'),
   ]).catch(() => 'timeout');

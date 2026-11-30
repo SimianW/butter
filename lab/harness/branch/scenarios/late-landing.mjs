@@ -5,12 +5,12 @@ import { inShadow, TIMING_VERIFY } from '../driver.mjs';
 
 export default {
   name: 'late-landing',
-  description: 'A branch that lands during the re-check: the ready line, no failure card on the way, sent once in the branch',
+  description: 'A branch that lands during the re-check: sent once in the branch, no failure card on the way',
   async run({ open, ask, pass, BRANCH }) {
     const page = await open();
     const dest = await ask(page, { fixture: `land=${TIMING_VERIFY + 1_000}` });
     let sawFailure = false;
-    while (!(await inShadow(dest, '.line').count())) {
+    while (!(await dest.evaluate(() => fixture.sent.length))) {
       sawFailure ||= (await inShadow(dest, '.card.err').count()) > 0;
       await dest.waitForTimeout(150);
     }

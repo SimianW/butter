@@ -59,7 +59,7 @@ const memory = (rows = {}) => ({
 const ID = '11111111-2222-4333-8444-555555555555';
 const origin = { tab: { id: 7, url: `https://chatgpt.com/c/${SAVED}` } };
 const dest = { tab: { id: 8, url: `https://chatgpt.com/c/${SAVED}#butter-branch=${ID}` } };
-const job = { original: SAVED, title: 'Explain Corpus Meaning', quote: 'a\nb', question: 'Why?' };
+const job = { original: SAVED, quote: 'a\nb', question: 'Why?' };
 
 test('a handoff job is claimed once by a new tab of the same conversation, then deleted', async () => {
   const store = memory(),
@@ -148,25 +148,6 @@ test('status: menu, identity, load and page-error failures count against the fea
     assert.equal(branch.confirmedFailure(cause), true, cause);
   for (const cause of ['stream', undefined, 'cancelled'])
     assert.equal(branch.confirmedFailure(cause), false);
-});
-
-test('ready line: the reply has started once the last reply on the page is one that was not there at send', () => {
-  // Keys of the page's replies, in page order, when Butter sent (known) and now.
-  const known = ['turn-a', 'turn-b'];
-  assert.equal(branch.replyStarted(known, ['turn-a', 'turn-b']), false, 'no reply yet');
-  assert.equal(branch.replyStarted(known, []), false, 'replies not mounted');
-  assert.equal(
-    branch.replyStarted(known, ['turn-0', 'turn-a', 'turn-b']),
-    false,
-    'older turns loaded above',
-  );
-  assert.equal(branch.replyStarted(known, ['turn-b']), false, 'earlier turns unmounted');
-  assert.equal(
-    branch.replyStarted(known, ['turn-a', 'turn-b', 'turn-c']),
-    true,
-    'a new reply below',
-  );
-  assert.equal(branch.replyStarted([], ['turn-c']), true, 'first reply of the page');
 });
 
 // Quotes with formulas. A small DOM-like tree: text nodes, elements laid out inline, as a line or

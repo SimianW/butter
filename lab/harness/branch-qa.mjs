@@ -2,9 +2,9 @@
 // Chromium over the synthetic ChatGPT-like page in branch/fixture.mjs. No ChatGPT requests: every
 // chatgpt.com request is fulfilled locally, and the run fails if anything else is requested.
 // Covers: mockup states 1–5, cancel via ×, Cancel and Esc, each failure type and its card's
-// buttons, status reporting, pop-up blocked and a failed hand-over, and the ready and unsure lines
-// taking ChatGPT's disclaimer row (covering it until they go) and the ready line's hiding when the
-// reply appears.
+// buttons, status reporting, pop-up blocked and a failed hand-over (the question box's foot, shown
+// only with that reason), the unsure line taking ChatGPT's disclaimer row (covering it until it
+// goes), and a sent question leaving the disclaimer row uncovered.
 //
 // Run: npm ci && node lab/harness/branch-qa.mjs
 // The `shortcut` scenario presses the `branch` command's key (Alt+Shift+Q), which must be real

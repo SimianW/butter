@@ -1,88 +1,62 @@
-// ---- Ready line and ChatGPT's reply: the line stays while no reply has appeared, and goes once
-// the reply to Butter's question starts to show: a fade, or at once under reduced motion. With no
-// reply the line stays, and × hides it at once. Then shots before and after the reply, light and
-// dark, 1280 and 800 px.
+// ---- A ready run and ChatGPT's disclaimer row: once Butter's question is sent in the branch, the
+// working card goes and Butter draws nothing in its place. ChatGPT's own disclaimer row shows,
+// uncovered (a click at its centre reaches it), before the reply starts and after, also when the
+// send click first mounts an empty placeholder reply. Every frame from the send to 1 s after the
+// reply showed is watched for a line of Butter's.
 import assert from 'node:assert/strict';
-import { HOST, inShadow } from '../driver.mjs';
+import { HOST, inShadow, lineLook, sentInBranch } from '../driver.mjs';
 
-// lineFrames: from the reply's start, the line's opacity each frame, then null once it is gone.
+// Counts the frames in which Butter's layer holds a line, until `lineWatchEnd` is set.
 const watchLine = (page) =>
   page.evaluate((host) => {
-    window.lineFrames = [];
+    window.lineFrames = 0;
     const tick = () => {
-      if (fixture.replied) {
-        const line = document.querySelector(host)?.shadowRoot?.querySelector('.line');
-        lineFrames.push(line ? Number(getComputedStyle(line).opacity) : null);
-        if (!line) return (window.lineGoneAfter = performance.now() - fixture.replied);
-      }
-      requestAnimationFrame(tick);
+      if (document.querySelector(host)?.shadowRoot?.querySelector('.line')) lineFrames++;
+      if (!window.lineWatchEnd) requestAnimationFrame(tick);
     };
     tick();
   }, HOST);
 
+// The disclaimer row as the reader sees it: present, laid out, opaque, and what its centre hits.
+const disclaimer = async (page, at) => {
+  const look = await lineLook(page);
+  const shown = await page.evaluate(() => {
+    const el = document.querySelector('.disclaimer > div');
+    const r = el?.getBoundingClientRect();
+    return { text: el?.textContent, height: r?.height, opacity: el && getComputedStyle(el.parentElement).opacity };
+  });
+  assert.equal(shown.text, 'ChatGPT can make mistakes. Check important info.', `${at}: disclaimer text`);
+  assert.ok(shown.height > 0 && shown.opacity === '1', `${at}: disclaimer laid out ${JSON.stringify(shown)}`);
+  assert.equal(look.hit, 'disclaimer', `${at}: the disclaimer's centre is not covered (hit ${look.hit})`);
+  assert.equal(look.line, null, `${at}: no line`);
+};
+
 export default {
   name: 'reply',
-  description: "The ready line stays until ChatGPT's reply shows, then fades (at once under reduced motion, and after an empty placeholder reply); with no reply it stays and × hides it; shots before and after",
+  description: "A ready run draws no line: ChatGPT's disclaimer row shows uncovered before and after the reply starts (also after an empty placeholder reply), and no line appears in any frame",
   async run({ open, ask, capture, log, pass }) {
-    // placeholder: the send click mounts an empty reply at once (ChatGPT's "thinking" state), which
-    // the reply's text fills later; the line still waits for that text.
-    for (const [motion, held] of [
-      ['no-preference', false],
-      ['reduce', false],
-      ['no-preference', true],
-    ]) {
-      const label = held ? `${motion} placeholder` : motion;
+    for (const held of [false, true]) {
+      const label = held ? 'placeholder' : 'reply';
       const page = await open();
-      const dest = await ask(page, { fixture: 'reply=2500' + (held ? '&placeholder' : '') });
-      await dest.emulateMedia({ reducedMotion: motion });
-      await inShadow(dest, '.line').waitFor();
+      const dest = await ask(page, { fixture: 'reply=1500' + (held ? '&placeholder' : '') });
+      await inShadow(dest, '.card').waitFor(); // the card stays until the send, so no frame is missed
       await watchLine(dest);
-      await dest.waitForTimeout(1500);
+      await sentInBranch(dest);
       assert.equal(await dest.evaluate(() => fixture.replied), undefined, `${label}: no reply yet`);
-      assert.equal(await inShadow(dest, '.line').count(), 1, `${label}: line stays while no reply`);
-      if (held)
-        assert.ok(
-          await dest.evaluate(() => !!document.querySelector('[data-turn-key^="t-sent-"] .a')),
-          'placeholder: the empty reply is mounted',
-        );
+      await dest.waitForTimeout(250);
+      await disclaimer(dest, `${label}: sent, before the reply`);
+      if (!held) await capture(dest, 'ready-before-reply', 1280, 'light');
       await dest.waitForFunction(() => fixture.replied);
-      await dest
-        .waitForFunction(() => window.lineGoneAfter !== undefined, null, { timeout: 2_000 })
-        .catch(() => assert.fail(`${label}: line still shown 2 s after the reply showed`));
-      const { frames, after } = await dest.evaluate(() => ({ frames: lineFrames, after: lineGoneAfter }));
-      const faded = frames.some((o) => o !== null && o > 0 && o < 1);
-      assert.ok(after < 700, `${label}: line gone ${Math.round(after)} ms after the reply showed`);
-      assert.equal(faded, motion === 'no-preference', `${label}: fade ${JSON.stringify(frames)}`);
-      log(`INFO ${label}: line gone ${Math.round(after)} ms after the reply showed`);
+      await dest.waitForTimeout(1_000);
+      await disclaimer(dest, `${label}: after the reply started`);
+      const frames = await dest.evaluate(() => ((window.lineWatchEnd = true), lineFrames));
+      assert.equal(frames, 0, `${label}: frames with a line of Butter's`);
+      assert.equal(await inShadow(dest, '.line').count(), 0, `${label}: no line at the end`);
+      if (!held) await capture(dest, 'ready-after-reply', 1280, 'light');
+      log(`INFO ${label}: no line from the send to 1 s after the reply`);
       await dest.close();
       await page.close();
     }
-    {
-      // No reply: the line stays; × hides it at once.
-      const page = await open();
-      const dest = await ask(page);
-      await inShadow(dest, '.line').waitFor();
-      await dest.waitForTimeout(3_000);
-      assert.equal(await inShadow(dest, '.line').count(), 1, 'line stays while no reply');
-      await inShadow(dest, '.line .xs').click();
-      assert.equal(await inShadow(dest, '.line').count(), 0, '× hides the line at once');
-      await dest.close();
-      await page.close();
-    }
-    // Before and after the reply, light and dark, 1280 and 800 px.
-    for (const theme of ['light', 'dark'])
-      for (const width of [1280, 800]) {
-        const page = await open(`theme=${theme}`, width);
-        const dest = await ask(page, { fixture: 'reply=1500', width });
-        await inShadow(dest, '.line').waitFor();
-        await dest.waitForTimeout(250);
-        await capture(dest, 'reply-before', width, theme);
-        await dest.waitForFunction(() => fixture.replied);
-        await inShadow(dest, '.line').waitFor({ state: 'detached' });
-        await capture(dest, 'reply-after', width, theme);
-        await dest.close();
-        await page.close();
-      }
-    pass('ready line stays while no reply, goes as the reply shows (fade; at once under reduced motion); × at once');
+    pass("ready run: no line; ChatGPT's disclaimer row uncovered before and after the reply starts");
   },
 };

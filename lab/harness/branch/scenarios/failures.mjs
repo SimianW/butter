@@ -4,7 +4,7 @@
 // Close tab closes it, Copy question copies the formatted message, and Try again does nothing while
 // Ask in branch is off, then makes the branch and clears the status failure.
 import assert from 'node:assert/strict';
-import { CAUSES, destState, inShadow } from '../driver.mjs';
+import { CAUSES, destState, inShadow, sentInBranch } from '../driver.mjs';
 
 export default {
   name: 'failures',
@@ -63,7 +63,7 @@ export default {
         // Back on: Try again makes the branch, and the status failure clears.
         await card.getByText('Try again').click();
         await inShadow(dest, '.card:not(.err)').waitFor();
-        await inShadow(dest, '.line').waitFor({ timeout: 20_000 });
+        await sentInBranch(dest, { timeout: 20_000 });
         assert.deepEqual((await dest.evaluate(() => fixture.sent)).map((m) => m.conv), [BRANCH], 'sent once, in the branch');
         assert.deepEqual(await failures(), {}, 'a later successful branch clears the failure');
         await dest.close();

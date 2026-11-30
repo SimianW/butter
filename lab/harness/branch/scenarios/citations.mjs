@@ -5,7 +5,7 @@
 // quoted line (Chrome's own selection text puts a line break where each tag was). A plain image in
 // a reply still gets no cell.
 import assert from 'node:assert/strict';
-import { butter, chipOf, HOST, inShadow, settle } from '../driver.mjs';
+import { butter, chipOf, HOST, inShadow, sentInBranch, settle } from '../driver.mjs';
 import { CITE } from '../fixture.mjs';
 
 // Within #cite: the text spans before, between and after the tags; the first tag's source name.
@@ -69,7 +69,7 @@ export default {
     const next = context.waitForEvent('page');
     await inShadow(page, 'textarea').press('Enter');
     const dest = await next;
-    await inShadow(dest, '.line').waitFor();
+    await sentInBranch(dest);
     // The composer reads line breaks back as blank lines (see the formulas scenario).
     const lines = (m) => m.split('\n').filter((line) => line.trim() !== '' && line.trim() !== '>');
     const sent = await dest.evaluate(() => fixture.sent.map((m) => m.text));

@@ -1,5 +1,5 @@
 // The Ask in branch driver for the branch fixture: Butter's question box, working and failure cards
-// and the ready line (all in Butter's chatgpt-butter-branch layer), and what the fixture page
+// and the unsure line (all in Butter's chatgpt-butter-branch layer), and what the fixture page
 // recorded. Each helper takes the page it reads, since a scenario drives the original tab and the
 // new one. The selection pill and text selection come from the shared driver (../driver/butter.mjs),
 // bound to the fixture's "Ask ChatGPT" box.
@@ -42,7 +42,7 @@ export const rects = async (page) => {
   };
 };
 export const settle = (page) => page.waitForTimeout(150);
-// The ready line, ChatGPT's disclaimer text (null when the fixture has none) and the composer.
+// The unsure line, ChatGPT's disclaimer text (null when the fixture has none) and the composer.
 export const lineGeometry = (page) =>
   page.evaluate((host) => {
     const box = (el) => el?.getBoundingClientRect().toJSON() || null;
@@ -91,6 +91,63 @@ export const lineLook = (page) =>
       pageBackground: css(document.body).backgroundColor,
     };
   }, HOST);
+// The question box's foot, which shows only with a reason (why the last Enter didn't go through):
+// `box` whether the box is open, `shown` whether it has a foot; then the reason's text, role and
+// colour against the box's --err, the Esc hint's text, which side each sits on, and whether the
+// reason shows whole.
+export const foot = (page) =>
+  page.evaluate((host) => {
+    const box = document.querySelector(host)?.shadowRoot?.querySelector('.qpop');
+    const el = box?.querySelector('.foot');
+    if (!el) return { box: !!box, shown: false };
+    const [reason, esc] = el.children;
+    const r = (n) => n.getBoundingClientRect();
+    const mid = (r(el).left + r(el).right) / 2;
+    const probe = document.createElement('i');
+    probe.style.color = getComputedStyle(box).getPropertyValue('--err');
+    document.body.append(probe);
+    const err = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      box: true,
+      shown: true,
+      reason: reason.textContent,
+      role: reason.getAttribute('role'),
+      color: getComputedStyle(reason).color,
+      err,
+      esc: esc.textContent,
+      reasonLeft: Math.abs(r(reason).left - r(el).left) < 1 && r(reason).left < mid,
+      escRight: Math.abs(r(esc).right - r(el).right) < 1 && r(esc).left > mid,
+      whole: reason.scrollWidth <= reason.clientWidth && reason.scrollHeight <= reason.clientHeight + 1,
+    };
+  }, HOST);
+// Resolves once the new tab's run has ended in `ready`: Butter's send has reached the fixture and
+// the working card has gone. A ready run draws nothing of its own, so this is its only sign.
+export const sentInBranch = (dest, { timeout = 30_000 } = {}) =>
+  dest.waitForFunction(
+    (host) => fixture.sent.length > 0 && !document.querySelector(host)?.shadowRoot?.querySelector('.card'),
+    HOST,
+    { timeout },
+  );
+// A blocked pop-up, simulated where Butter calls window.open. Chrome's pop-up blocker doesn't stop
+// window.open from an extension's content script, even without a user gesture (checked with this
+// harness), so block(true) makes window.open return null in Butter's isolated world, as when
+// blocked; block(false) puts it back, and block.detach() ends the CDP session.
+export const blocker = async (context, page) => {
+  const cdp = await context.newCDPSession(page);
+  const worlds = [];
+  cdp.on('Runtime.executionContextCreated', ({ context: c }) => worlds.push(c));
+  await cdp.send('Runtime.enable');
+  const butterWorld = worlds.find((c) => c.auxData?.type === 'isolated' && c.origin.startsWith('chrome-extension://'));
+  assert.ok(butterWorld, "Butter's isolated world");
+  const block = (on) =>
+    cdp.send('Runtime.evaluate', {
+      contextId: butterWorld.id,
+      expression: on ? 'window.__open = window.open; window.open = () => null;' : 'window.open = window.__open;',
+    });
+  block.detach = () => cdp.detach();
+  return block;
+};
 // Resolves once the original tab's question box has closed.
 export const boxClosed = (page) =>
   page.waitForFunction((host) => !document.querySelector(host)?.shadowRoot?.querySelector('.qpop'), HOST);

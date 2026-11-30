@@ -1,7 +1,7 @@
 // ---- ChatGPT in Simplified Chinese (Butter in English): its menus are matched and the flow
 // completes, sending once through the Chinese "发送" button.
 import assert from 'node:assert/strict';
-import { inShadow } from '../driver.mjs';
+import { sentInBranch } from '../driver.mjs';
 
 export default {
   name: 'chinese-menus',
@@ -10,7 +10,7 @@ export default {
   async run({ open, askCard, pass, BRANCH, QUOTE }) {
     const page = await open();
     const dest = await askCard(page);
-    await inShadow(dest, '.line').waitFor();
+    await sentInBranch(dest);
     assert.deepEqual(await dest.evaluate(() => fixture.branchedFrom), ['m-latest']);
     assert.equal(await dest.evaluate(() => fixture.workClicks), 0, 'never Work mode');
     const sent = await dest.evaluate(() => fixture.sent);

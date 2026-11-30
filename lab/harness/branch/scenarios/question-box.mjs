@@ -1,14 +1,15 @@
 // ---- 2 · Question box: under the buttons, left-aligned, flips above, keys and draft. While it is
 // open Butter's button is hidden and the box stays where the buttons were; the quote shows on one
-// line and stays highlighted; Shift+Enter adds a line, Esc closes and restores the selection, the
-// draft is kept, a click outside closes. By keyboard (the cell focused, Enter) it opens at the same
+// line and stays highlighted; at rest it has no foot, so it ends 10 px under the input's row;
+// Shift+Enter adds a line, Esc closes and restores the selection, the draft is kept, a click
+// outside closes. By keyboard (the cell focused, Enter) it opens at the same
 // place. With no room below the selection it flips above it.
 import assert from 'node:assert/strict';
 import { butter, chipOf, HOST, inShadow, rects, select, settle } from '../driver.mjs';
 
 export default {
   name: 'question-box',
-  description: 'The question box: opened by pointer and by keyboard under the buttons, button hidden while open, one-line quote, Shift+Enter, Esc and draft, click outside, flips above',
+  description: 'The question box: opened by pointer and by keyboard under the buttons, button hidden while open, one-line quote, no foot at rest, Shift+Enter, Esc and draft, click outside, flips above',
   async run({ open, log, pass, QUOTE }) {
     const page = await open();
     await select(page);
@@ -34,6 +35,9 @@ export default {
             root.querySelector('.q').getBoundingClientRect().height / parseFloat(getComputedStyle(root.querySelector('.q')).lineHeight),
           ),
           focused: root.activeElement?.tagName,
+          foot: root.querySelectorAll('.qpop .foot').length,
+          // From the input's row to the box's bottom edge: the bottom padding alone without a foot.
+          below: r(root.querySelector('.qpop')).bottom - r(root.querySelector('.qpop .row')).bottom,
           pageSelection: getSelection().toString(),
           highlighted: CSS.highlights.has('butter-branch-quote'),
         };
@@ -51,6 +55,8 @@ export default {
     assert.equal(g.quoteLines, 1, 'quote on one line');
     assert.equal(g.focused, 'TEXTAREA', 'question field focused');
     assert.ok(g.highlighted, 'quote stays highlighted');
+    assert.equal(g.foot, 0, 'no foot at rest');
+    assert.equal(Math.round(g.below), 10, 'the box ends at its bottom padding under the input');
     const input = inShadow(page, 'textarea');
     await input.type('What is RAG?');
     await input.press('Shift+Enter');

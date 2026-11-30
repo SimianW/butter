@@ -271,9 +271,18 @@ try {
     await dest.waitForTimeout(400);
     run.titleWhileWorking = await dest.title();
     run.screenshots.push(await shot(dest, `working-${width}.png`));
-    // End: the ready line, the unsure line, or the failure card.
+    // End: sent (a send click in the branch, the card gone: a ready run draws nothing), the unsure
+    // line, or the failure card.
     const end = await Promise.race([
-      dest.locator(`${HOST} .line.ready`).waitFor({ timeout: 60000 }).then(() => 'ready'),
+      dest
+        .waitForFunction(
+          (host) =>
+            (window.__butterQaSends || []).some((c) => c.inBranch) &&
+            !document.querySelector(host)?.shadowRoot?.querySelector('.card'),
+          HOST,
+          { timeout: 60000 },
+        )
+        .then(() => 'ready'),
       dest.locator(`${HOST} .line.unsure`).waitFor({ timeout: 60000 }).then(() => 'unsure'),
       dest.locator(`${HOST} .card.err`).waitFor({ timeout: 60000 }).then(() => 'failed'),
     ]).catch(() => 'timeout');
