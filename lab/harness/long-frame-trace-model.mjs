@@ -15,7 +15,8 @@ export function reduceUrl(url) {
   if (EXT_ORIGIN.test(url)) return 'butter:' + url.replace(EXT_ORIGIN, '').replace(/[?#].*$/, '').replace(UUID, '<id>');
   try {
     const u = new URL(url);
-    if (CHATGPT_HOST.test(u.hostname)) return 'chatgpt:' + (u.pathname.split('/').pop() || '/').replace(UUID, '<id>');
+    // A path that is not a file (the page's own address: inline scripts) says nothing but its id.
+    if (CHATGPT_HOST.test(u.hostname)) { const f = u.pathname.split('/').pop(); return 'chatgpt:' + (/\.[a-z0-9]{1,5}$/i.test(f) ? f.replace(UUID, '<id>') : '(document)'); }
   } catch { /* not a URL */ }
   return 'other';
 }
@@ -275,6 +276,7 @@ export function analyzeSegment(events, segment, { top = 5 } = {}) {
   const byThread = new Map();
   for (const e of evs) (byThread.get(`${e.pid}:${e.tid}`) || byThread.set(`${e.pid}:${e.tid}`, []).get(`${e.pid}:${e.tid}`)).push(e);
   const tasks = outerTasks(evs, edge);
+  const stalls = evs.filter((e) => e.name === 'V8.InvokeApiInterruptCallbacks' && e.ph === 'X' && e.dur >= 100_000);
   const { samples, profiles } = readSamples(events, threads);
   const windows = (WINDOWS[segment] || []).map(([name, fromMark, fromOff, toMark, keyMark]) => {
     // A trace that filled up loses its end mark: the window then runs to the trace's edge, `truncated`.
@@ -282,13 +284,18 @@ export function analyzeSegment(events, segment, { top = 5 } = {}) {
     const missing = [fromMark, truncated ? null : toMark, keyMark].filter((m) => m && !marks.has(m));
     if (missing.length) return { name, missing: [...new Set(missing)] };
     const lo = fromMark ? marks.get(fromMark).ts + fromOff * 1000 : edge.lo, hi = truncated ? edge.hi : marks.get(toMark).ts, key = marks.get(keyMark).ts;
-    const inside = tasks.filter((t) => t.end > lo && t.ts < hi && (t.ts >= lo || Math.min(t.end, hi) - lo >= (t.end - t.ts) / 2)).map((t) => ({ ...t, detail: taskDetail(t, slice(byThread.get(t.thread), t.ts, t.end)) }));
+    // The V8 profiler's start stalls the main thread for seconds (an API interrupt callback, right
+    // after Tracing.start): a task that is mostly that is the tracer's, listed apart, never scored.
+    const stalled = (t) => stalls.reduce((s, e) => s + Math.max(0, Math.min(t.end, e.ts + e.dur) - Math.max(t.ts, e.ts)), 0) >= (t.end - t.ts) / 2;
+    const inWin = tasks.filter((t) => t.end > lo && t.ts < hi && (t.ts >= lo || Math.min(t.end, hi) - lo >= (t.end - t.ts) / 2));
+    const tracerStart = inWin.filter(stalled).map((t) => ({ startMs: r1(t.ts - key), durMs: r1(t.end - t.ts) }));
+    const inside = inWin.filter((t) => !stalled(t)).map((t) => ({ ...t, detail: taskDetail(t, slice(byThread.get(t.thread), t.ts, t.end)) }));
     const counts = Object.fromEntries(THRESHOLDS.map((th) => [th, inside.filter((t) => (t.end - t.ts) / 1000 >= th).length]));
     const longest = [...inside].sort((a, b) => b.end - b.ts - (a.end - a.ts)).slice(0, top);
     const ps = sampleStats(samples, lo, hi);
     return {
       name, keyMark, fromMs: r1(lo - key), toMs: r1(hi - key), spanMs: r1(hi - lo),
-      clippedByTrace: lo < edge.lo || hi > edge.hi, truncated,
+      clippedByTrace: lo < edge.lo || hi > edge.hi, truncated, tracerStart,
       counts, taskCount: inside.length,
       totalTaskMs: r1(inside.reduce((s, t) => s + Math.min(t.end, hi) - Math.max(t.ts, lo), 0)),
       totalForcedMs: r1(inside.reduce((s, t) => s + t.detail.forcedMs * 1000, 0)),

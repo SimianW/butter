@@ -66,7 +66,7 @@ export function lfPage(cfg = {}) {
     if (!url) return 'other';
     if (/__playwright_evaluation_script__|^pptr:/.test(url)) return 'harness';
     if (extOrigin.test(url)) return 'butter:' + url.replace(extOrigin, '').replace(/[?#].*$/, '');
-    try { const u = new URL(url); if (/(^|\.)(chatgpt\.com|oaistatic\.com|oaiusercontent\.com)$/.test(u.hostname)) return 'chatgpt:' + u.pathname.split('/').pop(); } catch { /* not a URL */ }
+    try { const u = new URL(url); if (/(^|\.)(chatgpt\.com|oaistatic\.com|oaiusercontent\.com)$/.test(u.hostname)) { const f = u.pathname.split('/').pop(); return 'chatgpt:' + (/\.[a-z0-9]{1,5}$/i.test(f) ? f : '(document)'); } } catch { /* not a URL */ }
     return 'other';
   };
   const clean = (s) => String(s ?? '').replace(/(?:https?|chrome-extension):\/\/[^\s)]+/g, (u) => src(u)).replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '<id>').slice(0, 120);

@@ -290,7 +290,7 @@ test('URLs reduce to their source class and never keep a host, query or UUID', (
     reduceUrl('https://cdn.oaistatic.com/assets/617936-3f9a1b2c.js'),
     'chatgpt:617936-3f9a1b2c.js',
   );
-  assert.equal(reduceUrl(`https://chatgpt.com/c/${UUID}`), 'chatgpt:<id>');
+  assert.equal(reduceUrl(`https://chatgpt.com/c/${UUID}`), 'chatgpt:(document)');
   assert.equal(reduceUrl('https://private.example.org/acct/x.js'), 'other');
   assert.equal(reduceUrl('__playwright_evaluation_script__'), 'harness');
   assert.equal(reduceUrl(''), '');
@@ -361,4 +361,21 @@ test('a window belongs to the tasks that start in it or lie mostly in it, and ru
   );
   const noStart = [X('RunTask', 1 * S, 1000), mark('sweep-up-end', 2 * S)];
   assert.deepEqual(analyzeSegment(noStart, 'sweep-up').windows[0].missing, ['sweep-up-start']);
+});
+
+test('the profiler start stall is listed apart and never scored; an inline script reduces to (document)', () => {
+  const events = [
+    ...completionMarks,
+    X('RunTask', 10.5 * S, 3 * S),
+    X('V8.InvokeApiInterruptCallbacks', 10.6 * S, 2.8 * S, {}, { cat: 'v8' }),
+    X('RunTask', 14 * S, 400_000),
+  ];
+  const w = analyzeSegment(events, 'completion').windows[0];
+  assert.deepEqual(w.tracerStart, [{ startMs: 500, durMs: 3000 }]);
+  assert.deepEqual(
+    w.tasks.map((t) => t.durMs),
+    [400],
+  );
+  assert.equal(w.counts[2000], 0);
+  assert.equal(reduceUrl(`https://chatgpt.com/g/g-p-abc/c/${UUID}`), 'chatgpt:(document)');
 });

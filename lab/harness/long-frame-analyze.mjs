@@ -16,22 +16,28 @@ import { readTrace } from './long-frame-trace.mjs';
 export const SEGMENTS = ['completion', 'sweep-up', 'sweep-down', 'reload'];
 const readJson = (f, dflt = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return dflt; } };
 const r1 = (v) => Math.round(v * 10) / 10;
+// A sampler row of an older run may name an inline script by the page's path: never kept.
+const srcSafe = (s) => (/^chatgpt:/.test(s) && !/\.[a-z0-9]{1,5}$/i.test(s) ? 'chatgpt:(document)' : s);
 
 // The page sampler's window: longest rAF gap, longest LoAF with its script rows, LoAF blocking.
 // `keyMs` is the window's key mark on the page clock: each of the 5 longest frames says when it began.
 const KEY = { completion: 'in-progress-gone', 'sweep-up': 'sweep-up-start', 'sweep-down': 'sweep-down-start', reload: 'fixture-ready' };
-const loafBrief = (x, keyMs) => ({ atMs: keyMs == null ? null : r1(x.s - keyMs), d: x.d, b: x.b, render: x.render,
-  scripts: x.scripts.slice(0, 3).map((y) => ({ invoker: scrub(y.invoker), fn: scrub(y.fn), src: y.src, d: y.d, forced: y.forced })) });
-function samplerSummary(s, keyMs = null) {
+const loafBrief = (x, keyMs, tr) => ({ atMs: keyMs == null ? null : r1(x.s - keyMs), d: x.d, b: x.b, render: x.render, tracerStart: tr(x) || undefined,
+  scripts: x.scripts.slice(0, 3).map((y) => ({ invoker: scrub(y.invoker), fn: scrub(y.fn), src: srcSafe(y.src), d: y.d, forced: y.forced })) });
+// `traceOnMs`: when the window's trace began (page clock). A frame that begins within 4 s before to
+// 2 s after it holds the V8 profiler's start stall: flagged `tracerStart` and left out of `longestScored`.
+function samplerSummary(s, keyMs = null, traceOnMs = null) {
   if (!s) return null;
+  const tr = (x) => traceOnMs != null && x.s >= traceOnMs - 4000 && x.s <= traceOnMs + 2000 && x.d >= 1000;
   const sorted = [...(s.loaf || [])].sort((a, b) => b.d - a.d), longest = sorted[0] || null;
   return {
-    key: keyMs == null ? null : 'ms after the key mark', top: sorted.slice(0, 5).map((x) => loafBrief(x, keyMs)),
+    key: keyMs == null ? null : 'ms after the key mark', top: sorted.slice(0, 5).map((x) => loafBrief(x, keyMs, tr)),
+    longestScoredMs: sorted.find((x) => !tr(x))?.d ?? null,
     mode: s.layout ? 'layout' : 'clock', frames: s.frames?.length ?? 0, longestRafGapMs: s.longestGapMs,
     loafCount: s.loaf?.length ?? 0, loafBlockingMs: r1((s.loaf || []).reduce((a, x) => a + x.b, 0)),
     loafCounts: Object.fromEntries(THRESHOLDS.map((t) => [t, (s.loaf || []).filter((x) => x.d >= t).length])),
     longestLoaf: longest && { d: longest.d, b: longest.b, script: longest.script, frameCb: longest.frameCb, render: longest.render,
-      scripts: longest.scripts.slice(0, 6).map((x) => ({ invokerType: x.invokerType, invoker: scrub(x.invoker), fn: scrub(x.fn), src: x.src, d: x.d, forced: x.forced })) },
+      scripts: longest.scripts.slice(0, 6).map((x) => ({ invokerType: x.invokerType, invoker: scrub(x.invoker), fn: scrub(x.fn), src: srcSafe(x.src), d: x.d, forced: x.forced })) },
   };
 }
 
@@ -62,13 +68,14 @@ export function analyzeRun(dir) {
   const m = readJson(path.join(dir, 'manifest.json'), {});
   const lines = [], verdicts = [];
   const verdict = (ok, check, why) => verdicts.push({ ok, check, why });
-  const segments = {};
+  const segments = {}, traceOn = {};
   for (const seg of SEGMENTS) {
     const file = path.join(dir, `${seg}.trace.json.gz`);
     if (!fs.existsSync(file)) continue;
     let events;
     try { events = readTrace(file); } catch (e) { verdict(false, `trace-schema ${seg}`, `unreadable: ${scrub(e.message)}`); continue; }
     const a = analyzeSegment(events, seg);
+    if (a.clock[0]) traceOn[seg] = a.edge.lo / 1000 - a.clock[0].offsetMs; // the old document's clock for a reload: its sampler is the new one's
     const nodes = new Map((readJson(path.join(dir, `${seg}.nodes.json`), {}).nodes || []).map((n) => [n.nodeId, n]));
     const schemaOk = events.length > 0 && events.every((e) => typeof e.name === 'string' && typeof e.ph === 'string') && events.some((e) => e.name === 'RunTask');
     verdict(schemaOk, `trace-schema ${seg}`, `${events.length} events, RunTask ${events.some((e) => e.name === 'RunTask')}`);
@@ -79,12 +86,12 @@ export function analyzeRun(dir) {
     verdict(a.threads.length >= 1 && a.threads.length <= (seg === 'reload' ? 2 : 1), `renderer-thread ${seg}`, `${a.threads.length} threads carry lf: marks`);
     const winSamples = a.windows.map((w) => w.profile?.samples ?? 0);
     verdict(a.profile.samples > 0 && a.profile.inEdge === a.profile.samples && winSamples.every((n) => n > 0), `profile-sample-alignment ${seg}`, `${a.profile.inEdge}/${a.profile.samples} samples inside the trace, per window [${winSamples}]`);
-    const sampler = samplerSummary(m.sampler?.[seg], m.marks?.[seg]?.[KEY[seg]]);
+    const sampler = samplerSummary(m.sampler?.[seg], m.marks?.[seg]?.[KEY[seg]], seg === 'reload' ? null : traceOn[seg]);
     segments[seg] = {
       trace: { bytes: fs.statSync(file).size, events: events.length }, threads: a.threads.length, clock: a.clock.map(({ offsetMs: _o, ...c }) => ({ ...c, nav: c.nav ? 'doc' + a.clock.findIndex((x) => x.nav === c.nav) : null })),
       profiles: a.profile.profiles, sampler,
       windows: a.windows.map((w) => w.missing ? { name: w.name, missing: w.missing } : {
-        name: w.name, keyMark: w.keyMark, fromMs: w.fromMs, toMs: w.toMs, clippedByTrace: w.clippedByTrace, truncated: w.truncated || undefined,
+        name: w.name, keyMark: w.keyMark, fromMs: w.fromMs, toMs: w.toMs, clippedByTrace: w.clippedByTrace, truncated: w.truncated || undefined, tracerStart: w.tracerStart,
         counts: w.counts, taskCount: w.taskCount, totalTaskMs: w.totalTaskMs, totalForcedMs: w.totalForcedMs,
         cpu: { samples: w.profile.samples, selfMs: w.profile.selfMs, butterInclusiveMs: w.profile.butterInclusiveMs, butterByFile: w.profile.butterByFile, butterFns: w.profile.butterFns },
         tasks: w.tasks.map((t) => taskSummary(t, nodes)),
@@ -93,6 +100,7 @@ export function analyzeRun(dir) {
     for (const w of segments[seg].windows) {
       if (w.missing) { lines.push(`window ${w.name}: marks missing [${w.missing}]`); continue; }
       const t = w.tasks[0];
+      if (w.tracerStart.length) lines.push(`window ${w.name}: tracer start stall, not scored: ${w.tracerStart.map((t) => `${t.durMs} ms at ${t.startMs}`).join(', ')}`);
       lines.push(`window ${w.name}${w.truncated ? ' (TRUNCATED at ' + w.toMs + ' ms: the trace filled up)' : ''}: ${w.taskCount} tasks, >=200/500/1000/2000 ms ${THRESHOLDS.map((x) => w.counts[x]).join('/')}, task ${w.totalTaskMs} ms, forced ${w.totalForcedMs} ms, Butter CPU self ${w.cpu.selfMs.butter ?? 0} ms incl ${w.cpu.butterInclusiveMs} ms (${w.cpu.samples} samples)`);
       if (t) lines.push(`window ${w.name} longest task: ${t.durMs} ms at ${t.startMs} ms after ${w.keyMark}${t.clipped ? ' (clipped)' : ''}, style+layout ${t.styleLayoutMs} ms (forced ${t.forcedMs}, lifecycle ${t.lifecycleMs}), layouts ${t.layout.count} dirty ${t.layout.dirtyObjects}/${t.layout.totalObjects}, callback ${JSON.stringify(t.callback)}, top forced ${JSON.stringify(t.forcedStacks[0] ?? null)}, roots ${JSON.stringify(t.roots.slice(0, 2).map((r) => ({ node: r.node, ms: r.ms, kind: r.desc?.kind, turn: r.desc?.turn, cv: r.desc?.cv })))}, Butter self ${t.butterSelfMs} incl ${t.butterInclusiveMs} ms ${JSON.stringify(t.butterFns)}`);
     }
@@ -101,10 +109,10 @@ export function analyzeRun(dir) {
   // Every sampler window, traced or not (TRACE=0 runs have only these).
   const samplers = {};
   for (const seg of SEGMENTS) {
-    const s = samplerSummary(m.sampler?.[seg], m.marks?.[seg]?.[KEY[seg]]);
+    const s = samplerSummary(m.sampler?.[seg], m.marks?.[seg]?.[KEY[seg]], seg === 'reload' ? null : traceOn[seg]);
     if (!s) continue;
     samplers[seg] = s;
-    lines.push(`sampler ${seg} top frames (ms after ${KEY[seg]}; duration; first script): ${s.top.map((x) => `${x.atMs}: ${x.d}${x.scripts[0] ? ` ${x.scripts[0].invoker} ${x.scripts[0].src} forced ${x.scripts[0].forced}` : ' no script'}`).join(' | ')}`);
+    lines.push(`sampler ${seg} top frames (ms after ${KEY[seg]}; duration; first script): ${s.top.map((x) => `${x.atMs}: ${x.d}${x.tracerStart ? ' (TRACER START)' : ''}${x.scripts[0] ? ` ${x.scripts[0].invoker} ${x.scripts[0].src} forced ${x.scripts[0].forced}` : ' no script'}`).join(' | ')}`);
   }
   const summary = {
     label: m.label ?? path.basename(dir), arm: armOf(m), build: m.build ?? null, browser: m.browser ?? null, fixture: m.fixture ?? null,
