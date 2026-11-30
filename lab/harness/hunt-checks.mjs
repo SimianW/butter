@@ -46,16 +46,17 @@ export function markerSaved(c, marker) {
   return copiesOf(userTexts(c), marker) > 0;
 }
 
-// Barrier files (`lab<N>-<turn>`) this lab already left in `dir` for a turn in from..to: a reused
-// SYNC dir would satisfy the barrier at once and unpair the runs.
-export function staleBarrierFiles(dir, lab, from, to) {
+// Barrier files (`lab<N>-<turn>`) any lab already left in `dir` for a turn in from..to. The barrier
+// counts every lab's file for its turn, so a leftover one, even only the peer's, would let this lab
+// through at once and send that turn with no live peer.
+export function staleBarrierFiles(dir, from, to) {
   let names;
   try {
     names = fs.readdirSync(dir);
   } catch {
     return [];
   }
-  const re = new RegExp(`^lab${lab}-(\\d+)$`);
+  const re = /^lab\d+-(\d+)$/;
   return names.filter((f) => { const m = re.exec(f); return m && +m[1] >= from && +m[1] <= to; }).sort();
 }
 

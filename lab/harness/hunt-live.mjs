@@ -39,8 +39,8 @@ const owner = readLockOwner(lab.lockPath);
 if (!owner) { console.error(`SETUP-ERROR: lab${lab.id} has no readable lock owner file; take its lock first`); process.exit(2); }
 if (!env.LAB_OWNER || owner !== env.LAB_OWNER) { console.error(`SETUP-ERROR: take lab${lab.id}'s lock first (owner ${owner})`); process.exit(2); }
 L.sendsAllowed(lab, true); // throws on a "never" lab
-const stale = env.SYNC ? staleBarrierFiles(env.SYNC, lab.id, FROM, TO) : [];
-if (stale.length) { console.error(`SETUP-ERROR: SYNC ${env.SYNC} already holds ${stale.join(', ')} for turns ${FROM}..${TO}; use a fresh SYNC dir`); process.exit(2); }
+const stale = env.SYNC ? staleBarrierFiles(env.SYNC, FROM, TO) : [];
+if (stale.length) { console.error(`SETUP-ERROR: SYNC ${env.SYNC} already holds ${stale.join(', ')} for turns ${FROM}..${TO}; use a fresh SYNC dir and start the labs together (a peer already waiting at turn ${FROM} counts too)`); process.exit(2); }
 
 const EXT = env.EXT ?? '';
 const arm = EXT ? 'butter' : 'none';
