@@ -23,7 +23,7 @@ REPORT reload-nav, cv on, the rail on: a task that Butter's own code forces (dar
 REPORT reload-nav, cv off, the rail on: a task that Butter's own code forces (dark in rail/rail.js, on visibilitychange) in 5 of 5 runs: 1651–1752 ms, forced 1555–1656 ms, 48054–48078 elements restyled
 REPORT reload-nav, the rail off, the master switch off or no extension: 0 such tasks in 7 runs
 REPORT every other window of every run: 0 tasks of 200 ms or more with 10 ms or more of style or layout forced by Butter's own code, or 50 ms or more of its script time (every task of a window is checked)
-REPORT the page's own reads through a Butter getter wrapper (seek/layout-cache-main.js; the page forces that layout without Butter too): 2 tasks of 200 ms or more with 10 ms or more forced that way, at most 366 ms, in A-1 sweep-down
+REPORT layout forced inside Butter's clientWidth hook, by the page's read (seek/layout-cache-main.js:711; the hook can restore turns' content-visibility just before the read, so whether Butter adds to it is NOT established): 2 tasks of 200 ms or more with 10 ms or more forced there, at most 366 ms, in A-1 sweep-down (the pilot's whole-chat sweep, which has no no-extension run)
 REPORT hunt signature, sweep: the longest task of the sweep up is ChatGPT's callback D of 226913.*.js in every one of 11 runs, forced 3230–3673 ms: reproduced with and without Butter
 REPORT hunt signature, reload: after the page is ready the longest task is a forced layout in ChatGPT's code in 15 of 19 runs (2399–3163 ms forced) and a layout in the rendering steps in the other 4 (2617–2780 ms lifecycle: M-2, MR-1, MS-1, X-1)
 REPORT hunt signature, completion: not reproduced at 2000 ms. Longest frame from 8 s before the answer completes to 5 s after: 841–1027 ms with no extension (6 runs), 703–1027 ms with cv on (10), 1710–1942 ms with cv off (10)
@@ -251,7 +251,7 @@ Each cell lists every repeat. Forced = style and layout forced from script insid
 
 ## Tasks of 200 ms or more with forced work under Butter's code
 
-Every task of a window is checked, not only the five longest: 10 ms or more of style or layout forced under a Butter frame, or 50 ms or more of Butter's script time. "Through a wrapper" is the page's own read passing through a Butter getter hook.
+Every task of a window is checked, not only the five longest: 10 ms or more of style or layout forced under a Butter frame, or 50 ms or more of Butter's script time. "Through a wrapper" is the page's read inside a Butter getter hook: the stack says who read, not who dirtied the layout.
 
 | Run | Arm | Phase | Start | Task | Forced under Butter's code | Butter script time | Whose | Event | Stack | Style: elements |
 |---|---|---|---:|---:|---:|---:|---|---|---|---:|

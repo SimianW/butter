@@ -95,7 +95,7 @@ def rail_on(s):
 def butter_tasks(s, own=True, only=None, skip=None):
     """A run's tasks of 200 ms or more with forced work under Butter's code (the analyzer lists them
     for every task of a window, not only the five longest). own=True: Butter's own; False: the
-    page's read passing through a Butter wrapper."""
+    page's read inside a Butter hook (whose cost that is stays open)."""
     return [(w, t) for w, x in s["_wins"].items() for t in x.get("butterTasks", []) if t["own"] == own and (only is None or w == only) and w != skip]
 
 
@@ -137,7 +137,7 @@ def conclusions(runs, clock):
     out.append(f"reload-nav, the rail off, the master switch off or no extension: {sum(len(butter_tasks(s, only='reload-nav')) for s in rest)} such tasks in {len(rest)} runs")
     out.append(f"every other window of every run: {sum(len(butter_tasks(s, skip='reload-nav')) for s in runs)} tasks of 200 ms or more with 10 ms or more of style or layout forced by Butter's own code, or 50 ms or more of its script time (every task of a window is checked)")
     thru = [(s["label"], w, t) for s in runs for w, t in butter_tasks(s, own=False)]
-    out.append(f"the page's own reads through a Butter getter wrapper (seek/layout-cache-main.js; the page forces that layout without Butter too): {len(thru)} tasks of 200 ms or more with 10 ms or more forced that way" + (f", at most {round(max(t['butterForcedMs'] for _, _, t in thru))} ms, in {', '.join(sorted({f'{lab} {w}' for lab, w, _ in thru}))}" if thru else ""))
+    out.append(f"layout forced inside Butter's clientWidth hook, by the page's read (seek/layout-cache-main.js:711; the hook can restore turns' content-visibility just before the read, so whether Butter adds to it is NOT established): {len(thru)} tasks of 200 ms or more with 10 ms or more forced there" + (f", at most {round(max(t['butterForcedMs'] for _, _, t in thru))} ms, in {', '.join(sorted({f'{lab} {w}' for lab, w, _ in thru}))} (the pilot's whole-chat sweep, which has no no-extension run)" if thru else ""))
     d_runs = [s for s in clock if "sweep-up" in s["_wins"] and s["label"] not in SKIP_SWEEP]
     d_all = all((s["_wins"]["sweep-up"]["tasks"][0].get("callback") or {}).get("fn") == "D" for s in d_runs)
     out.append(f"hunt signature, sweep: the longest task of the sweep up is ChatGPT's callback D of 226913.*.js in {'every one' if d_all else 'not all'} of {len(d_runs)} runs, forced {rng(longest('sweep-up', 'none', lambda t: t['forcedMs']) + longest('sweep-up', 'cv on', lambda t: t['forcedMs']) + longest('sweep-up', 'cv off', lambda t: t['forcedMs']))}: reproduced with and without Butter")
@@ -151,7 +151,7 @@ def conclusions(runs, clock):
     for s in runs:
         x = (s.get("samplers") or {}).get("completion")
         if x and s["label"] != "A-1":  # the pilot's sampler started 12 s before completion, not at Enter
-            mode = {"clock": "traced", "clock untraced": "untraced", "layout": "traced, layout reads in the sampler"}[s["_mode"]]
+            mode = {"clock": "traced", "clock untraced": "untraced", "layout": "traced, layout reads in the sampler", "layout untraced": "untraced, layout reads in the sampler"}[s["_mode"]]
             blk.setdefault(("no extension" if group(s) == "none" else "every option on or defaults" if s["_arm"] in ("all-on", "off:layout,older,seek") else None, mode), []).append(x["loafBlockingMs"])
     for (g, mode), v in sorted((k, v) for k, v in blk.items() if k[0]):
         span = f"{min(v) / 1000:.1f}–{max(v) / 1000:.1f} s in {len(v)} runs" if len(v) > 1 else f"{v[0] / 1000:.1f} s in 1 run"
@@ -216,7 +216,7 @@ def main():
             print(f"| {ARMS[arm].split(',')[0]} | `{s['label']}` | {' · '.join(f'{round(t['startMs'])}: {t['durMs']:g}, {t['forcedMs']:g}; {t['layout']['dirtyObjects']}/{t['layout']['totalObjects']}' for t in ts)} |")
 
     print("\n## Tasks of 200 ms or more with forced work under Butter's code\n")
-    print("Every task of a window is checked, not only the five longest: 10 ms or more of style or layout forced under a Butter frame, or 50 ms or more of Butter's script time. \"Through a wrapper\" is the page's own read passing through a Butter getter hook.\n")
+    print("Every task of a window is checked, not only the five longest: 10 ms or more of style or layout forced under a Butter frame, or 50 ms or more of Butter's script time. \"Through a wrapper\" is the page's read inside a Butter getter hook: the stack says who read, not who dirtied the layout.\n")
     print("| Run | Arm | Phase | Start | Task | Forced under Butter's code | Butter script time | Whose | Event | Stack | Style: elements |")
     print("|---|---|---|---:|---:|---:|---:|---|---|---|---:|")
     n = 0

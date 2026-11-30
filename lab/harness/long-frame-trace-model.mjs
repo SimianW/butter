@@ -175,9 +175,12 @@ function taskDetail(task, evs) {
           const stack = st.length ? stackKey(st) : `(no stack) in ${cb.event}${cb.type ? ' ' + cb.type : cb.fn ? ' ' + cb.fn : ''}`;
           bump(d.stacks, stack, e.dur);
           bump(d.callbacks, JSON.stringify(cb), e.dur, { cb });
-          // Forced under Butter's code: a frame of the stack, or the callback, is a `butter:` source.
-          // `own` = every frame is Butter's; otherwise the page's read passes through a Butter wrapper
-          // (a MAIN-world getter hook), and the page would force the same layout without it.
+          // Forced under Butter's code: one of the stack's top four frames (the ones kept), or the
+          // callback, is a `butter:` source; a Butter frame deeper than that is not seen. `own` =
+          // every kept frame is Butter's. Otherwise the page's read runs inside a Butter hook (a
+          // MAIN-world getter wrapper): the stack says who read, not who dirtied the layout, and the
+          // hook may have written styles just before the read, so whose cost it is stays open. A task
+          // with both kinds is reported by its largest forced event.
           if (stack.includes('butter:') || /^butter:/.test(cb.src || '')) {
             d.butterUs += e.dur;
             const ev = chain[0] ? `${chain[0].name}${chain[0].args?.data?.type ? ' ' + scrub(chain[0].args.data.type) : ''}` : null;
