@@ -67,7 +67,8 @@ if (held !== env.LAB_OWNER) { console.error(`lab ${lab.id} lock is held by ${hel
 const rec = JSON.parse(fs.readFileSync(REC));
 const s0 = rec.streams.find(x => /\/f\/conversation/.test(x.url));
 const reqBody = JSON.parse(s0.reqBody);
-const schedule = []; { let t = 300, prev = s0.chunks[0][0]; for (const [ct, txt] of s0.chunks) { t += Math.min(GAP_CAP, ct - prev); prev = ct; schedule.push([Math.round(t), txt]); } }
+const [HOLD_AT, HOLD_MS] = (env.HOLD || '-1:0').split(':').map(Number); // HOLD=<chunk index>:<ms> waits that long more before that chunk (a model that thinks before it writes)
+const schedule = []; { let t = 300, prev = s0.chunks[0][0]; for (const [ct, txt] of s0.chunks) { t += Math.min(GAP_CAP, ct - prev) + (schedule.length === HOLD_AT ? HOLD_MS : 0); prev = ct; schedule.push([Math.round(t), txt]); } }
 const REPLAY = { inputId: reqBody.messages[0].id, convId: reqBody.conversation_id, schedule };
 
 const summary = { label, at: new Date().toISOString(), lab: lab.id, fixture: FIXTURE, chunks: schedule.length, net: { blocked: [], escapes: 0, wsClosed: 0 } };
