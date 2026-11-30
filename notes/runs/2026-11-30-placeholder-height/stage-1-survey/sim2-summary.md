@@ -166,3 +166,20 @@ Share (and count) of surveyed non-wide blocks whose content height equals the ca
 Most common content heights, default: 26 (44.0%), 24.22 (13.5%), 26.22 (5.4%), 1 (4.6%), 28 (4.5%), 32 (2.4%), 32.52 (1.8%), 38.86 (1.5%), 46.45 (1.3%), 52 (1.3%).
 
 Most common content heights, narrow: 26 (43.6%), 24.22 (15.3%), 1 (4.7%), 26.22 (4.6%), 28 (4.1%), 32 (2.5%), 52 (1.8%), 32.52 (1.7%), 23.22 (1.5%), 38.86 (1.3%).
+
+## A per-answer median (offline, added in review)
+
+The simulator's `oracle` is each answer's mean held content height: it makes the answer's height
+exact, and is not the number with the least error a block. That is the median. Computed over the
+same surveys at `RENDERED_PX=2700` with the committed simulator's `answersFrom`, `splitRendered`
+and `blockPad` (a throwaway script, not kept; the simulator has no median rule):
+
+```js
+// per answer: c = held blocks' content heights (h - blockPad); mean and median of c;
+// sum |x - mean|, |x - median| and |x - 34| over every held block, divided by their count
+```
+
+| Surveys                                      | Held blocks | Mean (the oracle) |  Median | Fixed 34 px |
+| -------------------------------------------- | ----------: | ----------------: | ------: | ----------: |
+| `ph131-ats12` + `ph131-rest` (768 px column) |      12,404 |           9.13 px | 6.51 px |    10.64 px |
+| `ph131-narrow` (599 px column)               |       5,188 |           9.00 px | 6.36 px |    10.64 px |

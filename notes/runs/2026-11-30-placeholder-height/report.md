@@ -75,7 +75,7 @@ extension. 565 to 567 of the 612 blocks are held at completion.
 | the same: steps where scrollTop moved beyond the step | 0 | 48 of 60, median 810 to 874 px, up to 1,515 px |
 | the same: ChatGPT's own `scrollTo` calls | 0 | 222 |
 | **Read down from the question**, 30 steps: frames against the wheel, reflow in view, blank blocks | 0, 0, 0 | 0, 0, 0 |
-| the same: scrollHeight while reading | 47,381 px throughout | 95,650 → 65,646 px |
+| the same: scrollHeight while reading | 47,381 px throughout | 95,488 to 95,650 → 65,484 to 65,646 px |
 | **Scrollbar drag** up 200 px of track from the end: drawn frames with text against the drag | 0 | 56 and 57 |
 | the same: backward motion in total, and the largest frame | 0 px | 7,388 and 7,402 px; 286 px |
 | the same: scrollTop against the thumb's position, largest gap | 5 px | 6,619 px |
@@ -110,7 +110,7 @@ corrected one (stages 4 and 5). Ranges are over the runs named in the last row.
 | Wheel up: steps off by more than 4 px (px) | −510, −33 | −98, −33 | −6, −61, +237, −33 | −178 to −187, −282, −207, −33 |
 | Wheel up: steps where scrollTop moved beyond the step | 48 of 60, median 810 to 874 | 37 of 60, median 78 | 28 of 54, median 7 | 40 of 60, median 181 and 211 |
 | Wheel down, read down: frames against the wheel, reflow in view | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
-| Read down: scrollHeight while reading | 95,650 → 65,646 | not run | 46,888 → 47,070 | 58,511 → 51,450 |
+| Read down: scrollHeight while reading | 95,488 to 95,650 → 65,484 to 65,646 | not run | 46,888 to 46,898 → 47,070 to 47,080 | 58,511 → 51,450 |
 | Drag: drawn frames against the drag | 56 and 57 | not run | 35 and 39 | 50 |
 | Drag: backward motion in total; largest frame | 7,388 and 7,402 px; 286 px | not run | 1,007 and 1,114 px; 50 and 54 px | 3,048 px; 122 px |
 | Drag: largest gap to the thumb's position | 6,619 px | not run | 285 px | 1,840 px |
@@ -231,7 +231,8 @@ rendered while streaming, 768 px column:
 - **A number per answer could do somewhat better a block, not on height.** The oracle gets every
   answer's height exact, with a mean error of 9.1 px a block; 34 px gives 10.6 px. The oracle is
   not the floor for that error: each answer's median held height would give 6.5 px (6.4 px at
-  the narrow width), at the cost of the height. Both need to know the held blocks' real heights,
+  the narrow width; an offline calculation over the same surveys, recorded at the end of
+  [sim2-summary.md](stage-1-survey/sim2-summary.md)), at the cost of the height. Both need to know the held blocks' real heights,
   which is what the placeholder stands in for; the adaptive rule, which guesses them from the
   rendered blocks, gives 15.4 px.
 
@@ -266,17 +267,19 @@ rendered while streaming, 768 px column:
 **Acceptance for the fix's PR.** On `ats12`, three runs a build against `main`, in one lock
 sequence: the answer's height within ±10% of native; `veil-effective` and `veil-none-rendered`
 PASS with the veiled count unchanged; the completion frame and blocking within the runs' spread;
-the drag's backward motion under a quarter of `main`'s. The veil acceptance's jump stage (C2):
-no more blank frames than `main`, blank time no more than 100 ms over `main`'s (50 ms over was
-measured here), no jump over 4 px after drawing, and the view ending within 2 blocks of the
-block it aimed at. Its find stage (D): `window.find` within twice `main`'s time or 150 ms over,
-that stage's own rule, and the same select-all length. A fixture test that the rule's value and
-any copy of it agree.
+the drag's backward motion under a quarter of `main`'s. On the veil acceptance's jump stage
+(C2), four rules that are new for this fix and not that stage's own, each on the medians of
+three runs a build: no more blank frames than `main`; blank time no more than 100 ms over
+`main`'s (50 ms over was measured here over seven runs a build; single pairs differed by up to
+102 ms); no jump over 4 px after drawing; the view ending within 2 blocks of the block it aimed
+at. On its find stage (D), that stage's own rule, on the medians of its nine calls a build:
+`window.find` within twice `main`'s time or 150 ms over, and the same select-all length. A
+fixture test that the rule's value and any copy of it agree.
 
 **If the answer is "leave it".** Nothing breaks: wheeling and reading are clean today. The drag
-stays as measured, the chat's scroll range stays about twice too long (95.6k against 47.4k px
-here, the answer itself 2.3 times) until the reader has scrolled
-through the answer, and ChatGPT keeps correcting scrollTop on most wheel steps.
+stays as measured. The chat's scroll range is about twice too long at completion (95.6k against
+47.4k px here, the answer itself 2.3 times) and shrinks as the reader scrolls through the answer
+(65.6k px after the 30-step read-down). ChatGPT keeps correcting scrollTop on most wheel steps.
 
 ## How this bears on the long-frame trace (#195)
 
@@ -288,8 +291,8 @@ The sibling thread's trace is not finished; its stages 1 to 3 are committed on i
   chat, where its interim tables show a completion task of about 3 s with every option on; this
   report has no evidence about that chat.
 - **Sweep.** A sweep through a just-streamed answer renders its held blocks. With 34 px the page
-  no longer shrinks as it does so (stage 4's read-down: 46,888 → 47,070 px against
-  95,650 → 65,646 px), and ChatGPT's `scrollTo` corrections on the way up fall from 48 steps of
+  no longer shrinks as it does so (stage 4's read-down, the first run of each build:
+  46,888 → 47,070 px against 95,650 → 65,646 px), and ChatGPT's `scrollTo` corrections on the way up fall from 48 steps of
   about 850 px to 28 of about 7 px. Whether that changes a multi-second sweep frame is the
   trace's question; if the trace finds the sweep's cost in ChatGPT's correction path, this fix is
   a candidate cause to test there.
@@ -341,11 +344,12 @@ has the commands, exit codes and the restore and release output. 37 replays and 
 - **Stage 6's two slow stretches** have no load log; see above.
 - **The lab's `main`.** The builds are `main` at `7f31108`. `main` has since moved (#194), which
   changed `extension/shared/settings.js` only; nothing under `extension/stream/`.
-- **Spread.** Two to seven runs a build. Between runs of one build the answer's height at
+- **Spread.** Two to seven runs a build. Between runs of today's build the answer's height at
   completion differs by up to 162 px and the held count by up to 2 blocks (a block or two more
-  renders before completion in some runs); the drag's gap and scrollHeight figures were the same
-  in both runs of a build. Timings are noisier (the completion frame's range is about 80 ms a
-  build).
+  renders before completion in some runs); the 34 px runs differ by up to 10 px, and the
+  adaptive variant's two by 514 px, because its value differed. The drag's largest gap and its
+  starting scrollHeight were the same in both runs of a build; its ending scrollHeight differed
+  by 8 px on 34 px. Timings are noisier (the completion frame's range is about 80 ms a build).
 - **Lab 2 renders in software.** Times are for comparing builds, not a reader's machine.
 - **Wheel-up on 42.5 px and 34 px came from different lock sequences** (stages 3 and 5).
 
