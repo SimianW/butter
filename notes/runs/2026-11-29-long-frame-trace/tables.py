@@ -23,6 +23,13 @@ ARMS = {
     "off:throttle": "T, `throttle` off",
     "off:container": "K, `container` off",
     "off:container,cv,throttle": "M, Smoother streaming off",
+    "off:container,cv,rail,throttle": "MR, Smoother streaming and the rail off",
+    "off:container,cv,older,seek,throttle": "MS, Smoother streaming and Smoother scrolling off",
+    "off:bookmark,branch,container,cv,throttle": "MB, Smoother streaming, Ask in branch and Bookmarks off",
+    "disabled": "X, master switch off",
+    "V-css": "V-css, master switch off, no stylesheet",
+    "V-main": "V-main, master switch off, no page-world scripts",
+    "V-iso": "V-iso, master switch off, no isolated-world scripts",
 }
 ORDER = list(ARMS)
 # Left out of the phase tables: the reload-only smoke run counts for reload only (it has nothing
@@ -35,6 +42,8 @@ def load():
     for f in sorted(glob.glob(os.path.join(HERE, "stage-*", "*.summary.json"))):
         s = json.load(open(f))
         arm = s["arm"].replace("butter 0.1.0-alpha.23 ", "")
+        # Stage 6's variants are the same build with one injected part removed: an arm each, by label.
+        arm = next((v for v in ("V-css", "V-main", "V-iso") if s["label"].startswith(v)), arm)
         s["_arm"], s["_stage"] = arm, os.path.basename(os.path.dirname(f))
         s["_wins"] = {w["name"]: w for g in s["segments"].values() for w in g["windows"] if not w.get("missing")}
         s["_mode"] = ("layout" if s.get("sampler") == "layout" else "clock") + (" untraced" if s.get("trace") == "0" else "")

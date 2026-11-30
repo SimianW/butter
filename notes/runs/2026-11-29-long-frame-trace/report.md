@@ -1,0 +1,167 @@
+# Long frames in long chats: does a Butter option make them longer than no extension? — 2026-11-29 (#195)
+
+Lab run only; no file under `extension/` changed. Lab 2, fixture `hunt18` (the 18-question chat of the [2026-11-29 real-send hunt](https://github.com/SimianW/butter/pull/197), whose Butter arm showed the frames), Butter `0.1.0-alpha.23` (`7f31108`, the build the hunt ran), Chromium 157.0.8103.50, viewport 1599×912. Nothing was sent: every run that reached its end printed `PASS no-escape` and `PASS server-unchanged` (29 of 29). 32 harness runs in six stages, each stage under one lab lock with the perf lock. The harness is new: `lab/harness/long-frame-live.mjs` ([lab/README.md](../../../lab/README.md)).
+
+All numbers are in [tables.md](tables.md), built by [tables.py](tables.py) from the sanitized run summaries in `stage-*/`. The traces, manifests and raw logs stay in `~/.local/share/chatgpt-lab/captures/2026-11-29-long-frame-trace/`.
+
+## Result
+
+**With a new install's defaults, and with every option on, no Butter option makes these frames longer than no extension.** The multi-second frames are ChatGPT's own: with no extension the same chat has the same 4.1–4.5 s task in the sweep and the same 3.3–3.4 s task after a reload. The real-send hunt's lower control numbers (1834 ms and 2389 ms) came from another chat on the other lab.
+
+Longest main-thread task per phase, ms (every traced run with the clock sampler; `cv` on in all three arms):
+
+| Phase | No extension | Every option on | New install's defaults |
+|---|---|---|---|
+| Completion (8 s before the answer completes to 5 s after) | 841, 769, 767, 773 | 754, 770, 792 | 745 |
+| Sweep up (120 notches of 700 px) | 4511, 4119 | 4347, 4557 | 4373 |
+| Sweep down (back to the end) | 1656, 1655 | 1625, 1739 | 1609 |
+| Reload, until the page is ready | 2202, 2207, 2068, 2137 | 2405, 2356, 2195 | 2130 |
+| Reload, 12 s after the page is ready | 3384, 3395, 3255, 3265 | 2823, 3033, 3414 | 3191 |
+
+- **Sweep up: Butter removes long frames.** After the 4 s task, no extension has three more tasks of 2.4–3.3 s in both runs; with `cv` on they are 0.3–0.5 s (the layout tree in play is 8–10 thousand objects, not 105 thousand). Per leg: four tasks of 2 s or more with no extension, one with Butter.
+- **Completion was not reproduced at 2 s in any arm.** The hunt's 2.2–3.0 s frames came 3–4 s before a real answer of a thinking model completed; in the 8 s before the replayed answer completes, the longest frame is 0.94–1.03 s with no extension and 0.81–0.84 s with every option on or defaults.
+- **Switching one option off at a time** (`cv`, Smoother scrolling, layout memory, `throttle`, `container`; one run each) leaves the sweep and reload peaks in the no-extension range. Only `cv` matters: with it off, two of the 2.8–2.9 s sweep tasks are back.
+
+**Two things are longer than with no extension, and both show only while `cv` is off** (the popup switches `cv` off with Smoother streaming, or with the master switch):
+
+1. **The injected stylesheet, `extension/stream/containment.css`, makes the completion frame's forced layout four to five times as long.** Longest completion task 1600–1735 ms in 10 of 10 runs with `cv` off, against 767–841 ms with no extension. No option removes it, and it is there with the master switch off (1609, 1639 ms). With the stylesheet emptied it is gone (791, 822 ms). See "The stylesheet" below.
+2. **The rail's theme check, `dark` in `extension/rail/rail.js:174`, restyles the page being left on a reload.** With `cv` off it is a 1.65–1.75 s task (about 48,000 elements) in 5 of 5 runs with the rail on, absent with the rail off; with `cv` on it is 0.40–0.47 s (about 7,600 elements) in 9 of 9 runs. No extension has no such task. See "The rail" below.
+
+Neither is a multi-second frame in the state the hunt ran (every option on).
+
+## Verdict lines
+
+The harness's checks, over all 32 run logs (`grep -h '^PASS\|^FAIL' stage-*/*.log`):
+
+```text
+PASS  send-guard 32, lock-and-browser 32, no-escape 29, server-unchanged 29, foreground-viewport 29,
+      replay-hook 28, one-local-submit 28, replay-complete 28, completion-marks 28, profile-coverage 27,
+      trace-captured-completion 26, reload-marks 23, options-put-back 22, extension-build 22,
+      trace-captured-reload 21, effective-options 21, sweep-marks 16, sweep-endpoints 15,
+      trace-captured-sweep-up 13, trace-captured-sweep-down 13
+FAIL  trace-captured-sweep-up 1, trace-captured-sweep-down 1, sweep-endpoints 1   (A-1, the pilot)
+FAIL  effective-options 1                                                       (V-iso, expected)
+```
+
+- `A-1` (the pilot) wheeled 900 notches a leg: its two sweep traces filled up and the up leg stopped 164,725 px from the top. Its sweep is left out of the tables; the sweep was then cut to the hunt's size.
+- `V-iso` is the lab variant without Butter's isolated-world scripts, so nothing set the page's `data-butter-off`.
+- Three pilot attempts ended in a setup error (exit 2) before any phase: `smoke-N` (a locator), `smoke-N-2` and `smoke-N-3` (the renderer crashed while the fixture loaded, with a second CDP `Network.enable`; removed).
+
+The measurement's own conclusions, as `REPORT` lines (a measurement never fails a run):
+
+```text
+REPORT completion: cv on (defaults, all-on, one other option off; A-L included): longest task 745–866 ms in 9 runs; no extension 767–841 ms in 4 runs: not longer
+REPORT completion: cv off (10 runs, also with the master switch off): 1600–1735 ms, forced layout 1044–1173 ms against 246–277 ms: LONGER, the injected stylesheet (2 runs without it: 791, 822 ms)
+REPORT sweep-up: longest task 4102–4557 ms in every arm (10 runs with Butter), no extension 4119–4511 ms: not longer; tasks of 2 s or more per leg: 1 with cv on, 3 with cv off, 4 with no extension
+REPORT sweep-down: longest task 1591–1739 ms in every arm, no extension 1655–1656 ms: not longer
+REPORT reload-nav: longest task 2130–2405 ms in every arm, no extension 2068–2207 ms: not longer beyond the margin (441 ms; at most 198 ms over)
+REPORT reload-nav: a Butter-owned task of 399–467 ms (cv on, 9 runs) and 1651–1752 ms (cv off and the rail on, 5 runs): dark in rail/rail.js; none with the rail off or no extension
+REPORT reload-ready: longest task 2460–3554 ms in every arm, no extension 3255–3395 ms: not longer
+REPORT hunt signature: sweep and reload reproduced in every arm (the MessagePort.onmessage task of 226913.*.js, 2.4–3.7 s forced); completion not reproduced (no 2 s frame within 8 s of completion in any arm)
+```
+
+The margin for "longer" is the largest of 250 ms, 20% of the no-extension maximum, and the no-extension repeat spread, per phase.
+
+## What ran
+
+| Stage | Runs | What |
+|---|---|---|
+| 1 | `smoke-N`…`-4`, `A-1` | Pilot: the harness on the live page; all-on once, with a whole-chat sweep |
+| 2 | `N-1`, `A-2`, `N-2`, `A-3`, `D-1` | No extension against every option on, interleaved, and a new install's defaults |
+| 3 | `C-1`, `S-1`, `L-1`, `T-1`, `K-1` | Every option on with one off: `cv`, Smoother scrolling (`older`, `seek`), layout memory, `throttle`, `container` |
+| 4 | `A-L`, `N-L`, `M-1`, `N-0`, `A-0` | Layout reads in the frame sampler; Smoother streaming off (`container`, `cv`, `throttle`); no trace |
+| 5 | `M-2`, `MR-1`, `MS-1`, `MB-1`, `X-1`, `N-3` | Smoother streaming off, then also the rail, Smoother scrolling, or Ask in branch and Bookmarks off; the master switch off; no extension. Completion and reload only |
+| 6 | `V-css`, `V-main`, `V-iso`, `X-2`, `N-4`, `V-css-2` | The master switch off on three lab copies of the build, each without one injected part; completion only |
+
+A run restarts the browser with exactly its extension, stores the arm's complete `butter` value (put back as found afterwards, `options-put-back`), clears Butter's layout store, opens the fixture, loads all 18 questions, and goes back to the end. Then:
+
+1. **Completion.** A recorded answer (`en-t09.json`, 357 chunks, 105 s) is replayed into the chat through an in-page `fetch` hook. The frame sampler runs from Enter; the trace starts 30 s before the last chunk and ends 5 s after `in_progress` goes.
+2. **Sweep**, on the same page, with the replayed answer still in the chat, as in the hunt: 120 wheel notches of 700 px up and up to 160 down, one per 140 ms, a trace per leg. This is the hunt's sweep (80 and 120 notches), a little longer; neither reaches the top of the chat.
+3. **Reload**, from the sweep's end: a trace from 1 s before the reload to 12 s after the composer and the last saved answer are attached.
+
+Marks are `performance.mark` calls without a layout read (Enter, first content, last chunk, `in_progress` gone, sweep start and end, reload start, ready, settle). The trace holds the renderer timeline with JS stacks and the V8 CPU profile, which samples both the page's world and Butter's isolated world. The commands and their real output are in each stage's `commands.md`.
+
+## The long frames, per phase
+
+Callback, forced layout and stack of each phase's longest task, the same in every arm unless said (the full rows: [tables.md](tables.md), "What the longest task is").
+
+| Phase | Enclosing callback | Forced style and layout | Layout objects, dirty / total | Top forced stack |
+|---|---|---|---|---|
+| Completion | `TimerFire`, anonymous, `chatgpt:226913.*.js` (the replayed stream's task) | 246–277 ms (no extension), 225–303 ms (`cv` on) | 847 / 60,483 (no extension); 500 / 26,747 (`cv` on) | `_@chatgpt:176742.*.js:1:24239 < callback@chatgpt:76629.*.js:17:9867 < aQ@… < g2@chatgpt:226913.*.js:3:145308` |
+| Sweep up | `FunctionCall D`, `chatgpt:226913.*.js` (`MessagePort.onmessage` in the long-animation-frame entry) | 3230–3673 ms | 102,754 / 124,662–124,737 | `(anonymous)@chatgpt:176742.*.js:1:34179 < a@chatgpt:155568.*.js:14:764683 < aq@… < g2@…` |
+| Sweep down | the same `D` | 1246–1376 ms | 39,632–39,645 / 60,486–60,547 | the same |
+| Reload, until ready | `RunMicrotasks`, anonymous, `chatgpt:226913.*.js` | 890–1187 ms | 366–385 (16,414 in one run) / 17,504–17,530 | the same as the sweep's |
+| Reload, after ready | `FunctionCall D` or `TimerFire ik`, `chatgpt:226913.*.js` (17 runs); in 4 stage 5 runs with `cv` off the time is one layout in the rendering steps, not forced | 2399–3163 ms forced, or 2625–3221 ms lifecycle | 284–667 / 8,833–24,183 forced; 232–698 / 126,659–127,695 lifecycle | `(anonymous)@chatgpt:257798.*.js:46:110502 < g2@… < hj@… < hv@…` |
+
+- **Layout subtree.** Every one of these layouts has the document as its root (`layoutRoots` is `#document` in every task; the nodes were resolved after each window). The sweep's 4 s task is ChatGPT mounting the previous turn as the view reaches it: the mounted turns go from `[17, 18]` to `[16]`, and 102,754 new layout objects are laid out in one forced layout, with and without Butter. The trace cannot name a subtree below the document for them; a run with `TRACE=roots` (invalidation tracking) was not needed for the verdict and was not made.
+- **The hunt's callbacks.** The sweep's and the reload's long frames are the hunt's `MessagePort.onmessage` callback of `226913.*.js` with 2.4–3.7 s forced, as the hunt's Butter arm had (3159 and 2643 ms). The completion frame is the replay's timer task, where the hunt had ChatGPT's `ReadableStreamDefaultReader.read.then`; the replay delivers chunks from a timer, so the callback's name differs by construction.
+- **Butter's own scripts.** Self time in `butter:` sources over a whole window is 15–34 ms in the completion window, 35–71 ms in the sweep up, 218–295 ms in the sweep down with `cv` on (the layout cache's observers; 39–43 ms with `cv` off) and 37–83 ms after a reload; inside each phase's longest task it is at most 7.2 ms. The one exception is the rail's `dark` during a reload.
+- **While the answer streams**, Butter is lighter, as in the hunt: long-animation-frame blocking from Enter to 5 s after completion is 17.9–22.4 s with every option on or defaults (5 runs) against 62.4–64.6 s with no extension (6 runs), and the traced 22 s before the completion window have 0.4–0.5 s of forced layout against 5.7–6.1 s. With Smoother streaming or the master switch off the blocking is the no-extension figure (63.2–66.7 s).
+
+## The stylesheet: the completion frame with `cv` off
+
+The completion frame holds one forced `Layout` from ChatGPT's stack above. It has 844 dirty objects of about 59,100 in every run without `cv`, and its duration depends only on whether Butter's stylesheet is in the page:
+
+| Arm | Runs | Completion's longest task (ms) | Forced style and layout in it (ms) |
+|---|---|---|---|
+| No extension | `N-1`…`N-4` | 841, 769, 767, 773 | 277, 266, 246, 247 |
+| `cv` off, the rest on | `C-1` | 1600 | 1044 |
+| Smoother streaming off | `M-1`, `M-2` | 1679, 1637 | 1116, 1081 |
+| … and the rail off | `MR-1` | 1735 | 1173 |
+| … and Smoother scrolling off | `MS-1` | 1651 | 1086 |
+| … and Ask in branch and Bookmarks off | `MB-1` | 1634 | 1089 |
+| Master switch off | `X-1`, `X-2` | 1609, 1639 | 1069, 1081 |
+| Master switch off, no page-world scripts | `V-main` | 1703 | 1108 |
+| Master switch off, no isolated-world scripts | `V-iso` | 1620 | 1073 |
+| **Master switch off, stylesheet emptied** | `V-css`, `V-css-2` | **791, 822** | **256, 258** |
+
+- **What is established:** the stylesheet as a whole, on this fixture, in the replayed completion. With `cv` off none of its `content-visibility` rules applies, so the cost comes from the rules being in the page, not from what they set.
+- **Not established: which rule, and why.** A lead, not tested: the wrapper around the conversation is an inline-size container (natively, and with Butter when `container` is off), which makes Chromium recalculate style inside layout for everything in it, and the stylesheet's rules end in compounds that match almost every element (`> :not([data-dil-source-message-id]):not([data-wide-block]):not([class*='TableFrame-'])`) and are only rejected at `html`. `K-1` (`container` off, `cv` on) has the most forced layout over the stream of any `cv`-on arm (3.8 s in the traced 22 s before the completion window against 0.4–0.7 s).
+- **Not established: whether the same cost is there with `cv` on**, hidden behind the smaller layout tree. With `cv` on the same layout has 444 dirty of 26,286 objects and takes 213 ms.
+- `V-iso` ran with the page-world scripts left without their settings, and they behaved as switched on (blocking over the stream 26.5 s, as with the throttle, against 61–67 s in the other master-switch-off runs); its completion layout agrees with the other two variants and is not needed for the conclusion.
+
+## The rail: the theme check on a reload
+
+When the page is left, ChatGPT handles `pagehide` and `visibilitychange`; in the microtasks of that `visibilitychange`, the rail's `MutationObserver` on `<html>`'s `class`, `style`, `data-theme` and `data-appearance-mode` calls `dark`, whose `getComputedStyle(document.documentElement).colorScheme` forces a style recalculation of the whole document that is going away. With no extension that recalculation never happens.
+
+| State | Runs | Task (ms) | Forced (ms) | Elements restyled |
+|---|---|---|---|---|
+| `cv` on, the rail on (9 runs) | `A-1`, `A-2`, `A-3`, `D-1`, `S-1`, `L-1`, `T-1`, `K-1`, `A-L` | 399–467 | 299–364 | 7,634–8,876 |
+| `cv` off, the rail on | `C-1`, `M-1`, `M-2`, `MS-1`, `MB-1` | 1651–1752 | 1555–1656 | 48,054–48,078 |
+| The rail off, the master switch off, or no extension | `MR-1`, `X-1`, `N-1`…`N-3`, `N-L`, `smoke-N-4` | none | | |
+
+- The task is in the old document, 0.3–1.9 s after the reload starts, before the new document commits. Option: `rail`. Subtree: the whole document's style (`UpdateLayoutTree` with the stack `dark@butter:rail/rail.js:174:65`).
+- Time from the reload to the page being ready: 6.8–7.4 s with `cv` on (9 runs), 7.6–8.2 s with no extension (4 runs; 6.9 s in the reload-only smoke run), and 9.4–9.7 s in 4 of the 5 runs with `cv` off and the rail on (8.0 s in the fifth; 8.1–8.2 s with the rail or the master switch off).
+
+## The measurement's own cost
+
+- **The tracer.** Starting a trace with the V8 profiler stalls the page once for 2.6–3.5 s (a task inside `V8.InvokeApiInterruptCallbacks`). It falls about 30 s before completion in the completion trace, and before the first mark in the sweep and reload traces. The analyzer lists it apart and never scores it; the first table of stage 2's own notes was made before this and counted it. Without a trace (`N-0`, `A-0`) the sampler's longest frames are shorter in every phase and the order of the arms is the same: sweep up 3971 ms with no extension and 3704 ms all-on (traced 4452–4850 and 4602–4800), sweep down 1458 and 1458 (1717–1766 and 1695–1809), reload 3286 and 2810 (3761–3898 and 3067–3447), completion 1100 and 767 (1235–1276 and 842–876). So a traced frame is 9–30% longer than an untraced one, in both arms.
+- **Layout reads in the frame sampler** (`SAMPLER=layout`: the hunt's per-frame reads of the scroller and the last turn; `N-L`, `A-L`). They add 2.5–3.0 s of forced style and layout to each sweep leg (9.9 against 7.0–7.4 s up with no extension, 7.9 against 4.9–5.1 s all-on; 5.8 against 2.9–3.0 s and 5.0 against 2.2–2.4 s down), and nothing measurable to completion or the reload. No phase's longest task moved out of the spread of the two clock runs in a way that changes a comparison (all-on sweep up 4247 against 4347–4557 ms; no-extension sweep down 1639 against 1655–1656 ms). One task among the five longest of any window had the sampler's own `lfLayoutReads` at the top of its forced stack (271 ms, 48 ms forced, all-on sweep up). The hunt's sampler therefore inflated its sweep totals, not its longest frames.
+- **The harness's page code** shows in the sampler as source `other` (Playwright's evaluation scripts); the stream's timer task is the replay hook's, as in `stream-replay-live.mjs`.
+
+## What the replay can and cannot say
+
+- One fixture, one recording, one lab with software rendering; 2 to 4 runs for no extension and all-on, one for most other arms. The verdicts are about this chat and this replay.
+- The hunt's completion frames (2.2–3.0 s, 1.6–2.3 s forced, 3–4 s before a real thinking-model answer completed) were not reproduced, in any arm. A replay of another recording, or a traced real send, would be a separate run; real sends need the user's permission.
+- The sweep covers the last 84,000 px of wheel travel (the replayed answer and the turn before it), as the hunt's did, not the whole chat. The pilot's whole-chat sweep with every option on (not comparable, no control) had frames of 3.8–4.8 s through both legs.
+- A rail-jump phase (the 0.86–1.08 s without a frame after a jump's scroll write, [2026-11-24-rail-jump-before](../2026-11-24-rail-jump-before/report.md)) was left out: a rail click has no no-extension control, and it changes the mounted turns the other phases compare. It is still unmeasured.
+- Whether disabling the HTTP cache took effect was not checked (the call is made without a second `Network.enable`, which crashed the page); it is the same in every arm.
+
+## Bearing on #131 (placeholder heights of a finished streamed answer)
+
+- The replayed answer adds 82,148 px to the chat with `cv` on (695,697 → 777,845 px) and 36,923 px with no extension or `cv` off (713,521 → 750,444 px): 2.2 times its real height, as #131 says.
+- In the sweep up, the same 120 notches (84,000 px of wheel) moved the view 115,283–116,460 px with `cv` on, and exactly 84,002 px with no extension or `cv` off; the chat was 32,953 px shorter at the end of the leg (777,845 → 744,892 px). The placeholders collapse as the reader wheels up through the just-finished answer, and the view moves 31,300–32,500 px further than wheeled.
+- The long frames do not depend on it: the sweep's longest task is the same with and without the placeholders.
+
+## Follow-ups
+
+1. **The stylesheet's cost with `cv` off** (new issue): find the rule in `extension/stream/containment.css` that lengthens the completion layout while the page keeps its inline-size container, and whether it also costs with `cv` on. `PHASES=completion` on stylesheet variants, about 3 minutes a run.
+2. **The rail's theme check when the page is hidden** (new issue): `dark` must not force a style recalculation of a document that is being left.
+3. Not filed: a second recording or a traced real send for the completion frame; the rail-jump phase.
+
+## Files
+
+- [tables.md](tables.md), [tables.py](tables.py): every table, from the summaries.
+- `stage-N/commands.md`: the commands and their real output, with UTC times. `stage-N/<run>.log`: the run's verdict and `REPORT` lines. `stage-N/<run>.summary.json`: the analyzer's sanitized summary. `stage-N/<run>.analyze.txt` (stages 1–4): the final analyzer's output over the stored trace, where it changed after the run.
+- `stage-2/`, `stage-3/`, `stage-4/` also hold the runner's own stage notes (`report.md`, `table.md`), written before the last analyzer changes; this report and `tables.md` replace their numbers where they differ (the completion window, the tracer's start).
+- Lab variants (stage 6) are copies of the build under `~/snap/chromium/common/long-frame-195/`, not in the repo: `v-nocss` (the stylesheet emptied), `v-nomain` and `v-noiso` (a `content_scripts` entry removed).
