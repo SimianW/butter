@@ -23,6 +23,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { repo } from './runner/chromium.mjs';
+import { sampleUntil } from './runner/sample.mjs';
 
 const env = process.env;
 const ext = path.resolve(env.EXT_DIR || path.join(repo, 'extension'));
@@ -153,18 +154,14 @@ try {
     });
   const stored = () => worker.evaluate(async () => (await chrome.storage.session.get('butterFailures')).butterFailures || {});
   // Samples the row every FRAME_MS until `until` settles, with a frame of both tabs when recording.
-  // An `until` that rejects (the chat page closed, its script threw) ends the sampling and is
-  // thrown from here, to the setup error below.
+  // An `until` that rejects (the chat page closed, its script threw) is thrown from here, to the
+  // setup error below.
   const frames = [];
   let recording = false;
   const watch = async (until) => {
-    let over = false,
-      bad = 0,
+    let bad = 0,
       n = 0;
-    const finished = Promise.resolve(until).finally(() => (over = true));
-    finished.catch(() => {}); // awaited after the loop; not an unhandled rejection until then
-    while (!over) {
-      const at = Date.now();
+    const sample = async (at) => {
       if (recording) {
         const i = String(frames.length).padStart(4, '0');
         const pair = [path.join(tmp, `chat-${i}.png`), path.join(tmp, `popup-${i}.png`)];
@@ -173,9 +170,8 @@ try {
       }
       n++;
       if ((await row()).bad) bad++;
-      await pause(Math.max(0, FRAME_MS - (Date.now() - at)));
-    }
-    await finished;
+    };
+    await sampleUntil(until, sample, FRAME_MS);
     return { bad, n };
   };
 

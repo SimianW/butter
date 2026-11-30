@@ -92,8 +92,9 @@ may be #188 (a block blank for one frame).
 `extension/shared/settings.js`: the throttle counts as exercised only while the streaming answer's
 text keeps growing. Each poll reads the length of the text in the in-progress turn's answer;
 the 2 s run from the first poll that finds it longer than the poll before to the last poll that
-found new text, and start over once no poll has found new text for 1.5 s. A turn in progress with
-no text, or with text that has stopped, reads `idle`. Text that grows for over 2 s with no
+found new text, and start over once no poll has found new text for 1.5 s, or after a gap of over
+1.5 s in the polls themselves (the popup was closed). A turn in progress with no text, or with
+text that has stopped, reads `idle`. Text that grows for over 2 s with no
 smoother callback matched still reads `fail`: that is the fault the row is for.
 
 Not changed: a failure that is stored stays until a poll reads `ok`, as before. With the fix a
@@ -108,10 +109,10 @@ asking it for its status (right). The answer starts, has no text for 4.5 s, then
 
 | Seam | Command | Before | After |
 |---|---|---|---|
-| Unit | `node --test test/status-throttle-probe.test.mjs` | 4 of 4 failed (the fifth test came with the pause allowance, the sixth with the PR review below) | 6 of 6 pass |
+| Unit | `node --test test/status-throttle-probe.test.mjs` | 4 of 4 failed (the fifth test came with the pause allowance, the sixth and seventh with the PR review below) | 7 of 7 pass |
 | Fixture harness | `[EXT_DIR=<origin/main>/extension] node lab/harness/popup-thinking.mjs` | `FAIL thinking-not-a-fault` (the fault in 17 of 36 samples) and `FAIL writing-not-a-fault` (it stays for the first second of the text), exit 1: [fixture-before.log](fixture-before.log) | 3 PASS, exit 0: [fixture-after.log](fixture-after.log) |
-| Live lab | held replay (`HOLD=6:20000`) with `popup-status-live.mjs`, as run 4 | `FAIL streaming-never-failed` (19 of 176 polls), exit 1 | `PASS streaming-never-failed`, exit 0; `idle` for the whole wait, `ok` from the first text: [status-fix2-hold6-ats12.log](status-fix2-hold6-ats12.log), [replay](replay-fix2-ats12-hold6.verdicts.log) (0 FAILs) |
-| Fixture in the lab browser | `CDP=http://127.0.0.1:9223 node lab/harness/popup-probes.mjs` | (its old check expected `fail` for any turn in progress 2 s) | 7 PASS: [popup-probes-fix2.log](popup-probes-fix2.log) |
+| Live lab | held replay (`HOLD=6:20000`) with `popup-status-live.mjs`, as run 4 | `FAIL streaming-never-failed` (19 of 176 polls), exit 1 | `PASS streaming-never-failed`, exit 0; `idle` for the whole wait, `ok` from the first text: [status-fix3-hold6-ats12.log](status-fix3-hold6-ats12.log), [replay](replay-fix3-ats12-hold6.verdicts.log) (0 FAILs) |
+| Fixture in the lab browser | `CDP=http://127.0.0.1:9223 node lab/harness/popup-probes.mjs` | (its old check expected `fail` for any turn in progress 2 s) | 7 PASS: [popup-probes-fix3.log](popup-probes-fix3.log) |
 
 The live run on the fix used a second lock (`stream-unavailable-fix`, 04:54:08–05:03:58 and
 05:04:58–05:08:47 UTC), the working tree's `extension/` copied to
@@ -121,8 +122,8 @@ within 60 s, and judged nothing; the third
 ([status-fix-hold6-ats12.log](status-fix-hold6-ats12.log),
 [replay](replay-fix-ats12-hold6.verdicts.log)) passed, with `veil-none-rendered` failing on one
 sample again (see the side observation). The logs linked in the table are from the same two
-commands run again after the PR review's change to the probe (below), on a third lock
-(`stream-unavailable-fix2`, 2026-11-30 01:13:22–01:17:34 UTC); the fixture in the lab browser
+commands run again after the last change to the probe (below), on a later lock
+(`stream-unavailable-fix3`, 2026-11-30 01:30:36–01:34:38 UTC); the fixture in the lab browser
 before that change: [popup-probes-fix.log](popup-probes-fix.log).
 
 ## Harness changes
@@ -161,8 +162,24 @@ A review comment on the PR then found two more, both reproduced before they were
   sampling loop waited for a step that had already failed, and Node ended the process on the
   unhandled rejection: exit 1, which reads as a FAIL, with the temporary profile left behind. With
   the write step replaced by a call that throws, the script before exits 1 on
-  `triggerUncaughtException`; now it prints `SETUP-ERROR` and exits 2. `after.gif` and
-  [fixture-after.log](fixture-after.log) are from this code.
+  `triggerUncaughtException`; now it prints `SETUP-ERROR` and exits 2.
+
+The review of those two fixes found one more in the probe, and asked for a test of the second:
+
+- **Reopening the popup could count the time it was closed as growing text.** Polls come only
+  while a popup is open. With the text seen growing at one poll, the popup closed for 10 s and the
+  text longer when it reopened, the first poll after read `fail`: its window still started at the
+  poll before the gap. After a gap of over 1.5 s in the polls the window now starts over, and the
+  first poll only takes the text's length to compare the next one with. A seventh unit test has
+  the case (`fail` at 12000 ms on the code before), and shows text that then grows for over 2 s
+  still reads `fail`. On a page whose polls come over 1.5 s apart (a main thread that busy), a
+  real mismatch is reported late or not at all.
+- **The sampling loop is now `lab/harness/runner/sample.mjs`**, with
+  `test/harness-sample-until.test.mjs`: a step that rejects ends the sampling and is thrown to the
+  caller. With the loop as it was before, that test never finishes.
+
+`after.gif`, [fixture-after.log](fixture-after.log) and the live logs in the table are from this
+code.
 
 ## Runs
 

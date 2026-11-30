@@ -8,6 +8,7 @@
     streamSince = 0,
     streamLength = -1,
     streamGrewAt = 0,
+    polledAt = 0,
     cvSince = 0;
   const apply = () => {
     const html = document.documentElement;
@@ -107,8 +108,15 @@
     // before, and it starts over once no poll has found new text for PAUSE_MS (a single poll may
     // find none: text comes in steps, and two popups can ask the same tab). The 2 s it must have
     // grown for run from that poll to the last one that found new text (streamGrewAt), so a poll
-    // that finds none is never the first to report a failure.
+    // that finds none is never the first to report a failure. Polls come only while a popup is
+    // open: after a gap in them the text may be longer, which says neither when it grew nor for how
+    // long, so the first poll after a gap only takes the length to compare the next one with.
     const PAUSE_MS = 1500;
+    if (now - polledAt > PAUSE_MS) {
+      streamSince = 0;
+      streamLength = -1;
+    }
+    polledAt = now;
     const busy = scope.querySelector('[data-talvt-turn-state="in_progress"]');
     const length = busy
       ? [...busy.querySelectorAll(column)].reduce((n, el) => n + el.textContent.length, 0)

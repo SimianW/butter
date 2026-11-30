@@ -152,6 +152,25 @@ test('a pause of over 1.5 s in the text starts the 2 s again', async () => {
   assert.equal((await poll(7100)).throttle, 'fail');
 });
 
+test('polls that stop and start again (the popup closed and reopened) start the 2 s again', async () => {
+  const { page, poll } = chat();
+  page.answer = '';
+  await poll(1000);
+  page.answer = 'One';
+  assert.equal((await poll(2000)).throttle, 'idle');
+  // The popup closes: nothing polls for 10 s. The text is longer when it reopens, which says
+  // neither when it grew nor for how long.
+  page.answer = 'One two';
+  assert.deepEqual(await poll(12000), { throttle: 'idle', failed: false });
+  // Text that then grows for over 2 s with no callback matched is still the fault.
+  page.answer = 'One two three';
+  assert.equal((await poll(13000)).throttle, 'idle');
+  page.answer = 'One two three four';
+  assert.equal((await poll(14000)).throttle, 'idle');
+  page.answer = 'One two three four five';
+  assert.deepEqual(await poll(15100), { throttle: 'fail', failed: true });
+});
+
 test('a second poll right after each one, with no new text between them, does not hide the failure', async () => {
   // Text that comes in steps, or two popups asking the same tab: some polls find nothing new.
   const { page, poll } = chat();
