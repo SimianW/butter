@@ -84,7 +84,7 @@ never stopped, and not of the message.
 
 `veil-none-rendered` failed in two of the four replays, both with a hold, on one sample each
 (`1 of 140`, `1 of 144`; 0 after the window); the two others passed, one of them with the same
-hold. On the fix it failed in one of the three held replays that ran. Not looked into here. It
+hold. On the fix it failed in one of the four held replays that ran. Not looked into here. It
 may be #188 (a block blank for one frame).
 
 ## The fix
