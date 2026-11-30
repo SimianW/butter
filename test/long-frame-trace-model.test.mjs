@@ -340,3 +340,25 @@ test('the sanitizer flags URLs, extension origins, UUIDs and long id-like tokens
   assert.equal(sanitizedProblems(`id ${UUID}`).length, 1);
   assert.equal(sanitizedProblems('token aB3dE5gH7jK9mN1pQ3sT5').length, 1);
 });
+
+test('a window belongs to the tasks that start in it or lie mostly in it, and runs to the trace edge when its end mark is lost', () => {
+  const start = mark('sweep-up-start', 10 * S);
+  // Ends 0.2 ms into the window: not the window's.
+  const before = [X('RunTask', 8 * S, 2 * S + 200), start, X('RunTask', 14 * S, 500_000)];
+  const w = analyzeSegment(before, 'sweep-up').windows[0];
+  assert.equal(w.truncated, true);
+  assert.deepEqual(
+    w.tasks.map((t) => t.durMs),
+    [500],
+  );
+  // Starts 0.1 s before the window and runs 3 s: mostly inside, so it counts.
+  const across = [X('RunTask', 9.9 * S, 3 * S), start, mark('sweep-up-end', 20 * S)];
+  const whole = analyzeSegment(across, 'sweep-up').windows[0];
+  assert.equal(whole.truncated, false);
+  assert.deepEqual(
+    whole.tasks.map((t) => t.durMs),
+    [3000],
+  );
+  const noStart = [X('RunTask', 1 * S, 1000), mark('sweep-up-end', 2 * S)];
+  assert.deepEqual(analyzeSegment(noStart, 'sweep-up').windows[0].missing, ['sweep-up-start']);
+});

@@ -65,7 +65,7 @@ export function readMarks(events) {
 
 // The scored windows of a segment, from its marks: [name, from mark, from offset ms, to mark, key mark].
 const WINDOWS = {
-  completion: [['completion', 'in-progress-gone', -8000, 'completion-end', 'in-progress-gone']],
+  completion: [['completion', null, 0, 'completion-end', 'in-progress-gone']], // from the trace's start (TRACE_LEAD_MS before the terminal chunk)
   'sweep-up': [['sweep-up', 'sweep-up-start', 0, 'sweep-up-end', 'sweep-up-start']],
   'sweep-down': [['sweep-down', 'sweep-down-start', 0, 'sweep-down-end', 'sweep-down-start']],
   reload: [['reload-nav', 'reload-start', 0, 'fixture-ready', 'reload-start'], ['reload-ready', 'fixture-ready', 0, 'reload-settle', 'fixture-ready']],
@@ -277,16 +277,18 @@ export function analyzeSegment(events, segment, { top = 5 } = {}) {
   const tasks = outerTasks(evs, edge);
   const { samples, profiles } = readSamples(events, threads);
   const windows = (WINDOWS[segment] || []).map(([name, fromMark, fromOff, toMark, keyMark]) => {
-    const missing = [fromMark, toMark, keyMark].filter((m) => !marks.has(m));
+    // A trace that filled up loses its end mark: the window then runs to the trace's edge, `truncated`.
+    const truncated = !marks.has(toMark) && [fromMark, keyMark].every((m) => !m || marks.has(m)) && !!fromMark;
+    const missing = [fromMark, truncated ? null : toMark, keyMark].filter((m) => m && !marks.has(m));
     if (missing.length) return { name, missing: [...new Set(missing)] };
-    const lo = marks.get(fromMark).ts + fromOff * 1000, hi = marks.get(toMark).ts, key = marks.get(keyMark).ts;
-    const inside = tasks.filter((t) => t.end > lo && t.ts < hi).map((t) => ({ ...t, detail: taskDetail(t, slice(byThread.get(t.thread), t.ts, t.end)) }));
+    const lo = fromMark ? marks.get(fromMark).ts + fromOff * 1000 : edge.lo, hi = truncated ? edge.hi : marks.get(toMark).ts, key = marks.get(keyMark).ts;
+    const inside = tasks.filter((t) => t.end > lo && t.ts < hi && (t.ts >= lo || Math.min(t.end, hi) - lo >= (t.end - t.ts) / 2)).map((t) => ({ ...t, detail: taskDetail(t, slice(byThread.get(t.thread), t.ts, t.end)) }));
     const counts = Object.fromEntries(THRESHOLDS.map((th) => [th, inside.filter((t) => (t.end - t.ts) / 1000 >= th).length]));
     const longest = [...inside].sort((a, b) => b.end - b.ts - (a.end - a.ts)).slice(0, top);
     const ps = sampleStats(samples, lo, hi);
     return {
       name, keyMark, fromMs: r1(lo - key), toMs: r1(hi - key), spanMs: r1(hi - lo),
-      clippedByTrace: lo < edge.lo || hi > edge.hi,
+      clippedByTrace: lo < edge.lo || hi > edge.hi, truncated,
       counts, taskCount: inside.length,
       totalTaskMs: r1(inside.reduce((s, t) => s + Math.min(t.end, hi) - Math.max(t.ts, lo), 0)),
       totalForcedMs: r1(inside.reduce((s, t) => s + t.detail.forcedMs * 1000, 0)),

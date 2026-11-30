@@ -132,13 +132,18 @@ export function lfPage(cfg = {}) {
   // ---- the reload: from document start, `fixture-ready` once the composer and the last saved
   // answer are attached (any answer after 15 s without it, marked by: 'any'); then the sampler ----
   if (cfg.reload) {
-    const { lastId, tailMs, sampler } = cfg.reload;
-    const want = lastId ? `[data-message-author-role="assistant"][data-message-id="${CSS.escape(lastId)}"]` : COLUMN;
+    const { lastId, lastTurnKey, tailMs, sampler } = cfg.reload;
+    const want = [
+      lastId && `[data-message-author-role="assistant"][data-message-id="${CSS.escape(lastId)}"]`,
+      // The live grouped renderer keys the enclosing turn by its user message.
+      lastTurnKey && `${SCROLLER} [data-turn-key="${CSS.escape(lastTurnKey)}"] ${COLUMN}`,
+    ].filter(Boolean).join(', ');
     const t0 = performance.now();
     L.startSampler('reload', { ...sampler, buffered: true });
     const check = () => {
       if (!document.querySelector(COMPOSER)) return false;
-      const by = document.querySelector(want) ? (lastId ? 'last-saved' : 'any') : performance.now() - t0 > 15000 && document.querySelector(COLUMN) ? 'any' : null;
+      const by = want && document.querySelector(want) ? 'last-saved'
+        : (!want || performance.now() - t0 > 15000) && document.querySelector(COLUMN) ? 'any' : null;
       if (!by) return false;
       L.mark('fixture-ready', { by });
       setTimeout(() => L.mark('reload-settle'), tailMs);

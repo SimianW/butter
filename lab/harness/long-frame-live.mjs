@@ -6,8 +6,10 @@
 //   LAB_ID=2 LAB_OWNER=<owner> EXT=<unpacked dir, or empty for none> LABEL=<name> [OPTS=<butter json>]
 //   [FIXTURE=hunt18] [PHASES=completion,sweep,reload] [TRACE=1|0|roots] [SAMPLER=clock|layout]
 //   [REOPEN_BEFORE_SWEEP=1] [REC=...] [OUT=<dir>] node lab/harness/long-frame-live.mjs
-// Timings: TRACE_LEAD_MS (12000) TAIL_MS (5000) RELOAD_TAIL_MS (12000) WHEEL_PX (700) WHEEL_GAP_MS (24)
-// WHEEL_STEPS (900 per leg). EXT restarts the lab browser with exactly that extension, every run.
+// Timings: TRACE_LEAD_MS (30000) TAIL_MS (5000) RELOAD_TAIL_MS (12000). The sweep is the real-send
+// run's size: WHEEL_UP_STEPS (120) notches of WHEEL_PX (700) up, WHEEL_DOWN_STEPS (160) down, one per
+// WHEEL_GAP_MS (140); SWEEP_FULL=1 wheels to the chat's top and back (at most WHEEL_STEPS, 1400, a
+// leg; minutes per leg). EXT restarts the lab browser with exactly that extension, every run.
 // OPTS is the complete value stored as `butter` for the run (unset: storage as found); the storage
 // is put back as found at the end and its fingerprint checked. Butter's layout store is cleared.
 //
@@ -52,8 +54,9 @@ const EXT = env.EXT ? path.resolve(env.EXT) : '';
 const PHASES = (env.PHASES || 'completion,sweep,reload').split(',').filter(Boolean);
 const cfg = {
   trace: env.TRACE !== '0', roots: env.TRACE === 'roots', layoutSampler: env.SAMPLER === 'layout',
-  leadMs: num('TRACE_LEAD_MS', 12000), tailMs: num('TAIL_MS', 5000), reloadTailMs: num('RELOAD_TAIL_MS', 12000),
-  wheelPx: num('WHEEL_PX', 700), wheelGapMs: num('WHEEL_GAP_MS', 24), wheelSteps: num('WHEEL_STEPS', 900), reopenBeforeSweep: env.REOPEN_BEFORE_SWEEP === '1',
+  leadMs: num('TRACE_LEAD_MS', 30000), tailMs: num('TAIL_MS', 5000), reloadTailMs: num('RELOAD_TAIL_MS', 12000),
+  wheelPx: num('WHEEL_PX', 700), wheelGapMs: num('WHEEL_GAP_MS', 140), sweepFull: env.SWEEP_FULL === '1', wheelSteps: num('WHEEL_STEPS', 1400),
+  wheelUp: num('WHEEL_UP_STEPS', 120), wheelDown: num('WHEEL_DOWN_STEPS', 160), reopenBeforeSweep: env.REOPEN_BEFORE_SWEEP === '1',
 };
 const OUT = path.resolve(env.OUT || path.join(L.root(), 'captures/2026-11-29-long-frame-trace', LABEL));
 const REC = env.REC || path.join(os.homedir(), 'Dev/butter/lab/harness/recordings/en-t09.json');
@@ -64,7 +67,7 @@ if (OPTS && !EXT) setupError('OPTS needs EXT');
 const replay = PHASES.includes('completion') ? loadReplay(REC) : null;
 fs.mkdirSync(OUT, { recursive: true });
 
-const ENV_KEYS = ['LAB_ID', 'FIXTURE', 'PHASES', 'TRACE', 'SAMPLER', 'TRACE_LEAD_MS', 'TAIL_MS', 'RELOAD_TAIL_MS', 'WHEEL_PX', 'WHEEL_GAP_MS', 'WHEEL_STEPS', 'REOPEN_BEFORE_SWEEP', 'OPTS'];
+const ENV_KEYS = ['LAB_ID', 'FIXTURE', 'PHASES', 'TRACE', 'SAMPLER', 'TRACE_LEAD_MS', 'TAIL_MS', 'RELOAD_TAIL_MS', 'WHEEL_PX', 'WHEEL_GAP_MS', 'WHEEL_STEPS', 'WHEEL_UP_STEPS', 'WHEEL_DOWN_STEPS', 'SWEEP_FULL', 'REOPEN_BEFORE_SWEEP', 'OPTS'];
 const manifest = { label: LABEL, at: new Date().toISOString(), lab: lab.id, fixture: FIXTURE, env: Object.fromEntries(ENV_KEYS.filter((k) => env[k] !== undefined).map((k) => [k, env[k]])),
   build: 'none', browser: null, options: null, marks: {}, sampler: {}, sweep: {}, traces: {}, verdicts: [] };
 const record = (ok, check, why) => { manifest.verdicts.push({ check, ok }); verdict(ok, check, why); };
@@ -130,7 +133,8 @@ try {
   } else report('extension-build: not judged (no extension)');
 
   const cdp = await context.newCDPSession(page);
-  await cdp.send('Network.enable');
+  // Playwright already observes requests. Enabling the domain on this second session made the
+  // live fixture issue far more reads and crash its renderer during preparation.
   await cdp.send('Network.setBypassServiceWorker', { bypass: true });
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   if (replay) await page.addInitScript(replayHook, replay.replay);
@@ -147,6 +151,7 @@ try {
 
   const a0 = await serverAudit(x);
   x.lastSavedId = a0.lastId;
+  x.lastSavedTurnKey = a0.lastTurnKey;
   report(`saved conversation before: ${a0.error ?? `${a0.nodes} nodes, ${a0.users} user and ${a0.assistants} assistant messages`}`);
   if (a0.error) throw Object.assign(Error(`audit: ${a0.error}`), { setup: true });
 
@@ -185,7 +190,7 @@ try {
   } else report('options-put-back: not judged (no extension)');
   manifest.runMs = Date.now() - t0;
   fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 1));
-  if (cfg.trace && Object.keys(manifest.traces).length) {
+  if (Object.keys(manifest.sampler).length) {
     try {
       const r = analyzeRun(OUT);
       for (const l of r.lines) report(l);

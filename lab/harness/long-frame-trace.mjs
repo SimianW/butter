@@ -20,7 +20,7 @@ export const ROOTS_CATEGORY = 'disabled-by-default-devtools.timeline.invalidatio
 export async function startTrace(cdp, { roots = false } = {}) {
   await cdp.send('Tracing.start', {
     transferMode: 'ReturnAsStream', streamFormat: 'json', streamCompression: 'gzip',
-    traceConfig: { recordMode: 'recordUntilFull', traceBufferSizeInKb: 192 * 1024, excludedCategories: ['*'], includedCategories: [...CATEGORIES, ...(roots ? [ROOTS_CATEGORY] : [])] },
+    traceConfig: { recordMode: 'recordUntilFull', traceBufferSizeInKb: 512 * 1024, excludedCategories: ['*'], includedCategories: [...CATEGORIES, ...(roots ? [ROOTS_CATEGORY] : [])] },
   });
 }
 
