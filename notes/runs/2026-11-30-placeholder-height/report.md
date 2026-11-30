@@ -15,9 +15,11 @@ value in `extension/stream/containment.css`. Do not size it from the blocks that
   between 0.90 and 1.11 of it on every surveyed answer with held blocks. The same drag has
   backward frames of at most 54 px (1,007 and 1,114 px in total against 7,388 and 7,402 px) and
   ends 285 px from the thumb.
-- **It costs nothing that was measured.** The veil's verdicts pass with 566 to 567 blocks veiled,
-  the completion frame is 666 to 720 ms against 635 to 713 ms, and no real block of 15,133
-  surveyed has a 34 px content height.
+- **What it costs.** A jump into held blocks in the first seconds after completion stays blank
+  about 50 ms longer (312 against 262 ms, 7 runs each), because more blocks fit in the view; it
+  then stays on the block it aimed at instead of drifting 16 blocks on. Nothing else measured got
+  worse: the veil's verdicts pass with 566 to 567 blocks veiled, the completion frame is 666 to
+  720 ms against 635 to 713 ms, and no real block of 15,133 surveyed has a 34 px content height.
 - **Sizing from the rendered blocks (adaptive) is worse and costs more.** It needs code in the
   marker, set its placeholder to 53.6 and 54.5 px in two runs of the same replay, and left the
   answer at 1.29 and 1.30 of its real height.
@@ -46,7 +48,8 @@ had no rule set beforehand, so they are `REPORT`, not `PASS` or `FAIL`.
 | | second recording, `math9`: native | 1 | 6 PASS; `FAIL veil-none-rendered` (6 of 129 samples) |
 | | second recording: leave | 1 | 12 PASS; `FAIL veil-none-rendered` (1 of 137 samples) |
 | | second recording: fixed 34 | 0 | 13 PASS |
-| 6 jump and find | | | see [below](#a-jump-into-the-middle-and-a-find-stage-6) |
+| [6 jump and find](stage-6-jump-find/summary.md) | leave ×4, fixed 34 ×4 | 0 ×8 | 13 PASS each |
+| [7 slow stretch](stage-7-slow-stretch/summary.md) | leave ×4, fixed 34 ×4 | 0 ×8 | 13 PASS each |
 
 **The failed verdicts.** `veil-none-rendered` failed on all four runs with no extension, which has
 no veil, and on one run of today's unchanged build on `math9`. The verdict cannot tell Butter's
@@ -132,9 +135,51 @@ No extension, for scale: completion frame 742 to 786 ms, blocking over the strea
   blocks that had rendered when the first block was skipped: headings and the first paragraphs,
   with their padding, measured mid-stream.
 
-### A jump into the middle and a find (stage 6)
+### A jump into the middle and a find (stages 6 and 7)
 
-STAGE6
+With 34 px about three times as many held blocks fit in one view, so a jump or a find into held
+blocks has more to render at once. The veil acceptance's jump stage (a scrollTop write onto held
+block 306 of 612, 2 s after completion) and find stage, on today's build against 34 px:
+
+| Jump, median (range) | Leave (7 runs) | Fixed 34 px (7 runs) |
+|---|---:|---:|
+| Blank frames after the write | 3 (3 to 3) | 2 (2 to 2) |
+| Blank time | 262 ms (242 to 284) | 312 ms (266 to 370) |
+| Write to the first text | 216 ms (193 to 236) | 32 ms (25 to 69) |
+| Write to no blank point left | 285 ms (258 to 300) | 339 ms (293 to 433) |
+| Rendering in the second frame | 71 ms (68 to 73) | 144 ms (140 to 202) |
+| Jumps over 4 px after drawing, 16 s | 0 | 0 |
+| Block at the view's centre at the end (aimed at 306) | 322 | 307 |
+| scrollHeight from the write to the end | 95,582 → 90,787 px | 46,906 → 47,218 px |
+
+- **The cost is about 50 ms of blank time**, in the second frame's rendering, which doubles.
+- **The jump holds its target.** On today's build the blocks above the target shrink as they
+  render and the view ends 16 blocks further on.
+- **Find** (one run a build): the first `window.find` 120 against 101 ms, the two later calls 85
+  and 83 against 84 and 84 ms; all found and selected; select-all 35,863 characters on both.
+  After `scrollIntoView` on a held block, the block was still in view 90 frames later with 34 px
+  (scrollTop 36,682) and had left the view on today's build (scrollTop 72,544), as the veil
+  study saw on every build.
+
+**A slow stretch during the stream, on either build.** In two of stage 6's three 34 px jump runs,
+about 86 to 91 s after Enter, every frame took 200 to 250 ms instead of about 70 ms, which added
+1.8 and 2.9 s of blocking. ChatGPT's own stream timer ran three times slower with no forced
+layout, and Butter's block marks and the answer's height in those seconds were the same as in
+the other runs. [Stage 7](stage-7-slow-stretch/summary.md) repeated the runs with the machine's
+load logged once a second:
+
+| | Leave | Fixed 34 px |
+|---|---|---|
+| Stage 6 jump runs with a slow stretch | 0 of 3 | 2 of 3 |
+| Stage 7 jump runs with a slow stretch | 1 of 4 (65 to 75 s after Enter, 1.8 s of blocking) | 0 of 4 |
+| Every `ats12` replay of stages 2 to 7 | 1 of 14 | 2 of 12 |
+
+In stage 7's one case, on today's build, the machine's CPU was 59% busy during the stretch
+against 19% in the rest of the run, with another task's headless Chromium among the busiest
+processes. So a slow stretch is not the 34 px build's: it happened on today's build under
+outside load. That stage 6's two had the same cause is likely and not shown, since no load was
+logged then. Blocking over the stream in the runs without a stretch: 1,727 to 2,601 ms (34 px, 5
+jump runs) against 1,781 to 2,361 ms (leave, 6 jump runs).
 
 ## How tall real blocks are, and why 34 px
 
@@ -201,8 +246,9 @@ rendered while streaming, 768 px column:
 2. **A real block of exactly 34 px** keeps the veil's one-frame fallback (limit 3). None in the
    survey; with 120 px none either. The surveys cover English and math answers at two widths, not
    code-heavy answers or other font sizes.
-3. **More held blocks fit in one view** (about three times as many), so a jump or a find into held
-   blocks in the first seconds after completion has more to render at once. STAGE6SHORT
+3. **More held blocks fit in one view** (about three times as many), so a jump into held blocks
+   in the first seconds after completion has more to render at once: about 50 ms more blank time,
+   measured (stages 6 and 7). The first find was 120 against 101 ms in one run a build.
 4. **Butter's stored layouts and seek preview** read turn heights. A streamed turn's height is
    wrong by 2.3 times today and by a few percent with 34 px, so they can only get nearer. Not
    measured.
@@ -239,7 +285,7 @@ The sibling thread's trace is not finished; its stages 1 to 3 are committed on i
 ## Method
 
 **Builds.** `leave`: `main` at `7f31108`, `0.1.0-alpha.23+ph.leave`. `fixed`: the same with
-`auto 42.5px` (stage 3) or `auto 34px` (stages 4 to 6). `adaptive`: the rule reads
+`auto 42.5px` (stage 3) or `auto 34px` (stages 4 to 7). `adaptive`: the rule reads
 `var(--butter-ph, 120px)` and the marker sets it once per answer, the mean border-box height of
 the blocks that had rendered when the first block was skipped. All built by
 `lab/harness/placeholder-variants.mjs` from the patches in `lab/variants/placeholder/`. Options
@@ -249,7 +295,7 @@ for the harness.
 **Runs.** `lab/harness/stream-replay-live.mjs` replays a recorded answer into a fixture chat:
 `en-t09.json` into `ats12` (612 blocks), and in stage 5 `t09.json` into `math9` (675 blocks). One
 lock sequence per stage on lab 2, with the perf lock from stage 2 on; each stage's `commands.md`
-has the commands, exit codes and the restore and release output. 25 replays and 4 surveys.
+has the commands, exit codes and the restore and release output. 37 replays and 4 surveys.
 
 **Measures added in this PR.**
 
@@ -280,7 +326,10 @@ has the commands, exit codes and the restore and release output. 25 replays and 
   placeholder.
 - **The one `veil-none-rendered` FAIL on today's build** (`math9`, second recording, 1 of 137
   samples) has no cause here; see #187.
-- **Spread.** Two to six runs a build. Heights, held counts and the drag's numbers repeat to the
+- **Stage 6's two slow stretches** have no load log; see above.
+- **The lab's `main`.** The builds are `main` at `7f31108`. `main` has since moved (#194), which
+  changed `extension/shared/settings.js` only; nothing under `extension/stream/`.
+- **Spread.** Two to seven runs a build. Heights, held counts and the drag's numbers repeat to the
   pixel between runs; timings are noisier (the completion frame's range is about 80 ms a build).
 - **Lab 2 renders in software.** Times are for comparing builds, not a reader's machine.
 - **Wheel-up on 42.5 px and 34 px came from different lock sequences** (stages 3 and 5).
@@ -294,7 +343,8 @@ has the commands, exit codes and the restore and release output. 25 replays and 
 | [stage-3-candidates](stage-3-candidates/summary.md) | fixed 42.5 px and adaptive against leave | 5 |
 | [stage-4-held](stage-4-held/summary.md) | read-down and drag with blocks held: native, leave, fixed 34 px, adaptive | 6 |
 | [stage-5-fixed34](stage-5-fixed34/summary.md) | fixed 34 px on the wheel run; a second recording | 5 |
-| stage-6-jump-find | a jump into the middle and a find: leave against fixed 34 px | STAGE6RUNS |
+| [stage-6-jump-find](stage-6-jump-find/summary.md) | a jump into the middle and a find: leave against fixed 34 px | 8 |
+| [stage-7-slow-stretch](stage-7-slow-stretch/summary.md) | the jump runs again with the machine's load logged | 8 |
 
 Raw captures (per-run JSON with every frame, unstripped logs) stay in
 `~/.local/share/chatgpt-lab/captures/2026-11-30-placeholder-height/` and
