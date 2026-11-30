@@ -348,7 +348,7 @@ has the commands, exit codes and the restore and release output. 37 replays and 
   and 12 of 34 px in all). Between runs of today's build the answer's height at
   completion differs by up to 162 px and the held count by up to 2 blocks (a block or two more
   renders before completion in some runs); the 34 px runs differ by up to 18 px, and the
-  adaptive variant's two by 514 px, because its value differed. The drag's largest gap and its
+  adaptive variant's three by 514 px, because its value differed. The drag's largest gap and its
   starting scrollHeight were the same in both runs of a build; its ending scrollHeight differed
   by 8 px on 34 px. Timings are noisier (the completion frame's range is about 80 ms a build).
 - **Lab 2 renders in software.** Times are for comparing builds, not a reader's machine.
