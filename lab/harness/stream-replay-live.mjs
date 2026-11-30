@@ -4,11 +4,12 @@
 //
 // LAB_ID=2 LAB_OWNER=<owner> EXT=<unpacked dir or empty> LABEL=<name> [FIXTURE=math9]
 //   [REC=~/Dev/butter/lab/harness/recordings/en-t09.json] [OUT=<json>] [NOSEND=1] [PROBE=1]
-//   [PHASES=stream] [OPTS=<settings json>] [TRACE_AT=<ms>] [TRACE_SPAN=<ms>] [TRACE_CATS=<a,b>] [APIPROBE=1] [TAIL_MS=5000] [VEILPROBE=1] [READER=heights,wheel,drag] [ARROW=15] node lab/harness/stream-replay-live.mjs
+//   [PHASES=stream] [OPTS=<settings json>] [TRACE_AT=<ms>] [TRACE_SPAN=<ms>] [TRACE_CATS=<a,b>] [APIPROBE=1] [TAIL_MS=5000] [VEILPROBE=1] [READER=heights,wheel,drag,down,dragfirst] [DOWN_STEPS=30] [ARROW=15] node lab/harness/stream-replay-live.mjs
 // PHASES=stream skips the wheel phase; OPTS sets Butter's options, put back as found at the end; TRACE_AT
 // traces TRACE_SPAN ms (10 s) around it, with the extra categories in TRACE_CATS; APIPROBE=1 times layout-dependent DOM calls from 100 s on (stream-api-probe.mjs);
 // TAIL_MS (5000 or more) keeps observing after completion, VEILPROBE=1 hit-tests veiled blocks while wheeling (stream-veil-probe.mjs); UX=u1,u2,u3,u4 probes the view around completion (stream-ux-probe.mjs).
-// READER=<list> (#131, stream-reader-probe.mjs): the heights at four moments of the wheel phase; `wheel` adds per-frame content motion while wheeling, `drag` a scrollbar-thumb drag after it (ARROW: the scrollbar's button px).
+// READER=<list> (#131, stream-reader-probe.mjs): the heights at four moments of the wheel phase; `wheel` adds per-frame content motion while wheeling, `drag` a scrollbar-thumb drag after it (ARROW: the scrollbar's button px);
+// `down` DOWN_STEPS wheel steps down from the question before the jump to the end, blocks still held; `dragfirst` the thumb drag right after the jump to the end, before the wheel-up.
 //
 // Safety, in three layers: the lab's send guard (aborts every non-GET request to chatgpt.com) on
 // the connection, every WebSocket closed, the service worker bypassed; in the page, the hook answers
@@ -242,7 +243,7 @@ try {
   await cdp.send('Runtime.enable');
   if (env.PROBE === '1') await page.addInitScript(installScrollProbe, 'MAIN');
   await page.addInitScript(replayHook, REPLAY);
-  const rd = await readerProbe(page, env, summary, report, { stepPx: STEP_PX }); // READER= (stream-reader-probe.mjs)
+  const rd = await readerProbe(page, env, summary, report, { stepPx: STEP_PX, stepWait: STEP_WAIT }); // READER= (stream-reader-probe.mjs)
   const tw = await streamWindows(page, cdp, env, out); // APIPROBE, TRACE_AT, hydration counts (stream-api-probe.mjs)
   await page.bringToFront();
 
