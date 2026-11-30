@@ -103,7 +103,7 @@ corrected one (stages 4 and 5). Ranges are over the runs named in the last row.
 
 | | Leave (120 px) | Fixed 42.5 px | **Fixed 34 px** | Adaptive |
 |---|---:|---:|---:|---:|
-| Answer height at completion (native 36,911 px) | 84,986 to 85,148 px | 41,205 px | **36,386 to 36,404 px** (all 11 `ats12` runs) | 47,495 and 48,009 px |
+| Answer height at completion (native 36,911 px) | 84,986 to 85,148 px | 41,205 px | **36,386 to 36,404 px** (all 12 `ats12` runs) | 47,495 and 48,009 px |
 | the same, against native | 2.30 to 2.31 | 1.12 | **0.99** | 1.29 and 1.30 |
 | Second recording (`math9`, 675 blocks, native 37,120 px) | 91,642 px, 2.47 | not run | **38,580 px, 1.04** | not run |
 | Wheel up: drawn frames against the wheel | 1 (33 px) | 0 and 1 (98 px) | 1 (33 px) | 0 and 3 (281 px the largest) |
@@ -344,7 +344,8 @@ has the commands, exit codes and the restore and release output. 37 replays and 
 - **Stage 6's two slow stretches** have no load log; see above.
 - **The lab's `main`.** The builds are `main` at `7f31108`. `main` has since moved (#194), which
   changed `extension/shared/settings.js` only; nothing under `extension/stream/`.
-- **Spread.** Two to seven runs a build. Between runs of today's build the answer's height at
+- **Spread.** Two to seven runs a build in each comparison (14 `ats12` runs of today's build
+  and 12 of 34 px in all). Between runs of today's build the answer's height at
   completion differs by up to 162 px and the held count by up to 2 blocks (a block or two more
   renders before completion in some runs); the 34 px runs differ by up to 18 px, and the
   adaptive variant's two by 514 px, because its value differed. The drag's largest gap and its
