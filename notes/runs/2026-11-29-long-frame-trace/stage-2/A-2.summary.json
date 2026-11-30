@@ -317,7 +317,8 @@
    "frames": 4610,
    "longestRafGapMs": 3266.6,
    "loafCount": 378,
-   "loafBlockingMs": 21949.7,
+   "loafBlockingMs": 18736.4,
+   "tracerStartBlockingMs": 3213.3,
    "loafCounts": {
     "200": 9,
     "500": 4,
@@ -426,6 +427,7 @@
    "longestRafGapMs": 4616.5,
    "loafCount": 80,
    "loafBlockingMs": 6727.6,
+   "tracerStartBlockingMs": 0,
    "loafCounts": {
     "200": 5,
     "500": 2,
@@ -519,6 +521,7 @@
    "longestRafGapMs": 1700,
    "loafCount": 40,
    "loafBlockingMs": 3908,
+   "tracerStartBlockingMs": 0,
    "loafCounts": {
     "200": 4,
     "500": 2,
@@ -648,6 +651,7 @@
    "longestRafGapMs": 3049.8,
    "loafCount": 30,
    "loafBlockingMs": 10512.7,
+   "tracerStartBlockingMs": 0,
    "loafCounts": {
     "200": 10,
     "500": 5,
@@ -801,7 +805,8 @@
     "frames": 4610,
     "longestRafGapMs": 3266.6,
     "loafCount": 378,
-    "loafBlockingMs": 21949.7,
+    "loafBlockingMs": 18736.4,
+    "tracerStartBlockingMs": 3213.3,
     "loafCounts": {
      "200": 9,
      "500": 4,
@@ -831,7 +836,7 @@
      "name": "completion",
      "keyMark": "in-progress-gone",
      "fromMs": -8000,
-     "toMs": 5000.2,
+     "toMs": 5000,
      "clippedByTrace": false,
      "tracerStart": [],
      "counts": {
@@ -840,20 +845,20 @@
       "1000": 0,
       "2000": 0
      },
-     "taskCount": 2669,
-     "totalTaskMs": 9452.8,
+     "taskCount": 2668,
+     "totalTaskMs": 9452.7,
      "totalForcedMs": 2051.3,
      "cpu": {
-      "samples": 93114,
+      "samples": 93111,
       "selfMs": {
-       "native": 5737.5,
-       "idle": 3571.8,
-       "chatgpt": 3420,
+       "native": 6008.4,
+       "idle": 3571.7,
+       "chatgpt": 3426.4,
        "gc": 233.3,
        "butter": 32,
        "other": 5.5
       },
-      "butterInclusiveMs": 1850.1,
+      "butterInclusiveMs": 1982.5,
       "butterByFile": {
        "butter:stream/offscreen.js": 15.9,
        "butter:stream/throttle-main.js": 8,
@@ -962,7 +967,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 6.2,
-       "butterInclusiveMs": 25.2,
+       "butterInclusiveMs": 25.9,
        "butterFns": [
         {
          "fn": "MutationObserver.observe.childList@butter:seek/layout-cache-main.js",
@@ -978,8 +983,8 @@
         }
        ],
        "cpuSelfMs": {
-        "chatgpt": 594.4,
-        "native": 148.2,
+        "chatgpt": 594.8,
+        "native": 151.1,
         "gc": 21.2,
         "butter": 6.2,
         "other": 0
@@ -1034,7 +1039,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 1,
-       "butterInclusiveMs": 3.9,
+       "butterInclusiveMs": 4.4,
        "butterFns": [
         {
          "fn": "requestAnimationFrame@butter:stream/throttle-main.js",
@@ -1046,9 +1051,9 @@
         }
        ],
        "cpuSelfMs": {
-        "chatgpt": 289,
+        "chatgpt": 289.2,
         "gc": 22.4,
-        "native": 8.6,
+        "native": 9.5,
         "butter": 1
        },
        "samples": 2098
@@ -1087,7 +1092,7 @@
        "cpuSelfMs": {
         "chatgpt": 119.7,
         "gc": 5.7,
-        "native": 1.9,
+        "native": 2.3,
         "butter": 0.2
        },
        "samples": 822
@@ -1116,7 +1121,7 @@
        "roots": [],
        "invalidated": [],
        "butterSelfMs": 0.1,
-       "butterInclusiveMs": 0.6,
+       "butterInclusiveMs": 0.7,
        "butterFns": [
         {
          "fn": "requestAnimationFrame@butter:stream/throttle-main.js",
@@ -1126,7 +1131,7 @@
        "cpuSelfMs": {
         "chatgpt": 106.8,
         "gc": 5.4,
-        "native": 1.8,
+        "native": 2.3,
         "butter": 0.1
        },
        "samples": 735
@@ -1165,7 +1170,7 @@
        "cpuSelfMs": {
         "chatgpt": 104,
         "gc": 6.1,
-        "native": 2.2,
+        "native": 2.4,
         "butter": 0.1
        },
        "samples": 729
@@ -1196,14 +1201,14 @@
      "cpu": {
       "samples": 137787,
       "selfMs": {
-       "chatgpt": 7302.4,
-       "native": 5832.7,
+       "chatgpt": 7323.5,
+       "native": 6113.7,
        "idle": 5641.6,
        "gc": 649,
        "butter": 21.1,
        "other": 11.9
       },
-      "butterInclusiveMs": 81.3,
+      "butterInclusiveMs": 109.7,
       "butterByFile": {
        "butter:stream/throttle-main.js": 12.3,
        "butter:seek/layout-cache-main.js": 4.7,
@@ -1303,7 +1308,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 1.3,
-       "butterInclusiveMs": 6.6,
+       "butterInclusiveMs": 6.8,
        "butterFns": [
         {
          "fn": "requestAnimationFrame@butter:stream/throttle-main.js",
@@ -1315,9 +1320,9 @@
         }
        ],
        "cpuSelfMs": {
-        "chatgpt": 718.1,
+        "chatgpt": 718.3,
         "gc": 50.3,
-        "native": 24.9,
+        "native": 28.7,
         "butter": 1.3,
         "other": 0.2
        },
@@ -1347,12 +1352,12 @@
        "roots": [],
        "invalidated": [],
        "butterSelfMs": 0,
-       "butterInclusiveMs": 0.4,
+       "butterInclusiveMs": 0.5,
        "butterFns": [],
        "cpuSelfMs": {
         "chatgpt": 114.2,
         "gc": 4.1,
-        "native": 2.3
+        "native": 2.5
        },
        "samples": 778
       },
@@ -1380,7 +1385,7 @@
        "roots": [],
        "invalidated": [],
        "butterSelfMs": 0.2,
-       "butterInclusiveMs": 0.6,
+       "butterInclusiveMs": 0.7,
        "butterFns": [
         {
          "fn": "requestAnimationFrame@butter:stream/throttle-main.js",
@@ -1390,7 +1395,7 @@
        "cpuSelfMs": {
         "chatgpt": 100.7,
         "gc": 10.5,
-        "native": 1.9,
+        "native": 2.2,
         "butter": 0.2
        },
        "samples": 735
@@ -1419,7 +1424,7 @@
        "roots": [],
        "invalidated": [],
        "butterSelfMs": 0.1,
-       "butterInclusiveMs": 0.6,
+       "butterInclusiveMs": 0.7,
        "butterFns": [
         {
          "fn": "requestAnimationFrame@butter:stream/throttle-main.js",
@@ -1429,7 +1434,7 @@
        "cpuSelfMs": {
         "chatgpt": 101.3,
         "gc": 9.8,
-        "native": 1.5,
+        "native": 1.8,
         "butter": 0.1
        },
        "samples": 738
@@ -1468,7 +1473,7 @@
        "cpuSelfMs": {
         "chatgpt": 99.4,
         "gc": 10.5,
-        "native": 1.1,
+        "native": 1.4,
         "butter": 0.2
        },
        "samples": 707
@@ -1575,6 +1580,7 @@
     "longestRafGapMs": 4616.5,
     "loafCount": 80,
     "loafBlockingMs": 6727.6,
+    "tracerStartBlockingMs": 0,
     "loafCounts": {
      "200": 5,
      "500": 2,
@@ -1619,14 +1625,14 @@
      "cpu": {
       "samples": 189829,
       "selfMs": {
-       "native": 17907.8,
+       "native": 18336.8,
        "idle": 5773.2,
-       "chatgpt": 926.7,
+       "chatgpt": 939.5,
        "gc": 99.6,
        "butter": 59,
        "other": 9.9
       },
-      "butterInclusiveMs": 832.4,
+      "butterInclusiveMs": 870.8,
       "butterByFile": {
        "butter:seek/layout-cache-main.js": 32.4,
        "butter:seek/layout-lean-main.js": 10.9,
@@ -1740,7 +1746,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 2.4,
-       "butterInclusiveMs": 88.9,
+       "butterInclusiveMs": 89,
        "butterFns": [
         {
          "fn": "watch@butter:seek/layout-cache-main.js",
@@ -1756,8 +1762,8 @@
         }
        ],
        "cpuSelfMs": {
-        "native": 3858.8,
-        "chatgpt": 427.6,
+        "native": 3917.7,
+        "chatgpt": 427.7,
         "gc": 57.7,
         "butter": 2.4
        },
@@ -1811,7 +1817,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 1.1,
-       "butterInclusiveMs": 39.9,
+       "butterInclusiveMs": 40,
        "butterFns": [
         {
          "fn": "MutationObserver.observe.childList@butter:seek/layout-cache-main.js",
@@ -1823,7 +1829,7 @@
         }
        ],
        "cpuSelfMs": {
-        "native": 424.5,
+        "native": 425.3,
         "chatgpt": 22.4,
         "butter": 1.1
        },
@@ -1889,7 +1895,7 @@
         }
        ],
        "cpuSelfMs": {
-        "native": 313.3,
+        "native": 313.8,
         "chatgpt": 22.2,
         "butter": 0.7
        },
@@ -1955,7 +1961,7 @@
         }
        ],
        "cpuSelfMs": {
-        "native": 279.1,
+        "native": 281.2,
         "butter": 2.8,
         "chatgpt": 1.4,
         "gc": 0.1
@@ -1989,7 +1995,7 @@
        "butterInclusiveMs": 0.4,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 186.3,
+        "native": 199.2,
         "chatgpt": 35.2,
         "gc": 0.8
        },
@@ -2082,6 +2088,7 @@
     "longestRafGapMs": 1700,
     "loafCount": 40,
     "loafBlockingMs": 3908,
+    "tracerStartBlockingMs": 0,
     "loafCounts": {
      "200": 4,
      "500": 2,
@@ -2126,21 +2133,21 @@
      "cpu": {
       "samples": 172438,
       "selfMs": {
-       "native": 13199.7,
+       "native": 13538.1,
        "idle": 9158.6,
        "chatgpt": 341.4,
-       "butter": 231.7,
+       "butter": 232.2,
        "gc": 105.8,
        "other": 7.7
       },
-      "butterInclusiveMs": 2301.5,
+      "butterInclusiveMs": 2360.7,
       "butterByFile": {
        "butter:seek/layout-cache-main.js": 202.9,
        "butter:seek/layout-lean-main.js": 14.1,
        "butter:seek/layout-persistence-main.js": 4.5,
        "butter:stream/throttle-main.js": 4.4,
+       "butter:rail/rail.js": 2.2,
        "butter:stream/offscreen.js": 1.8,
-       "butter:rail/rail.js": 1.7,
        "butter:seek/core-main.js": 0.9,
        "butter:rail/turns.js": 0.4,
        "butter:seek/preview-main.js": 0.3,
@@ -2241,7 +2248,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 0.6,
-       "butterInclusiveMs": 18.6,
+       "butterInclusiveMs": 18.8,
        "butterFns": [
         {
          "fn": "off@butter:stream/offscreen.js",
@@ -2257,7 +2264,7 @@
         }
        ],
        "cpuSelfMs": {
-        "native": 1459.2,
+        "native": 1493.8,
         "chatgpt": 150.2,
         "gc": 15.2,
         "butter": 0.6
@@ -2320,7 +2327,7 @@
         }
        ],
        "cpuSelfMs": {
-        "native": 878.1,
+        "native": 895.7,
         "chatgpt": 107.6,
         "gc": 12.1,
         "butter": 0.2
@@ -2359,7 +2366,7 @@
         }
        ],
        "cpuSelfMs": {
-        "native": 152.6,
+        "native": 154.3,
         "chatgpt": 9.8,
         "butter": 1.1,
         "idle": 0.1
@@ -2414,7 +2421,7 @@
         }
        ],
        "cpuSelfMs": {
-        "native": 149.5,
+        "native": 154.3,
         "butter": 0.1
        },
        "samples": 886
@@ -2458,7 +2465,7 @@
        "butterInclusiveMs": 0.1,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 147.5
+        "native": 147.9
        },
        "samples": 969
       }
@@ -2590,6 +2597,7 @@
     "longestRafGapMs": 3049.8,
     "loafCount": 30,
     "loafBlockingMs": 10512.7,
+    "tracerStartBlockingMs": 0,
     "loafCounts": {
      "200": 10,
      "500": 5,
@@ -2634,23 +2642,23 @@
      "cpu": {
       "samples": 54947,
       "selfMs": {
-       "chatgpt": 3389,
-       "native": 2882.9,
-       "butter": 334.5,
+       "chatgpt": 3395.4,
+       "native": 3016.2,
+       "butter": 334.8,
        "idle": 276.2,
        "gc": 229.8,
        "other": 20.8
       },
-      "butterInclusiveMs": 391,
+      "butterInclusiveMs": 395.6,
       "butterByFile": {
-       "butter:rail/rail.js": 315,
+       "butter:rail/rail.js": 315.1,
        "butter:seek/layout-codec.js": 4.2,
        "butter:stream/throttle-main.js": 3.4,
        "butter:stream/offscreen.js": 3.1,
        "butter:seek/layout-cache-main.js": 2.6,
        "butter:seek/layout-persistence-main.js": 1.3,
        "butter:storage/layout-bridge.js": 1,
-       "butter:branch/page.js": 0.7,
+       "butter:branch/page.js": 0.8,
        "butter:history/conversation-main.js": 0.6,
        "butter:seek/preview-main.js": 0.6,
        "butter:bookmarks/content.js": 0.5,
@@ -2669,7 +2677,7 @@
       "butterFns": [
        {
         "fn": "dark@butter:rail/rail.js",
-        "ms": 313.6
+        "ms": 313.7
        },
        {
         "fn": "MutationObserver.observe.childList@butter:stream/offscreen.js",
@@ -2768,7 +2776,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 3.3,
-       "butterInclusiveMs": 15.8,
+       "butterInclusiveMs": 16.6,
        "butterFns": [
         {
          "fn": "watch@butter:seek/layout-cache-main.js",
@@ -2784,8 +2792,8 @@
         }
        ],
        "cpuSelfMs": {
-        "native": 1253.4,
-        "chatgpt": 1047.7,
+        "native": 1281.3,
+        "chatgpt": 1048.5,
         "gc": 51.2,
         "butter": 3.3,
         "other": 0.5
@@ -2850,7 +2858,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 1.2,
-       "butterInclusiveMs": 11.8,
+       "butterInclusiveMs": 12.4,
        "butterFns": [
         {
          "fn": "MutationObserver.observe.childList@butter:seek/layout-cache-main.js",
@@ -2866,8 +2874,8 @@
         }
        ],
        "cpuSelfMs": {
-        "chatgpt": 555.2,
-        "native": 178.7,
+        "chatgpt": 555.4,
+        "native": 193.2,
         "gc": 43.1,
         "other": 3.9,
         "butter": 1.2,
@@ -2933,7 +2941,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 2.2,
-       "butterInclusiveMs": 20,
+       "butterInclusiveMs": 20.9,
        "butterFns": [
         {
          "fn": "MutationObserver.observe.childList@butter:stream/offscreen.js",
@@ -2945,8 +2953,8 @@
         }
        ],
        "cpuSelfMs": {
-        "chatgpt": 573.6,
-        "native": 86.5,
+        "chatgpt": 577,
+        "native": 103.2,
         "gc": 21.7,
         "other": 5,
         "idle": 2.7,
@@ -2981,9 +2989,9 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "chatgpt": 392.8,
+        "chatgpt": 393,
         "gc": 21.5,
-        "native": 3.9
+        "native": 4.2
        },
        "samples": 2758
       },
@@ -3031,12 +3039,12 @@
         }
        ],
        "invalidated": [],
-       "butterSelfMs": 313.7,
-       "butterInclusiveMs": 314,
+       "butterSelfMs": 313.8,
+       "butterInclusiveMs": 314.2,
        "butterFns": [
         {
          "fn": "dark@butter:rail/rail.js",
-         "ms": 313.6
+         "ms": 313.7
         },
         {
          "fn": "endNow@butter:seek/preview-main.js",
@@ -3048,8 +3056,8 @@
         }
        ],
        "cpuSelfMs": {
-        "butter": 313.7,
-        "native": 77.7,
+        "butter": 313.8,
+        "native": 80.2,
         "chatgpt": 22.5,
         "other": 0.9,
         "idle": 0.6,
@@ -3063,35 +3071,35 @@
      "name": "reload-ready",
      "keyMark": "fixture-ready",
      "fromMs": 0,
-     "toMs": 13043.3,
+     "toMs": 12000,
      "clippedByTrace": false,
      "tracerStart": [],
      "counts": {
-      "200": 7,
-      "500": 3,
+      "200": 6,
+      "500": 2,
       "1000": 1,
       "2000": 1
      },
-     "taskCount": 6051,
-     "totalTaskMs": 8971.1,
+     "taskCount": 5951,
+     "totalTaskMs": 7763.3,
      "totalForcedMs": 2714.5,
      "cpu": {
-      "samples": 96527,
+      "samples": 89898,
       "selfMs": {
-       "chatgpt": 4409.5,
-       "native": 4280,
-       "idle": 4059,
-       "gc": 246.8,
-       "butter": 40,
+       "chatgpt": 4268.7,
+       "idle": 4058.8,
+       "native": 3752,
+       "gc": 105.6,
+       "butter": 40.5,
        "other": 8.1
       },
-      "butterInclusiveMs": 160.6,
+      "butterInclusiveMs": 201.8,
       "butterByFile": {
        "butter:seek/layout-check-main.js": 11.3,
        "butter:seek/layout-cache-main.js": 6.9,
        "butter:stream/offscreen.js": 5.8,
        "butter:seek/layout-persistence-main.js": 5.8,
-       "butter:rail/rail.js": 3.7,
+       "butter:rail/rail.js": 4.1,
        "butter:stream/throttle-main.js": 3.5,
        "butter:seek/layout-lean-main.js": 0.9,
        "butter:seek/layout-codec.js": 0.8,
@@ -3129,7 +3137,7 @@
        },
        {
         "fn": "dark@butter:rail/rail.js",
-        "ms": 2.3
+        "ms": 2.6
        },
        {
         "fn": "setTexts@butter:seek/layout-persistence-main.js",
@@ -3194,7 +3202,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 5.6,
-       "butterInclusiveMs": 75.6,
+       "butterInclusiveMs": 75.9,
        "butterFns": [
         {
          "fn": "MutationObserver.observe.childList@butter:seek/layout-cache-main.js",
@@ -3210,56 +3218,13 @@
         }
        ],
        "cpuSelfMs": {
-        "chatgpt": 2791.2,
-        "native": 229,
+        "chatgpt": 2792.2,
+        "native": 231.7,
         "gc": 6.9,
         "butter": 5.6,
         "idle": 0.2
        },
        "samples": 20238
-      },
-      {
-       "startMs": 11835.2,
-       "durMs": 907.1,
-       "clipped": false,
-       "styleLayoutMs": 893,
-       "forcedMs": 0,
-       "lifecycleMs": 893,
-       "layout": {
-        "count": 1,
-        "exclMs": 1.2,
-        "dirtyObjects": 44,
-        "totalObjects": 20910,
-        "partial": 0
-       },
-       "style": {
-        "count": 1,
-        "exclMs": 891.8,
-        "elementCount": 17319
-       },
-       "forcedStacks": [],
-       "callback": null,
-       "roots": [
-        {
-         "nodeId": 4804,
-         "node": "#document",
-         "ms": 1.2,
-         "count": 1,
-         "desc": {
-          "tag": "#document",
-          "ancestors": []
-         },
-         "unresolved": null
-        }
-       ],
-       "invalidated": [],
-       "butterSelfMs": 0,
-       "butterInclusiveMs": -0.1,
-       "butterFns": [],
-       "cpuSelfMs": {
-        "native": 907.3
-       },
-       "samples": 5785
       },
       {
        "startMs": 11031.1,
@@ -3300,7 +3265,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 784.6
+        "native": 785.1
        },
        "samples": 5079
       },
@@ -3343,7 +3308,7 @@
        "butterInclusiveMs": 0.1,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 409.7,
+        "native": 410.1,
         "other": 0.3
        },
        "samples": 2673
@@ -3401,7 +3366,7 @@
        ],
        "invalidated": [],
        "butterSelfMs": 0.6,
-       "butterInclusiveMs": 1.5,
+       "butterInclusiveMs": 1.7,
        "butterFns": [
         {
          "fn": "requestAnimationFrame@butter:stream/throttle-main.js",
@@ -3410,11 +3375,83 @@
        ],
        "cpuSelfMs": {
         "chatgpt": 164.2,
-        "native": 50.7,
+        "native": 54.8,
         "gc": 7.8,
         "butter": 0.6
        },
        "samples": 1602
+      },
+      {
+       "startMs": 1157.4,
+       "durMs": 205.4,
+       "clipped": false,
+       "styleLayoutMs": 25.2,
+       "forcedMs": 25.2,
+       "lifecycleMs": 0,
+       "layout": {
+        "count": 2,
+        "exclMs": 16.9,
+        "dirtyObjects": 124,
+        "totalObjects": 13164,
+        "partial": 0
+       },
+       "style": {
+        "count": 2,
+        "exclMs": 8.3,
+        "elementCount": 40
+       },
+       "forcedStacks": [
+        {
+         "stack": "b@chatgpt:76629.4fb0f7ea7a.js:1:250371 < ah@chatgpt:76629.4fb0f7ea7a.js:1:263679 < callback@chatgpt:76629.4fb0f7ea7a.js:17:9867 < aj@chatgpt:76629.4fb0f7ea7a.js:1:264618",
+         "ms": 25.2,
+         "count": 4
+        }
+       ],
+       "callback": {
+        "event": "TimerFire",
+        "fn": "(anonymous)",
+        "src": "chatgpt:226913.99983a135b.js",
+        "type": null,
+        "forcedMs": 25.2
+       },
+       "roots": [
+        {
+         "nodeId": 4804,
+         "node": "#document",
+         "ms": 16.9,
+         "count": 2,
+         "desc": {
+          "tag": "#document",
+          "ancestors": []
+         },
+         "unresolved": null
+        }
+       ],
+       "invalidated": [],
+       "butterSelfMs": 2.7,
+       "butterInclusiveMs": 12.1,
+       "butterFns": [
+        {
+         "fn": "MutationObserver.observe.childList@butter:stream/offscreen.js",
+         "ms": 1.2
+        },
+        {
+         "fn": "MutationObserver.observe.childList@butter:seek/layout-cache-main.js",
+         "ms": 0.6
+        },
+        {
+         "fn": "cancelAnimationFrame@butter:stream/throttle-main.js",
+         "ms": 0.4
+        }
+       ],
+       "cpuSelfMs": {
+        "chatgpt": 146.5,
+        "native": 72.6,
+        "gc": 8.4,
+        "butter": 2.7,
+        "other": 0.6
+       },
+       "samples": 1975
       }
      ]
     }

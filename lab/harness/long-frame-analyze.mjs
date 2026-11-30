@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeSegment, sanitizedProblems, scrub, THRESHOLDS } from './long-frame-trace-model.mjs';
+import { analyzeSegment, sanitizedProblems, scrub, TAILS, THRESHOLDS } from './long-frame-trace-model.mjs';
 import { readTrace } from './long-frame-trace.mjs';
 
 export const SEGMENTS = ['completion', 'sweep-up', 'sweep-down', 'reload'];
@@ -25,8 +25,9 @@ const KEY = { completion: 'in-progress-gone', 'sweep-up': 'sweep-up-start', 'swe
 const loafBrief = (x, keyMs, tr) => ({ atMs: keyMs == null ? null : r1(x.s - keyMs), d: x.d, b: x.b, render: x.render, tracerStart: tr(x) || undefined,
   scripts: x.scripts.slice(0, 3).map((y) => ({ invoker: scrub(y.invoker), fn: scrub(y.fn), src: srcSafe(y.src), d: y.d, forced: y.forced })) });
 // `traceOnMs`: when the window's trace began (page clock). A frame that begins within 4 s before to
-// 2 s after it holds the V8 profiler's start stall: flagged `tracerStart` and left out of `longestScored`.
-function samplerSummary(s, keyMs = null, traceOnMs = null) {
+// 2 s after it holds the V8 profiler's start stall: flagged `tracerStart`, left out of `longestScoredMs`
+// and of the blocking total (`loafBlockingMs`; its own blocking is `tracerStartBlockingMs`).
+export function samplerSummary(s, keyMs = null, traceOnMs = null) {
   if (!s) return null;
   const tr = (x) => traceOnMs != null && x.s >= traceOnMs - 4000 && x.s <= traceOnMs + 2000 && x.d >= 1000;
   const sorted = [...(s.loaf || [])].sort((a, b) => b.d - a.d), longest = sorted[0] || null;
@@ -34,7 +35,7 @@ function samplerSummary(s, keyMs = null, traceOnMs = null) {
     key: keyMs == null ? null : 'ms after the key mark', top: sorted.slice(0, 5).map((x) => loafBrief(x, keyMs, tr)),
     longestScoredMs: sorted.find((x) => !tr(x))?.d ?? null,
     mode: s.layout ? 'layout' : 'clock', frames: s.frames?.length ?? 0, longestRafGapMs: s.longestGapMs,
-    loafCount: s.loaf?.length ?? 0, loafBlockingMs: r1((s.loaf || []).reduce((a, x) => a + x.b, 0)),
+    loafCount: s.loaf?.length ?? 0, loafBlockingMs: r1((s.loaf || []).reduce((a, x) => a + (tr(x) ? 0 : x.b), 0)), tracerStartBlockingMs: r1((s.loaf || []).reduce((a, x) => a + (tr(x) ? x.b : 0), 0)),
     loafCounts: Object.fromEntries(THRESHOLDS.map((t) => [t, (s.loaf || []).filter((x) => x.d >= t).length])),
     longestLoaf: longest && { d: longest.d, b: longest.b, script: longest.script, frameCb: longest.frameCb, render: longest.render,
       scripts: longest.scripts.slice(0, 6).map((x) => ({ invokerType: x.invokerType, invoker: scrub(x.invoker), fn: scrub(x.fn), src: srcSafe(x.src), d: x.d, forced: x.forced })) },
@@ -69,12 +70,14 @@ export function analyzeRun(dir) {
   const lines = [], verdicts = [];
   const verdict = (ok, check, why) => verdicts.push({ ok, check, why });
   const segments = {}, traceOn = {};
+  const envMs = (k, d) => (m.env?.[k] ? Number(m.env[k]) : d); // the run's own tails
+  const tails = { completion: envMs('TAIL_MS', TAILS.completion), reload: envMs('RELOAD_TAIL_MS', TAILS.reload) };
   for (const seg of SEGMENTS) {
     const file = path.join(dir, `${seg}.trace.json.gz`);
     if (!fs.existsSync(file)) continue;
     let events;
     try { events = readTrace(file); } catch (e) { verdict(false, `trace-schema ${seg}`, `unreadable: ${scrub(e.message)}`); continue; }
-    const a = analyzeSegment(events, seg);
+    const a = analyzeSegment(events, seg, { tails });
     if (a.clock[0]) traceOn[seg] = a.edge.lo / 1000 - a.clock[0].offsetMs; // the old document's clock for a reload: its sampler is the new one's
     const nodes = new Map((readJson(path.join(dir, `${seg}.nodes.json`), {}).nodes || []).map((n) => [n.nodeId, n]));
     const schemaOk = events.length > 0 && events.every((e) => typeof e.name === 'string' && typeof e.ph === 'string') && events.some((e) => e.name === 'RunTask');

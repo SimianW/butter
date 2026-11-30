@@ -1,6 +1,6 @@
 // The phases of a long-frame run (#195, long-frame-live.mjs): preparing the saved fixture, the
 // saved-conversation audit from outside the page, and the three measured phases (completion on a
-// replayed stream, a wheel sweep of the whole chat, a reload and the seconds after it). Each phase
+// replayed stream, a fixed wheel sweep, a reload and the seconds after it). Each phase
 // takes the run context `x` = { page, cdp, context, cfg, out, manifest, verdict, report, fixtureUrl,
 // rail, replay } and records its marks, sampler windows, endpoint reads and trace segments in
 // x.manifest. Geometry is read only outside a scored window; inside one, the page keeps counters.
@@ -62,12 +62,19 @@ export async function prepareFixture(x) {
 export async function serverAudit(x) {
   const conv = /\/c\/([0-9a-f-]{36})/.exec(new URL(x.fixtureUrl).pathname)?.[1];
   if (!conv) return { error: 'no conversation id in the fixture' };
-  const ses = await x.context.request.get('https://chatgpt.com/api/auth/session', { headers: { 'Cache-Control': 'no-store' } });
-  const token = ses.ok() ? (await ses.json()).accessToken : null;
-  if (!token) return { error: `session ${ses.status()}` };
-  const r = await x.context.request.get(`https://chatgpt.com/backend-api/conversation/${conv}`, { headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-store' } });
-  if (!r.ok()) return { error: `conversation ${r.status()}` };
-  const c = await r.json();
+  // A failed request's error lists its headers (the cookie, the bearer token): only its step is kept.
+  let step = 'session', c;
+  try {
+    const ses = await x.context.request.get('https://chatgpt.com/api/auth/session', { headers: { 'Cache-Control': 'no-store' } });
+    const token = ses.ok() ? (await ses.json()).accessToken : null;
+    if (!token) return { error: `session ${ses.status()}` };
+    step = 'conversation';
+    const r = await x.context.request.get(`https://chatgpt.com/backend-api/conversation/${conv}`, { headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-store' } });
+    if (!r.ok()) return { error: `conversation ${r.status()}` };
+    c = await r.json();
+  } catch {
+    return { error: `${step} request failed` };
+  }
   const ids = Object.keys(c.mapping || {}).sort();
   const canon = ids.map((id) => { const n = c.mapping[id], m = n.message; return [id, n.parent ?? null, [...(n.children || [])].sort(), m?.author?.role ?? null, m?.create_time ?? null, m?.content ?? null]; });
   const sha = createHash('sha256').update(JSON.stringify([c.current_node ?? null, canon])).digest('hex');
@@ -94,7 +101,7 @@ export function samplerLines(name, s) {
 // A trace segment saved: its verdict line, REPORT lines and node descriptions.
 async function finishSegment(x, segment) {
   if (!x.cfg.trace) { x.report(`trace-captured-${segment}: not judged (TRACE=0)`); return null; }
-  const seg = await saveSegment(x.cdp, x.out, segment);
+  const seg = await saveSegment(x.cdp, x.out, segment, { tails: { completion: x.cfg.tailMs, reload: x.cfg.reloadTailMs } });
   const missing = seg.analysis.windows.flatMap((w) => w.missing || []);
   const cut = seg.analysis.windows.filter((w) => w.truncated).map((w) => w.name);
   x.verdict(!missing.length && !cut.length && !seg.dataLoss && seg.runTasks > 0, `trace-captured-${segment}`, `missing marks [${missing}], truncated [${cut}], data loss ${seg.dataLoss}, RunTask ${seg.runTasks}`);
@@ -160,7 +167,7 @@ export async function runCompletion(x) {
   x.report(`completion phase ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 
-// ---- 2. a wheel sweep of the whole chat, up then down ----
+// ---- 2. a fixed wheel sweep, up then down (the whole chat with SWEEP_FULL=1) ----
 async function sweepLeg(x, leg, dir, box, steps) {
   const { page, cfg } = x;
   await startWindow(x, `sweep-${leg}`);

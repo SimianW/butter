@@ -1,13 +1,19 @@
 """Tables for report.md, from the sanitized run summaries in this folder (stage-*/<label>.summary.json).
 
-    python3 notes/runs/2026-11-29-long-frame-trace/tables.py > notes/runs/2026-11-29-long-frame-trace/tables.md
+    python3 notes/runs/2026-11-29-long-frame-trace/tables.py --write
+
+`--write` writes tables.md and puts the conclusion lines into report.md between its
+`conclusions:begin` and `conclusions:end` markers; without it the tables go to stdout.
 
 Every number comes from a summary that long-frame-analyze.mjs wrote; nothing is typed in by hand.
 """
+import contextlib
 import glob
+import io
 import json
 import os
 import statistics
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WINDOWS = ["stream-late", "completion", "sweep-up", "sweep-down", "reload-nav", "reload-ready"]
@@ -66,12 +72,100 @@ def cb(t):
     return f"{c['event']}{' ' + c['type'] if c.get('type') else ''} `{c.get('fn')}` {c.get('src') or ''}".strip()
 
 
+def rng(v):
+    v = [round(x) for x in v]
+    return f"{min(v)}–{max(v)} ms" if len(set(v)) > 1 else f"{v[0]} ms"
+
+
+def group(s):
+    """Which comparison a run belongs to: none, the stylesheet variant, cv on, or cv off."""
+    if s["_arm"] == "none":
+        return "none"
+    if s["_arm"] == "V-css":
+        return "no stylesheet"
+    e = (s.get("options") or {}).get("effective") or {}
+    return "cv on" if e.get("enabled") and (e.get("opts") or {}).get("cv") else "cv off"
+
+
+def rail_on(s):
+    e = (s.get("options") or {}).get("effective") or {}
+    return bool(e.get("enabled") and (e.get("opts") or {}).get("rail"))
+
+
+def butter_task(t):
+    return "butter:" in json.dumps([t.get("callback"), t["forcedStacks"][:1]])
+
+
+def conclusions(runs, clock):
+    """The measurement's conclusions as REPORT lines (lab/README.md: a measurement never fails a run).
+
+    Longer = above the no-extension maximum by more than the margin: the largest of 250 ms, 20% of
+    that maximum, and the no-extension repeat spread. Traced runs with the clock sampler only.
+    """
+    out = []
+
+    def longest(w, g, pick=lambda t: t["durMs"]):
+        return [pick(s["_wins"][w]["tasks"][0]) for s in clock if group(s) == g and w in s["_wins"] and s["_wins"][w]["tasks"] and not (w.startswith("sweep") and s["label"] in SKIP_SWEEP)]
+
+    def judge(w, g, label):
+        n, b = longest(w, "none"), longest(w, g)
+        margin = max(250, 0.2 * max(n), max(n) - min(n))
+        over = max(b) - max(n)
+        verdict = "LONGER in every run" if min(b) - max(n) > margin else "LONGER in some runs" if over > margin else "not longer"
+        by = f"at most {round(over)} ms over" if over > 0 else "none over"
+        return f"{label}: longest task {rng(b)} in {len(b)} runs; no extension {rng(n)} in {len(n)} runs; margin {round(margin)} ms, {by}: {verdict}"
+
+    out.append(judge("completion", "cv on", "completion, cv on (defaults, every option on, one other option off)"))
+    out.append(judge("completion", "cv off", "completion, cv off (also Smoother streaming off and the master switch off)"))
+    f_off, f_none, f_css = (longest("completion", g, lambda t: t["forcedMs"]) for g in ("cv off", "none", "no stylesheet"))
+    out.append(f"completion, cv off: forced style and layout in that task {rng(f_off)} against {rng(f_none)} with no extension; with the injected stylesheet emptied (master switch off) the task is {rng(longest('completion', 'no stylesheet'))} and its forced part {rng(f_css)} in {len(f_css)} runs")
+    for w in ("sweep-up", "sweep-down", "reload-nav", "reload-ready"):
+        for g in ("cv on", "cv off"):
+            out.append(judge(w, g, f"{w}, {g}"))
+    over2 = {g: sorted({s["_wins"]["sweep-up"]["counts"]["2000"] for s in clock if group(s) == g and "sweep-up" in s["_wins"] and s["label"] not in SKIP_SWEEP}) for g in ("none", "cv on", "cv off")}
+    out.append(f"sweep-up: tasks of 2000 ms or more per leg: {over2['none']} with no extension, {over2['cv on']} with cv on, {over2['cv off']} with cv off")
+    traced = [s for s in runs if "reload-nav" in s["_wins"]]
+    for g in ("cv on", "cv off"):
+        rs = [s for s in traced if group(s) == g and rail_on(s)]
+        ts = [t for s in rs for t in s["_wins"]["reload-nav"]["tasks"] if t["durMs"] >= 200 and butter_task(t)]
+        out.append(f"reload-nav, {g}, the rail on: a task of Butter's own (dark in rail/rail.js, on visibilitychange) in {len(ts)} of {len(rs)} runs: {rng([t['durMs'] for t in ts])}, forced {rng([t['forcedMs'] for t in ts])}, {min(t['style']['elementCount'] for t in ts)}–{max(t['style']['elementCount'] for t in ts)} elements restyled")
+    rest = [s for s in traced if not rail_on(s)]
+    n = sum(1 for s in rest for w in s["_wins"].values() for t in w["tasks"] if t["durMs"] >= 200 and butter_task(t))
+    out.append(f"reload-nav, the rail off, the master switch off or no extension: {n} such tasks in {len(rest)} runs")
+    other = sum(1 for s in runs for w, x in s["_wins"].items() for t in x["tasks"] if t["durMs"] >= 200 and butter_task(t) and w != "reload-nav")
+    out.append(f"every other window of every run: {other} tasks of 200 ms or more that Butter's own code encloses or forces")
+    d_runs = [s for s in clock if "sweep-up" in s["_wins"] and s["label"] not in SKIP_SWEEP]
+    d_all = all((s["_wins"]["sweep-up"]["tasks"][0].get("callback") or {}).get("fn") == "D" for s in d_runs)
+    out.append(f"hunt signature, sweep: the longest task of the sweep up is ChatGPT's callback D of 226913.*.js in {'every one' if d_all else 'not all'} of {len(d_runs)} runs, forced {rng(longest('sweep-up', 'none', lambda t: t['forcedMs']) + longest('sweep-up', 'cv on', lambda t: t['forcedMs']) + longest('sweep-up', 'cv off', lambda t: t['forcedMs']))}: reproduced with and without Butter")
+    rr = [(s["label"], s["_wins"]["reload-ready"]["tasks"][0]) for s in clock if "reload-ready" in s["_wins"]]
+    forced = [t for _, t in rr if t["forcedMs"] >= 1000]
+    life = [(lab, t) for lab, t in rr if t["forcedMs"] < 1000]
+    out.append(f"hunt signature, reload: after the page is ready the longest task is a forced layout in ChatGPT's code in {len(forced)} of {len(rr)} runs ({rng([t['forcedMs'] for t in forced])} forced) and a layout in the rendering steps in the other {len(life)} ({rng([t['lifecycleMs'] for _, t in life])} lifecycle: {', '.join(lab for lab, _ in life)})")
+    near = {g: [max([t["d"] for t in s["samplers"]["completion"]["top"] if t["atMs"] is not None and -8000 <= t["atMs"] <= 5000] or [0]) for s in runs if group(s) == g and "completion" in (s.get("samplers") or {})] for g in ("none", "cv on", "cv off")}
+    out.append(f"hunt signature, completion: not reproduced at 2000 ms. Longest frame from 8 s before the answer completes to 5 s after: {rng(near['none'])} with no extension ({len(near['none'])} runs), {rng(near['cv on'])} with cv on ({len(near['cv on'])}), {rng(near['cv off'])} with cv off ({len(near['cv off'])})")
+    blk = {}
+    for s in runs:
+        x = (s.get("samplers") or {}).get("completion")
+        if x and s["label"] != "A-1":  # the pilot's sampler started 12 s before completion, not at Enter
+            blk.setdefault(("no extension" if group(s) == "none" else "every option on or defaults" if s["_arm"] in ("all-on", "off:layout,older,seek") else None, "untraced" in s["_mode"]), []).append(x["loafBlockingMs"])
+    for (g, untraced), v in sorted((k, v) for k, v in blk.items() if k[0]):
+        span = f"{min(v) / 1000:.1f}–{max(v) / 1000:.1f} s in {len(v)} runs" if len(v) > 1 else f"{v[0] / 1000:.1f} s in 1 run"
+        out.append(f"stream, {g}, {'untraced' if untraced else 'traced'}: long-animation-frame blocking from Enter to 5 s after completion {span} (the tracer's start frame left out)")
+    return out
+
+
 def main():
     runs = load()
     clock = [s for s in runs if s["_mode"] == "clock"]
     print("# Tables for the long-frame trace report\n")
     print("Written by `tables.py` from the summaries in `stage-*/`. Times are ms.\n")
 
+    print("## Conclusions\n")
+    print("Computed here from the summaries, in the shape of the lab's `REPORT` lines.\n")
+    print("```text")
+    for line in conclusions(runs, clock):
+        print(f"REPORT {line}")
+    print("```\n")
     print("## Runs\n")
     print("| Stage | Run | Arm | Sampler | Run time (s) | Verdicts |")
     print("|---|---|---|---|---:|---|")
@@ -170,4 +264,17 @@ def main():
         print(f"| `{s['label']}` | {ARMS.get(s['_arm'], s['_arm']).split(',')[0]} | {fs.get('turns')}, {fs.get('scrollHeight')} | {e.get('scrollHeight', '')} | {reach} | {round(rn['toMs']) if rn else ''} | {((s.get('reload') or {}).get('after') or {}).get('turns', '')} |")
 
 
-main()
+if "--write" in sys.argv:
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        main()
+    open(os.path.join(HERE, "tables.md"), "w").write(buf.getvalue())
+    lines = [l for l in buf.getvalue().splitlines() if l.startswith("REPORT ")]
+    path = os.path.join(HERE, "report.md")
+    text = open(path).read()
+    a, b = "<!-- conclusions:begin -->", "<!-- conclusions:end -->"
+    head, rest = text.split(a)
+    tail = rest.split(b)[1]
+    open(path, "w").write(head + a + "\n```text\n" + "\n".join(lines) + "\n```\n" + b + tail)
+else:
+    main()

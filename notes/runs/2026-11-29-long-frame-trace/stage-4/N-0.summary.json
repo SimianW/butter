@@ -280,6 +280,7 @@
    "longestRafGapMs": 1116.6,
    "loafCount": 543,
    "loafBlockingMs": 62448,
+   "tracerStartBlockingMs": 0,
    "loafCounts": {
     "200": 152,
     "500": 5,
@@ -427,6 +428,7 @@
    "longestRafGapMs": 3966.6,
    "loafCount": 86,
    "loafBlockingMs": 11149.6,
+   "tracerStartBlockingMs": 0,
    "loafCounts": {
     "200": 8,
     "500": 5,
@@ -550,6 +552,7 @@
    "longestRafGapMs": 1449.9,
    "loafCount": 71,
    "loafBlockingMs": 3757.8,
+   "tracerStartBlockingMs": 0,
    "loafCounts": {
     "200": 6,
     "500": 2,
@@ -673,6 +676,7 @@
    "longestRafGapMs": 3283.2,
    "loafCount": 28,
    "loafBlockingMs": 13182.2,
+   "tracerStartBlockingMs": 0,
    "loafCounts": {
     "200": 9,
     "500": 6,

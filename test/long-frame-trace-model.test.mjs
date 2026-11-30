@@ -9,10 +9,12 @@ import {
   sanitizedProblems,
   analyzeSegment,
   nodeTargets,
+  errorLine,
 } from '../lab/harness/long-frame-trace-model.mjs';
+import { samplerSummary } from '../lab/harness/long-frame-analyze.mjs';
 
 const EXT = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
-const UUID = '6ae4f100-3be0-83ea-aa51-3565ba8f40cb';
+const UUID = '12345678-90ab-4cde-8f01-23456789abcd'; // made up: no real id belongs in the repo
 const ASSET = 'https://cdn.oaistatic.com/assets/617936-3f9a1b2c.js';
 const S = 1_000_000; // one second in trace microseconds
 
@@ -393,4 +395,81 @@ test('the traced lead before the completion window is its own window, stream-lat
     ['completion', -8000, 700],
   );
   assert.deepEqual([late.name, late.toMs, late.tasks[0].durMs], ['stream-late', -8000, 900]);
+});
+
+test('a task that crosses two adjacent windows counts for one of them: the one that holds its middle', () => {
+  const events = [
+    X('RunTask', 1 * S, 100_000), // the trace starts 39 s before in-progress-gone
+    // Starts 8150 ms before in-progress-gone (in stream-late), lies mostly in completion.
+    X('RunTask', 31.85 * S, 331_000),
+    X('Layout', 31.9 * S, 200_000, { beginData: { stackTrace: [frame('read', ASSET)] } }),
+    mark('in-progress-gone', 40 * S),
+    mark('completion-end', 45 * S),
+  ];
+  const [completion, late] = analyzeSegment(events, 'completion').windows;
+  assert.deepEqual(
+    completion.tasks.map((t) => t.durMs),
+    [331],
+  );
+  assert.deepEqual(
+    late.tasks.map((t) => t.durMs),
+    [100],
+  );
+  assert.equal(late.totalForcedMs, 0);
+});
+
+test('a window ends at its tail after the key mark, also when the page made its end mark late', () => {
+  const reload = [
+    mark('reload-start', 1 * S),
+    mark('fixture-ready', 5 * S, { nav: 'N2' }),
+    X('RunTask', 7 * S, 3 * S),
+    X('RunTask', 17.1 * S, 700_000), // 12.1 s after ready: past the 12 s tail
+    mark('reload-settle', 17.8 * S, { nav: 'N2' }), // the 12 s timer ran 0.8 s late
+  ];
+  const ready = analyzeSegment(reload, 'reload').windows.find((w) => w.name === 'reload-ready');
+  assert.equal(ready.toMs, 12000);
+  assert.deepEqual(
+    ready.tasks.map((t) => t.durMs),
+    [3000],
+  );
+  const wide = analyzeSegment(reload, 'reload', { tails: { reload: 20000 } }).windows.find(
+    (w) => w.name === 'reload-ready',
+  );
+  assert.equal(wide.toMs, 12800); // never past the end mark
+  assert.equal(wide.tasks.length, 2);
+  const completion = [
+    mark('in-progress-gone', 10 * S),
+    X('RunTask', 15.2 * S, 600_000),
+    mark('completion-end', 15.9 * S),
+  ];
+  const w = analyzeSegment(completion, 'completion').windows[0];
+  assert.equal(w.toMs, 5000);
+  assert.equal(w.tasks.length, 0);
+});
+
+test('an error line for the log keeps no call log, header, URL or id', () => {
+  const e = new Error(
+    `apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:9\nCall log:\n  - → GET https://chatgpt.com/backend-api/conversation/${UUID}\n  - Authorization: Bearer TOKENSECRET456\n  - cookie: sess=COOKIESECRET123`,
+  );
+  const line = errorLine(e);
+  assert.equal(line, 'apiRequestContext.get: connect ECONNREFUSED 127.0.0.1:9');
+  assert.equal(
+    errorLine(new Error(`goto https://chatgpt.com/c/${UUID} Bearer abc.def-123`)),
+    'goto chatgpt:(document) Bearer <redacted>',
+  );
+});
+
+test("the sampler's blocking total leaves out the frame of the tracer's start", () => {
+  const row = (s, d) => ({ s, d, b: d - 50, script: d, frameCb: 0, render: 0, scripts: [] });
+  const sampler = {
+    layout: false,
+    frames: [],
+    longestGapMs: 0,
+    loaf: [row(1000, 3050), row(9000, 850), row(20000, 250)],
+  };
+  const traced = samplerSummary(sampler, 30000, 900); // the trace began at 900 ms
+  assert.equal(traced.loafBlockingMs, 1000);
+  assert.equal(traced.tracerStartBlockingMs, 3000);
+  assert.equal(traced.longestScoredMs, 850);
+  assert.equal(samplerSummary(sampler, 30000, null).loafBlockingMs, 4000); // untraced: nothing to leave out
 });

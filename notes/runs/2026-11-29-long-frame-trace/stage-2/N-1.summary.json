@@ -293,7 +293,8 @@
    "frames": 1403,
    "longestRafGapMs": 2950,
    "loafCount": 547,
-   "loafBlockingMs": 63270.9,
+   "loafBlockingMs": 60396.7,
+   "tracerStartBlockingMs": 2874.2,
    "loafCounts": {
     "200": 135,
     "500": 7,
@@ -424,6 +425,7 @@
    "longestRafGapMs": 4849.8,
    "loafCount": 95,
    "loafBlockingMs": 13047.7,
+   "tracerStartBlockingMs": 0,
    "loafCounts": {
     "200": 8,
     "500": 4,
@@ -532,6 +534,7 @@
    "longestRafGapMs": 1716.7,
    "loafCount": 81,
    "loafBlockingMs": 4417.7,
+   "tracerStartBlockingMs": 0,
    "loafCounts": {
     "200": 6,
     "500": 2,
@@ -669,6 +672,7 @@
    "longestRafGapMs": 3899.8,
    "loafCount": 25,
    "loafBlockingMs": 9864.2,
+   "tracerStartBlockingMs": 0,
    "loafCounts": {
     "200": 8,
     "500": 4,
@@ -859,7 +863,8 @@
     "frames": 1403,
     "longestRafGapMs": 2950,
     "loafCount": 547,
-    "loafBlockingMs": 63270.9,
+    "loafBlockingMs": 60396.7,
+    "tracerStartBlockingMs": 2874.2,
     "loafCounts": {
      "200": 135,
      "500": 7,
@@ -897,7 +902,7 @@
      "name": "completion",
      "keyMark": "in-progress-gone",
      "fromMs": -8000,
-     "toMs": 5000.2,
+     "toMs": 5000,
      "clippedByTrace": false,
      "tracerStart": [],
      "counts": {
@@ -906,15 +911,15 @@
       "1000": 0,
       "2000": 0
      },
-     "taskCount": 1542,
-     "totalTaskMs": 8600.2,
+     "taskCount": 1541,
+     "totalTaskMs": 8600.1,
      "totalForcedMs": 2263,
      "cpu": {
-      "samples": 90009,
+      "samples": 90007,
       "selfMs": {
-       "idle": 4371.1,
-       "native": 4351.6,
-       "chatgpt": 4111.3,
+       "native": 4420,
+       "idle": 4371,
+       "chatgpt": 4116.5,
        "gc": 161.2,
        "other": 4.9
       },
@@ -974,8 +979,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "chatgpt": 665.7,
-        "native": 150.1,
+        "chatgpt": 665.8,
+        "native": 153.1,
         "gc": 24.8,
         "other": 0.3
        },
@@ -1037,8 +1042,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "chatgpt": 192.8,
-        "native": 151.8,
+        "chatgpt": 193.1,
+        "native": 152.6,
         "gc": 22.8
        },
        "samples": 2404
@@ -1099,8 +1104,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 230.2,
-        "chatgpt": 123.7,
+        "native": 231.7,
+        "chatgpt": 123.9,
         "gc": 4.6
        },
        "samples": 2403
@@ -1161,8 +1166,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 235.1,
-        "chatgpt": 122.1,
+        "native": 236.5,
+        "chatgpt": 122.3,
         "gc": 0.3
        },
        "samples": 2426
@@ -1223,8 +1228,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "chatgpt": 167.7,
-        "native": 164.2
+        "chatgpt": 168,
+        "native": 164.9
        },
        "samples": 2192
       }
@@ -1249,8 +1254,8 @@
      "cpu": {
       "samples": 136586,
       "selfMs": {
-       "chatgpt": 9619.1,
-       "native": 9346.8,
+       "chatgpt": 9639.3,
+       "native": 9444.6,
        "gc": 295.2,
        "idle": 67.1,
        "other": 6.2
@@ -1311,9 +1316,9 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "chatgpt": 947.9,
+        "chatgpt": 948.2,
         "gc": 46.9,
-        "native": 27,
+        "native": 30.8,
         "other": 0.2
        },
        "samples": 6743
@@ -1374,8 +1379,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 279.5,
-        "chatgpt": 125
+        "native": 281.4,
+        "chatgpt": 126
        },
        "samples": 2855
       },
@@ -1435,8 +1440,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 233.3,
-        "chatgpt": 112.5
+        "native": 235,
+        "chatgpt": 113
        },
        "samples": 2403
       },
@@ -1496,8 +1501,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 231.3,
-        "chatgpt": 107.7
+        "native": 232.8,
+        "chatgpt": 107.8
        },
        "samples": 2357
       },
@@ -1557,8 +1562,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 165.9,
-        "chatgpt": 161.7,
+        "native": 166.9,
+        "chatgpt": 162.4,
         "gc": 0.2
        },
        "samples": 2310
@@ -1679,6 +1684,7 @@
     "longestRafGapMs": 4849.8,
     "loafCount": 95,
     "loafBlockingMs": 13047.7,
+    "tracerStartBlockingMs": 0,
     "loafCounts": {
      "200": 8,
      "500": 4,
@@ -1723,9 +1729,9 @@
      "cpu": {
       "samples": 250391,
       "selfMs": {
-       "native": 19135.3,
+       "native": 19457.8,
        "idle": 10497.3,
-       "chatgpt": 4164.4,
+       "chatgpt": 4169.2,
        "gc": 100.9,
        "other": 12.1
       },
@@ -1790,8 +1796,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 3962.5,
-        "chatgpt": 454.4,
+        "native": 4024,
+        "chatgpt": 454.5,
         "gc": 94.3
        },
        "samples": 30272
@@ -1847,8 +1853,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "chatgpt": 3330.8,
-        "native": 11.2,
+        "chatgpt": 3331.3,
+        "native": 11.9,
         "idle": 0.1
        },
        "samples": 21317
@@ -1892,7 +1898,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 2677.3,
+        "native": 2677.7,
         "idle": 0
        },
        "samples": 18082
@@ -1991,7 +1997,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 366.7,
+        "native": 367.6,
         "chatgpt": 0.7
        },
        "samples": 2979
@@ -2098,6 +2104,7 @@
     "longestRafGapMs": 1716.7,
     "loafCount": 81,
     "loafBlockingMs": 4417.7,
+    "tracerStartBlockingMs": 0,
     "loafCounts": {
      "200": 6,
      "500": 2,
@@ -2143,7 +2150,7 @@
       "samples": 183676,
       "selfMs": {
        "idle": 12163,
-       "native": 11319,
+       "native": 11628.8,
        "chatgpt": 352.2,
        "gc": 310.1,
        "other": 11.2
@@ -2204,7 +2211,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 1501.7,
+        "native": 1537.4,
         "chatgpt": 141.5,
         "gc": 12.7
        },
@@ -2261,7 +2268,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 1013.7,
+        "native": 1030.4,
         "chatgpt": 112.2,
         "gc": 29.7
        },
@@ -2323,7 +2330,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 284.5,
+        "native": 285,
         "chatgpt": 2.6
        },
        "samples": 1876
@@ -2379,7 +2386,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 213,
+        "native": 214.7,
         "chatgpt": 0.4
        },
        "samples": 1504
@@ -2435,7 +2442,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 208,
+        "native": 209.6,
         "chatgpt": 0.5
        },
        "samples": 1471
@@ -2576,6 +2583,7 @@
     "longestRafGapMs": 3899.8,
     "loafCount": 25,
     "loafBlockingMs": 9864.2,
+    "tracerStartBlockingMs": 0,
     "loafCounts": {
      "200": 8,
      "500": 4,
@@ -2636,8 +2644,8 @@
      "cpu": {
       "samples": 60884,
       "selfMs": {
-       "native": 4342.2,
-       "chatgpt": 3306,
+       "native": 4460,
+       "chatgpt": 3312.6,
        "idle": 359.4,
        "gc": 194.4,
        "other": 19.8
@@ -2708,8 +2716,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 1254.4,
-        "chatgpt": 901.3,
+        "native": 1275,
+        "chatgpt": 902,
         "gc": 50.4,
         "other": 0.5,
         "idle": 0.3
@@ -2752,7 +2760,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 1720.7
+        "native": 1722
        },
        "samples": 11224
       },
@@ -2817,8 +2825,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "chatgpt": 666,
-        "native": 111.9,
+        "chatgpt": 669.9,
+        "native": 130.6,
         "gc": 22.3,
         "other": 6.1,
         "idle": 2.9
@@ -2886,8 +2894,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "chatgpt": 517.4,
-        "native": 172,
+        "chatgpt": 518.2,
+        "native": 187.7,
         "gc": 62.6,
         "other": 3,
         "idle": 1.1
@@ -2933,7 +2941,7 @@
      "name": "reload-ready",
      "keyMark": "fixture-ready",
      "fromMs": 0,
-     "toMs": 12000.2,
+     "toMs": 12000,
      "clippedByTrace": false,
      "tracerStart": [],
      "counts": {
@@ -2942,15 +2950,15 @@
       "1000": 2,
       "2000": 1
      },
-     "taskCount": 4186,
-     "totalTaskMs": 7704.1,
+     "taskCount": 4185,
+     "totalTaskMs": 7704,
      "totalForcedMs": 3372.1,
      "cpu": {
-      "samples": 86236,
+      "samples": 86233,
       "selfMs": {
-       "chatgpt": 4612.8,
-       "idle": 4277.1,
-       "native": 3023.5,
+       "chatgpt": 4614.1,
+       "idle": 4277,
+       "native": 3208.3,
        "gc": 79.5,
        "other": 7.2
       },
@@ -3010,8 +3018,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "chatgpt": 3219.3,
-        "native": 169.3,
+        "chatgpt": 3220.1,
+        "native": 171.3,
         "gc": 6.7,
         "idle": 0.2
        },
@@ -3073,7 +3081,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 1213.4,
+        "native": 1214.5,
         "chatgpt": 115.7
        },
        "samples": 8657
@@ -3134,8 +3142,8 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 409,
-        "chatgpt": 114.9
+        "native": 410.4,
+        "chatgpt": 115.1
        },
        "samples": 3812
       },
@@ -3190,7 +3198,7 @@
        "butterInclusiveMs": 0,
        "butterFns": [],
        "cpuSelfMs": {
-        "native": 199.1,
+        "native": 200.5,
         "chatgpt": 2.1,
         "gc": 0.1
        },

@@ -28,6 +28,10 @@ export const scrub = (s) =>
     .replace(UUID, '<id>')
     .slice(0, 120);
 
+// An error for the harness's log: its first line only (Playwright's call log, which follows, lists
+// request headers such as Authorization and cookie), scrubbed, with any bearer token redacted.
+export const errorLine = (e) => scrub(String(e?.message ?? e).split('\n')[0].replace(/\b(Bearer|Basic)\s+\S+/gi, '$1 <redacted>')).slice(0, 200);
+
 // What makes a summary unsafe to commit: a URL, an extension origin or id, a UUID, or a token of 20+
 // letters and digits that mixes both (an id); plain long names such as ReadableStreamDefaultReader pass.
 export function sanitizedProblems(text) {
@@ -65,12 +69,15 @@ export function readMarks(events) {
 }
 
 // The scored windows of a segment, from its marks: [name, from mark, from offset ms, to mark, key mark,
-// to offset ms]. No from mark = the trace's start. `stream-late` is the traced lead before `completion`.
+// to offset ms, tail]. No from mark = the trace's start. `stream-late` is the traced lead before
+// `completion`. A `tail` names the window's length after its key mark (TAILS): its end mark is made
+// by a page timer, which runs late on a busy page, so the window ends at the tail, never past the mark.
+export const TAILS = { completion: 5000, reload: 12000 }; // TAIL_MS, RELOAD_TAIL_MS
 const WINDOWS = {
-  completion: [['completion', 'in-progress-gone', -8000, 'completion-end', 'in-progress-gone'], ['stream-late', null, 0, 'in-progress-gone', 'in-progress-gone', -8000]],
+  completion: [['completion', 'in-progress-gone', -8000, 'completion-end', 'in-progress-gone', 0, 'completion'], ['stream-late', null, 0, 'in-progress-gone', 'in-progress-gone', -8000]],
   'sweep-up': [['sweep-up', 'sweep-up-start', 0, 'sweep-up-end', 'sweep-up-start']],
   'sweep-down': [['sweep-down', 'sweep-down-start', 0, 'sweep-down-end', 'sweep-down-start']],
-  reload: [['reload-nav', 'reload-start', 0, 'fixture-ready', 'reload-start'], ['reload-ready', 'fixture-ready', 0, 'reload-settle', 'fixture-ready']],
+  reload: [['reload-nav', 'reload-start', 0, 'fixture-ready', 'reload-start'], ['reload-ready', 'fixture-ready', 0, 'reload-settle', 'fixture-ready', 0, 'reload']],
 };
 export const windowNames = (segment) => (WINDOWS[segment] || []).map((w) => w[0]);
 
@@ -241,7 +248,7 @@ export function readSamples(events, threads) {
     let t = s.start;
     for (let i = 0; i < s.ids.length; i++) times.push((t += s.deltas[i] || 0));
     for (let i = 0; i < s.ids.length; i++) {
-      const w = i + 1 < times.length ? times[i + 1] - times[i] : i > 0 ? times[i] - times[i - 1] : 0;
+      const w = Math.max(0, i + 1 < times.length ? times[i + 1] - times[i] : i > 0 ? times[i] - times[i - 1] : 0); // a profile may carry a negative delta
       out.push({ ts: times[i], w, thread: s.thread, ...describe(s.ids[i]) });
     }
   }
@@ -269,7 +276,7 @@ function sampleStats(samples, lo, hi, thread = null) {
 // ---- a segment ----
 // `segment` is completion, sweep-up, sweep-down or reload. Returns the main threads, marks (page
 // clock) and one entry per scored window with its longest `top` tasks in detail.
-export function analyzeSegment(events, segment, { top = 5 } = {}) {
+export function analyzeSegment(events, segment, { top = 5, tails = {} } = {}) {
   const marks = readMarks(events);
   const threads = new Set([...marks.values()].filter((m) => !m.ref).map((m) => m.thread));
   const edge = traceEdge(events);
@@ -279,17 +286,21 @@ export function analyzeSegment(events, segment, { top = 5 } = {}) {
   const tasks = outerTasks(evs, edge);
   const stalls = evs.filter((e) => e.name === 'V8.InvokeApiInterruptCallbacks' && e.ph === 'X' && e.dur >= 100_000);
   const { samples, profiles } = readSamples(events, threads);
-  const windows = (WINDOWS[segment] || []).map(([name, fromMark, fromOff, toMark, keyMark, toOff = 0]) => {
+  const windows = (WINDOWS[segment] || []).map(([name, fromMark, fromOff, toMark, keyMark, toOff = 0, tail = null]) => {
     // A trace that filled up loses its end mark: the window then runs to the trace's edge, `truncated`.
     const truncated = !marks.has(toMark) && [fromMark, keyMark].every((m) => !m || marks.has(m)) && !!fromMark;
     const missing = [fromMark, truncated ? null : toMark, keyMark].filter((m) => m && !marks.has(m));
     if (missing.length) return { name, missing: [...new Set(missing)] };
-    const lo = fromMark ? marks.get(fromMark).ts + fromOff * 1000 : edge.lo, hi = truncated ? edge.hi : marks.get(toMark).ts + toOff * 1000, key = marks.get(keyMark).ts;
+    const key = marks.get(keyMark).ts, lo = fromMark ? marks.get(fromMark).ts + fromOff * 1000 : edge.lo;
+    let hi = truncated ? edge.hi : marks.get(toMark).ts + toOff * 1000;
+    if (tail) hi = Math.min(hi, key + (tails[tail] ?? TAILS[tail]) * 1000);
     // The V8 profiler's start stalls the main thread for seconds (an API interrupt callback, right
     // after Tracing.start): a task that is mostly that is the tracer's, listed apart, never scored.
     if (hi <= lo) return null; // a lead shorter than the completion window leaves no `stream-late`
     const stalled = (t) => stalls.reduce((s, e) => s + Math.max(0, Math.min(t.end, e.ts + e.dur) - Math.max(t.ts, e.ts)), 0) >= (t.end - t.ts) / 2;
-    const inWin = tasks.filter((t) => t.end > lo && t.ts < hi && (t.ts >= lo || Math.min(t.end, hi) - lo >= (t.end - t.ts) / 2));
+    // A task belongs to the one window that holds its middle: a task across two adjacent windows
+    // counts once, and one that only ends or only begins in a window is not that window's.
+    const inWin = tasks.filter((t) => (t.ts + t.end) / 2 >= lo && (t.ts + t.end) / 2 < hi);
     const tracerStart = inWin.filter(stalled).map((t) => ({ startMs: r1(t.ts - key), durMs: r1(t.end - t.ts) }));
     const inside = inWin.filter((t) => !stalled(t)).map((t) => ({ ...t, detail: taskDetail(t, slice(byThread.get(t.thread), t.ts, t.end)) }));
     const counts = Object.fromEntries(THRESHOLDS.map((th) => [th, inside.filter((t) => (t.end - t.ts) / 1000 >= th).length]));

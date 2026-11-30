@@ -2,6 +2,36 @@
 
 Written by `tables.py` from the summaries in `stage-*/`. Times are ms.
 
+## Conclusions
+
+Computed here from the summaries, in the shape of the lab's `REPORT` lines.
+
+```text
+REPORT completion, cv on (defaults, every option on, one other option off): longest task 745–866 ms in 8 runs; no extension 767–841 ms in 4 runs; margin 250 ms, at most 25 ms over: not longer
+REPORT completion, cv off (also Smoother streaming off and the master switch off): longest task 1600–1735 ms in 10 runs; no extension 767–841 ms in 4 runs; margin 250 ms, at most 894 ms over: LONGER in every run
+REPORT completion, cv off: forced style and layout in that task 1044–1173 ms against 246–277 ms with no extension; with the injected stylesheet emptied (master switch off) the task is 791–822 ms and its forced part 256–258 ms in 2 runs
+REPORT sweep-up, cv on: longest task 4102–4557 ms in 7 runs; no extension 4119–4511 ms in 2 runs; margin 902 ms, at most 46 ms over: not longer
+REPORT sweep-up, cv off: longest task 4445–4476 ms in 2 runs; no extension 4119–4511 ms in 2 runs; margin 902 ms, none over: not longer
+REPORT sweep-down, cv on: longest task 1591–1739 ms in 7 runs; no extension 1655–1656 ms in 2 runs; margin 331 ms, at most 83 ms over: not longer
+REPORT sweep-down, cv off: longest task 1661–1716 ms in 2 runs; no extension 1655–1656 ms in 2 runs; margin 331 ms, at most 60 ms over: not longer
+REPORT reload-nav, cv on: longest task 2130–2405 ms in 8 runs; no extension 2068–2207 ms in 4 runs; margin 441 ms, at most 198 ms over: not longer
+REPORT reload-nav, cv off: longest task 2140–2402 ms in 7 runs; no extension 2068–2207 ms in 4 runs; margin 441 ms, at most 195 ms over: not longer
+REPORT reload-ready, cv on: longest task 2460–3414 ms in 8 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 18 ms over: not longer
+REPORT reload-ready, cv off: longest task 3014–3554 ms in 7 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 158 ms over: not longer
+REPORT sweep-up: tasks of 2000 ms or more per leg: [4] with no extension, [1] with cv on, [3] with cv off
+REPORT reload-nav, cv on, the rail on: a task of Butter's own (dark in rail/rail.js, on visibilitychange) in 9 of 9 runs: 399–467 ms, forced 299–364 ms, 7634–8876 elements restyled
+REPORT reload-nav, cv off, the rail on: a task of Butter's own (dark in rail/rail.js, on visibilitychange) in 5 of 5 runs: 1651–1752 ms, forced 1555–1656 ms, 48054–48078 elements restyled
+REPORT reload-nav, the rail off, the master switch off or no extension: 0 such tasks in 7 runs
+REPORT every other window of every run: 0 tasks of 200 ms or more that Butter's own code encloses or forces
+REPORT hunt signature, sweep: the longest task of the sweep up is ChatGPT's callback D of 226913.*.js in every one of 11 runs, forced 3230–3673 ms: reproduced with and without Butter
+REPORT hunt signature, reload: after the page is ready the longest task is a forced layout in ChatGPT's code in 15 of 19 runs (2399–3163 ms forced) and a layout in the rendering steps in the other 4 (2617–2780 ms lifecycle: M-2, MR-1, MS-1, X-1)
+REPORT hunt signature, completion: not reproduced at 2000 ms. Longest frame from 8 s before the answer completes to 5 s after: 841–1027 ms with no extension (6 runs), 703–1027 ms with cv on (10), 1710–1942 ms with cv off (10)
+REPORT stream, every option on or defaults, traced: long-animation-frame blocking from Enter to 5 s after completion 18.7–19.8 s in 4 runs (the tracer's start frame left out)
+REPORT stream, every option on or defaults, untraced: long-animation-frame blocking from Enter to 5 s after completion 17.9 s in 1 run (the tracer's start frame left out)
+REPORT stream, no extension, traced: long-animation-frame blocking from Enter to 5 s after completion 60.0–61.5 s in 5 runs (the tracer's start frame left out)
+REPORT stream, no extension, untraced: long-animation-frame blocking from Enter to 5 s after completion 62.4 s in 1 run (the tracer's start frame left out)
+```
+
 ## Runs
 
 | Stage | Run | Arm | Sampler | Run time (s) | Verdicts |
@@ -42,20 +72,20 @@ Each cell lists every repeat. Forced = style and layout forced from script insid
 
 | Phase | Arm | Runs | Longest task | Median | Forced in it | Tasks ≥ 500 / 1000 / 2000 ms, per run | All forced in the window |
 |---|---|---|---|---:|---|---|---|
-| stream-late | N, no extension | `N-1`, `N-2`, `N-3`, `N-4` | 1022.1, 974.7, 969.2, 993 | 983.9 | 336.9, 330.5, 326.9, 330.4 | 1/1/0; 1/0/0; 1/0/0; 1/0/0 | 6082, 6089, 5651, 5681 |
-| stream-late | A, every option on | `A-1`, `A-2`, `A-3` | 152.6, 795, 751.3 | 751.3 | 48.6, 90.1, 90.7 | 0/0/0; 1/0/0; 1/0/0 | 74, 419, 467 |
+| stream-late | N, no extension | `N-1`, `N-2`, `N-3`, `N-4` | 1022.1, 974.7, 969.2, 993 | 983.9 | 336.9, 330.5, 326.9, 330.4 | 1/1/0; 1/0/0; 1/0/0; 1/0/0 | 6082, 6089, 5450, 5681 |
+| stream-late | A, every option on | `A-1`, `A-2`, `A-3` | 152.6, 795, 751.3 | 751.3 | 48.6, 90.1, 90.7 | 0/0/0; 1/0/0; 1/0/0 | 74, 419, 464 |
 | stream-late | D, a new install's defaults | `D-1` | 756.1 | 756.1 | 93 | 1/0/0 | 471 |
 | stream-late | C, `cv` off | `C-1` | 802.9 | 802.9 | 112.2 | 1/0/0 | 1186 |
 | stream-late | S, Smoother scrolling off | `S-1` | 807.3 | 807.3 | 97.2 | 1/0/0 | 432 |
 | stream-late | L, layout memory off | `L-1` | 912.2 | 912.2 | 116.4 | 1/0/0 | 491 |
 | stream-late | T, `throttle` off | `T-1` | 773.5 | 773.5 | 95.5 | 1/0/0 | 674 |
 | stream-late | K, `container` off | `K-1` | 883.5 | 883.5 | 229.5 | 1/0/0 | 3833 |
-| stream-late | M, Smoother streaming off | `M-1`, `M-2` | 1055.1, 1081.3 | 1068.2 | 360.7, 355.4 | 1/1/0; 1/1/0 | 6974, 5966 |
-| stream-late | MR, Smoother streaming and the rail off | `MR-1` | 1144.2 | 1144.2 | 355.2 | 1/1/0 | 6444 |
+| stream-late | M, Smoother streaming off | `M-1`, `M-2` | 1055.1, 1081.3 | 1068.2 | 360.7, 355.4 | 1/1/0; 1/1/0 | 6974, 5888 |
+| stream-late | MR, Smoother streaming and the rail off | `MR-1` | 1144.2 | 1144.2 | 355.2 | 1/1/0 | 6359 |
 | stream-late | MS, Smoother streaming and Smoother scrolling off | `MS-1` | 982.8 | 982.8 | 341 | 1/0/0 | 5744 |
-| stream-late | MB, Smoother streaming, Ask in branch and Bookmarks off | `MB-1` | 1120.9 | 1120.9 | 341.6 | 1/1/0 | 6754 |
-| stream-late | X, master switch off | `X-1`, `X-2` | 1044.7, 1375.2 | 1210 | 364.1, 452.8 | 1/1/0; 1/1/0 | 6113, 5863 |
-| stream-late | V-css, master switch off, no stylesheet | `V-css`, `V-css-2` | 1020.1, 991 | 1005.5 | 345.6, 336.5 | 1/1/0; 1/0/0 | 5517, 5708 |
+| stream-late | MB, Smoother streaming, Ask in branch and Bookmarks off | `MB-1` | 1120.9 | 1120.9 | 341.6 | 1/1/0 | 6684 |
+| stream-late | X, master switch off | `X-1`, `X-2` | 1044.7, 1375.2 | 1210 | 364.1, 452.8 | 1/1/0; 1/1/0 | 6113, 5791 |
+| stream-late | V-css, master switch off, no stylesheet | `V-css`, `V-css-2` | 1020.1, 991 | 1005.5 | 345.6, 336.5 | 1/1/0; 1/0/0 | 5517, 5642 |
 | stream-late | V-main, master switch off, no page-world scripts | `V-main` | 1039.3 | 1039.3 | 352.9 | 1/1/0 | 6369 |
 | stream-late | V-iso, master switch off, no isolated-world scripts | `V-iso` | 769.2 | 769.2 | 108.3 | 1/0/0 | 1326 |
 | completion | N, no extension | `N-1`, `N-2`, `N-3`, `N-4` | 841, 769.1, 766.8, 773 | 771 | 276.9, 266.1, 245.9, 246.8 | 1/0/0; 1/0/0; 1/0/0; 1/0/0 | 2263, 2628, 2512, 2784 |
@@ -105,19 +135,19 @@ Each cell lists every repeat. Forced = style and layout forced from script insid
 | reload-nav | MS, Smoother streaming and Smoother scrolling off | `MS-1` | 2234.4 | 2234.4 | 1038.4 | 5/3/1 | 2838 |
 | reload-nav | MB, Smoother streaming, Ask in branch and Bookmarks off | `MB-1` | 2335.1 | 2335.1 | 1036.9 | 5/3/1 | 2784 |
 | reload-nav | X, master switch off | `X-1` | 2401.6 | 2401.6 | 1187.3 | 4/2/1 | 1344 |
-| reload-ready | N, no extension | `smoke-N-4`, `N-1`, `N-2`, `N-3` | 3383.6, 3395.3, 3254.9, 3265.2 | 3324.4 | 3066.4, 3079, 2941.8, 2961 | 3/2/1; 3/2/1; 4/3/2; 3/2/1 | 3329, 3372, 3206, 3245 |
-| reload-ready | A, every option on | `A-1`, `A-2`, `A-3` | 2823.1, 3033, 3413.8 | 3033 | 2755, 2638.6, 3004.5 | 3/1/1; 3/1/1; 2/1/1 | 2822, 2714, 3057 |
-| reload-ready | D, a new install's defaults | `D-1` | 3190.5 | 3190.5 | 2800.1 | 3/1/1 | 2853 |
+| reload-ready | N, no extension | `smoke-N-4`, `N-1`, `N-2`, `N-3` | 3383.6, 3395.3, 3254.9, 3265.2 | 3324.4 | 3066.4, 3079, 2941.8, 2961 | 3/2/1; 3/2/1; 3/2/1; 3/2/1 | 3329, 3372, 3206, 3245 |
+| reload-ready | A, every option on | `A-1`, `A-2`, `A-3` | 2823.1, 3033, 3413.8 | 3033 | 2755, 2638.6, 3004.5 | 3/1/1; 2/1/1; 2/1/1 | 2822, 2714, 3057 |
+| reload-ready | D, a new install's defaults | `D-1` | 3190.5 | 3190.5 | 2800.1 | 2/1/1 | 2853 |
 | reload-ready | C, `cv` off | `C-1` | 3553.6 | 3553.6 | 3163.1 | 2/2/1 | 3222 |
 | reload-ready | S, Smoother scrolling off | `S-1` | 3091.7 | 3091.7 | 2684.4 | 2/1/1 | 2764 |
-| reload-ready | L, layout memory off | `L-1` | 3121.3 | 3121.3 | 2723.4 | 3/1/1 | 2794 |
+| reload-ready | L, layout memory off | `L-1` | 3121.3 | 3121.3 | 2723.4 | 2/1/1 | 2794 |
 | reload-ready | T, `throttle` off | `T-1` | 2502.1 | 2502.1 | 2434.9 | 3/1/1 | 2492 |
 | reload-ready | K, `container` off | `K-1` | 2459.5 | 2459.5 | 2399 | 4/2/1 | 2518 |
 | reload-ready | M, Smoother streaming off | `M-1`, `M-2` | 3334.2, 3028.7 | 3181.4 | 2949.6, 108.3 | 4/3/2; 5/4/2 | 3311, 1353 |
-| reload-ready | MR, Smoother streaming and the rail off | `MR-1` | 3163.1 | 3163.1 | 108 | 4/4/2 | 605 |
-| reload-ready | MS, Smoother streaming and Smoother scrolling off | `MS-1` | 3139.9 | 3139.9 | 0 | 5/4/3 | 3101 |
+| reload-ready | MR, Smoother streaming and the rail off | `MR-1` | 3163.1 | 3163.1 | 108 | 3/3/1 | 605 |
+| reload-ready | MS, Smoother streaming and Smoother scrolling off | `MS-1` | 3014.4 | 3014.4 | 108 | 4/3/2 | 3101 |
 | reload-ready | MB, Smoother streaming, Ask in branch and Bookmarks off | `MB-1` | 3418.9 | 3418.9 | 3014.2 | 4/3/2 | 3386 |
-| reload-ready | X, master switch off | `X-1` | 3258.8 | 3258.8 | 0 | 4/4/2 | 658 |
+| reload-ready | X, master switch off | `X-1` | 3209.5 | 3209.5 | 125.7 | 3/3/1 | 658 |
 
 ## What the longest task is (first clock run of each arm)
 
@@ -196,9 +226,9 @@ Each cell lists every repeat. Forced = style and layout forced from script insid
 | reload-ready | K | `K-1` | 3365.5 | 2459.5 | 2399 / 0 | 284 / 24173 | 4 | FunctionCall `D` chatgpt:226913.99983a135b.js | `(anonymous)@chatgpt:257798.a9268e300e.js:46:110502 < g2@chatgpt:226913.99983a135b.js:3:145308 < hj@chatgpt:226913.99983a135b.js:3:150390 < hv@chatgpt:226913.99983a135b.js:3:160561` | 0.9 |
 | reload-ready | M | `M-1` | 2668.2 | 3334.2 | 2949.6 / 0 | 667 / 11478 | 31 | FunctionCall `D` chatgpt:226913.99983a135b.js | `(anonymous)@chatgpt:257798.a9268e300e.js:46:110502 < g2@chatgpt:226913.99983a135b.js:3:145308 < hj@chatgpt:226913.99983a135b.js:3:150390 < hv@chatgpt:226913.99983a135b.js:3:160561` | 3.9 |
 | reload-ready | MR | `MR-1` | 2500.6 | 3163.1 | 108 / 2757.5 | 698 / 126659 | 35 | FunctionCall `callback` chatgpt:76629.4fb0f7ea7a.js | `b@chatgpt:76629.4fb0f7ea7a.js:1:250371 < ah@chatgpt:76629.4fb0f7ea7a.js:1:263679 < callback@chatgpt:76629.4fb0f7ea7a.js:17:9867 < aj@chatgpt:76629.4fb0f7ea7a.js:1:264618` | 0.2 |
-| reload-ready | MS | `MS-1` | 11555.9 | 3139.9 | 0 / 3103.6 | 232 / 127695 | 100278 | none (rendering) | `none` | 0 |
+| reload-ready | MS | `MS-1` | 2536.9 | 3014.4 | 108 / 2616.9 | 698 / 126684 | 35 | FunctionCall `callback` chatgpt:76629.4fb0f7ea7a.js | `b@chatgpt:76629.4fb0f7ea7a.js:1:250371 < ah@chatgpt:76629.4fb0f7ea7a.js:1:263679 < callback@chatgpt:76629.4fb0f7ea7a.js:17:9867 < aj@chatgpt:76629.4fb0f7ea7a.js:1:264618` | 0.2 |
 | reload-ready | MB | `MB-1` | 2747.5 | 3418.9 | 3014.2 / 0 | 632 / 11478 | 4 | FunctionCall `D` chatgpt:226913.99983a135b.js | `(anonymous)@chatgpt:257798.a9268e300e.js:46:110502 < g2@chatgpt:226913.99983a135b.js:3:145308 < hj@chatgpt:226913.99983a135b.js:3:150390 < hv@chatgpt:226913.99983a135b.js:3:160561` | 7.1 |
-| reload-ready | X | `X-1` | 11667.3 | 3258.8 | 0 / 3220.5 | 232 / 127670 | 100250 | none (rendering) | `none` | 0 |
+| reload-ready | X | `X-1` | 2406.3 | 3209.5 | 125.7 / 2779.9 | 698 / 126659 | 35 | FunctionCall `callback` chatgpt:76629.4fb0f7ea7a.js | `b@chatgpt:76629.4fb0f7ea7a.js:1:250371 < ah@chatgpt:76629.4fb0f7ea7a.js:1:263679 < callback@chatgpt:76629.4fb0f7ea7a.js:17:9867 < aj@chatgpt:76629.4fb0f7ea7a.js:1:264618` | 0.3 |
 
 ## The five longest tasks of the sweep up
 
@@ -239,22 +269,22 @@ Each cell lists every repeat. Forced = style and layout forced from script insid
 
 | Run | Arm | stream-late | completion | sweep-up | sweep-down | reload-nav | reload-ready | Top functions over the run |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| `A-1` | A | 4.7 | 32 | 140.2 | 268.5 | 392.8 | 47.2 | `dark@rail/rail.js` 367, `MutationObserver.observe.childList@seek/layout-cache-main.js` 137, `(anonymous)@seek/layout-cache-main.js` 92, `walk@seek/layout-lean-main.js` 39 |
-| `A-2` | A | 21.1 | 32 | 59 | 231.7 | 334.5 | 40 | `dark@rail/rail.js` 316, `(anonymous)@seek/layout-cache-main.js` 203, `requestAnimationFrame@stream/throttle-main.js` 28, `MutationObserver.observe.childList@seek/layout-cache-main.js` 15 |
-| `A-3` | A | 25.5 | 33.9 | 62.4 | 295.2 | 337.7 | 41.3 | `dark@rail/rail.js` 311, `(anonymous)@seek/layout-cache-main.js` 248, `requestAnimationFrame@stream/throttle-main.js` 31, `MutationObserver.observe.childList@seek/layout-cache-main.js` 20 |
-| `D-1` | D | 25.3 | 30 | 57.6 | 225.4 | 324.3 | 40.9 | `dark@rail/rail.js` 302, `(anonymous)@seek/layout-cache-main.js` 194, `requestAnimationFrame@stream/throttle-main.js` 31, `MutationObserver.observe.childList@seek/layout-cache-main.js` 20 |
-| `C-1` | C | 22.8 | 28.3 | 35.2 | 42.7 | 1595.3 | 61.8 | `dark@rail/rail.js` 1572, `(anonymous)@seek/layout-cache-main.js` 52, `requestAnimationFrame@stream/throttle-main.js` 25, `walk@seek/layout-lean-main.js` 22 |
-| `K-1` | K | 23.6 | 19.2 | 52.2 | 217.5 | 361.9 | 41.1 | `dark@rail/rail.js` 334, `(anonymous)@seek/layout-cache-main.js` 173, `requestAnimationFrame@stream/throttle-main.js` 28, `MutationObserver.observe.childList@seek/layout-cache-main.js` 18 |
-| `L-1` | L | 19.8 | 29.7 | 58.6 | 286.6 | 322 | 36.5 | `dark@rail/rail.js` 308, `(anonymous)@seek/layout-cache-main.js` 236, `requestAnimationFrame@stream/throttle-main.js` 29, `MutationObserver.observe.childList@seek/layout-cache-main.js` 15 |
-| `S-1` | S | 24.2 | 28.9 | 70.8 | 258.7 | 335.2 | 40.9 | `dark@rail/rail.js` 311, `(anonymous)@seek/layout-cache-main.js` 215, `requestAnimationFrame@stream/throttle-main.js` 31, `MutationObserver.observe.childList@seek/layout-cache-main.js` 26 |
-| `T-1` | T | 32.4 | 32.2 | 60.7 | 277.4 | 333 | 45.8 | `dark@rail/rail.js` 310, `(anonymous)@seek/layout-cache-main.js` 225, `requestAnimationFrame@stream/throttle-main.js` 31, `MutationObserver.observe.childList@seek/layout-cache-main.js` 19 |
-| `A-L` | A | 24.2 | 29.6 | 53.1 | 246.4 | 335.8 | 38.5 | `dark@rail/rail.js` 311, `(anonymous)@seek/layout-cache-main.js` 203, `requestAnimationFrame@stream/throttle-main.js` 35, `MutationObserver.observe.childList@seek/layout-cache-main.js` 14 |
-| `M-1` | M | 17.8 | 27.7 | 44.1 | 39 | 1585.2 | 55 | `dark@rail/rail.js` 1558, `(anonymous)@seek/layout-cache-main.js` 56, `walk@seek/layout-lean-main.js` 23, `requestAnimationFrame@stream/throttle-main.js` 20 |
-| `M-2` | M | 14.6 | 23.2 |  |  | 1660.8 | 44.1 | `dark@rail/rail.js` 1636, `requestAnimationFrame@stream/throttle-main.js` 13, `MutationObserver.observe.childList@seek/layout-cache-main.js` 10, `inline@seek/layout-check-main.js` 10 |
-| `MB-1` | MB | 19.2 | 24 |  |  | 1623.3 | 66.1 | `dark@rail/rail.js` 1594, `(anonymous)@seek/layout-cache-main.js` 18, `requestAnimationFrame@stream/throttle-main.js` 14, `get@seek/layout-cache-main.js` 11 |
-| `MR-1` | MR | 19.3 | 25.7 |  |  | 34.8 | 82.5 | `IntersectionObserver.root@rail/turns.js` 25, `(anonymous)@seek/layout-cache-main.js` 19, `requestAnimationFrame@stream/throttle-main.js` 14, `get@seek/layout-cache-main.js` 14 |
-| `MS-1` | MS | 17.4 | 14.7 |  |  | 1669.4 | 56.8 | `dark@rail/rail.js` 1658, `IntersectionObserver.root@rail/turns.js` 24, `requestAnimationFrame@stream/throttle-main.js` 14, `get@seek/layout-cache-main.js` 10 |
-| `X-1` | X | 17.9 | 15.7 |  |  | 18.2 | 53.4 | `IntersectionObserver.root@rail/turns.js` 26, `MutationObserver.observe.childList@seek/layout-cache-main.js` 13, `requestAnimationFrame@stream/throttle-main.js` 13, `get@seek/layout-cache-main.js` 11 |
+| `A-1` | A | 4.7 | 32 | 140.8 | 269.4 | 392.9 | 47.5 | `dark@rail/rail.js` 367, `MutationObserver.observe.childList@seek/layout-cache-main.js` 137, `(anonymous)@seek/layout-cache-main.js` 92, `walk@seek/layout-lean-main.js` 39 |
+| `A-2` | A | 21.1 | 32 | 59 | 232.2 | 334.8 | 40.5 | `dark@rail/rail.js` 316, `(anonymous)@seek/layout-cache-main.js` 203, `requestAnimationFrame@stream/throttle-main.js` 28, `MutationObserver.observe.childList@seek/layout-cache-main.js` 15 |
+| `A-3` | A | 25.5 | 33.9 | 62.7 | 295.7 | 338.1 | 41.7 | `dark@rail/rail.js` 312, `(anonymous)@seek/layout-cache-main.js` 248, `requestAnimationFrame@stream/throttle-main.js` 31, `MutationObserver.observe.childList@seek/layout-cache-main.js` 20 |
+| `D-1` | D | 25.3 | 30 | 57.9 | 225.7 | 324.7 | 41 | `dark@rail/rail.js` 302, `(anonymous)@seek/layout-cache-main.js` 194, `requestAnimationFrame@stream/throttle-main.js` 31, `MutationObserver.observe.childList@seek/layout-cache-main.js` 20 |
+| `C-1` | C | 22.8 | 28.3 | 35.7 | 42.8 | 1595.4 | 62.2 | `dark@rail/rail.js` 1573, `(anonymous)@seek/layout-cache-main.js` 52, `requestAnimationFrame@stream/throttle-main.js` 25, `walk@seek/layout-lean-main.js` 22 |
+| `K-1` | K | 23.6 | 19.2 | 52.2 | 217.7 | 362.5 | 41.6 | `dark@rail/rail.js` 334, `(anonymous)@seek/layout-cache-main.js` 173, `requestAnimationFrame@stream/throttle-main.js` 28, `MutationObserver.observe.childList@seek/layout-cache-main.js` 18 |
+| `L-1` | L | 19.8 | 29.7 | 59.1 | 287 | 322.4 | 36.6 | `dark@rail/rail.js` 309, `(anonymous)@seek/layout-cache-main.js` 236, `requestAnimationFrame@stream/throttle-main.js` 28, `MutationObserver.observe.childList@seek/layout-cache-main.js` 15 |
+| `S-1` | S | 24.2 | 28.9 | 71 | 259 | 335.4 | 41.1 | `dark@rail/rail.js` 311, `(anonymous)@seek/layout-cache-main.js` 215, `requestAnimationFrame@stream/throttle-main.js` 31, `MutationObserver.observe.childList@seek/layout-cache-main.js` 26 |
+| `T-1` | T | 32.4 | 32.2 | 60.9 | 277.5 | 333.3 | 46.2 | `dark@rail/rail.js` 310, `(anonymous)@seek/layout-cache-main.js` 225, `requestAnimationFrame@stream/throttle-main.js` 31, `MutationObserver.observe.childList@seek/layout-cache-main.js` 19 |
+| `A-L` | A | 24.2 | 29.6 | 53.9 | 246.9 | 336.2 | 38.7 | `dark@rail/rail.js` 312, `(anonymous)@seek/layout-cache-main.js` 203, `requestAnimationFrame@stream/throttle-main.js` 35, `MutationObserver.observe.childList@seek/layout-cache-main.js` 14 |
+| `M-1` | M | 17.8 | 27.7 | 45 | 39 | 1585.4 | 55.4 | `dark@rail/rail.js` 1558, `(anonymous)@seek/layout-cache-main.js` 56, `walk@seek/layout-lean-main.js` 23, `requestAnimationFrame@stream/throttle-main.js` 20 |
+| `M-2` | M | 14.6 | 23.2 |  |  | 1661 | 44.5 | `dark@rail/rail.js` 1636, `requestAnimationFrame@stream/throttle-main.js` 13, `MutationObserver.observe.childList@seek/layout-cache-main.js` 10, `inline@seek/layout-check-main.js` 10 |
+| `MB-1` | MB | 19.2 | 24 |  |  | 1623.6 | 66.8 | `dark@rail/rail.js` 1594, `(anonymous)@seek/layout-cache-main.js` 18, `requestAnimationFrame@stream/throttle-main.js` 14, `get@seek/layout-cache-main.js` 11 |
+| `MR-1` | MR | 19.3 | 25.7 |  |  | 34.9 | 82.6 | `IntersectionObserver.root@rail/turns.js` 25, `(anonymous)@seek/layout-cache-main.js` 19, `requestAnimationFrame@stream/throttle-main.js` 14, `get@seek/layout-cache-main.js` 14 |
+| `MS-1` | MS | 17.4 | 14.7 |  |  | 1669.6 | 57.4 | `dark@rail/rail.js` 1659, `IntersectionObserver.root@rail/turns.js` 24, `requestAnimationFrame@stream/throttle-main.js` 14, `get@seek/layout-cache-main.js` 10 |
+| `X-1` | X | 17.9 | 15.7 |  |  | 18.2 | 53.7 | `IntersectionObserver.root@rail/turns.js` 26, `MutationObserver.observe.childList@seek/layout-cache-main.js` 13, `requestAnimationFrame@stream/throttle-main.js` 13, `get@seek/layout-cache-main.js` 11 |
 | `V-css` | V-css | 17.2 | 11.7 |  |  |  |  | `requestAnimationFrame@stream/throttle-main.js` 10, `get@seek/layout-cache-main.js` 9, `MutationObserver.observe.childList@seek/layout-cache-main.js` 2, `MutationObserver.observe.childList@stream/offscreen.js` 2 |
 | `V-css-2` | V-css | 17.7 | 15.8 |  |  |  |  | `get@seek/layout-cache-main.js` 12, `requestAnimationFrame@stream/throttle-main.js` 11, `MutationObserver.observe.childList@seek/layout-cache-main.js` 4, `MutationObserver.observe.childList@stream/offscreen.js` 3 |
 | `V-iso` | V-iso | 24.4 | 28.3 |  |  |  |  | `get@seek/layout-cache-main.js` 14, `requestAnimationFrame@stream/throttle-main.js` 14, `(anonymous)@seek/layout-cache-main.js` 8, `MutationObserver.observe.childList@seek/layout-cache-main.js` 5 |
@@ -267,35 +297,35 @@ Longest frame = the longest long-animation-frame entry outside the tracer's star
 
 | Run | Arm | Mode | completion: longest frame / frames ≥ 2000 ms / blocking | sweep-up: longest frame / frames ≥ 2000 ms / blocking | sweep-down: longest frame / frames ≥ 2000 ms / blocking | reload: longest frame / frames ≥ 2000 ms / blocking |
 |---|---|---|---|---|---|---|
-| `A-1` | A | clock | 809.2 / 0 / 5308 |  |  | 2831.2 / 2 / 10061 |
+| `A-1` | A | clock | 809.2 / 0 / 2665 |  |  | 2831.2 / 2 / 10061 |
 | `smoke-N-4` | N | clock |  |  |  | 3880.8 / 3 / 13004 |
-| `A-2` | A | clock | 876.2 / 0 / 21950 | 4601.7 / 1 / 6728 | 1694.5 / 0 / 3908 | 3067 / 2 / 10513 |
+| `A-2` | A | clock | 876.2 / 0 / 18736 | 4601.7 / 1 / 6728 | 1694.5 / 0 / 3908 | 3067 / 2 / 10513 |
 | `A-3` | A | clock | 841.9 / 0 / 19042 | 4799.8 / 1 / 7464 | 1809.3 / 0 / 3928 | 3446.6 / 2 / 10164 |
 | `D-1` | D | clock | 836 / 0 / 19814 | 4624 / 1 / 7000 | 1677.2 / 0 / 3674 | 3238 / 2 / 8706 |
-| `N-1` | N | clock | 1276.2 / 0 / 63271 | 4850.1 / 4 / 13048 | 1716.6 / 0 / 4418 | 3898.4 / 2 / 9864 |
-| `N-2` | N | clock | 1234.9 / 0 / 63411 | 4451.8 / 4 / 12623 | 1766.3 / 0 / 4258 | 3761.3 / 3 / 12380 |
+| `N-1` | N | clock | 1276.2 / 0 / 60397 | 4850.1 / 4 / 13048 | 1716.6 / 0 / 4418 | 3898.4 / 2 / 9864 |
+| `N-2` | N | clock | 1234.9 / 0 / 60604 | 4451.8 / 4 / 12623 | 1766.3 / 0 / 4258 | 3761.3 / 3 / 12380 |
 | `C-1` | C | clock | 1710.3 / 0 / 29829 | 4699.3 / 3 / 11284 | 1780.7 / 0 / 3854 | 3844.3 / 3 / 12954 |
 | `K-1` | K | clock | 1137 / 0 / 30567 | 4451.5 / 1 / 13646 | 1738 / 0 / 4303 | 2552.7 / 2 / 9797 |
-| `L-1` | L | clock | 997 / 0 / 21394 | 4680.5 / 1 / 7399 | 1743.3 / 0 / 3951 | 3166.6 / 2 / 9857 |
-| `S-1` | S | clock | 886.1 / 0 / 21219 | 4564.7 / 1 / 6975 | 1657.5 / 0 / 3580 | 3133.3 / 2 / 9557 |
+| `L-1` | L | clock | 997 / 0 / 18353 | 4680.5 / 1 / 7399 | 1743.3 / 0 / 3951 | 3166.6 / 2 / 9857 |
+| `S-1` | S | clock | 886.1 / 0 / 18660 | 4564.7 / 1 / 6975 | 1657.5 / 0 / 3580 | 3133.3 / 2 / 9557 |
 | `T-1` | T | clock | 827.7 / 0 / 25714 | 4730.4 / 1 / 7284 | 1712.1 / 0 / 3630 | 2506.7 / 2 / 9774 |
 | `A-0` | A | clock untraced | 766.5 / 0 / 17920 | 3703.6 / 1 / 5527 | 1457.9 / 0 / 3677 | 2809.9 / 1 / 8100 |
-| `A-L` | A | layout | 871.4 / 0 / 22438 | 4490.5 / 1 / 6944 | 1698.7 / 0 / 3813 | 3291.2 / 2 / 9014 |
-| `M-1` | M | clock | 1867.4 / 0 / 64068 | 4839.3 / 3 / 12647 | 1725.7 / 0 / 4594 | 3839.9 / 3 / 12793 |
+| `A-L` | A | layout | 871.4 / 0 / 19349 | 4490.5 / 1 / 6944 | 1698.7 / 0 / 3813 | 3291.2 / 2 / 9014 |
+| `M-1` | M | clock | 1867.4 / 0 / 61197 | 4839.3 / 3 / 12647 | 1725.7 / 0 / 4594 | 3839.9 / 3 / 12793 |
 | `N-0` | N | clock untraced | 1100.1 / 0 / 62448 | 3970.9 / 4 / 11150 | 1458.2 / 0 / 3758 | 3285.6 / 3 / 13182 |
-| `N-L` | N | layout | 1301.9 / 0 / 64556 | 4539.3 / 4 / 12381 | 1712.1 / 0 / 4261 | 3606.5 / 4 / 14278 |
-| `M-2` | M | clock | 1811.1 / 0 / 64777 |  |  | 3399.3 / 3 / 14663 |
-| `MB-1` | MB | clock | 1815.3 / 0 / 63562 |  |  | 3981 / 3 / 12858 |
-| `MR-1` | MR | clock | 1941.8 / 0 / 63995 |  |  | 3517.8 / 3 / 14173 |
-| `MS-1` | MS | clock | 1823.7 / 0 / 63175 |  |  | 3616.9 / 5+ / 19843 |
-| `N-3` | N | clock | 1131.7 / 0 / 62882 |  |  | 3746.7 / 3 / 12770 |
-| `X-1` | X | clock | 1785 / 0 / 63733 |  |  | 3568.3 / 3 / 14556 |
-| `N-4` | N | clock | 1247.4 / 0 / 64146 |  |  |  |
-| `V-css` | V-css | clock | 1196.4 / 0 / 62768 |  |  |  |
-| `V-css-2` | V-css | clock | 1306.9 / 0 / 60852 |  |  |  |
-| `V-iso` | V-iso | clock | 1744.4 / 0 / 26477 |  |  |  |
-| `V-main` | V-main | clock | 1877.9 / 0 / 64486 |  |  |  |
-| `X-2` | X | clock | 1825.9 / 0 / 66655 |  |  |  |
+| `N-L` | N | layout | 1301.9 / 0 / 61510 | 4539.3 / 4 / 12381 | 1712.1 / 0 / 4261 | 3606.5 / 4 / 14278 |
+| `M-2` | M | clock | 1811.1 / 0 / 61301 |  |  | 3399.3 / 3 / 14663 |
+| `MB-1` | MB | clock | 1815.3 / 0 / 60413 |  |  | 3981 / 3 / 12858 |
+| `MR-1` | MR | clock | 1941.8 / 0 / 60943 |  |  | 3517.8 / 3 / 14173 |
+| `MS-1` | MS | clock | 1823.7 / 0 / 60371 |  |  | 3616.9 / 5+ / 19843 |
+| `N-3` | N | clock | 1131.7 / 0 / 60026 |  |  | 3746.7 / 3 / 12770 |
+| `X-1` | X | clock | 1785 / 0 / 61059 |  |  | 3568.3 / 3 / 14556 |
+| `N-4` | N | clock | 1247.4 / 0 / 61319 |  |  |  |
+| `V-css` | V-css | clock | 1196.4 / 0 / 59936 |  |  |  |
+| `V-css-2` | V-css | clock | 1306.9 / 0 / 60617 |  |  |  |
+| `V-iso` | V-iso | clock | 1744.4 / 0 / 23812 |  |  |  |
+| `V-main` | V-main | clock | 1877.9 / 0 / 61808 |  |  |  |
+| `X-2` | X | clock | 1825.9 / 0 / 63358 |  |  |  |
 
 ## Fixture and reload facts
 

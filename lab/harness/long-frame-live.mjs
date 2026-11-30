@@ -1,6 +1,6 @@
 // Long main-thread frames on a saved long ChatGPT chat, nothing sent (#195). On a lab lock and the
 // perf lock you hold (this script never takes, restores or releases a lock), per Butter option arm:
-// answer completion on a replayed stream, a wheel sweep of the whole chat, and a reload, each with a
+// answer completion on a replayed stream, a fixed wheel sweep (the whole chat with SWEEP_FULL=1), and a reload, each with a
 // page frame sampler and a CDP trace (renderer timeline and V8 CPU profile, both worlds).
 //
 //   LAB_ID=2 LAB_OWNER=<owner> EXT=<unpacked dir, or empty for none> LABEL=<name> [OPTS=<butter json>]
@@ -11,7 +11,9 @@
 // WHEEL_GAP_MS (140); SWEEP_FULL=1 wheels to the chat's top and back (at most WHEEL_STEPS, 1400, a
 // leg; minutes per leg). EXT restarts the lab browser with exactly that extension, every run.
 // OPTS is the complete value stored as `butter` for the run (unset: storage as found); the storage
-// is put back as found at the end and its fingerprint checked. Butter's layout store is cleared.
+// (chrome.storage local and sync) is put back as found at the end and its fingerprint checked
+// (options-put-back). Butter's layout store (its IndexedDB) is cleared and NOT put back: run on an
+// extension directory made for the measurement.
 //
 // Safety: the lab's send guard, every WebSocket closed, the service worker bypassed, the HTTP cache
 // off; the replay answers the send in the page (long-frame-replay.mjs); the saved conversation is
@@ -33,6 +35,7 @@ import { storageFingerprint } from './stream-run-opts.mjs';
 import { loadReplay, replayHook } from './long-frame-replay.mjs';
 import { prepareFixture, serverAudit, runCompletion, runSweep, runReload } from './long-frame-phases.mjs';
 import { analyzeRun } from './long-frame-analyze.mjs';
+import { errorLine } from './long-frame-trace-model.mjs';
 
 const env = process.env;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -128,7 +131,7 @@ try {
     const disk = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version_name;
     record(arm.build === disk, 'extension-build', `the browser runs ${arm.build}, ${EXT} holds ${disk}`);
     report(`storage before the run: sha256 ${fp0.sha256}, local keys [${fp0.localKeys}]; OPTS ${OPTS ? 'given' : 'none (as found)'}`);
-    report(`layout store: held ${JSON.stringify(arm.held)}, clear ${JSON.stringify(arm.cleared)}, after ${JSON.stringify(arm.after)}`);
+    report(`layout store, cleared for the run and NOT put back: held ${JSON.stringify(arm.held)}, clear ${JSON.stringify(arm.cleared)}, after ${JSON.stringify(arm.after)}`);
     report(`options stored ${JSON.stringify(arm.stored)}; effective ${JSON.stringify(arm.effective)}; off "${arm.off}"`);
   } else report('extension-build: not judged (no extension)');
 
@@ -172,7 +175,7 @@ try {
     record(wins.length > 0 && wins.every((w) => w.samples > 0), 'profile-coverage', `CPU samples per window ${JSON.stringify(wins.map((w) => [w.name, w.samples]))}`);
   } else report('profile-coverage: not judged (TRACE=0)');
 } catch (e) {
-  console.log(`HARNESS ERROR: ${String(e.message).replace(/https?:\/\/\S+/g, '<url>').replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '<id>')}`);
+  console.log(`HARNESS ERROR: ${errorLine(e)}`);
   exit = 2;
 } finally {
   if (page) await page.goto('about:blank').catch(() => {});

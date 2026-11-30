@@ -70,10 +70,10 @@ export async function describeTargets(cdp, targets, budgetMs = 20000) {
 }
 
 // Stops the running trace as `<segment>`, analyzes it with the model and describes its nodes.
-export async function saveSegment(cdp, out, segment, { budgetMs = 20000 } = {}) {
+export async function saveSegment(cdp, out, segment, { budgetMs = 20000, tails } = {}) {
   const file = path.join(out, `${segment}.trace.json.gz`);
   const { bytes, events, dataLoss } = await stopTrace(cdp, file);
-  const analysis = analyzeSegment(events, segment);
+  const analysis = analyzeSegment(events, segment, { tails });
   const t0 = Date.now();
   const nodes = await describeTargets(cdp, nodeTargets(analysis, 20), budgetMs);
   fs.writeFileSync(path.join(out, `${segment}.nodes.json`), JSON.stringify({ segment, observedAfterWindow: true, describeMs: Date.now() - t0, nodes }, null, 1));
