@@ -1,7 +1,8 @@
 // A ChatGPT-origin fixture runs the real content scripts without ChatGPT requests.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-const browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
+// CDP=<url> picks the lab browser (default lab 1's); it must have Butter loaded.
+const browser = await chromium.connectOverCDP(process.env.CDP || 'http://127.0.0.1:9222');
 const context = browser.contexts()[0];
 const fixture = await context.newPage();
 const url = 'https://chatgpt.com/c/00000000-0000-0000-0000-000000000008?butter_fixture=1';
@@ -27,13 +28,20 @@ console.log('PASS: observed turns with a missing wrapper selector report fail.')
 await fixture.evaluate(() => document.querySelector('article').setAttribute('data-talvt-turn-state', 'in_progress'));
 await status();
 await fixture.waitForTimeout(2300);
+assert.equal((await status()).throttle, 'idle');
+console.log('PASS: a turn in progress for over 2 seconds with no new answer text (a model that thinks first) reports throttle neutral.');
+const more = () => fixture.evaluate(() => document.querySelector('[data-markdown-text-style] p').append(' more'));
+for (let i = 0; i < 4; i++) { await more(); await status(); await fixture.waitForTimeout(800); }
+await more();
 assert.equal((await status()).throttle, 'fail');
-console.log('PASS: a streaming turn observed for over 2 seconds without a matching smoother reports fail.');
+console.log('PASS: answer text that grows for over 2 seconds without a matching smoother reports fail.');
 await fixture.waitForTimeout(3000);
 const later = await status(); assert.equal(later.rail, 'fail'); assert.equal(later.cv, 'ok');
 console.log('PASS: missing conversation data after 5 seconds reports rail fail; marked content reports cv ok.');
 await popup.evaluate(() => chrome.storage.local.set({ butter: { enabled: false } }));
-await fixture.waitForFunction(() => document.documentElement.getAttribute('data-butter-off')?.split(' ').length === 6);
+// Master off lists every switch: nine since Ask in branch, Bookmarks and the seek and layout switches.
+const switches = await popup.evaluate(() => ButterStatus.keys.length);
+await fixture.waitForFunction(n => document.documentElement.getAttribute('data-butter-off')?.split(' ').length === n, switches);
 assert.ok(Object.values(await status()).every(s => s === 'off'));
 console.log('PASS: missing storage defaults on; master off overrides every fixture status.');
 await popup.evaluate(async () => { await chrome.storage.local.remove('butter'); await chrome.storage.session.remove('butterFailures'); });

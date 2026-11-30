@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Fixed the popup saying Smoother streaming is "Unavailable for now" after you opened it while an
+  answer was still thinking and had no text yet. Smoother streaming was working all along; the
+  popup now waits for the answer's text before it judges.
 - Fixed a far jump from the question rail sometimes snapping the last part of its slide onto the
   question instead of sliding all the way.
 
