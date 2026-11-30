@@ -81,6 +81,19 @@ export default {
       await dest.close();
       await page.close();
     }
-    pass("unsure line covers the disclaimer at 1280/390 light/dark, opaque, its type, × brings it back; 8 px above the composer without one, gone on the user's own send");
+    {
+      // The same by a click: Send enables after Butter's 3 s wait has ended in unsure, and the
+      // user clicks it.
+      const page = await open();
+      const dest = await ask(page, { fixture: 'senddelay=6000' });
+      await inShadow(dest, '.line.unsure').waitFor({ timeout: 30_000 });
+      assert.equal(await dest.evaluate(() => fixture.sent.length), 0, 'click: nothing sent by Butter');
+      await dest.locator('.send:not(.stop):enabled').click({ timeout: 15_000 });
+      assert.equal(await dest.evaluate(() => fixture.sent.length), 1, "click: the user's send went out");
+      assert.equal(await inShadow(dest, '.line').count(), 0, "the user's click on Send removes the line");
+      await dest.close();
+      await page.close();
+    }
+    pass("unsure line covers the disclaimer at 1280/390 light/dark, opaque, its type, × brings it back; 8 px above the composer without one, gone on the user's own send (Enter, and a click on Send)");
   },
 };

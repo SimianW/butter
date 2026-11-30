@@ -10,8 +10,11 @@ export default {
     const page = await open();
     const dest = await ask(page, { fixture: `land=${TIMING_VERIFY + 1_000}` });
     let sawFailure = false;
+    const deadline = Date.now() + 30_000;
     while (!(await dest.evaluate(() => fixture.sent.length))) {
       sawFailure ||= (await inShadow(dest, '.card.err').count()) > 0;
+      assert.equal(await inShadow(dest, '.line').count(), 0, 'the run ended unsure: nothing sent');
+      assert.ok(Date.now() < deadline, 'nothing sent within 30 s');
       await dest.waitForTimeout(150);
     }
     assert.equal(sawFailure, false, 'failure card shown although the branch landed');

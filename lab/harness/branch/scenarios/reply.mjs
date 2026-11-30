@@ -43,6 +43,11 @@ export default {
       await watchLine(dest);
       await sentInBranch(dest);
       assert.equal(await dest.evaluate(() => fixture.replied), undefined, `${label}: no reply yet`);
+      if (held)
+        assert.ok(
+          await dest.evaluate(() => !!document.querySelector('[data-turn-key^="t-sent-"] .a')),
+          'placeholder: the empty reply is mounted',
+        );
       await dest.waitForTimeout(250);
       await disclaimer(dest, `${label}: sent, before the reply`);
       if (!held) await capture(dest, 'ready-before-reply', 1280, 'light');
