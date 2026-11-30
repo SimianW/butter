@@ -4,10 +4,11 @@
 //
 // LAB_ID=2 LAB_OWNER=<owner> EXT=<unpacked dir or empty> LABEL=<name> [FIXTURE=math9]
 //   [REC=~/Dev/butter/lab/harness/recordings/en-t09.json] [OUT=<json>] [NOSEND=1] [PROBE=1]
-//   [PHASES=stream] [OPTS=<settings json>] [TRACE_AT=<ms>] [TRACE_SPAN=<ms>] [TRACE_CATS=<a,b>] [APIPROBE=1] [TAIL_MS=5000] [VEILPROBE=1] node lab/harness/stream-replay-live.mjs
+//   [PHASES=stream] [OPTS=<settings json>] [TRACE_AT=<ms>] [TRACE_SPAN=<ms>] [TRACE_CATS=<a,b>] [APIPROBE=1] [TAIL_MS=5000] [VEILPROBE=1] [READER=heights,wheel,drag] [ARROW=15] node lab/harness/stream-replay-live.mjs
 // PHASES=stream skips the wheel phase; OPTS sets Butter's options, put back as found at the end; TRACE_AT
 // traces TRACE_SPAN ms (10 s) around it, with the extra categories in TRACE_CATS; APIPROBE=1 times layout-dependent DOM calls from 100 s on (stream-api-probe.mjs);
 // TAIL_MS (5000 or more) keeps observing after completion, VEILPROBE=1 hit-tests veiled blocks while wheeling (stream-veil-probe.mjs); UX=u1,u2,u3,u4 probes the view around completion (stream-ux-probe.mjs).
+// READER=<list> (#131, stream-reader-probe.mjs): the heights at four moments of the wheel phase; `wheel` adds per-frame content motion while wheeling, `drag` a scrollbar-thumb drag after it (ARROW: the scrollbar's button px).
 //
 // Safety, in three layers: the lab's send guard (aborts every non-GET request to chatgpt.com) on
 // the connection, every WebSocket closed, the service worker bypassed; in the page, the hook answers
@@ -38,6 +39,8 @@ import { startLaf, tailWindow, lafReport } from './stream-laf-report.mjs';
 import { prepareOpts, putBack } from './stream-run-opts.mjs';
 import { streamWindows } from './stream-api-probe.mjs';
 import { veilProbe } from './stream-veil-probe.mjs';
+import { readerProbe } from './stream-reader-probe.mjs';
+import { replayHook } from './stream-replay-hook.mjs';
 import { uxProbe, isStreamDrop } from './stream-ux-probe.mjs';
 import { veilVerdicts } from './stream-veil-verdicts.mjs';
 import { median, q, intervals, shiftStats, fmtShift } from './stream-shift.mjs';
@@ -68,65 +71,6 @@ const REPLAY = { inputId: reqBody.messages[0].id, convId: reqBody.conversation_i
 
 const summary = { label, at: new Date().toISOString(), lab: lab.id, fixture: FIXTURE, chunks: schedule.length, net: { blocked: [], escapes: 0, wsClosed: 0 } };
 const save = () => { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, JSON.stringify(summary, null, 1)); };
-
-// ---- in the page, before ChatGPT's scripts ----
-function replayHook(R) {
-  if (window.__replay) return;
-  const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-  const st = window.__replay = { done: false, started: 0, chunksSent: 0, denied: [], local: [], order: null };
-  const native = window.fetch;
-  const LOCAL = ['/backend-api/conversation/init', '/backend-api/f/conversation/prepare', '/backend-api/sentinel/chat-requirements/prepare', '/backend-api/sentinel/chat-requirements', '/__replay_selftest'];
-  const hook = async function (input, init) {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    const method = (init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
-    const u = new URL(url, location.href);
-    if (['GET', 'HEAD', 'OPTIONS'].includes(method) || !(u.hostname === 'chatgpt.com' || u.hostname.endsWith('.chatgpt.com'))) return native.apply(this, arguments);
-    if (LOCAL.includes(u.pathname)) {
-      st.local.push(u.pathname);
-      const body = u.pathname.includes('sentinel') ? { token: 'local-replay-only', persona: 'chatgpt-paid', proofofwork: { required: false }, turnstile: { required: false }, arkose: { required: false } }
-        : u.pathname === '/__replay_selftest' ? { replay: 'local' } : {};
-      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
-    }
-    if (method === 'POST' && /^\/backend-api\/f\/conversation$/.test(u.pathname) && !st.started) {
-      const raw = typeof init?.body === 'string' ? init.body : input instanceof Request ? await input.clone().text() : String(init?.body ?? '');
-      const body = JSON.parse(raw);
-      st.localInputId = body.messages?.[0]?.id ?? null;
-      st.reqKeys = Object.keys(body);
-      const map = new Map([[R.inputId, st.localInputId], [R.convId, body.conversation_id]]);
-      const remap = txt => txt.replace(UUID, x => map.has(x) ? map.get(x) : (map.set(x, crypto.randomUUID()), map.get(x)));
-      st.started = performance.now();
-      const enc = new TextEncoder();
-      const stream = new ReadableStream({ async start(c) {
-        const t0 = performance.now();
-        for (const [at, txt] of R.schedule) {
-          const wait = at - (performance.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait));
-          c.enqueue(enc.encode(remap(txt))); st.chunksSent++; st.lastChunkAt = performance.now(); st.firstChunkAt ??= st.lastChunkAt;
-        }
-        c.close(); st.done = true; st.endedAt = performance.now();
-      } });
-      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8' } });
-    }
-    st.denied.push({ method, path: u.pathname });
-    throw new TypeError('replay harness: non-GET request denied locally');
-  };
-  window.fetch = hook;
-  st.hook = hook;
-
-  // Which requestAnimationFrame callbacks look like ChatGPT's stream smoother, natively.
-  const SMOOTHER = /^\(\)\s*=>\s*\{\s*this\.frame\s*=\s*void 0\s*,\s*this\.publish\(\)\s*;?\s*\}$/;
-  const raf = window.requestAnimationFrame, fts = Function.prototype.toString;
-  const R2 = window.__rafSeen = { exact: 0, exactTimes: [], publishLike: new Map(), total: 0 };
-  window.requestAnimationFrame = function requestAnimationFrame(cb) {
-    R2.total++;
-    if (typeof cb === 'function') {
-      let src = ''; try { src = fts.call(cb); } catch {}
-      if (SMOOTHER.test(src)) { R2.exact++; if (R2.exactTimes.length < 5000) R2.exactTimes.push(performance.now()); }
-      else if (/publish|flush/.test(src) && src.length < 300) R2.publishLike.set(src, (R2.publishLike.get(src) || 0) + 1);
-    }
-    return raf.call(window, cb);
-  };
-  st.rafHook = window.requestAnimationFrame;
-}
 
 function helpers() {
   if (window.__rp) return;
@@ -298,6 +242,7 @@ try {
   await cdp.send('Runtime.enable');
   if (env.PROBE === '1') await page.addInitScript(installScrollProbe, 'MAIN');
   await page.addInitScript(replayHook, REPLAY);
+  const rd = await readerProbe(page, env, summary, report, { stepPx: STEP_PX }); // READER= (stream-reader-probe.mjs)
   const tw = await streamWindows(page, cdp, env, out); // APIPROBE, TRACE_AT, hydration counts (stream-api-probe.mjs)
   await page.bringToFront();
 
@@ -410,8 +355,10 @@ try {
     // ---- wheel up through the streamed answer and back down, view shift per step ----
     if (env.PHASES === 'stream') report('PHASES=stream: wheel phase skipped'); else {
     const vp = await veilProbe(page, env, summary);
+    await rd?.beforeEnd();
     for (let i = 0; i < 3; i++) { await page.evaluate(() => window.__rp.toEnd()); await pause(600); }
     await pause(1500);
+    await rd?.atEnd();
     const g = await page.evaluate(() => window.__rp.geo());
     const x = Math.round((g.box.left + g.box.right) / 2 - 150), y = Math.round((g.box.top + g.box.bottom) / 2);
     await page.mouse.move(x, y);
@@ -437,6 +384,7 @@ try {
       const m = await page.evaluate(() => window.__rp.measure()); up.push(m.shift);
       if (m.y <= 0) break;
     }
+    await rd?.afterUp();
     if (env.PROBE === '1') {
       const pl = await page.evaluate(() => { document.dispatchEvent(new Event('rail-probe-stop')); return window.__probeLog; });
       summary.wheel_probe = pl;
@@ -455,8 +403,10 @@ try {
     }
     await pause(1500);
     const gEnd = await page.evaluate(() => window.__rp.geo());
+    await rd?.afterDown();
     summary.wheel = { upSteps, up, down, wheelDrops, end: gEnd };
     if (vp) for (const l of await vp.finish()) report(l);
+    await rd?.drag();
     const su = shiftStats(up), sd = shiftStats(down);
     const inLast = rows => shiftStats(rows.filter(r => r?.inLast));
     report(`view shift up (${up.length} steps): ${fmtShift(su)}; in the streamed answer: ${fmtShift(inLast(up))}`);
