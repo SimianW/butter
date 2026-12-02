@@ -50,6 +50,13 @@ export function markerSaved(c, marker) {
   return copiesOf(userTexts(c), marker) > 0;
 }
 
+// The turn of a barrier file named `lab<N>-<turn>`, or null for any other entry: the startup check
+// and the barrier both read names through this, so an unrelated entry never counts as a lab.
+const barrierTurn = (name) => {
+  const m = /^lab\d+-(\d+)$/.exec(name);
+  return m ? +m[1] : null;
+};
+
 // Barrier files (`lab<N>-<turn>`) any lab already left in `dir` for a turn in from..to. The barrier
 // counts every lab's file for its turn, so a leftover one, even only the peer's, would let this lab
 // through at once and send that turn with no live peer.
@@ -60,8 +67,7 @@ export function staleBarrierFiles(dir, from, to) {
   } catch {
     return [];
   }
-  const re = /^lab\d+-(\d+)$/;
-  return names.filter((f) => { const m = re.exec(f); return m && +m[1] >= from && +m[1] <= to; }).sort();
+  return names.filter((f) => { const n = barrierTurn(f); return n != null && n >= from && n <= to; }).sort();
 }
 
 // Marks this lab ready for `turn` and waits until `peers` labs are; throws on the timeout, so the
@@ -71,7 +77,7 @@ export async function barrier({ dir, lab, turn, peers = 2, timeoutMs = 15 * 6000
   fs.writeFileSync(path.join(dir, `lab${lab}-${turn}`), stamp);
   const t0 = Date.now();
   for (;;) {
-    const ready = fs.readdirSync(dir).filter((f) => f.endsWith(`-${turn}`)).length;
+    const ready = fs.readdirSync(dir).filter((f) => barrierTurn(f) === turn).length;
     if (ready >= peers) return;
     if (Date.now() - t0 >= timeoutMs) throw Error(`SYNC barrier for turn ${turn}: ${ready} of ${peers} labs ready after ${Math.round(timeoutMs / 1000)}s`);
     await new Promise((r) => setTimeout(r, pollMs));

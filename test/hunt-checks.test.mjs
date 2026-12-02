@@ -4,7 +4,8 @@
 // throws on its timeout and finds files a reused directory left for these turns (L5), the peer's
 // too (L8); a reload with no scroll container to measure is unmeasured, not a pass (L11); and the
 // coverage of a turn whose new answer the server has not saved yet is unmeasured, not scored against
-// an older answer (L12).
+// an older answer (L12); and the barrier counts only `lab<N>-<turn>` files, so an unrelated entry in
+// the SYNC dir never pairs a lone lab (L16).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -136,4 +137,16 @@ test('L12: the question is saved but the new answer id is not yet on the server:
     'a question id is not an answer',
   );
   assert.equal(readConversation(c, null, '[h1] ').answerFound, true, 'no id: the newest answer');
+});
+
+test('L16: the barrier counts only lab barrier files, so an unrelated entry is no peer', async () => {
+  const dir = tmp();
+  for (const f of ['notes-4', 'run-4', 'lab1-x']) fs.writeFileSync(path.join(dir, f), '');
+  await assert.rejects(
+    barrier({ dir, lab: 1, turn: 4, peers: 2, timeoutMs: 60, pollMs: 10 }),
+    /turn 4: 1 of 2/,
+    'only this lab is ready',
+  );
+  fs.writeFileSync(path.join(dir, 'lab2-14'), ''); // another turn's file, not turn 4's
+  await assert.rejects(barrier({ dir, lab: 1, turn: 4, peers: 2, timeoutMs: 60, pollMs: 10 }));
 });
