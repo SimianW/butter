@@ -114,7 +114,7 @@ def conclusions(runs, clock):
         n, b = longest(w, "none"), longest(w, g)
         margin = max(250, 0.2 * max(n), max(n) - min(n))
         over = max(b) - max(n)
-        verdict = "LONGER in every run" if min(b) - max(n) > margin else "LONGER in some runs" if over > margin else "not longer"
+        verdict = "LONGER in every run" if min(b) - max(n) > margin else "LONGER in some runs" if over > margin else "not over the margin"
         by = f"at most {round(over)} ms over" if over > 0 else "none over"
         return f"{label}: longest task {rng(b)} in {len(b)} runs; no extension {rng(n)} in {len(n)} runs; margin {round(margin)} ms, {by}: {verdict}"
 

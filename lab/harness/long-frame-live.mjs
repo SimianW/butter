@@ -21,7 +21,8 @@
 // Verdicts: lock-and-browser, extension-build, effective-options, foreground-viewport, send-guard,
 // replay-hook, one-local-submit, replay-complete, no-escape, server-unchanged, completion-marks,
 // sweep-marks, sweep-endpoints, reload-marks, trace-captured-<segment>, profile-coverage,
-// options-put-back. REPORT lines carry the measurements. Output in OUT (default
+// options-put-back, then the analyzer's own (long-frame-analyze.mjs; `analysis` when it throws): a
+// run whose analysis fails exits 1. REPORT lines carry the measurements. Output in OUT (default
 // ~/.local/share/chatgpt-lab/captures/2026-11-29-long-frame-trace/<LABEL>/): manifest.json (private),
 // <segment>.trace.json.gz, <segment>.nodes.json and summary.json (long-frame-analyze.mjs, sanitized).
 // Exit 1 on any FAIL, 2 on a setup error.
@@ -34,7 +35,7 @@ import { extensionId } from './runner/options.mjs';
 import { storageFingerprint } from './stream-run-opts.mjs';
 import { loadReplay, replayHook } from './long-frame-replay.mjs';
 import { prepareFixture, serverAudit, runCompletion, runSweep, runReload } from './long-frame-phases.mjs';
-import { analyzeRun } from './long-frame-analyze.mjs';
+import { analyzeRun, scoreAnalysis } from './long-frame-analyze.mjs';
 import { errorLine } from './long-frame-trace-model.mjs';
 
 const env = process.env;
@@ -193,13 +194,8 @@ try {
   } else report('options-put-back: not judged (no extension)');
   manifest.runMs = Date.now() - t0;
   fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 1));
-  if (Object.keys(manifest.sampler).length) {
-    try {
-      const r = analyzeRun(OUT);
-      for (const l of r.lines) report(l);
-      for (const v of r.verdicts) report(`analyze ${v.check} ${v.ok ? 'PASS' : `FAIL: ${v.why}`}`);
-    } catch (e) { report(`analyze failed: ${String(e.message).slice(0, 160)}`); }
-  }
+  // After the manifest is written (the analyzer reads it): its verdicts count as the run's own.
+  if (Object.keys(manifest.sampler).length) scoreAnalysis(() => analyzeRun(OUT), verdict, report);
   await browser?.close().catch(() => {});
 }
 console.log(`SUMMARY ${LABEL}: ${fails} FAIL${fails === 1 ? '' : 's'}, run ${Math.round((Date.now() - t0) / 1000)} s, output in the run directory ${path.basename(OUT)}`);

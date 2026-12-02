@@ -7,17 +7,17 @@ Written by `tables.py` from the summaries in `stage-*/`. Times are ms.
 Computed here from the summaries, in the shape of the lab's `REPORT` lines.
 
 ```text
-REPORT completion, cv on (defaults, every option on, one other option off): longest task 745–866 ms in 8 runs; no extension 767–841 ms in 4 runs; margin 250 ms, at most 25 ms over: not longer
+REPORT completion, cv on (defaults, every option on, one other option off): longest task 745–866 ms in 8 runs; no extension 767–841 ms in 4 runs; margin 250 ms, at most 25 ms over: not over the margin
 REPORT completion, cv off (also Smoother streaming off and the master switch off): longest task 1600–1735 ms in 10 runs; no extension 767–841 ms in 4 runs; margin 250 ms, at most 894 ms over: LONGER in every run
 REPORT completion, cv off: forced style and layout in that task 1044–1173 ms against 246–277 ms with no extension; with the injected stylesheet emptied (master switch off) the task is 791–822 ms and its forced part 256–258 ms in 2 runs
-REPORT sweep-up, cv on: longest task 4102–4557 ms in 7 runs; no extension 4119–4511 ms in 2 runs; margin 902 ms, at most 46 ms over: not longer
-REPORT sweep-up, cv off: longest task 4445–4476 ms in 2 runs; no extension 4119–4511 ms in 2 runs; margin 902 ms, none over: not longer
-REPORT sweep-down, cv on: longest task 1591–1739 ms in 7 runs; no extension 1655–1656 ms in 2 runs; margin 331 ms, at most 83 ms over: not longer
-REPORT sweep-down, cv off: longest task 1661–1716 ms in 2 runs; no extension 1655–1656 ms in 2 runs; margin 331 ms, at most 60 ms over: not longer
-REPORT reload-nav, cv on: longest task 2130–2405 ms in 8 runs; no extension 2068–2207 ms in 4 runs; margin 441 ms, at most 198 ms over: not longer
-REPORT reload-nav, cv off: longest task 2140–2402 ms in 7 runs; no extension 2068–2207 ms in 4 runs; margin 441 ms, at most 195 ms over: not longer
-REPORT reload-ready, cv on: longest task 2460–3414 ms in 8 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 18 ms over: not longer
-REPORT reload-ready, cv off: longest task 3014–3554 ms in 7 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 158 ms over: not longer
+REPORT sweep-up, cv on: longest task 4102–4557 ms in 7 runs; no extension 4119–4511 ms in 2 runs; margin 902 ms, at most 46 ms over: not over the margin
+REPORT sweep-up, cv off: longest task 4445–4476 ms in 2 runs; no extension 4119–4511 ms in 2 runs; margin 902 ms, none over: not over the margin
+REPORT sweep-down, cv on: longest task 1591–1739 ms in 7 runs; no extension 1655–1656 ms in 2 runs; margin 331 ms, at most 83 ms over: not over the margin
+REPORT sweep-down, cv off: longest task 1661–1716 ms in 2 runs; no extension 1655–1656 ms in 2 runs; margin 331 ms, at most 60 ms over: not over the margin
+REPORT reload-nav, cv on: longest task 2130–2405 ms in 8 runs; no extension 2068–2207 ms in 4 runs; margin 441 ms, at most 198 ms over: not over the margin
+REPORT reload-nav, cv off: longest task 2140–2402 ms in 7 runs; no extension 2068–2207 ms in 4 runs; margin 441 ms, at most 195 ms over: not over the margin
+REPORT reload-ready, cv on: longest task 2460–3414 ms in 8 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 18 ms over: not over the margin
+REPORT reload-ready, cv off: longest task 3014–3554 ms in 7 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 158 ms over: not over the margin
 REPORT sweep-up: tasks of 2000 ms or more per leg: [4] with no extension, [1] with cv on, [3] with cv off
 REPORT reload-nav, cv on, the rail on: a task that Butter's own code forces (dark in rail/rail.js, on visibilitychange) in 9 of 9 runs: 399–467 ms, forced 299–364 ms, 7634–8876 elements restyled
 REPORT reload-nav, cv off, the rail on: a task that Butter's own code forces (dark in rail/rail.js, on visibilitychange) in 5 of 5 runs: 1651–1752 ms, forced 1555–1656 ms, 48054–48078 elements restyled

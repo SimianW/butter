@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeSegment, sanitizedProblems, scrub, TAILS, THRESHOLDS } from './long-frame-trace-model.mjs';
+import { analyzeSegment, errorLine, sanitizedProblems, scrub, TAILS, THRESHOLDS } from './long-frame-trace-model.mjs';
 import { readTrace } from './long-frame-trace.mjs';
 
 export const SEGMENTS = ['completion', 'sweep-up', 'sweep-down', 'reload'];
@@ -131,6 +131,16 @@ export function analyzeRun(dir) {
   if (bad.length) text = JSON.stringify({ label: 'unsanitized', withheld: bad.length });
   fs.writeFileSync(path.join(dir, 'summary.json'), text);
   return { summary, lines, verdicts, segments: [...new Set([...Object.keys(segments), ...Object.keys(samplers)])] };
+}
+
+// One run's analysis for a caller that scores it (long-frame-live.mjs): every analyzer verdict goes
+// to the caller's `verdict`, and an analysis that throws is the failing verdict `analysis`, so a run
+// whose sampling passed and whose analysis failed is never counted as passed.
+export function scoreAnalysis(analyze, verdict, report) {
+  let r;
+  try { r = analyze(); } catch (e) { verdict(false, 'analysis', errorLine(e)); return; }
+  for (const l of r.lines) report(l);
+  for (const v of r.verdicts) verdict(v.ok, v.check, v.why);
 }
 
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[s.length >> 1] : r1((s[s.length / 2 - 1] + s[s.length / 2]) / 2)) : null; };

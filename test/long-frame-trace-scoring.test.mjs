@@ -1,11 +1,15 @@
 // The long-frame trace model's scoring rules (lab/harness/long-frame-trace-model.mjs and
 // long-frame-analyze.mjs, #195): which window a task counts for and where a window ends, the
 // profiler's start stall, the traced lead before completion, what an error line may keep, the
-// sampler's blocking total, CPU sample weights, and the list of tasks Butter's own code forces.
+// sampler's blocking total, CPU sample weights, the list of tasks Butter's own code forces, and
+// that a failed analysis fails the run that called it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { reduceUrl, analyzeSegment, errorLine } from '../lab/harness/long-frame-trace-model.mjs';
-import { samplerSummary } from '../lab/harness/long-frame-analyze.mjs';
+import { samplerSummary, analyzeRun, scoreAnalysis } from '../lab/harness/long-frame-analyze.mjs';
 import { EXT, UUID, ASSET, S, X, mark, frame, completionMarks } from './helpers/trace-events.mjs';
 
 test('a window belongs to the tasks that start in it or lie mostly in it, and runs to the trace edge when its end mark is lost', () => {
@@ -228,4 +232,55 @@ test("every task of 200 ms or more that Butter's code forces or runs in is liste
       styleElements: 0,
     },
   ]);
+});
+
+test('a run whose sampling passed and whose analysis failed counts a FAIL, as the live run scores it', () => {
+  // The live run's own counter (long-frame-live.mjs): its exit status is 1 when `fails` is not 0.
+  const score = (analyze) => {
+    const out = { fails: 0, lines: [], reports: 0 };
+    const verdict = (ok, check, why) => {
+      if (!ok) out.fails++;
+      out.lines.push(ok ? `PASS ${check}` : `FAIL ${check}: ${why}`);
+    };
+    scoreAnalysis(analyze, verdict, () => out.reports++);
+    return out;
+  };
+  const run = (manifest) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-analysis-'));
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+    try {
+      return {
+        ...score(() => analyzeRun(dir)),
+        summary: JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8')),
+      };
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
+  };
+  // Every check of the sampling passed; the page sampler has its window.
+  const sampled = {
+    label: 'T-1',
+    verdicts: [{ check: 'completion-marks', ok: true }],
+    sampler: { completion: { loaf: [], frames: [], longestGapMs: 0 } },
+  };
+
+  const clean = run(sampled);
+  assert.equal(clean.fails, 0);
+  assert.deepEqual(clean.lines, ['PASS summary-sanitized']);
+  assert.equal(clean.reports, 1);
+
+  // The analyzer refuses to write the summary: an id-like token reached it.
+  const refused = run({ ...sampled, fixture: UUID });
+  assert.equal(refused.fails, 1);
+  assert.match(refused.lines[0], /^FAIL summary-sanitized: 1 unsafe tokens/);
+  assert.deepEqual(refused.summary, { label: 'unsanitized', withheld: 1 });
+
+  // The analyzer throws: one failing verdict, with the error's first line only.
+  const thrown = score(() => {
+    throw Error(`no summary for ${UUID}\n    at analyzeRun`);
+  });
+  assert.equal(thrown.fails, 1);
+  assert.equal(thrown.lines.length, 1);
+  assert.match(thrown.lines[0], /^FAIL analysis: /);
+  assert.doesNotMatch(thrown.lines[0], new RegExp(`${UUID}|analyzeRun`));
 });

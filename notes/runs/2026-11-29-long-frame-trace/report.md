@@ -6,7 +6,13 @@ All numbers are in [tables.md](tables.md), built by [tables.py](tables.py) from 
 
 ## Result
 
-**With a new install's defaults, and with every option on, no Butter option makes these frames longer than no extension.** The multi-second frames are ChatGPT's own: with no extension the same chat has the same 4.1–4.5 s task in the sweep and the same 3.3–3.4 s task after a reload. The real-send hunt's lower control numbers (1834 ms and 2389 ms) came from another chat on the other lab.
+**On this fixture and within the decision margin, neither a new install's defaults nor every option on had a longest frame over no extension's.** What that covers, and what it does not:
+
+- **The margin is wide, and "not over the margin" is not "not slower".** A phase counts as longer when its longest task is above the no-extension maximum by more than the largest of 250 ms, 20% of that maximum, and the no-extension repeat spread. With every option on, the reload's task until the page is ready peaked at 2405 ms against 2207 ms with no extension: 198 ms over, inside the 441 ms margin. These runs cannot tell a rise of that size from the repeat spread.
+- **Few runs.** Defaults have one run; every option on has three per phase (two for the sweep) and no extension four (two for the sweep).
+- **The hunt's completion frames are not covered.** Its 2.2–3.0 s frames came with real answers of a thinking model, and the replay did not reproduce them in any arm, so nothing here says whether a Butter option lengthens them.
+
+The multi-second frames that were measured are ChatGPT's own: with no extension the same chat has the same 4.1–4.5 s task in the sweep and the same 3.3–3.4 s task after a reload. The real-send hunt's lower control numbers (1834 ms and 2389 ms) came from another chat on the other lab.
 
 Longest main-thread task per phase, ms (every traced run with the clock sampler; `cv` on in the two Butter arms):
 
@@ -20,9 +26,9 @@ Longest main-thread task per phase, ms (every traced run with the clock sampler;
 
 - **Sweep up: Butter removes long frames.** After the 4 s task, no extension has three more tasks of 2.4–3.3 s in both runs; with `cv` on they are 0.3–0.5 s (the layout tree in play is 8–10 thousand objects, not 105 thousand). Per leg: four tasks of 2 s or more with no extension, one with `cv` on.
 - **Completion was not reproduced at 2 s in any arm.** The hunt's 2.2–3.0 s frames came 3–4 s before a real answer of a thinking model completed; in the 8 s before the replayed answer completes, the longest frame is 0.84–1.03 s with no extension and 0.70–1.03 s with `cv` on.
-- **Switching one option off at a time** (`cv`, Smoother scrolling, layout memory, `throttle`, `container`; one run each) leaves the sweep and reload peaks in the no-extension range. Only `cv` matters: with it off, two of the 2.8–2.9 s sweep tasks are back.
+- **Switching one option off at a time** (`cv`, Smoother scrolling, layout memory, `throttle`, `container`; one run each) leaves the sweep and reload peaks within the margin of the no-extension peaks. Only `cv` matters: with it off, two of the 2.8–2.9 s sweep tasks are back.
 
-**Two things are longer than with no extension, and both show only while `cv` is off** (the popup switches `cv` off with Smoother streaming, or with the master switch):
+**Two things are longer than with no extension by more than the margin, and both show only while `cv` is off** (the popup switches `cv` off with Smoother streaming, or with the master switch):
 
 1. **The injected stylesheet, `extension/stream/containment.css`, makes the completion frame's forced layout four to five times as long** (#202). Longest completion task 1600–1735 ms in 10 of 10 runs with `cv` off, against 767–841 ms with no extension. No option removes it, and it is there with the master switch off (1609, 1639 ms). With the stylesheet emptied it is gone (791, 822 ms). See "The stylesheet" below.
 2. **The rail's theme check, `dark` in `extension/rail/rail.js:174`, restyles the page being left on a reload** (#201). With `cv` off it is a 1.65–1.75 s task (about 48,000 elements) in 5 of 5 runs with the rail on, absent with the rail off; with `cv` on it is 0.40–0.47 s (7,634–8,876 elements) in 9 of 9 runs. No extension has no such task. See "The rail" below.
@@ -45,23 +51,24 @@ FAIL  effective-options 1                                                       
 
 - `A-1` (the pilot) wheeled 900 notches a leg: its two sweep traces filled up and the up leg stopped 164,725 px from the top. Its sweep is left out of the tables; the sweep was then cut to the hunt's size.
 - `V-iso` is the lab variant without Butter's isolated-world scripts, so nothing set the page's `data-butter-off`.
+- The analyzer's own verdicts did not count in these runs: the harness printed them as `REPORT analyze <check> PASS|FAIL` lines, so they are not in the counts above (`grep -h '^REPORT analyze' stage-*/*.log`: 6 `FAIL` in 3 runs). `A-1`: `phase-clock` and `profile-sample-alignment` of both sweep legs, from the same full traces. `N-1` and `D-1`: `summary-sanitized`, where the analyzer withheld the summary because a page path stood as an inline script's source; both runs still ended with 0 `FAIL`s. The analyzer was fixed and every run analyzed again from its stored trace (`<run>.analyze.txt`). The harness now counts the analyzer's verdicts, and an analysis that throws, as the run's own: such a run exits 1.
 - Three pilot attempts ended in a setup error (exit 2) before any phase: `smoke-N` (a locator), `smoke-N-2` and `smoke-N-3` (the renderer crashed while the fixture loaded, with a second CDP `Network.enable`; removed).
 
-The measurement's conclusions, as `tables.py` prints them from the summaries ([tables.md](tables.md), "Conclusions"). A measurement never fails a run, so they are `REPORT` lines. "Longer" means above the no-extension maximum by more than the margin: the largest of 250 ms, 20% of that maximum, and the no-extension repeat spread.
+The measurement's conclusions, as `tables.py` prints them from the summaries ([tables.md](tables.md), "Conclusions"). A measurement never fails a run, so they are `REPORT` lines. "Longer" means above the no-extension maximum by more than the margin: the largest of 250 ms, 20% of that maximum, and the no-extension repeat spread. A line that ends `not over the margin` says only that; it does not say the arm is not slower.
 
 <!-- conclusions:begin -->
 ```text
-REPORT completion, cv on (defaults, every option on, one other option off): longest task 745–866 ms in 8 runs; no extension 767–841 ms in 4 runs; margin 250 ms, at most 25 ms over: not longer
+REPORT completion, cv on (defaults, every option on, one other option off): longest task 745–866 ms in 8 runs; no extension 767–841 ms in 4 runs; margin 250 ms, at most 25 ms over: not over the margin
 REPORT completion, cv off (also Smoother streaming off and the master switch off): longest task 1600–1735 ms in 10 runs; no extension 767–841 ms in 4 runs; margin 250 ms, at most 894 ms over: LONGER in every run
 REPORT completion, cv off: forced style and layout in that task 1044–1173 ms against 246–277 ms with no extension; with the injected stylesheet emptied (master switch off) the task is 791–822 ms and its forced part 256–258 ms in 2 runs
-REPORT sweep-up, cv on: longest task 4102–4557 ms in 7 runs; no extension 4119–4511 ms in 2 runs; margin 902 ms, at most 46 ms over: not longer
-REPORT sweep-up, cv off: longest task 4445–4476 ms in 2 runs; no extension 4119–4511 ms in 2 runs; margin 902 ms, none over: not longer
-REPORT sweep-down, cv on: longest task 1591–1739 ms in 7 runs; no extension 1655–1656 ms in 2 runs; margin 331 ms, at most 83 ms over: not longer
-REPORT sweep-down, cv off: longest task 1661–1716 ms in 2 runs; no extension 1655–1656 ms in 2 runs; margin 331 ms, at most 60 ms over: not longer
-REPORT reload-nav, cv on: longest task 2130–2405 ms in 8 runs; no extension 2068–2207 ms in 4 runs; margin 441 ms, at most 198 ms over: not longer
-REPORT reload-nav, cv off: longest task 2140–2402 ms in 7 runs; no extension 2068–2207 ms in 4 runs; margin 441 ms, at most 195 ms over: not longer
-REPORT reload-ready, cv on: longest task 2460–3414 ms in 8 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 18 ms over: not longer
-REPORT reload-ready, cv off: longest task 3014–3554 ms in 7 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 158 ms over: not longer
+REPORT sweep-up, cv on: longest task 4102–4557 ms in 7 runs; no extension 4119–4511 ms in 2 runs; margin 902 ms, at most 46 ms over: not over the margin
+REPORT sweep-up, cv off: longest task 4445–4476 ms in 2 runs; no extension 4119–4511 ms in 2 runs; margin 902 ms, none over: not over the margin
+REPORT sweep-down, cv on: longest task 1591–1739 ms in 7 runs; no extension 1655–1656 ms in 2 runs; margin 331 ms, at most 83 ms over: not over the margin
+REPORT sweep-down, cv off: longest task 1661–1716 ms in 2 runs; no extension 1655–1656 ms in 2 runs; margin 331 ms, at most 60 ms over: not over the margin
+REPORT reload-nav, cv on: longest task 2130–2405 ms in 8 runs; no extension 2068–2207 ms in 4 runs; margin 441 ms, at most 198 ms over: not over the margin
+REPORT reload-nav, cv off: longest task 2140–2402 ms in 7 runs; no extension 2068–2207 ms in 4 runs; margin 441 ms, at most 195 ms over: not over the margin
+REPORT reload-ready, cv on: longest task 2460–3414 ms in 8 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 18 ms over: not over the margin
+REPORT reload-ready, cv off: longest task 3014–3554 ms in 7 runs; no extension 3255–3395 ms in 4 runs; margin 679 ms, at most 158 ms over: not over the margin
 REPORT sweep-up: tasks of 2000 ms or more per leg: [4] with no extension, [1] with cv on, [3] with cv off
 REPORT reload-nav, cv on, the rail on: a task that Butter's own code forces (dark in rail/rail.js, on visibilitychange) in 9 of 9 runs: 399–467 ms, forced 299–364 ms, 7634–8876 elements restyled
 REPORT reload-nav, cv off, the rail on: a task that Butter's own code forces (dark in rail/rail.js, on visibilitychange) in 5 of 5 runs: 1651–1752 ms, forced 1555–1656 ms, 48054–48078 elements restyled
@@ -159,7 +166,7 @@ When the page is left, ChatGPT handles `pagehide` and `visibilitychange`; in the
 
 ## What the replay can and cannot say
 
-- One fixture, one recording, one lab with software rendering; 2 to 4 runs for no extension and all-on, one for most other arms. The verdicts are about this chat and this replay.
+- One fixture, one recording, one lab with software rendering; 2 to 4 runs for no extension and all-on, one for defaults and for most other arms. The verdicts are about this chat and this replay, and a difference smaller than the margin (250 ms to 902 ms, by phase) is not judged.
 - The hunt's completion frames (2.2–3.0 s, 1.6–2.3 s forced, 3–4 s before a real thinking-model answer completed) were not reproduced, in any arm. A replay of another recording, or a traced real send, would be a separate run; real sends need the user's permission.
 - The sweep covers the last 84,000 px of wheel travel (the replayed answer and the turn before it), as the hunt's did, not the whole chat. The pilot's whole-chat sweep with every option on (not comparable, no control) had frames of 3.8–4.8 s through both legs, and the two tasks with layout forced inside Butter's `clientWidth` hook: a whole-chat sweep with and without Butter is what would settle those.
 - A rail-jump phase (the 0.86–1.08 s without a frame after a jump's scroll write, [2026-11-24-rail-jump-before](../2026-11-24-rail-jump-before/report.md)) was left out: a rail click has no no-extension control, and it changes the mounted turns the other phases compare. It is still unmeasured.
