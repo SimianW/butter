@@ -1,7 +1,8 @@
-// ---- Screenshots of mockup states 1–4 (button, question, working, ready) and the working card's
-// waiting variant (latest reply still streaming), light and dark, 1280 and 800 px.
+// ---- Screenshots of mockup states 1–4 (button, question, working, ready: sent, with ChatGPT's
+// page as it is) and the working card's waiting variant (latest reply still streaming), light and
+// dark, 1280 and 800 px.
 import assert from 'node:assert/strict';
-import { chipOf, heading, inShadow, select, settle } from '../driver.mjs';
+import { chipOf, heading, inShadow, select, sentInBranch, settle } from '../driver.mjs';
 
 export default {
   name: 'shots',
@@ -26,7 +27,7 @@ export default {
         await inShadow(dest, '.card').waitFor();
         await settle(dest);
         await capture(dest, 'working', width, theme);
-        await inShadow(dest, '.line').waitFor();
+        await sentInBranch(dest);
         await settle(dest);
         await capture(dest, 'ready', width, theme);
         await dest.close();

@@ -150,7 +150,10 @@ button is back at rest. Ask in branch's question box opens under the buttons (ab
 when there is no room below). While the box has focus the page selection moves into it, so ChatGPT
 hides its own button; Butter hides the pill, keeps the box anchored where ChatGPT's button was and
 paints the quote with the CSS Custom Highlight API. Esc gives the selection back; the
-unsent question is kept per tab, per quote.
+unsent question is kept per tab, per quote. The box is the quote, the input and its send button,
+with no foot; when an Enter doesn't go through (pop-up blocked, hand-over failed) a foot appears
+with the reason in red and "Esc close", and the next Enter removes it. Since the pill places the
+held box every frame, a box that grows by the foot near the bottom edge flips above the quote.
 
 The quote is the selected text. A selection may include formulas: ChatGPT renders them with KaTeX
 and keeps each one's LaTeX source in `annotation[encoding="application/x-tex"]`, so the quote
@@ -187,7 +190,7 @@ focus change, and the selection is left as it is.
 
 Enter opens a new tab of the same conversation synchronously, inside the key press, so pop-up
 blocking doesn't apply. The URL carries only a job id (`#butter-branch=<uuid>`). The quote, the
-question, the original conversation id and title go to the extension worker, which keeps them in
+question and the original conversation id go to the extension worker, which keeps them in
 `chrome.storage.session` (memory only) for at most 60 s and hands them out once, to a tab that
 shows the same conversation and isn't the original tab.
 
@@ -221,17 +224,16 @@ types nothing. Nothing is ever typed into or sent in the original tab. The page 
 that touches ChatGPT's DOM; the run takes it as a parameter, so
 `test/branch-run.test.js` drives it with a fake page.
 
-The grey "Branched from …" line fades out once ChatGPT's reply to the sent question starts to
-show (at once with reduced motion): the last reply in the conversation is one that wasn't there
-when Butter sent, keyed by its turn's `data-turn-key`, so older turns loading above don't count.
-Until then it stays; your own next send, its × or leaving the conversation hide it at once. The
-"Not sent" line shown when Butter can't be sure stays until one of those. Either line takes the row
-of ChatGPT's own text right on the composer's top edge, the "ChatGPT can make mistakes"
-disclaimer: it covers that text's box with the page's background behind it and copies its font
-size and line height, so the disclaimer shows again once the line goes; ChatGPT's DOM is left
-alone. That text is found by hit-testing a 30 px band above the composer
-(`document.elementsFromPoint`), skipping the conversation's turns, so no selector of ChatGPT's is
-needed. With no such text, the line sits in its own row 8 px above the composer.
+Once the question is sent the card goes and Butter draws nothing more: the new tab is ChatGPT's
+page as it is, its own disclaimer row included. When Butter can't be sure and fills the composer
+without sending, the unsure line says "Not sent: couldn't confirm this is a new branch." until
+your own send, its × or leaving the conversation (ChatGPT saving the branch, its `local-chatgpt`
+id becoming a saved one, is not leaving it). The line takes the row of ChatGPT's own text right on
+the composer's top edge, the "ChatGPT can make mistakes" disclaimer: it covers that text's box with
+the page's background behind it and copies its font size and line height, so the disclaimer shows
+again once the line goes; ChatGPT's DOM is left alone. That text is found by hit-testing a 30 px
+band above the composer (`document.elementsFromPoint`), skipping the conversation's turns, so no
+selector of ChatGPT's is needed. With no such text, the line sits in its own row 8 px above the composer.
 
 ## New chat shortcut
 
@@ -359,7 +361,7 @@ records are read or imported. See [privacy and clearing instructions](../PRIVACY
 the [runtime API](runtime-api.md#layout-storage-api), and the
 [backend/permission rationale](layout-storage-design.md).
 
-Ask in branch keeps the selected text, the question, the original conversation id and its title in
+Ask in branch keeps the selected text, the question and the original conversation id in
 `chrome.storage.session` only between the click in the original tab and the new tab's claim (one
 claim; expired after 60 s; pruned whenever the worker wakes). Content scripts can't read session
 storage; only the worker touches it. No permission was added for it.

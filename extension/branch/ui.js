@@ -1,24 +1,19 @@
 // Isolated world. Ask in branch UI in one shadow root: the question box, the new tab's overlay
-// card and the line above the composer. Its button is a cell of the selection pill
+// card and the unsure line above the composer. Its button is a cell of the selection pill
 // (selection/pill.js), with ICON.branch.
 // Tokens follow the approved mockup (issue #26 artifact 1). Only static markup enters innerHTML;
-// quotes, questions and titles are always set as textContent.
+// quotes, questions and reasons are always set as textContent.
 (() => {
   const STRINGS = {
     en: {
       ask: 'Ask in branch',
       placeholder: 'Ask about this…',
-      hint: 'Opens in a new tab · this chat stays unchanged',
       escClose: 'close',
       close: 'Close',
       creating: 'Creating branch…',
       waiting: 'Waiting for the reply to finish…',
       creatingNote: 'Your question will be sent in the new chat when it’s ready.',
       cancel: 'Cancel',
-      ready: (title) =>
-        title
-          ? `Branched from “${title}” · original unchanged`
-          : 'Branched from the original chat · original unchanged',
       unsure: 'Not sent: couldn’t confirm this is a new branch.',
       failed: 'Couldn’t create branch',
       // One sentence per cause; failedNote adds "Nothing was sent.".
@@ -42,14 +37,12 @@
     zh: {
       ask: '在分支中问',
       placeholder: '就这段内容提问…',
-      hint: '在新标签页打开，这个对话不受影响',
       escClose: '关闭',
       close: '关闭',
       creating: '正在创建分支…',
       waiting: '正在等待回复完成…',
       creatingNote: '完成后会在新对话中发送你的问题。',
       cancel: '取消',
-      ready: (title) => (title ? `分支自《${title}》· 原对话不变` : '分支自原对话 · 原对话不变'),
       unsure: '未发送：无法确认这是新的分支。',
       failed: '没能创建分支',
       causes: {
@@ -106,10 +99,10 @@ svg { display: block; }
   display: grid; place-items: center; flex: none; align-self: flex-end; padding: 0; }
 .qpop .go:disabled { opacity: .3; cursor: default; }
 .qpop .go svg { width: 16px; height: 16px; }
+/* The foot shows only while there is a reason: why the last Enter didn't go through. */
 .qpop .foot { margin-top: 8px; font-size: 12.5px; color: var(--fg3); display: flex; justify-content: space-between; gap: 12px; }
-.qpop .foot span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.qpop .foot .reason { min-width: 0; color: var(--err); }
 .qpop .foot span:last-child { white-space: nowrap; }
-.qpop .foot span.reason { color: var(--err); white-space: normal; overflow: visible; }
 .qpop kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--hair); border-radius: 4px; padding: 0 4px; }
 
 /* 3 · new tab: cover and card while Butter drives ChatGPT's menu */
@@ -139,10 +132,8 @@ svg { display: block; }
 .card.err h3 { color: var(--err); }
 .card.err h3 svg { width: 18px; height: 18px; flex: none; }
 
-/* 4 · line: in the row of ChatGPT's disclaimer (.row), covering it; else above the composer */
-.line { position: fixed; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--fg2); padding: 0 6px;
-  transition: opacity .2s ease; }
-.line.out { opacity: 0; pointer-events: none; }
+/* 4 · unsure line: in the row of ChatGPT's disclaimer (.row), covering it; else above the composer */
+.line { position: fixed; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--fg2); padding: 0 6px; }
 .line > svg { width: 15px; height: 15px; flex: none; }
 .line .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .line .sp { flex: 1; }
@@ -157,7 +148,7 @@ svg { display: block; }
 .line.row .xs { width: 20px; height: 20px; }
 .line.row .xs svg { width: 12px; height: 12px; }
 
-@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 :host([data-still]) .spinner { animation: none; }
 `;
   const html = document.documentElement;
@@ -213,8 +204,7 @@ svg { display: block; }
           'div',
           'qpop',
           `<div class="q">❝ <span></span></div>
-           <div class="row"><textarea rows="1"></textarea><button class="go" type="button">${ICON.up}</button></div>
-           <div class="foot"><span></span><span><kbd>Esc</kbd> </span></div>`,
+           <div class="row"><textarea rows="1"></textarea><button class="go" type="button">${ICON.up}</button></div>`,
         );
         box.setAttribute('role', 'dialog');
         box.setAttribute('aria-label', s.ask);
@@ -224,8 +214,6 @@ svg { display: block; }
         input.placeholder = s.placeholder;
         input.setAttribute('aria-label', s.placeholder);
         go.setAttribute('aria-label', s.ask);
-        box.querySelector('.foot span').textContent = s.hint;
-        box.querySelector('.foot span:last-child').append(s.escClose);
         input.value = draft || '';
         const grow = () => {
           input.style.height = '24px';
@@ -256,15 +244,23 @@ svg { display: block; }
         box.style.left = `${left}px`;
         box.style.top = `${top}px`;
       },
-      // Why the last Enter didn't go through (pop-up blocked, hand-over failed), in place of the
-      // hint; null puts the hint back.
+      // Why the last Enter didn't go through (pop-up blocked, hand-over failed): a foot under the
+      // input with the reason and the Esc hint. null removes the foot. The box grows or shrinks by
+      // the foot at once; the selection pill places the held box every frame, so it stays inside
+      // the viewport (content.js placeBox).
       reason(text) {
-        const hint = box?.querySelector('.foot span');
-        if (!hint) return;
-        hint.textContent = text || t().hint;
-        hint.classList.toggle('reason', !!text);
-        if (text) hint.setAttribute('role', 'alert');
-        else hint.removeAttribute('role');
+        if (!box) return;
+        box.querySelector('.foot')?.remove();
+        if (!text) return;
+        const foot = el(
+          'div',
+          'foot',
+          '<span class="reason" role="alert"></span><span><kbd>Esc</kbd> </span>',
+        );
+        foot.lastChild.append(t().escClose);
+        box.append(foot);
+        // Set after the alert is in the page, so screen readers announce it.
+        foot.querySelector('.reason').textContent = text;
       },
       size: () => (box ? box.getBoundingClientRect() : null),
       close() {
@@ -363,20 +359,21 @@ svg { display: block; }
       },
     };
 
-    // ---- 4 · line in the disclaimer's row, or above the composer
+    // ---- 4 · unsure line, in the disclaimer's row or above the composer: the question was typed
+    // into the composer but not sent
     let line = null;
     const note = {
-      show({ kind, title, onClose }) {
+      show({ onClose }) {
         note.remove();
         attach();
         const s = t();
         line = el(
           'div',
-          `line ${kind}`,
-          `${kind === 'unsure' ? ICON.warn : ICON.branch}<span class="t"></span><span class="sp"></span><button class="xs" type="button">${ICON.x}</button>`,
+          'line unsure',
+          `${ICON.warn}<span class="t"></span><span class="sp"></span><button class="xs" type="button">${ICON.x}</button>`,
         );
         line.setAttribute('role', 'status');
-        const text = kind === 'unsure' ? s.unsure : s.ready(title);
+        const text = s.unsure;
         line.querySelector('.t').textContent = text;
         line.title = text; // readable when the row cuts it short
         line.querySelector('.xs').setAttribute('aria-label', s.close);
@@ -403,20 +400,6 @@ svg { display: block; }
         st.lineHeight = row ? rect.lineHeight : '';
         if (row && rect.background) st.setProperty('--row-bg', rect.background);
         else st.removeProperty('--row-bg');
-      },
-      // ChatGPT's reply has started: fade out, or go at once under reduced motion.
-      fade() {
-        const el = line;
-        line = null;
-        if (!el) return;
-        if (
-          host.hasAttribute('data-still') ||
-          matchMedia('(prefers-reduced-motion: reduce)').matches
-        )
-          return el.remove();
-        el.classList.add('out');
-        el.addEventListener('transitionend', () => el.remove(), { once: true });
-        setTimeout(() => el.remove(), 400);
       },
       remove() {
         line?.remove();

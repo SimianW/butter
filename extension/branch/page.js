@@ -75,14 +75,6 @@
     const s = getComputedStyle(found);
     return { left, top, width, height, background, fontSize: s.fontSize, lineHeight: s.lineHeight };
   };
-  // Keys of this conversation's replies in page order (ButterBranch.replyStarted): the turn's
-  // data-turn-key (live: one turn holds a question and its reply), else the reply element.
-  // written: only replies that show text, not the empty one ChatGPT mounts while it thinks.
-  const replyKeys = ({ written = false } = {}) =>
-    R.replies(scroller() || document)
-      .filter((el) => !written || el.textContent.trim())
-      .map((el) => R.turnKeyOf(el) || el);
-
   // Formulas, for ButterBranch.quoteOf. ChatGPT renders them with KaTeX (live, 2026-11-07):
   // .katex inline, .katex-display > .katex for display math, each keeping its LaTeX source in
   // annotation[encoding="application/x-tex"]; the wrapper's data-math-source holds it too.
@@ -289,7 +281,6 @@
     composer,
     composerBox,
     disclaimerRow,
-    replyKeys,
     work,
     facts,
     quoteDom,

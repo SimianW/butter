@@ -1,13 +1,13 @@
 // ---- Butter in Simplified Chinese (the mockup's language) and reduced motion: the cell's name,
-// the box's foot, the working card and title (the spinner still under reduced motion), the ready
-// line kept when ChatGPT saves the branch and gone on another route, the unsure line in the
-// disclaimer's row, the waiting card and title, and the failure card in the mockup's own copy.
+// the box (no foot at rest), the working card and title (the spinner still under reduced motion),
+// the unsure line in the disclaimer's row, kept when ChatGPT saves the branch and gone on another
+// route, the waiting card and title, and the failure card in the mockup's own copy.
 import assert from 'node:assert/strict';
-import { assertCovers, chipOf, heading, inShadow, lineGeometry, select, settle } from '../driver.mjs';
+import { assertCovers, chipOf, heading, inShadow, lineGeometry, select, sentInBranch, settle } from '../driver.mjs';
 
 export default {
   name: 'zh',
-  description: 'Butter in Simplified Chinese with reduced motion: name, box, working and waiting cards and titles, ready line (kept on save, gone on another route), unsure line, failure card; shots',
+  description: 'Butter in Simplified Chinese with reduced motion: name, box, working and waiting cards and titles, unsure line (kept on save, gone on another route), failure card; shots',
   settings: { lang: 'zh' },
   async run({ open, context, ask, askCard, capture, settings, pass }) {
     const page = await open('slow=1500&hold=60000');
@@ -17,7 +17,7 @@ export default {
     assert.equal(await chipOf(page).getAttribute('aria-label'), '在分支中问', 'Chinese accessible name');
     await chipOf(page).click();
     await inShadow(page, 'textarea').fill('这里的 RAG 具体指什么？和微调有什么区别？');
-    assert.match(await inShadow(page, '.foot').innerText(), /在新标签页打开，这个对话不受影响[\s\S]*Esc[\s\S]*关闭/);
+    assert.equal(await inShadow(page, '.foot').count(), 0, 'no foot at rest');
     await settle(page);
     await capture(page, 'question', 1280, 'light-zh');
     const next = context.waitForEvent('page');
@@ -34,17 +34,9 @@ export default {
     );
     await settle(dest);
     await capture(dest, 'working', 1280, 'light-zh');
-    await inShadow(dest, '.line').waitFor();
-    assert.equal(await inShadow(dest, '.line .t').innerText(), '分支自《Explain Corpus Meaning》· 原对话不变');
+    await sentInBranch(dest);
+    assert.equal(await inShadow(dest, '.line').count(), 0, 'sent: no line');
     await capture(dest, 'ready', 1280, 'light-zh');
-    // ChatGPT saves the branch after the first send (local id → saved id): the line stays.
-    await dest.evaluate(() => history.pushState({}, '', '/c/0f9e2c4a-1b2c-4d3e-8f4a-5b6c7d8e9f01'));
-    await dest.waitForTimeout(500);
-    assert.equal(await inShadow(dest, '.line').count(), 1, 'line kept when the branch is saved');
-    // Going to another chat (or a new one) in this tab: the line goes.
-    await dest.evaluate(() => history.pushState({}, '', '/'));
-    await dest.waitForTimeout(500);
-    assert.equal(await inShadow(dest, '.line').count(), 0, 'line gone on another route');
     await dest.close();
     await page.close();
     // The unsure line in Chinese, in the disclaimer's row.
@@ -56,6 +48,14 @@ export default {
       assert.equal(await inShadow(unsure, '.line .t').innerText(), '未发送：无法确认这是新的分支。');
       assertCovers(await lineGeometry(unsure), 'zh unsure');
       await capture(unsure, 'line-unsure', 1280, 'light-zh');
+      // ChatGPT saving the branch (local id → saved id) is not leaving it: the line stays.
+      await unsure.evaluate(() => history.pushState({}, '', '/c/0f9e2c4a-1b2c-4d3e-8f4a-5b6c7d8e9f01'));
+      await unsure.waitForTimeout(500);
+      assert.equal(await inShadow(unsure, '.line').count(), 1, 'line kept when the branch is saved');
+      // Going to another chat (or a new one) in this tab: the line goes.
+      await unsure.evaluate(() => history.pushState({}, '', '/'));
+      await unsure.waitForTimeout(500);
+      assert.equal(await inShadow(unsure, '.line').count(), 0, 'line gone on another route');
       await unsure.close();
       await p2.close();
     }

@@ -430,6 +430,12 @@ A feature keeping the selection while its own UI has focus (Ask in branch's ques
 pill hidden.
 _Where_: `selection/pill.js`
 
+**Question box**:
+Ask in branch's small composer under the quote: the quote on one line, the input and its send
+button. Its foot shows only while there is a reason the last Enter didn't go through (pop-up
+blocked, hand-over failed), with "Esc close".
+_Where_: `branch/ui.js`, `branch/content.js`
+
 **Quote**:
 The selected text Ask in branch carries, each formula it touches written as its whole LaTeX source,
 and citation tags left out.
@@ -458,6 +464,11 @@ _Where_: `branch/worker.js`, `branch/content.js`
 The new tab's work from loading to ready: making the branch, verifying it, then sending the quote and
 question.
 _Where_: `branch/run.js`
+
+**Unsure line**:
+The "Not sent" warning a run that ends unsure (quote and question typed, not sent) shows over
+ChatGPT's disclaimer row, or 8 px above the composer without one. A run that sends shows no line.
+_Where_: `branch/ui.js`, `branch/content.js`
 
 ## Lab harness
 

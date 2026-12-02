@@ -18,6 +18,7 @@ import hidden from './scenarios/hidden.mjs';
 import lateLanding from './scenarios/late-landing.mjs';
 import lines from './scenarios/lines.mjs';
 import newTab from './scenarios/new-tab.mjs';
+import panels from './scenarios/panels.mjs';
 import popupBlocked from './scenarios/popup-blocked.mjs';
 import questionBox from './scenarios/question-box.mjs';
 import reply from './scenarios/reply.mjs';
@@ -49,6 +50,7 @@ export const scenarios = [
   handoverFailed,
   shots,
   failureShots,
+  panels,
   zh,
   shortcut,
 ];

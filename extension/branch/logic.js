@@ -231,17 +231,12 @@
     return out.trim();
   };
 
-  // Handoff: the original tab hands { original, title, quote, question } to the worker, which
+  // Handoff: the original tab hands { original, quote, question } to the worker, which
   // keeps it in session storage until the new tab claims it once. Short-lived on purpose.
   const TTL = 60_000;
   const PREFIX = 'butterBranch.';
   const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-  const validJob = (job) =>
-    !!job &&
-    saved(job.original) &&
-    text(job.quote) &&
-    text(job.question) &&
-    (job.title === undefined || typeof job.title === 'string');
+  const validJob = (job) => !!job && saved(job.original) && text(job.quote) && text(job.question);
   // The tab's URL first: sender.url keeps the URL the document loaded with, so after ChatGPT
   // routes to another conversation (a sidebar click) it still names the previous one.
   const senderIdentity = (sender) => identity(sender?.tab?.url || sender?.url);
@@ -255,9 +250,9 @@
     async put(id, job, sender, now) {
       if (!JOB_ID.test(id || '') || !validJob(job) || senderIdentity(sender) !== job.original)
         return { error: 'invalid' };
-      const { original, title, quote, question } = job;
+      const { original, quote, question } = job;
       await storage.set({
-        [PREFIX + id]: { at: now, tab: sender?.tab?.id, job: { original, title, quote, question } },
+        [PREFIX + id]: { at: now, tab: sender?.tab?.id, job: { original, quote, question } },
       });
       return { ok: true };
     },
@@ -286,12 +281,6 @@
   const CONFIRMED = new Set(['more', 'branch', 'newchat', 'identity', 'load', 'error']);
   const confirmedFailure = (cause) => CONFIRMED.has(cause);
 
-  // The ready line goes once ChatGPT's reply to the sent question starts to show: the last reply
-  // on the page is one that wasn't there when Butter sent. known and now are keys of the page's
-  // replies in page order (page.js replyKeys), so older turns loading above, or remounting, don't
-  // count.
-  const replyStarted = (known, now) => now.length > 0 && !known.includes(now.at(-1));
-
   // The new tab's run waits between its checks. Chrome can hold a hidden tab's page timers for
   // tens of seconds once the page has rendered a long reply, which would stop the run until the
   // tab is shown again; a reply from the extension worker still arrives. So the wait is a message
@@ -305,7 +294,6 @@
   globalThis.ButterBranch = {
     TTL,
     sleeper,
-    replyStarted,
     confirmedFailure,
     formatMessage,
     sameDraft,

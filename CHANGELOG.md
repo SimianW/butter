@@ -10,6 +10,15 @@
 - Fixed a far jump from the question rail sometimes snapping the last part of its slide onto the
   question instead of sliding all the way.
 
+### Removed
+
+- Removed the "Branched from … · original unchanged" line that covered ChatGPT's own "ChatGPT can
+  make mistakes" line in Ask in branch's new tab once your question was sent. The "Not sent"
+  warning still shows when Butter couldn't send your question.
+- Removed the "Opens in a new tab · this chat stays unchanged" hint and the Esc hint from the bottom
+  of Ask in branch's question box. The box only shows a bottom line when your question didn't go
+  through, such as when Chrome blocked the new tab.
+
 ## [0.1.0-alpha.23] - 2026-11-27
 
 ### Added

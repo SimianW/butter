@@ -62,7 +62,6 @@ try {
       const result = await ButterBranchRun.start({
         job: {
           original: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
-          title: 'Fixture',
           quote: input.quote,
           question: input.question,
         },

@@ -1,7 +1,7 @@
 // ---- Formulas: a selection across text and KaTeX formulas, ending partway into one, quotes each
 // formula whole as its LaTeX source; the box shows that quote and Enter sends it.
 import assert from 'node:assert/strict';
-import { butter, chipOf, HOST, inShadow, settle } from '../driver.mjs';
+import { butter, chipOf, HOST, inShadow, sentInBranch, settle } from '../driver.mjs';
 
 export default {
   name: 'formulas',
@@ -29,7 +29,7 @@ export default {
     const next = context.waitForEvent('page');
     await inShadow(page, 'textarea').press('Enter');
     const dest = await next;
-    await inShadow(dest, '.line').waitFor();
+    await sentInBranch(dest);
     const sent = await dest.evaluate(() => fixture.sent.map((m) => m.text));
     const lines = (s) => s.split('\n').filter((line) => line.trim() !== '' && line.trim() !== '>');
     log(`INFO formula message as sent: ${JSON.stringify(sent[0])}`);
