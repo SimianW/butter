@@ -30,15 +30,19 @@ const copiesOf = (users, marker) =>
     .length;
 
 // The server's copy of a conversation (backend-api/conversation/<id>) reduced to what the audit
-// needs: text questions on all branches, saved copies of the turn's marker, and the answer `msgId`
-// (else the newest text answer) with its model and text.
+// needs: text questions on all branches, saved copies of the turn's marker, and an answer with its
+// model and text. With `msgId` the answer is that text answer only, and `answerFound` is false while
+// the server has not saved it yet: the newest saved answer may be another turn's or another
+// branch's, so the caller leaves coverage unmeasured. Without `msgId` it is the newest text answer.
 export function readConversation(c, msgId, marker) {
   const msgs = Object.values(c.mapping).map((n) => n.message).filter(Boolean);
   const users = userTexts(c);
   const answers = msgs.filter((x) => x.author.role === 'assistant' && x.content?.content_type === 'text');
-  const m = (msgId && c.mapping[msgId]?.message) || answers.sort((a, b) => a.create_time - b.create_time).at(-1);
+  const m = msgId
+    ? answers.find((x) => x === c.mapping[msgId]?.message)
+    : answers.sort((a, b) => a.create_time - b.create_time).at(-1);
   const text = (m?.content?.parts || []).filter((p) => typeof p === 'string').join('\n');
-  return { users: users.length, promptCopies: copiesOf(users, marker), model: m?.metadata?.model_slug || c.default_model_slug, len: text.length, text };
+  return { users: users.length, promptCopies: copiesOf(users, marker), answerFound: !!m, model: m?.metadata?.model_slug || c.default_model_slug, len: text.length, text };
 }
 
 // Whether a turn's marker (`[h<i>] `) already has a saved copy: a resumed run must not send it again.
@@ -72,4 +76,11 @@ export async function barrier({ dir, lab, turn, peers = 2, timeoutMs = 15 * 6000
     if (Date.now() - t0 >= timeoutMs) throw Error(`SYNC barrier for turn ${turn}: ${ready} of ${peers} labs ready after ${Math.round(timeoutMs / 1000)}s`);
     await new Promise((r) => setTimeout(r, pollMs));
   }
+}
+
+// Whether a reloaded chat opened at its end (`geo().fromEnd` under `limit` px), or null when that
+// was not measured: geo() found no scroll container, or no finite distance. Null is not a pass.
+export function opensAtEnd(geo, limit = 200) {
+  const d = geo?.fromEnd;
+  return typeof d === 'number' && Number.isFinite(d) ? d < limit : null;
 }

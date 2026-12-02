@@ -2,7 +2,9 @@
 // lock owner file is a setup error, not a crash (L2); a turn counts only when a new answer appeared
 // (L3); a resumed run sees a marker already saved before it sends again (L4); and the SYNC barrier
 // throws on its timeout and finds files a reused directory left for these turns (L5), the peer's
-// too (L8).
+// too (L8); a reload with no scroll container to measure is unmeasured, not a pass (L11); and the
+// coverage of a turn whose new answer the server has not saved yet is unmeasured, not scored against
+// an older answer (L12).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,7 +17,9 @@ import {
   markerSaved,
   barrier,
   staleBarrierFiles,
+  opensAtEnd,
 } from '../lab/harness/hunt-checks.mjs';
+import { installHunt } from '../lab/harness/hunt-page.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hunt-checks-'));
 
@@ -92,4 +96,44 @@ test("L8: a reused SYNC dir holding only the peer's file for a turn in range is 
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'lab2-13'), ''); // lab2 timed out on turn 13 and left its file
   assert.deepEqual(staleBarrierFiles(dir, 10, 17), ['lab2-13']);
+});
+
+test('L11: a reload with no scroll container is unmeasured, not a pass', () => {
+  // The page probe on a page with no .thread-scroll-container: geo() has nothing to measure.
+  const saved = { window: globalThis.window, document: globalThis.document };
+  globalThis.window = {};
+  globalThis.document = { querySelectorAll: () => [] };
+  let geo;
+  try {
+    installHunt();
+    geo = globalThis.window.__hunt.geo();
+  } finally {
+    globalThis.window = saved.window;
+    globalThis.document = saved.document;
+  }
+  assert.equal(geo, null);
+  assert.equal(opensAtEnd(geo), null, 'no container');
+  assert.equal(opensAtEnd({ y: 0, h: 0, ch: 0, fromEnd: NaN }), null, 'no finite distance');
+  assert.equal(opensAtEnd({}), null, 'no distance at all');
+  assert.equal(opensAtEnd({ fromEnd: 0 }), true);
+  assert.equal(opensAtEnd({ fromEnd: 199 }), true);
+  assert.equal(opensAtEnd({ fromEnd: 200 }), false);
+});
+
+test('L12: the question is saved but the new answer id is not yet on the server: coverage is unmeasured', () => {
+  const c = conversation(['[h0] first', '[h1] second']);
+  const r = readConversation(c, 'a2-new', '[h1] ');
+  assert.equal(r.promptCopies, 1, 'the marker is saved');
+  assert.equal(r.answerFound, false);
+  assert.equal(r.text, '', 'not the latest saved answer (answer 1), which belongs to another turn');
+  assert.equal(r.len, 0);
+  const found = readConversation(c, 'a1', '[h1] ');
+  assert.equal(found.answerFound, true);
+  assert.equal(found.text, 'answer 1');
+  assert.equal(
+    readConversation(c, 'u1', '[h1] ').answerFound,
+    false,
+    'a question id is not an answer',
+  );
+  assert.equal(readConversation(c, null, '[h1] ').answerFound, true, 'no id: the newest answer');
 });

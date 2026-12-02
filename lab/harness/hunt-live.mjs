@@ -9,14 +9,15 @@
 // you hold (LAB_OWNER). Never restores or releases the lab; the caller does.
 //   ALLOW_SENDS=1 LAB_ID=1 LAB_OWNER=<owner> EXT=<dir|''> FROM=0 TO=9 [CHAT=<url>] [SYNC=<dir>]
 //   [BRANCH=1] OUT=<dir> node lab/harness/hunt-live.mjs
-// Prints REPORT lines per turn and FAIL/PASS verdict lines; per-turn JSON goes to OUT/lab<N>.jsonl.
+// Prints REPORT lines per turn, FAIL/PASS verdict lines, and UNMEASURED lines for a check with
+// nothing to measure, which neither passes nor fails; per-turn JSON goes to OUT/lab<N>.jsonl.
 // Exit 1 on any FAIL, 2 on a setup error.
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { installHunt, coverage } from './hunt-page.mjs';
-import { readLockOwner, isNewAnswer, readConversation, markerSaved, barrier as syncBarrier, staleBarrierFiles } from './hunt-checks.mjs';
+import { readLockOwner, isNewAnswer, readConversation, markerSaved, opensAtEnd, barrier as syncBarrier, staleBarrierFiles } from './hunt-checks.mjs';
 import { extensionId } from './runner/options.mjs';
 import { butterDriver } from './driver/butter.mjs';
 import prompts from './hunt-prompts.mjs';
@@ -32,6 +33,8 @@ const log = (...a) => console.log(t(), `lab${lab.id}`, ...a);
 let fails = 0;
 const verdict = (ok, name, why = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'} lab${lab.id} ${name}${ok ? '' : `: ${why}`}`); };
 const report = (s) => console.log(`REPORT lab${lab.id} ${s}`);
+let unmeasuredN = 0;
+const unmeasured = (name, why) => { unmeasuredN++; console.log(`UNMEASURED lab${lab.id} ${name}: ${why}`); };
 const jsonl = (o) => fs.appendFileSync(path.join(OUT, `lab${lab.id}.jsonl`), JSON.stringify(o) + '\n');
 
 if (env.ALLOW_SENDS !== '1') { console.error('SETUP-ERROR: real sends need ALLOW_SENDS=1'); process.exit(2); }
@@ -212,13 +215,14 @@ try {
     if (sv.promptCopies !== 1) {
       throw Error(`turn ${i}: expected one saved prompt marker, got ${sv.promptCopies ?? 'unknown'} (conversation status ${sv.status})`);
     }
-    r.server = { status: sv.status, users: sv.users, model: sv.model, len: sv.len };
-    r.coverage = r.fresh && sv.text ? await ev(coverage, [sv.text, ck.msgId]) : null;
+    r.server = { status: sv.status, users: sv.users, answerFound: sv.answerFound, model: sv.model, len: sv.len };
+    r.coverage = r.fresh && sv.answerFound && sv.text ? await ev(coverage, [sv.text, ck.msgId]) : null;
     r.heapMB = await heapMB();
     if (i === FROM && !env.CHAT && c.convId) fs.writeFileSync(path.join(OUT, `chat-lab${lab.id}.txt`), page.url());
     const s = r.stream;
     report(`turn ${i} ${p.kind}: done ${(r.doneMs / 1000).toFixed(1)}s ttft ${r.ttftMs}ms model ${sv.model} | frames p95 ${s.p95} max ${s.max} >50ms ${s.over50} | LoAF n ${s.loafN} block ${s.loafBlock}ms max ${s.loafMax}ms script ${JSON.stringify(s.scriptBySrc)} | keys p50 ${s.keyP50} p95 ${s.keyP95} max ${s.keyMax} | pin max ${s.pinMax} over ${s.pinOver}/${s.pinN} | drift max ${s.driftMax} over ${s.driftOver}/${s.driftN} | blocks ${ck.blocks} invisible ${ck.invisible} inView ${ck.invisibleInView} cvAuto ${ck.cvAuto} | coverage dom ${r.coverage?.ratio} inner ${r.coverage?.innerRatio} sel ${r.coverage?.selRatio} | ticks ${ck.ticks} questions ${sv.users} earlier ${ck.earlier} | heap ${r.heapMB}MB nodes ${c.nodes}`);
     if (!r.fresh) report(`turn ${i} ${tag}coverage skipped: no new answer for this turn, so the page's last answer is the previous turn's`);
+    else if (!sv.answerFound) unmeasured(`${tag}turn ${i} text-in-dom, select-all-text`, `the server's copy (status ${sv.status}) does not hold the page's new answer yet, and its newest saved answer may be another turn's`);
     verdict(ck.invisibleInView === 0, `${tag}turn ${i} no-invisible-blocks-in-view`, `${ck.invisibleInView} answer blocks in view compute opacity 0 / hidden (${ck.invisible} of ${ck.blocks} in all)`);
     if (r.coverage) {
       const cv = r.coverage;
@@ -256,7 +260,9 @@ try {
       const st = await H('stop()'), g = await H('geo()'), ck2 = await H('check()');
       r.reload = { loadMs, stats: st, geo: g, ticks: ck2.ticks, earlier: ck2.earlier };
       report(`turn ${i} reload: ${loadMs}ms to last answer, fromEnd ${g?.fromEnd}, post-load LoAF block ${st.loafBlock}ms max ${st.loafMax}ms script ${JSON.stringify(st.scriptBySrc)}, ticks ${ck2.ticks}`);
-      verdict((g?.fromEnd ?? 0) < 200, `${tag}turn ${i} reload-opens-at-end`, `fromEnd ${g?.fromEnd}`);
+      const atEnd = opensAtEnd(g);
+      if (atEnd == null) unmeasured(`${tag}turn ${i} reload-opens-at-end`, `no scroll container or distance to measure (geo ${JSON.stringify(g)})`);
+      else verdict(atEnd, `${tag}turn ${i} reload-opens-at-end`, `fromEnd ${g.fromEnd}`);
       if (arm === 'butter') report(`turn ${i} reload rail: ticks ${ck2.ticks}, questions ${sv.users}, earlier stop ${ck2.earlier == null ? 'no rail' : ck2.earlier ? 'shown' : 'hidden'}`);
     }
     r.errors = { butter: errors.butter.length, chatgpt: errors.chatgpt, http: [...httpErr] };
@@ -266,6 +272,7 @@ try {
   if (env.BRANCH === '1' && EXT) await branchCheck();
   verdict(!errors.butter.length, `${arm === 'butter' ? '' : 'control '}no-butter-errors`, errors.butter.slice(0, 5).join(' | '));
   report(`chatgpt console/page errors: ${errors.chatgpt}`);
+  report(`unmeasured checks: ${unmeasuredN}`);
   fs.writeFileSync(path.join(OUT, `errors-lab${lab.id}-${arm}.json`), JSON.stringify(errors, null, 1));
 } catch (e) {
   console.error(`SETUP-ERROR lab${lab.id}: ${e.stack}`);
