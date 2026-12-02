@@ -255,7 +255,9 @@ right before `seek/preview-main.js`, which calls their factories.
   recording its journey status, a fake turn tracker, a recording trip and a manual frame and timer
   clock: glide or trip, pin, follow and unpin in order, cancel mid-wait, a takeover inheriting the
   first click's deadline, a repeated click ignored, an earlier trip waiting for synced marks, a
-  bookmark jump landing on its text and washed once stopped, or flashed when stale),
+  bookmark jump landing on its text and washed once stopped, or flashed when stale; that chat is
+  `test/helpers/rail-jump-setup.mjs`), `test/rail-jump-slide.test.mjs` (the same chat with a smooth
+  slide-in: the pin holds off while it runs and aligns once it stops, also past the deadline),
   `test/rail-card-dom.test.mjs` (the card's adapter over the real model with a recording `view`: row
   fills, single and list, the stale tag, the earlier row's spinner and the three dots' clamp, the
   refill keeping focus on the same row and going back when the card empties, the leave grace, the

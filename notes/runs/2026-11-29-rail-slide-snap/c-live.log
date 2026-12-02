@@ -1,0 +1,3 @@
+HARNESS ERROR: locator.waitFor: Timeout 60000ms exceeded.
+REPORT options put back: true
+live harness exit=2
