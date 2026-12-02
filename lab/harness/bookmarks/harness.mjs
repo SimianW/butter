@@ -162,12 +162,11 @@ export async function launchBookmarks({ markup, shots, defer, verbose = !!proces
       await current.waitForTimeout(400);
     }
     // The real popup page (popup/popup.html) in a tab of its own, as the toolbar button opens it,
-    // on its Experimental page, where the Bookmarks row is (#158).
+    // on its main page, where the Bookmarks row is (back there since #181).
     async function popup() {
       const p = await context.newPage();
       await p.setViewportSize({ width: 360, height: 600 });
       await p.goto(`chrome-extension://${new URL(worker.url()).host}/popup/popup.html`);
-      await p.locator('.exp-row').click();
       await p.waitForSelector('#sw-bookmarks');
       return p;
     }
