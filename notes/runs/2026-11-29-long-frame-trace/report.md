@@ -6,13 +6,13 @@ All numbers are in [tables.md](tables.md), built by [tables.py](tables.py) from 
 
 ## Result
 
-**On this fixture and within the decision margin, neither a new install's defaults nor every option on had a longest frame over no extension's.** What that covers, and what it does not:
+**On this fixture, neither a new install's defaults nor every option on had a longest frame more than the decision margin over no extension's.** What that covers, and what it does not:
 
-- **The margin is wide, and "not over the margin" is not "not slower".** A phase counts as longer when its longest task is above the no-extension maximum by more than the largest of 250 ms, 20% of that maximum, and the no-extension repeat spread. With every option on, the reload's task until the page is ready peaked at 2405 ms against 2207 ms with no extension: 198 ms over, inside the 441 ms margin. These runs cannot tell a rise of that size from the repeat spread.
+- **The margin is wide, and "not over the margin" is not "not slower".** A phase counts as longer when its longest task is above the no-extension maximum by more than the largest of 250 ms, 20% of that maximum, and the no-extension repeat spread. With every option on, the reload's task until the page is ready peaked at 2405 ms against 2207 ms with no extension: 198 ms over, which is more than the no-extension repeat spread (139 ms, 2068–2207 ms in 4 runs) and inside the 441 ms margin (20% of the maximum). The peak is the pilot's (`A-1`); the other two runs gave 2356 and 2195 ms. Three runs against four do not settle whether that rise is real.
 - **Few runs.** Defaults have one run; every option on has three per phase (two for the sweep) and no extension four (two for the sweep).
 - **The hunt's completion frames are not covered.** Its 2.2–3.0 s frames came with real answers of a thinking model, and the replay did not reproduce them in any arm, so nothing here says whether a Butter option lengthens them.
 
-The multi-second frames that were measured are ChatGPT's own: with no extension the same chat has the same 4.1–4.5 s task in the sweep and the same 3.3–3.4 s task after a reload. The real-send hunt's lower control numbers (1834 ms and 2389 ms) came from another chat on the other lab.
+The multi-second tasks of the phases that have a control were reproduced without Butter: with no extension the same chat has the same 4.1–4.5 s task in the sweep up and the same 3.3–3.4 s task after a reload, in ChatGPT's code. The pilot's whole-chat sweep has no control, and two of its tasks are not settled ("Butter's own scripts" below). The real-send hunt's lower control numbers (1834 ms and 2389 ms) came from another chat on the other lab.
 
 Longest main-thread task per phase, ms (every traced run with the clock sampler; `cv` on in the two Butter arms):
 
@@ -28,7 +28,7 @@ Longest main-thread task per phase, ms (every traced run with the clock sampler;
 - **Completion was not reproduced at 2 s in any arm.** The hunt's 2.2–3.0 s frames came 3–4 s before a real answer of a thinking model completed; in the 8 s before the replayed answer completes, the longest frame is 0.84–1.03 s with no extension and 0.70–1.03 s with `cv` on.
 - **Switching one option off at a time** (`cv`, Smoother scrolling, layout memory, `throttle`, `container`; one run each) leaves the sweep and reload peaks within the margin of the no-extension peaks. Only `cv` matters: with it off, two of the 2.8–2.9 s sweep tasks are back.
 
-**Two things are longer than with no extension by more than the margin, and both show only while `cv` is off** (the popup switches `cv` off with Smoother streaming, or with the master switch):
+**Two costs are Butter's, and both are large only while `cv` is off** (the popup switches `cv` off with Smoother streaming, or with the master switch). The first puts the completion phase's longest task over the margin. The second is a task of its own that no extension does not have; it is not the reload's longest task, which stays inside the margin with `cv` off (2140–2402 ms).
 
 1. **The injected stylesheet, `extension/stream/containment.css`, makes the completion frame's forced layout four to five times as long** (#202). Longest completion task 1600–1735 ms in 10 of 10 runs with `cv` off, against 767–841 ms with no extension. No option removes it, and it is there with the master switch off (1609, 1639 ms). With the stylesheet emptied it is gone (791, 822 ms). See "The stylesheet" below.
 2. **The rail's theme check, `dark` in `extension/rail/rail.js:174`, restyles the page being left on a reload** (#201). With `cv` off it is a 1.65–1.75 s task (about 48,000 elements) in 5 of 5 runs with the rail on, absent with the rail off; with `cv` on it is 0.40–0.47 s (7,634–8,876 elements) in 9 of 9 runs. No extension has no such task. See "The rail" below.
