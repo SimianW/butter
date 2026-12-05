@@ -186,7 +186,8 @@ def cell_sources(args):
                 if getattr(args, 'a_agents_ref', None) else a0_agents)
     c_md = Path(getattr(args, 'c_agents_md', None) or C_AGENTS_PLACEHOLDER).expanduser().resolve()
     return {'A0': {'text': a0_text, 'agents': a0_agents, 'c_agents': None},
-            'A': {'text': a_text, 'agents': a_agents, 'c_agents': None},
+            'A': {'text': a_text, 'agents': a_agents, 'c_agents': None,
+                  'same_as_a0': a_text == a0_text and a_agents == a0_agents},
             'B': {'text': a_text, 'agents': None, 'c_agents': c_md},
             'C': {'text': a_text, 'agents': None, 'c_agents': c_md}}
 

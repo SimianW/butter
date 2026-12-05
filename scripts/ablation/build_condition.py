@@ -190,8 +190,7 @@ def build(task_name, cond, out, src=None, checks_ref=None, checks=None):
     repo, home = out / 'repo', out / 'home'
     notes = []
     text_repo, text_ref = src['text']
-    defaults = common.cell_sources(argparse.Namespace())['A0']
-    if cond == 'A' and src['text'] == defaults['text'] and src['agents'] == defaults['agents']:
+    if cond == 'A' and src.get('same_as_a0'):
         notes.append('A uses the A0 refs: the pruned text (Phase 2) is not available yet.')
     c_agents = src['c_agents'] or common.C_AGENTS_PLACEHOLDER
     if cond in ('B', 'C') and c_agents.resolve() == common.C_AGENTS_PLACEHOLDER.resolve():

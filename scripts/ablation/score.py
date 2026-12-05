@@ -32,16 +32,19 @@ from ablation import agentdiff, build_condition, common, image, testrun
 SHARE = 2 / 3
 
 
-def scoring_tree(task_name, checks_ref=None, checks=None):
+def scoring_tree(task_name, checks_ref=None, checks=None, args=None):
+    """F for a task: built from A0's sources in args (default A0_REPO_REF), and rebuilt only when
+    its repo text, the checks or the tooling overlay changed. The global text is resolved only for
+    a rebuild (F's HOME plays no part in scoring), so scoring never reads ~/.agents otherwise."""
     d = common.DATA / 'scoring' / task_name / 'F'
-    src = common.cell_sources(argparse.Namespace())['A0']
+    args = args or argparse.Namespace()
+    text = common.resolve_source(getattr(args, 'a0_repo_ref', None), common.REPO, common.A0_REPO_REF)
     mf = d / 'manifest.json'
-    # F depends only on the repo text, the task (base, tooling, leak filter) and the checks; a
-    # moved ~/.agents HEAD does not rebuild it.
     old = json.loads(mf.read_text()) if mf.is_file() else {}
-    if old.get('text_ref') != src['text'][1] or old.get('checks_ref') != checks_ref \
+    if old.get('text_ref') != text[1] or old.get('checks_ref') != checks_ref \
             or old.get('tooling_overlay') is None and common.load_task(task_name).get('tooling'):
-        build_condition.build(task_name, 'A0', d, src, checks_ref=checks_ref, checks=checks)
+        build_condition.build(task_name, 'A0', d, common.cell_sources(args)['A0'],
+                              checks_ref=checks_ref, checks=checks)
     return d
 
 
@@ -198,13 +201,14 @@ def main():
     ap.add_argument('runs', nargs='+')
     ap.add_argument('--checks-ref')
     ap.add_argument('--checks')
+    common.add_source_args(ap)
     a = ap.parse_args()
     checks = json.loads(Path(a.checks).read_text()) if a.checks else None
     for r in a.runs:
         meta = json.loads((Path(r) / 'meta.json').read_text())
         task = common.load_task(meta['task'])
         image.ensure(meta['task'])
-        f_dir = scoring_tree(meta['task'], a.checks_ref, checks)
+        f_dir = scoring_tree(meta['task'], a.checks_ref, checks, a)
         res = score_run(r, f_dir, task)
         print(json.dumps({k: res.get(k) for k in ('run_id', 'apply', 'probes', 'suite', 'total',
                                                    'probe_cases', 'suite_detail', 'error')},
