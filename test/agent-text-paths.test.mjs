@@ -42,12 +42,6 @@ const AGENT_TEXT = [
 const ALLOWED_MISSING = new Set([
   // Gitignored on purpose: ChatGPT bundle notes kept only in the main checkout.
   'notes/bundle-hooks.md',
-  // Named conditionally: docs/agents/domain.md reads it "if it exists".
-  'GLOSSARY-MAP.md',
-  // Outside the repo: the live lab's registry, kept with its locks (lab/README.md).
-  'labs.json',
-  // Gitignored on purpose: a recorded answer in lab/harness/recordings/.
-  'en-t09.json',
 ]);
 
 // Tracked files plus untracked ones that are not ignored: what a fresh checkout (CI) has, plus
