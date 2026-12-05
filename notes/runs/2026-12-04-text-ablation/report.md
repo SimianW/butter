@@ -19,11 +19,21 @@ docs/benchmarks.md, CHANGELOG.md, README*, PRIVACY*, mockups/) were out of scope
   on one file.
 - **The rule's literal verdicts** delete the task-relevant text in A but not B, and in B but not C,
   because A's median on T1 is 0.5 below B's. That half point is judge variance on identical fix
-  designs (below). The deletions are prepared as draft PRs for the user's decision, one commit per
-  verdict; nothing contested is merged.
+  designs (below). The user declined both deletions (2026-12-05; see Decisions).
 - **Never opened:** no skill was invoked or read in 40 attempts. Nine skills also had no use in
-  five weeks of transcripts; the rule deletes them (draft PR). Three more wait on the user as
-  possible preferences.
+  five weeks of transcripts; the rule deletes them (SimianW/agents#2). Three more hold preferences
+  and are kept.
+
+## Decisions (user, 2026-12-05)
+
+- Apply the never-opened verdict: SimianW/agents#2 deletes the nine skills. Keep `explain-math`,
+  `review-loop-deprecated` and `waterlooworks-export`, and leave the four preference sections of
+  the global AGENTS.md as they are.
+- Do not apply the A vs B or B vs C verdicts: #211 is closed and the A vs B commit is dropped from
+  SimianW/agents#2.
+- Restore one explicit mockup-first line in AGENTS.md (#212).
+- Ship this harness as it stands, with the user overriding review round 2. The rerun-path bugs it
+  left open are #213; fix them before the next run.
 
 ## Phases and files
 
@@ -132,13 +142,13 @@ and what was done with them:
 
 | Verdict | Text | Done |
 |---|---|---|
-| A0 vs A: not met, the prune stands | Phase 2 deletions | #207 and SimianW/agents#1, approved |
-| Never opened, 0 uses | 9 skills above | SimianW/agents draft PR, commit 1 |
-| Never opened, unless a preference | explain-math, review-loop-deprecated, waterlooworks-export | user's decision |
-| A vs B: not met (T1 −0.5, T2 +2) | docs/bugfix.md, docs/agents/seams.md, docs/agents/changelog.md, docs/development.md and their AGENTS.md pointers; skills tdd, diagnosing-bugs; global AGENTS.md "This machine" and "Pointers" | draft PRs (repo commit 1, agents commit 2), for decision |
-| B vs C: not met (T1 +0.5, T2 0) | GLOSSARY.md, CODING_STANDARDS.md, docs/how-it-works.md | repo draft PR commit 2, for decision |
+| A0 vs A: not met, the prune stands | Phase 2 deletions | #207 merged; SimianW/agents#1 approved |
+| Never opened, 0 uses | 9 skills above | SimianW/agents#2 |
+| Never opened, unless a preference | explain-math, review-loop-deprecated, waterlooworks-export | kept by the user |
+| A vs B: not met (T1 −0.5, T2 +2) | docs/bugfix.md, docs/agents/seams.md, docs/agents/changelog.md, docs/development.md and their AGENTS.md pointers; skills tdd, diagnosing-bugs; global AGENTS.md "This machine" and "Pointers" | not applied by the user: #211 closed, agents commit dropped |
+| B vs C: not met (T1 +0.5, T2 0) | GLOSSARY.md, CODING_STANDARDS.md, docs/how-it-works.md | not applied by the user: #211 closed |
 
-Why the last two wait for the user instead of merging:
+Why the last two went to the user instead of being merged (the user declined both):
 
 1. **A vs B** fails only on T1's half point, which is judge variance on the same fix design; on the
    one measure that separated conditions (T2's hidden probe) A beats B by 2. A literal reading
@@ -161,10 +171,12 @@ Why the last two wait for the user instead of merging:
 
 ## Follow-ups
 
-- Phase 4a PR: tests for the recurring failure modes (root-folder list, notes/runs copies, CSS
-  last declaration, block directives, harness header comments, the `## Agent skills` heading).
+- Phase 4a, #210 (merged): tests for the recurring failure modes (root-folder list, notes/runs
+  copies, CSS last declaration, block directives, harness header comments, the `## Agent skills`
+  heading).
 - Issue: lab runbook gaps declined in #207's review (nav scripts hard-code lab 1, `butterFailures`
   is not restored, no Node version or sudo note in setup).
-- The mockup-approval line: #207 and SimianW/agents#1 drop both explicit copies; the rule now lives
-  only in the `mockup-first` description. User's decision.
+- The mockup-approval line: #207 and SimianW/agents#1 dropped both explicit copies; #212 restores
+  one in AGENTS.md at the user's choice.
+- Harness rerun-path bugs left open in this PR's review: #213.
 - Upstream `wizard` frontmatter fails strict YAML parsing (Codex may skip it).
