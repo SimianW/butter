@@ -38,8 +38,8 @@ function headerText(source) {
   const text = [];
   if (/^\s*\/\*/.test(lines[i] ?? '')) {
     // Up to the first `*/`: code after the comment is not part of it.
-    for (; i < lines.length; i++) {
-      const end = lines[i].indexOf('*/', lines[i].indexOf('/*') + 2);
+    for (const first = i; i < lines.length; i++) {
+      const end = lines[i].indexOf('*/', i === first ? lines[i].indexOf('/*') + 2 : 0);
       const part = end < 0 ? lines[i] : lines[i].slice(0, end);
       text.push(part.replace(/^\s*(\/\*+|\*)?/, ''));
       if (end >= 0) break;
@@ -68,5 +68,14 @@ test('every extension module and test file opens with a comment stating its role
     [],
     'start each of these files with a comment that says what it is for (what it does, where it ' +
       `runs or which seam it tests), as the other files do:\n${missing.join('\n')}`,
+  );
+});
+
+test('a block comment ends at its first */, wherever it sits (fixture)', () => {
+  assert.equal(headerText('/* Placeholder\n*/\nconst name = some code here;'), 'Placeholder');
+  assert.equal(headerText('/* Title */ const name = some code here;'), 'Title');
+  assert.equal(
+    headerText('/*\n * Opens the popup and\n * reads settings.\n */'),
+    'Opens the popup and reads settings.',
   );
 });

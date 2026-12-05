@@ -1,7 +1,8 @@
 // The toolbar popup's page script: renders the main and Experimental pages (the master card, the
 // feature switches, the language toggle, the storage rows with their Clear question) from the
-// stored `butter` settings, the session's feature failures and the stores' usage, and saves each
-// click back to chrome.storage.local. Formatting and the clear flow are in popup/model.js.
+// stored `butter` settings, the session's feature failures and the stores' usage, and saves switch
+// and language changes back to chrome.storage.local. Formatting and the clear flow are in
+// popup/model.js.
 const I = {
   branch:
     '<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
