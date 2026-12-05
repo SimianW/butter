@@ -15,7 +15,7 @@ docs/benchmarks.md, CHANGELOG.md, README*, PRIVACY*, mockups/) were out of scope
   format. Scores sat near the ceiling: medians 9.5–10 on T1 and 8–10 on T2.
 - **Where text helped:** on T2, attempts with the workflow text (A0, A) kept the visible-scroller
   guard and passed the hidden-copy probe far more often (r01–r03: 6/6 against 1/6; r01–r05: 8/10
-  against 3/10). No doc that A has and B lacks names hidden copies, so the effect cannot be pinned
+  against 3/10; per-attempt probe outcomes in `results/scores.json`, `probe_cases`). No doc that A has and B lacks names hidden copies, so the effect cannot be pinned
   on one file.
 - **The rule's literal verdicts** delete the task-relevant text in A but not B, and in B but not C,
   because A's median on T1 is 0.5 below B's. That half point is judge variance on identical fix
@@ -86,14 +86,23 @@ Median (min–max) out of 10. Full tables, components and the exploratory r01–
   not to cancel the jump. A0 and A fixes put the new check after the existing guard
   (`if (s !== sc) return;` then `if (e.button === 1) …`); B and C fixes mostly checked
   `e.button === 1` first, so a press in a hidden copy cancels too. Pass rate on that case:
-  A0 5/5, A 3/5, B 1/5, C 2/5 (r01–r05). A0 and A attempts all opened `docs/bugfix.md`,
-  `docs/agents/seams.md` and `docs/agents/changelog.md` before reading code; none of those, nor
+  A0 5/5, A 3/5, B 1/5, C 2/5 (r01–r05); A0 3/3, A 3/3, B 0/3, C 1/3 (r01–r03). Each attempt's
+  outcome per probe case is in `results/scores.json` (`probe_cases`) and the "Probe cases" tables
+  of `results/scorecard.md`. Every A0 and A attempt read `docs/bugfix.md` and
+  `docs/agents/seams.md` in its first tool call. The A attempts (10/10) read
+  `docs/agents/changelog.md` in that same call, before any code. The A0 attempts read it later,
+  in their 2nd to 17th call, and their first call also sized or grepped the rail code; T1-A0-r01
+  read `turns.js` in full in its 2nd call and the changelog guide in its 17th. None of those, nor
   A's `workflow.md` or `development.md`, mentions hidden copies, so the mechanism is more likely the
   slower, test-first reading the bugfix and seams guides prompt than any one fact.
 - **No difference, T1.** All twelve r01–r03 fixes use the row's bottom in `measure` and score 4 + 2.
-  The judge's root-cause half point follows one recurring caution ("the single-child check could
-  treat a taller wrapper as a row"), which it gave all six A0 and A fixes, two of six B and C fixes,
-  and the real fix in calibration: variance on the same design, not a difference the text made.
+  The judge's root-cause half point mostly follows one recurring caution ("the single-child check
+  could treat a taller wrapper as a row"): it gave that caution to five of the six A0 and A fixes
+  and to two of the six B and C fixes (r01–r03). The sixth A0/A half point, T1-A0-r02's, is a
+  different critique (a zero fallback that changes the old layout's estimate). In calibration the
+  real fix without its test got a half point for a related critique (an inline-height check that
+  misses rows sized by CSS), and with its test a full point. This is variance on the same design,
+  not a difference the text made.
 - **Cost of text.** A0 and A attempts all tried to read `~/.agents/machine.md` (the global
   AGENTS.md says to; it is machine-local and absent in the sandbox): one wasted call each. A
   attempts ran `scripts/review-tier.py` in 7 of 10 runs although the prompt said no PR (the

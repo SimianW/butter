@@ -43,6 +43,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -98,6 +102,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -153,6 +161,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -204,6 +216,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -259,6 +275,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -314,6 +334,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -365,6 +389,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -416,6 +444,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -467,6 +499,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -522,6 +558,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -573,6 +613,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -624,6 +668,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -683,6 +731,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -734,6 +786,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -785,6 +841,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -836,6 +896,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -887,6 +951,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -938,6 +1006,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -993,6 +1065,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1044,6 +1120,10 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1099,6 +1179,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1150,6 +1235,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1201,6 +1291,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1252,6 +1347,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "fail"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1303,6 +1403,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "fail"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1354,6 +1459,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1405,6 +1515,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1456,6 +1571,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1507,6 +1627,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1558,6 +1683,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1609,6 +1739,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "fail"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1660,6 +1795,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "fail"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1711,6 +1851,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "fail"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1762,6 +1907,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1813,6 +1963,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "fail"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1868,6 +2023,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1919,6 +2079,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "fail"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -1970,6 +2135,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "fail"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -2021,6 +2191,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "fail"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
@@ -2072,6 +2247,11 @@
     },
     "exit_code": 0,
     "timed_out": false,
+    "probe_cases": {
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications": "pass",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat": "pass"
+    },
+    "eligibility": "eligible",
     "leak_flags": [
       {
         "kind": "git-history",
