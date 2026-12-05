@@ -1,3 +1,6 @@
+// Feature failures across the session: the worker keeps them in chrome.storage.session through new
+// workers, settings probes merge seek, layout and branch failures into their groups and clear them,
+// and an old probe never replays over a newer one. Unit seam, the worker and settings.js in a vm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';

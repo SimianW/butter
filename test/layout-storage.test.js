@@ -1,3 +1,6 @@
+// Saved long-chat layouts in storage/layout-worker.js and its bridge: old geometry rejected,
+// account and conversation partitions, TTL and byte cap, layout off and Clear, the wire format
+// that drops private data, the codec, and the passive account observer. Unit seam, worker fixture.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -57,7 +60,6 @@ test('old wrapper-level geometry is rejected and pruned rather than reused', asy
   await put(f, [old]);
   assert.equal((await usage(f)).bytes, 0, 'old tabs cannot save the obsolete format');
 });
-
 test('old full-scroller table geometry is rejected and pruned rather than reused', async () => {
   const f = workerFixture();
   const old = { ...geometry(), schema: 3 };
@@ -70,7 +72,6 @@ test('old full-scroller table geometry is rejected and pruned rather than reused
   await put(f, [old]);
   assert.equal((await usage(f)).bytes, 0, 'old tabs cannot save unclamped geometry');
 });
-
 test('worker partitions by account and conversation; usage counts conversations across accounts', async () => {
   const f = workerFixture();
   await put(f, [geometry(), geometry({ turn: id('1') })]);
@@ -281,7 +282,6 @@ test('passive account observer hashes only user id, never accesses credentials o
   await waitForAccount(3);
   assert.equal(events.filter((e) => e.type === 'butter-account').at(-1).detail, expected);
 });
-
 test('layout-off at worker startup or during its settings read cannot re-enable storage', async () => {
   for (const startup of [true, false]) {
     const f = workerFixture(startup ? { initialLayout: false } : {});

@@ -1,3 +1,6 @@
+// The popup at startup and in use (popup/popup.js over test/helpers/popup-fixture.cjs): rows and
+// copy in both languages, the header and footer, consent, clicks before settings load, fault text
+// in place of a row's description, and the paused state. Unit seam over a fake DOM.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { popup, rows, descriptions, tick } = require('./helpers/popup-fixture.cjs');

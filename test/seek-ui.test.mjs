@@ -1,3 +1,6 @@
+// The seek preview's interface (seek/core-main.js, seek/seek-meta.js): item bounds, the card's
+// question and text in both languages, landings below the header, the rail's lit band, and the
+// manifest's content-script worlds. Unit seam.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import core from '../extension/seek/core-main.js';

@@ -1,3 +1,6 @@
+// Conversation writes in history/conversation-main.js: every conversation POST tells seek to
+// invalidate before it is sent, and a GET that started before the write cannot feed geometry. Unit
+// seam, the MAIN-world script in a vm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

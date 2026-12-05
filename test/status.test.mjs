@@ -1,3 +1,6 @@
+// The status model (shared/status.js): option defaults and groups, switches over engagement, which
+// failures persist and which clear, master status, and the branch and bookmark groups. Unit seam,
+// pure functions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import status from '../extension/shared/status.js';

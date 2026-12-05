@@ -1,3 +1,6 @@
+// The wash that marks a bookmark after a jump (bookmarks/wash.js): the sweep's timing and easing,
+// the hold and fade, reduced motion, and the boxes it draws for text lines and for blocks. Unit
+// seam, pure timing and geometry.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const W = require('../extension/bookmarks/wash.js');

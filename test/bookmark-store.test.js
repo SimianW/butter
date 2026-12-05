@@ -1,3 +1,6 @@
+// The bookmark store in the layout worker (bookmarks/worker.js via storage/layout-worker.js):
+// create, read back, delete, partitions by account, rejected input, usage, Clear and its retries,
+// and its independence from the layout store. Unit seam over test/helpers/layout-fixture.cjs.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const { workerFixture } = require('./helpers/layout-fixture.cjs');

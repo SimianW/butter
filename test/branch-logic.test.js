@@ -1,3 +1,6 @@
+// Ask in branch's logic (branch/logic.js): the quoted message and its formulas, conversation
+// identity parsing, the handoff job a new tab claims, which selections qualify, its setting and its
+// status. Unit seam; the real flow is in lab/harness/branch-qa.mjs.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const branch = require('../extension/branch/logic.js');

@@ -1,3 +1,6 @@
+// The seek preview model for a one-turn chat (seek/core-main.js with seek/preview-main.js): when a
+// turn uses its live row or recorded layout and when it keeps the unseen fallback, with and without
+// a virtualizer measurement. Unit seam, the scripts in a vm over a fake DOM.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');

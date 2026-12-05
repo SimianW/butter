@@ -1,3 +1,6 @@
+// Consent for Remember long-chat layouts: the migration to pending, the worker and the isolated
+// bridge doing no layout I/O until it is granted, decline deleting, Smoother scrolling off, the
+// trial database, and the popup's consent note. Unit seam over the worker fixture and vm scripts.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
