@@ -1,3 +1,5 @@
+// Every relative asset the popup page loads (from its HTML, popup.js and popup.css) exists next to
+// the page the manifest names. Unit seam over the files.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

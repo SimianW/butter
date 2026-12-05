@@ -1,3 +1,6 @@
+// Test helper: `workerFixture` runs the real storage/layout-worker.js (and the bookmark store it
+// imports) in a vm with an in-memory IndexedDB and chrome.storage, with counters and failure
+// injection; `attachStorage` wires a page context's layout requests to that worker.
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');

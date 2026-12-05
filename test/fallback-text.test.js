@@ -1,3 +1,6 @@
+// The plain text the seek preview shows for an unseen or estimated turn (seek/core-main.js
+// `fallbackText`): history Markdown with citation tags dropped and list items as bullets. Unit
+// seam.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const core = require('../extension/seek/core-main.js');

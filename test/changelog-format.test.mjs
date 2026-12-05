@@ -13,9 +13,27 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const changelog = readFileSync(root + 'CHANGELOG.md', 'utf8');
 const guide = readFileSync(root + 'docs/agents/changelog.md', 'utf8');
 
+// The first cells of the rows of the guide's table headed `Category`, in order.
+function categoryTable() {
+  const cells = (line) =>
+    line
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
+  const lines = guide.split('\n');
+  const start = lines.findIndex((l) => /^\s*\|/.test(l) && cells(l)[0] === 'Category');
+  if (start < 0) return [];
+  const rows = [];
+  for (const line of lines.slice(start + 2)) {
+    if (!/^\s*\|/.test(line)) break;
+    rows.push(cells(line)[0]);
+  }
+  return rows;
+}
+
 // The guide's category table rows, in order, then Known issues, which always goes last.
 const CATEGORIES = [
-  ...[...guide.matchAll(/^\| ([A-Z][a-z]+) \|/gm)].map((m) => m[1]).filter((c) => c !== 'Category'),
+  ...categoryTable(),
   ...(/`### Known issues`/.test(guide) ? ['Known issues'] : []),
 ];
 
@@ -25,17 +43,21 @@ const RELEASE = /^## \[(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\] - (\d{4}-\d{2}-\d{2}
 function releases() {
   const out = [];
   let section = null;
+  let afterBullet = false;
   changelog.split('\n').forEach((text, i) => {
     const line = i + 1;
     if (text.startsWith('## ')) {
       out.push({ heading: text, line, sections: [], stray: [] });
       section = null;
+      afterBullet = false;
     } else if (text.startsWith('### ')) {
       section = { name: text.slice(4), line, bullets: 0 };
       out.at(-1)?.sections.push(section);
+      afterBullet = false;
     } else if (text.startsWith('- ') && section) {
       section.bullets++;
-    } else if (out.length && text.trim() && !(section && /^ {2}\S/.test(text))) {
+      afterBullet = true;
+    } else if (out.length && text.trim() && !(afterBullet && /^ {2}\S/.test(text))) {
       out.at(-1).stray.push(line);
     }
   });
@@ -140,8 +162,7 @@ test('each section uses only the guide categories, in order, once, and none empt
     }
     for (const line of r.stray) {
       problems.push(
-        `line ${line} (${r.heading}): not a ` -
-          ` bullet (or its indented continuation) under a ### category`,
+        `line ${line} (${r.heading}): not a bullet (or its indented continuation) under a ### category`,
       );
     }
   }

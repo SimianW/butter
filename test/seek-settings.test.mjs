@@ -1,3 +1,6 @@
+// Seek's settings in the page: it follows the master switch and its own, apart from the rail and
+// other options, and its off marker stops a thumb press from preparing a preview. Unit seam, the
+// seek scripts and shared/settings.js in a vm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

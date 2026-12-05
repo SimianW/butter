@@ -1,3 +1,6 @@
+// The rail's bookmark card text (bookmarks/model.js): its title and meta lines, rows in answer
+// order, earlier and stale bookmarks with their footers, and the three dots' accessible name, in
+// English and Chinese. Unit seam; the card in a browser is in lab/harness/bookmarks-qa.mjs.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const B = require('../extension/bookmarks/model.js');

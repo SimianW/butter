@@ -1,3 +1,6 @@
+// The shared layout fingerprint (seek/layout-check-main.js `layoutFingerprint`): it keeps the
+// checkpoint's field order and serialization and the warm width projection. Unit seam over
+// captured cases.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { layoutFingerprint } = require('../extension/seek/layout-check-main.js');

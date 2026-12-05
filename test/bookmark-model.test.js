@@ -1,3 +1,6 @@
+// The bookmark model (bookmarks/model.js): excerpts, what makes two bookmarks the same, the fields
+// `clean` keeps, grouping under questions while earlier history is or is not loaded, and the size
+// and place of the rail's dots. Unit seam, pure functions.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const B = require('../extension/bookmarks/model.js');

@@ -1,3 +1,6 @@
+// Where a new bookmark is anchored (bookmarks/model.js): a selection in one paragraph or across
+// several, trimmed whitespace, CJK and emoji offsets, and the first answer paragraph below the
+// header when nothing is selected. Unit seam over a fake DOM.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const B = require('../extension/bookmarks/model.js');

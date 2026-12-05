@@ -1,3 +1,5 @@
+// The seek preview's trust guard (seek/core-main.js `layoutReason`, `buildModel`): each layout
+// rejection code for known records and heights, and stored geometry's height exception. Unit seam.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const core = require('../extension/seek/core-main.js');

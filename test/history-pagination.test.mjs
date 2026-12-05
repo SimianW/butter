@@ -1,3 +1,6 @@
+// The older-pages hook in history/conversation-main.js: it lowers the page size of older
+// conversation GETs only, switches live without a reload, and is not reported failed behind a
+// later fetch wrapper. Unit seam, the MAIN-world script in a vm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

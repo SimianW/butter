@@ -1,3 +1,6 @@
+// The seek preview's text fallback (seek/core-main.js): tall blocks keep their text, the window
+// lookup, current source text near the bottom, never empty text, the display-math height guard,
+// and which snapshots are authoritative. Unit seam, pure functions.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const core = require(process.env.SEEK_CORE_SOURCE || '../extension/seek/core-main.js');
