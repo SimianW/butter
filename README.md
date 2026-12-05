@@ -101,12 +101,11 @@ Butter runs only on chatgpt.com, makes no network requests of its own, and has n
 
 **How do I turn parts off?** Open the popup from Butter's toolbar icon. Use the individual switches, or pause Butter with the main switch.
 
-**Why does text take a few seconds to appear after I release a far scrollbar drag?** Butter holds ChatGPT's loading while you drag to keep the drag smooth. After release, ChatGPT renders the destination; typing can also wait for that work to finish. [Known trade-offs →](docs/how-it-works.md#known-trade-offs)
+**Why does text take a few seconds to appear after I release a far scrollbar drag?** Butter holds ChatGPT's loading while you drag to keep the drag smooth. After release, ChatGPT renders the destination; typing can also wait for that work to finish.
 
 ## More
 
 - [Install and settings](docs/install.md)
-- [How it works](docs/how-it-works.md): implementation and known trade-offs
 - [Benchmarks](docs/benchmarks.md): full results and method
 - [Privacy policy](PRIVACY.md): what Butter reads, stores and sends
 

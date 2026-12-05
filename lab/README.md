@@ -30,8 +30,8 @@ new machine. Off this Linux box (Windows or macOS), start Chrome with
 ## Rules for lab runs
 
 - **Verdict lines.** Whoever verifies a run, the lead agent or the user, judges it by its
-  [verdict lines](../GLOSSARY.md) and exit code, not by the agent's written summary. New and edited
-  checking scripts print them; older scripts are not retrofitted, and the scenario runner
+  verdict lines and exit code, not by the agent's written summary. New and edited checking
+  scripts print them; older scripts are not retrofitted, and the scenario runner
   (`harness/runner/index.mjs`) prints a passing check as `ok` and a passing scenario as `pass`.
 - **Budget.** Each lab delegate has a ceiling of 30 minutes wall-clock and 10 harness runs,
   unless its brief sets a lower one; the 30 minutes are separate from the `--wait` for taking

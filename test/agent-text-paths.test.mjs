@@ -18,13 +18,10 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const AGENT_TEXT = [
   'AGENTS.md',
   'CLAUDE.md',
-  'CODING_STANDARDS.md',
-  'GLOSSARY.md',
   ...readdirSync(join(root, 'docs/agents'))
     .filter((f) => f.endsWith('.md'))
     .map((f) => `docs/agents/${f}`),
   'docs/history-rail.md',
-  'docs/how-it-works.md',
   'docs/install.md',
   'docs/layout-storage-data.md',
   'docs/layout-storage-design.md',
@@ -40,6 +37,8 @@ const AGENT_TEXT = [
 const ALLOWED_MISSING = new Set([
   // The domain-modeling skill creates the ADR folder with the first ADR (docs/agents/domain.md).
   'docs/adr',
+  // docs/agents/domain.md names it; the domain-modeling skill creates it with the first term.
+  'GLOSSARY.md',
   // Gitignored on purpose: ChatGPT bundle notes kept only in the main checkout.
   'notes/bundle-hooks.md',
 ]);

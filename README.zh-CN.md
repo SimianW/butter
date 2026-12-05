@@ -101,12 +101,11 @@ Butter 只在 chatgpt.com 上运行，不自行发起网络请求，没有服务
 
 **怎样关闭部分功能？** 点击工具栏里的 Butter 图标，在弹窗中分别关闭各项功能，或用总开关暂停 Butter。
 
-**为什么拖动滚动条跳到远处，松手后要等几秒才出现文字？** 为了让拖动保持流畅，Butter 会在拖动时暂缓 ChatGPT 的加载。松手后，ChatGPT 才渲染目标内容；此时打字也可能要等这部分工作完成。[已知取舍（英文）→](docs/how-it-works.md#known-trade-offs)
+**为什么拖动滚动条跳到远处，松手后要等几秒才出现文字？** 为了让拖动保持流畅，Butter 会在拖动时暂缓 ChatGPT 的加载。松手后，ChatGPT 才渲染目标内容；此时打字也可能要等这部分工作完成。
 
 ## 更多
 
 - [安装与设置](docs/install.md)（英文）
-- [工作原理](docs/how-it-works.md)（英文）：实现方式与已知取舍
 - [性能测试](docs/benchmarks.md)（英文）：完整结果与测试方法
 - [隐私政策](PRIVACY.zh-CN.md)：Butter 读取、存储和发送了什么
 
