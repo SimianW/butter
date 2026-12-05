@@ -1,9 +1,9 @@
 # Butter
 
 Butter is a Chrome extension that keeps long ChatGPT chats fast and adds a question rail, a seek
-preview, bookmarks and Ask in branch. These are the words its docs, code and tests use. `_Where_`
-paths are relative to `extension/` unless they begin with `docs/`; [docs/how-it-works.md](docs/how-it-works.md)
-describes the behaviour behind each term.
+preview, bookmarks and Ask in branch. `_Where_` paths are relative to `extension/` unless they
+begin with `docs/`; the header comments of the files they name describe the behaviour behind each
+term.
 
 ## Conversation
 
@@ -14,8 +14,7 @@ _Avoid_: chat thread, session
 _Where_: `rail/conversations.js`, `branch/logic.js`
 
 **Message**:
-One user or assistant record with its own id. A question is one kind of message; a turn holds
-several.
+One user or assistant record with its own id.
 _Where_: `rail/rail.js`, `bookmarks/model.js`
 
 **Question**:
@@ -66,11 +65,6 @@ _Where_: `stream/containment.css`, `stream/offscreen.js`
 
 **Page reader**:
 How Butter reads ChatGPT's answer structure, one adapter per script world under the same contract.
-The isolated-world `page/reader.js` serves bookmarks, Ask in branch and the pill: answer roots and
-their message ids, turns, paragraphs, replies, and ChatGPT's own "Ask ChatGPT" button. The
-MAIN-world `page/reader-main.js` serves seek: blocks, preview items, markdown columns and a turn's
-message id. Where two features read a fact differently, each reading is its own function; one
-contract suite checks both adapters against the same fixtures.
 _Avoid_: page adapter (Ask in branch's run's page, `branch/page.js`)
 _Where_: `page/reader.js`, `page/reader-main.js`, `test/fixtures/page/`
 
@@ -81,29 +75,25 @@ _Where_: `popup/popup.js`
 
 **Experimental page**:
 The popup's second page, with the unfinished features: Smoother scrolling and Remember long-chat
-layouts (`ButterStatus.experimental`), each off until the user switches it on. Its title is the back
-button. Held in memory only; the popup always opens on the main page.
+layouts (`ButterStatus.experimental`), each off until the user switches it on.
 _Avoid_: settings page, advanced page
 _Where_: `shared/status.js` (`experimental`, `migrate`), `popup/popup.js`
 
 **Experimental row**:
-The main page's button, under the feature card, that opens the Experimental page. It counts the
-experimental switches that are on ("2 on"), paused or not, and shows no count at zero.
+The main page's button, under the feature card, that opens the Experimental page.
 _Avoid_: more row, experimental toggle
 _Where_: `popup/popup.js`
 
 **Storage row**:
 A popup row whose second line says what a store holds, then its Clear: Bookmarks ("12 saved, about
 7 KB"), on the main page, and Remember long-chat layouts ("14 chats, about 3.4 MB"), on the
-Experimental page. In place of that line a row says what it needs while that switch is off: "Needs
-the question rail" (Bookmarks with nothing saved), "Needs Smoother scrolling" (layouts).
+Experimental page.
 _Avoid_: storage line, usage bar (the separate line and bar it replaced)
 _Where_: `popup/popup.js`, `popup/model.js`
 
 **Clear**:
 A storage row's text button that empties its whole store, every account, after asking with the count
-("Clear 12 bookmarks?"). Each row has its own clear machine; the bookmark Clear never touches layouts
-and the layout Clear never touches bookmarks.
+("Clear 12 bookmarks?").
 _Avoid_: reset, delete all
 _Where_: `popup/popup.js`, `bookmarks/worker.js`, `storage/layout-worker.js`
 
@@ -122,15 +112,12 @@ _Where_: `stream/offscreen.js`
 
 **Veil**:
 The `opacity: 0` that a streamed answer block computes while it is skipped and has never rendered,
-so that ChatGPT's paint-readiness telemetry does not read into it. It is off before the block
-renders. A block is **veiled** or not; the attribute is `data-butter-veil`.
+so that ChatGPT's paint-readiness telemetry does not read into it. A block is **veiled** or not.
 _Where_: `stream/offscreen.js`, `stream/containment.css`
 
 **Pre-layout**:
 Laying out a completed answer's held never-rendered blocks in idle time, a few per idle callback
 (on a page that is never idle, a few every 50 ms), without rendering them: they stay skipped, held and veiled, and the page neither grows nor moves.
-A later find in page or jump into the answer then finds them laid out. Runs again after web fonts
-finish loading, since a late math font invalidates what it laid out.
 _Avoid_: late hydration (which renders the blocks and moved the page)
 _Where_: `stream/offscreen.js`
 
@@ -144,9 +131,6 @@ _Where_: `rail/rail.js`, `docs/history-rail.md`
 **Rail presentation model**:
 What the rail shows, worked out with no DOM, timers or frames: the conversation's questions and each
 tick's identity, the rail's geometry, the hover wave, which ticks are lit, the card and the dots.
-`rail/rail.js` is its DOM adapter: it feeds the model events and frame times (the turn tracker
-feeds it measured boxes), patches the shadow DOM from what the model returns (the card through its
-own adapter, `rail/card.js`), and schedules frames only while the model says something moves.
 _Avoid_: rail state, view model
 _Where_: `rail/model.js`, `rail/conversations.js`, `rail/wave.js`, `rail/grid.js`
 
@@ -154,8 +138,7 @@ _Where_: `rail/model.js`, `rail/conversations.js`, `rail/wave.js`, `rail/grid.js
 What the rail knows of ChatGPT's turns on the page: the visible scroller (following a hidden chat
 shown again), the turns mounted in it, which show in the lit band, where each question's turn was
 last seen and where an unmounted one should be, and the user's own scrolling (wheel, touch, the
-scrollbar, a middle-button press, scroll keys), which stops a jump. It owns all of that;
-`rail/rail.js` and `rail/jump.js` read it, and `rail/rail.js` is told through callbacks.
+scrollbar, a middle-button press, scroll keys), which stops a jump.
 _Avoid_: turn cache, DOM tracker
 _Where_: `rail/turns.js`
 
@@ -173,8 +156,7 @@ _Where_: `rail/wave.js`, `rail/model.js`
 
 **Device-pixel nudge**:
 How far, at most half a device pixel, a tick's resting line moves in layout so that its top falls
-where Chrome draws it as many device rows thick as every other tick (#115). Recomputed on each
-layout, never per wave frame.
+where Chrome draws it as many device rows thick as every other tick (#115).
 _Avoid_: snap, offset
 _Where_: `rail/grid.js`, `rail/model.js`
 
@@ -219,41 +201,37 @@ _Where_: `rail/jump.js`
 **Readiness waits**:
 What a far jump waits for once its target has mounted, with the chat still hidden: ChatGPT's next
 earlier page near the top, typeset formulas, frames at a normal pace, and the target's top staying
-still. A target unmounted for 250 ms during them is **lost**, and the jump runs its mount tries and
-these waits again, in at most two more rounds.
+still.
 _Avoid_: settle (that is after arrival)
 _Where_: `rail/readiness.js`, `rail/jump.js`
 
 **Pinned**:
-The clicked question staying current and aligned after a jump until you scroll yourself. While
-pinned, the jump keeps it aligned itself.
+The clicked question staying current and aligned after a jump until you scroll yourself.
 _Avoid_: locked, sticky
 _Where_: `rail/model.js`, `rail/jump.js`
 
 **Journey status**:
 What a jump tells the rail presentation model while it runs: whether it is travelling (only its
 target lit) or pinned, the question it opens, the busy tick and the bookmark an earlier trip loads
-pages for. The model decides what is lit from it.
+pages for.
 _Where_: `rail/jump.js`, `rail/model.js`
 
 **Rail trace**:
 The dev build's record of each jump in a bug file: its start and path, every mount try, the
 readiness waits, what cancelled it and its outcome, plus the rail's state and tick boxes in the
-snapshot. The rail only calls an optional hook; the dev build defines it.
+snapshot.
 _Where_: `dev/rail-trace.js`, `rail/rail.js`, `rail/jump.js`
 
 **Send pre-jump**:
 On sending a question from more than 1.5 screens above the chat's end, the jump to one screen above
 the end, right after ChatGPT's own send handler, so ChatGPT's scroll to the new question passes no
-turns in between. It belongs to the smoother scrolling switch, not the rail's.
+turns in between.
 _Avoid_: pre-send scroll, send jump
 _Where_: `rail/pre-jump.js`
 
 **End pin**:
-ChatGPT's own state in which it keeps the chat at its end as the transcript grows. It is
-ChatGPT's, and Butter cannot read it; it is not the rail's **pinned**. A script's scrollTop write
-never changes it; the reader's own scroll away from the end clears it, and a scroll back to the end
-sets it again.
+ChatGPT's own state in which it keeps the chat at its end as the transcript grows; Butter cannot
+read it, and it is not the rail's **pinned**.
 _Avoid_: pinned (that is the rail's), follow mode
 _Where_: `shared/leave-gesture.js`, `test/helpers/chatgpt-end-pin.mjs`
 
@@ -265,8 +243,7 @@ _Where_: `test/helpers/chatgpt-end-pin.mjs`
 
 **Leave gesture**:
 What Butter shows ChatGPT so that ChatGPT clears its end pin: the scrollbar gesture ChatGPT's own
-scroll code takes for the reader scrolling away from the end. A jump shows it with its first move
-when it moves the chat away from the end; the seek preview's release supplies its scroll event.
+scroll code takes for the reader scrolling away from the end.
 _Where_: `shared/leave-gesture.js` (isolated world), `shared/leave-gesture-main.js` (MAIN world),
 `rail/jump.js`, `seek/preview-main.js`
 
@@ -284,19 +261,17 @@ _Avoid_: block (the seek preview's unit)
 _Where_: `page/reader.js`
 
 **Anchor**:
-Where a bookmark points: its message, paragraph and UTF-16 start and end within that paragraph. The
-same anchor is the same bookmark.
+Where a bookmark points: its message, paragraph and UTF-16 start and end within that paragraph.
 _Where_: `bookmarks/model.js`
 
 **Excerpt**:
-The bookmarked text as stored: its first three rendered lines, at most 240 characters. Its first
-line's length (`line`) is kept for matching.
+The bookmarked text as stored: its first three rendered lines, at most 240 characters.
 _Avoid_: snippet, quote (Ask in branch's word)
 _Where_: `bookmarks/model.js`
 
 **Stale**:
 A bookmark whose answer changed, so its paragraph no longer holds its first line; an unmounted
-answer is not stale. Its dot and row show hollow and "answer changed".
+answer keeps the state last seen in the tab.
 _Avoid_: broken, orphaned, missing
 _Where_: `bookmarks/model.js`
 
@@ -308,22 +283,19 @@ _Where_: `rail/model.js`, `rail/rail.js`
 
 **Bookmarks switch**:
 The Bookmarks row on the popup's main page (the `bookmark` key, group `bookmarks`), on unless
-switched off. Bookmarks show only while Butter, the rail and this switch are on; off hides them and
-keeps the saved ones.
+switched off.
 _Avoid_: bookmark toggle
 _Where_: `shared/status.js` (`bookmarksOn`), `popup/popup.js`
 
 **Bookmark session**:
 A tab's bookmarks over time: the account and conversation in view, the list read from the store,
-raw ids behind hashed ones, staleness last seen, fresh dots, and create, remove and their Undo. It
-publishes marks to the rail and hands each save and remove to the notification with its Undo.
+raw ids behind hashed ones, staleness last seen, fresh dots, and create, remove and their Undo.
 _Avoid_: bookmark manager, bookmark state
 _Where_: `bookmarks/session.js`
 
 **Items revision**:
 The number the rail gives each new list of a conversation's items (`rev`), from one counter for the
-tab. Marks are published with the revision they were resolved against, so an earlier trip waits for
-marks of the items it now shows.
+tab.
 _Avoid_: version (a ChatGPT answer's word), generation
 _Where_: `rail/conversations.js`, `rail/model.js`, `bookmarks/session.js`
 
@@ -359,9 +331,7 @@ _Where_: `seek/preview-main.js`, `seek/core-main.js`
 
 **Release**:
 Letting go of the thumb: the last movement is coalesced, ChatGPT gets one destination scroll (the
-commit), and the real chat is revealed once the target is ready. An estimated target that does not
-mount where the commit put it (an estimated answer next to it is longer or shorter than estimated)
-is looked for from the turns mounted there, at most four times; a stored-layout target is not.
+commit), and the real chat is revealed once the target is ready.
 _Where_: `seek/preview-main.js`, `seek/landing-main.js`, `seek/layout-check-main.js` (`findTurn`,
 `finder`)
 
@@ -384,7 +354,7 @@ _Where_: `seek/layout-cache-main.js`
 
 **Lean text**:
 A preview item's text as the seek preview draws it: TeX source for math, list bullets, no buttons,
-SVG or images, capped at 4000 characters. Kept in page memory, never stored.
+SVG or images, capped at 4000 characters.
 _Where_: `seek/layout-lean-main.js`
 
 **Fingerprint**:
@@ -432,8 +402,7 @@ _Where_: `selection/pill.js`
 
 **Question box**:
 Ask in branch's small composer under the quote: the quote on one line, the input and its send
-button. Its foot shows only while there is a reason the last Enter didn't go through (pop-up
-blocked, hand-over failed), with "Esc close".
+button.
 _Where_: `branch/ui.js`, `branch/content.js`
 
 **Quote**:
@@ -467,7 +436,7 @@ _Where_: `branch/run.js`
 
 **Unsure line**:
 The "Not sent" warning a run that ends unsure (quote and question typed, not sent) shows over
-ChatGPT's disclaimer row, or 8 px above the composer without one. A run that sends shows no line.
+ChatGPT's disclaimer row, or 8 px above the composer without one.
 _Where_: `branch/ui.js`, `branch/content.js`
 
 ## Lab harness
@@ -475,15 +444,13 @@ _Where_: `branch/ui.js`, `branch/content.js`
 These `_Where_` paths are relative to `lab/harness/`.
 
 **Scenario**:
-One named part of a harness run. In a fixture QA it has its declared start, so `ONLY=<name>` runs it
-alone as it runs in a full run; in a live harness it starts from where the ones before it left and
-has a precondition.
+One named part of a harness run.
 _Avoid_: section, case
 _Where_: `bookmarks/scenarios/`, `branch/scenarios/`, `bookmarks-live/`
 
 **Live harness**:
 A harness that drives real ChatGPT in the live lab, under its lock and send guard, as opposed to a
-fixture QA's synthetic page. It cannot reset or seed: no store writes, no fixture edits.
+fixture QA's synthetic page.
 _Avoid_: live QA, live test
 _Where_: `bookmarks-live.mjs`, `bookmark-selection-live.mjs`, `branch-live.mjs`, `branch-live-edges.mjs`,
 `dev-capture-live.mjs`
@@ -496,16 +463,13 @@ _Where_: `lab/README.md` (Rules for lab runs); `rail-tick-thin.mjs`, `dev-captur
 
 **Recording**:
 A GIF of a visible behaviour happening, made by a harness script so the same steps run on another
-build. A bug claim has one; a PR with a visible change has a before and an after. The rules are in
-`docs/agents/recordings.md`.
+build.
 _Avoid_: screencast, demo (the demo videos in `docs/media/` are for the store page)
 _Where_: `rail-demo.mjs`, `nav-video.mjs`
 
 **Precondition**:
 What a live harness's scenario needs from the ones before it (the fixture loaded, two stored test
 bookmarks, a top-level list in the fixture), checked against the live page and store after `start`.
-When it is unmet the scenario is skipped with the reason; in a full run (no `ONLY`) that fails the
-run, unless the fixture itself lacks what the scenario needs.
 _Where_: `bookmarks-live/needs.mjs`; the runner's `precondition(t)`
 
 **Runner**:

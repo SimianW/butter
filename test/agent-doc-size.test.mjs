@@ -1,5 +1,5 @@
 // Agents read AGENTS.md and docs/development.md at the start of most tasks, so both stay small.
-// 46,000 bytes is about the most one read_file call returns for the Gemini agents.
+// The caps only come down: after a doc shrinks, lower its cap to the new size in the same PR.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,8 +10,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const HOW_TO_SHRINK =
   'move a section that only some tasks need into docs/agents/<topic>.md and leave a one-line pointer to it';
 
-test('docs/development.md stays within 46,000 bytes', () => {
-  const limit = 46_000;
+test('docs/development.md stays within 826 bytes', () => {
+  const limit = 826;
   const bytes = readFileSync(root + 'docs/development.md').length;
   assert.ok(
     bytes <= limit,
@@ -19,8 +19,8 @@ test('docs/development.md stays within 46,000 bytes', () => {
   );
 });
 
-test('AGENTS.md stays within 100 lines', () => {
-  const limit = 100;
+test('AGENTS.md stays within 28 lines', () => {
+  const limit = 28;
   const text = readFileSync(root + 'AGENTS.md', 'utf8');
   const lines = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
   assert.ok(

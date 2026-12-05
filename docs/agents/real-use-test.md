@@ -1,9 +1,8 @@
 # Real-use test
 
-The test a release waits for ([releasing.md](releasing.md)). An agent runs it on the user's
-MacBook with computer use: real Chrome in a profile kept for this test, the user's ChatGPT
-account, the real trackpad path and a real GPU. It looks for what the lab cannot show: how the
-build feels in use.
+An agent runs this test on the user's MacBook with computer use: real Chrome in a profile kept
+for this test, the user's ChatGPT account, the real trackpad path and a real GPU. It looks for what
+the lab cannot show: how the build feels in use.
 
 ## What computer use can and cannot judge
 
