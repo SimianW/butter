@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """Checks the built conditions of every task against the design, and prints the text bytes per cell.
 
-Usage: python3 scripts/ablation/verify_conditions.py [--root DIR]   (default $ABLATION_DATA/conditions)
+Usage: python3 scripts/ablation/verify_conditions.py [--rebuild] [--a-repo-ref S] [--a-agents-ref S]
+       [--c-agents-md PATH] [--a0-repo-ref S] [--a0-agents-ref S]
+       (cells under $ABLATION_DATA/conditions; S: a ref, a checkout path, or PATH:REF)
+
+With source arguments, cells whose manifest does not match them are rebuilt first (all of them
+with --rebuild), and each cell's manifest must record the requested sources.
 
 Per task: the code (every file that is neither S text nor an agent-text test) is byte-identical in
 all four conditions; C ⊂ B ⊂ A (C holds only AGENTS.md and CLAUDE.md, C's AGENTS.md lines are a
 verbatim subset of A's AGENTS.md, B's AGENTS.md and CLAUDE.md are C's, B's other files are D files
 byte-identical to A's); CLAUDE.md is the 11-byte loader everywhere; B and C's HOME holds only the
-bootstrap, identical in all four; no HOME file is a symlink; and each manifest.json lists the
+bootstrap, identical in all four; no HOME file is a symlink; the tooling overlay (package.json,
+part of the code) is the same in all four; and each manifest.json lists the
 sha256 and size of every text and HOME file, matching the files. Exits 1 on any failure.
 """
 import argparse
@@ -17,7 +23,7 @@ from pathlib import Path
 
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ablation import common
+from ablation import build_condition, common
 
 
 def digests(root, paths):
@@ -99,14 +105,23 @@ def check_task(root, task):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--root', type=Path, default=common.DATA / 'conditions')
+    ap.add_argument('--rebuild', action='store_true', help='rebuild every cell first')
+    common.add_source_args(ap)
     a = ap.parse_args()
+    root = common.DATA / 'conditions'
+    sources = common.cell_sources(a)
+    build_condition.build_all(common.TASK_NAMES, sources, rebuild=a.rebuild)
     errors = []
     print(f"{'cell':8} {'repo text B':>12} {'files':>6} {'HOME text B':>12} {'files':>6} "
           f"{'total B':>10}  code files  commit")
     for task in common.TASK_NAMES:
-        errs, cells = check_task(a.root, task)
+        errs, cells = check_task(root, task)
         errors += errs
+        for cond, c in cells.items():
+            if c['manifest'].get('sources') != common.source_stamp(sources[cond]):
+                errors.append(f'{task} {cond}: built from other sources than requested')
+            if c['manifest'].get('tooling_overlay') != cells['A0']['manifest'].get('tooling_overlay'):
+                errors.append(f'{task} {cond}: tooling overlay differs from A0')
         for cond, c in cells.items():
             m = c['manifest']
             n_home = len(c['home_files']) - len(common.BOOTSTRAP)

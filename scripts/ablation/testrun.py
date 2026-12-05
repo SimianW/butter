@@ -3,8 +3,9 @@
 A case's id is `<repo-relative file> :: <suite > ... > name>`. node --test ignores reporter flags
 placed after the file globs, so `npm test` is run as its script with the JUnit reporter inserted
 after `node --test` (when the script starts that way; otherwise it runs as is, exit code only).
-Neither base has an `npm test` script; their CI runs `node --test`, which test_command falls back
-to. The spec output still goes to stdout for the packets.
+The bases have no `npm test` script of their own; build_condition adds 3dc4738's (the tooling
+overlay), and without it test_command falls back to `node --test`, the bases' CI command. The
+spec output still goes to stdout for the packets.
 """
 import json
 import shlex
@@ -49,9 +50,9 @@ def node_test(container, files, timeout=1800):
 
 
 def test_command(package_json_text):
-    """The scoring tree's test command: its `npm test` script, or, when it has none (both bases),
-    `node --test`, the command its .github/workflows/check.yml runs. Fixed per task, so an agent's
-    change to package.json does not change what is run."""
+    """The scoring tree's test command: its `npm test` script (the tooling overlay's), or,
+    without one, `node --test`, the command the bases' .github/workflows/check.yml runs. Fixed
+    per task, so an agent's change to package.json does not change what is run."""
     try:
         return json.loads(package_json_text)['scripts']['test']
     except (ValueError, KeyError, TypeError):

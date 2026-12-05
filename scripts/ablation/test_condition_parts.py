@@ -55,6 +55,47 @@ class TextSetsTest(unittest.TestCase):
             self.assertIn(line, a0)
 
 
+class SourcesAndToolingTest(unittest.TestCase):
+    def test_resolve_source_forms(self):
+        sha = common.rev(common.A0_REPO_REF)
+        self.assertEqual(common.resolve_source(None, common.REPO, common.A0_REPO_REF)[1], sha)
+        self.assertEqual(common.resolve_source(common.A0_REPO_REF[:7], common.REPO)[1], sha)
+        repo, got = common.resolve_source(f'{common.REPO}:{common.A0_REPO_REF[:7]}', '/nonexistent')
+        self.assertEqual((repo, got), (common.REPO.resolve(), sha))
+        self.assertEqual(common.resolve_source(str(common.REPO), '/nonexistent')[1],
+                         common.rev('HEAD'))
+
+    def test_cell_sources_default_a_and_b_to_a0(self):
+        import argparse
+        src = common.cell_sources(argparse.Namespace())
+        self.assertEqual(src['A']['text'], src['A0']['text'])
+        self.assertEqual(src['A']['agents'], src['A0']['agents'])
+        self.assertEqual(src['B']['text'], src['A']['text'])
+        self.assertIsNone(src['C']['agents'])
+        self.assertEqual(src['C']['c_agents'], common.C_AGENTS_PLACEHOLDER.resolve())
+        a = argparse.Namespace(a_repo_ref=common.A0_REPO_REF[:7], c_agents_md=str(
+            common.TEXT / 'README.md'))
+        src = common.cell_sources(a)
+        self.assertEqual(src['B']['c_agents'], (common.TEXT / 'README.md').resolve())
+
+    def test_tooling_overlay_adds_scripts_in_ref_order(self):
+        for t in common.TASK_NAMES:
+            task = common.load_task(t)
+            with tempfile.TemporaryDirectory() as d:
+                Path(d, 'package.json').write_bytes(common.show(task['base'], 'package.json'))
+                res = build_condition.overlay_tooling(Path(d), task['tooling'])
+                pkg = json.loads(Path(d, 'package.json').read_text())
+                at_ref = json.loads(common.show(task['tooling']['ref'], 'package.json'))
+                self.assertEqual(list(pkg['scripts']),
+                                 ['check', 'format', 'format:check', 'lint', 'test'])
+                for k in ('test', 'check'):
+                    self.assertEqual(pkg['scripts'][k], at_ref['scripts'][k])
+                    self.assertEqual(res['scripts'][k], at_ref['scripts'][k])
+                base = json.loads(common.show(task['base'], 'package.json'))
+                self.assertEqual({k: v for k, v in pkg.items() if k != 'scripts'},
+                                 {k: v for k, v in base.items() if k != 'scripts'})
+
+
 class JunitTest(unittest.TestCase):
     XML = '''<?xml version="1.0" encoding="utf-8"?>
 <testsuites>

@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
 """Builds one condition of one task: the repo the agent starts in and its HOME.
 
-Usage: python3 scripts/ablation/build_condition.py --task T1 --cond {A0,A,B,C} --out DIR
-       [--text-ref REF] [--agents-ref REF] [--c-agents PATH] [--checks-ref REF --checks SPEC.json]
+Usage: python3 scripts/ablation/build_condition.py --task T1 --cond {A0,A,B,C} [--out DIR]
+       [--a0-repo-ref S] [--a0-agents-ref S] [--a-repo-ref S] [--a-agents-ref S] [--c-agents-md PATH]
+       [--checks-ref REF --checks SPEC.json]
+       (S: a ref, a checkout path, or PATH:REF; see common.add_source_args)
 
 Writes DIR/repo (a git repo with one orphan commit "Initial commit"), DIR/home (copied to
 /home/agent) and DIR/manifest.json (refs, sha256 and size of every text and HOME file, the leak
 filter's results, the checks overlay's results, the initial commit).
 
-  A0  every S file from --text-ref (default A0_REPO_REF) + global text from --agents-ref (default
-      the current HEAD of ~/.agents, read with `git archive`, never machine.md).
-  A   the same from the pruned refs; until Phase 2 lands they default to A0's and the manifest
-      says so.
-  B   C's AGENTS.md + CLAUDE.md + the D files from --text-ref, byte-identical to A's. Empty HOME.
-  C   --c-agents (default text/C-AGENTS.placeholder.md) + CLAUDE.md. Empty HOME.
+  A0  every S file from --a0-repo-ref (default A0_REPO_REF) + global text from --a0-agents-ref
+      (default the current HEAD of ~/.agents, read with `git archive`, never machine.md).
+  A   the same from --a-repo-ref and --a-agents-ref (the pruned text); until Phase 2 lands they
+      default to A0's and the manifest says so.
+  B   C's AGENTS.md + CLAUDE.md + the D files from --a-repo-ref, byte-identical to A's. Empty HOME.
+  C   --c-agents-md (default text/C-AGENTS.placeholder.md) + CLAUDE.md. Empty HOME.
 
 CLAUDE.md is the 11-byte loader `@AGENTS.md` everywhere. Code and records come from the task's
-base. Steps: export the base, delete every S file and agent-text test, overlay the text, add the
+base, plus the task's tooling overlay (`tooling` in the task JSON: package.json scripts from a
+later ref, identical in every condition). Steps: export the base, delete every S file and
+agent-text test, overlay the tooling, overlay the text, add the
 agent-text tests whose files are all present, overlay checks, apply the leak filter, scan for its
 keywords (fails if one survives outside the allowlist), write HOME, commit. A checks spec is a JSON
 list of {"path", "cmd"}: each path comes from --checks-ref and its cmd must pass on the condition
@@ -37,8 +41,29 @@ from ablation import common
 
 
 
-def agents_head():
-    return common.rev('HEAD', repo=common.AGENTS_REPO)
+def overlay_tooling(repo, tooling):
+    """Add the task's tooling scripts (from tooling.ref's package.json) to the base's package.json,
+    identically in every condition: today's text tells agents to run `npm test` and `npm run
+    check`, which the bases do not define. Fails if the base's package.json is not in the
+    canonical 2-space JSON layout, so nothing else in it changes."""
+    if not tooling:
+        return None
+    path = repo / 'package.json'
+    text = path.read_text()
+    pkg = json.loads(text)
+    if json.dumps(pkg, indent=2, ensure_ascii=False) + '\n' != text:
+        raise SystemExit('the base package.json is not canonical JSON; overlay by hand')
+    src = json.loads(common.show(tooling['ref'], 'package.json'))['scripts']
+    added = {k: src[k] for k in tooling['package_scripts']}
+    old = pkg.get('scripts', {})
+    clash = [k for k in added if k in old and old[k] != added[k]]
+    if clash:
+        raise SystemExit(f'the base already defines {clash} differently')
+    # The order of tooling.ref's package.json: check first, test after the base's scripts.
+    order = [k for k in src if k in added or k in old] + [k for k in old if k not in src]
+    pkg['scripts'] = {k: added.get(k, old.get(k)) for k in order}
+    path.write_text(json.dumps(pkg, indent=2, ensure_ascii=False) + '\n')
+    return {'file': 'package.json', 'ref': common.rev(tooling['ref']), 'scripts': added}
 
 
 def apply_leak_filter(root, leakfilter):
@@ -90,20 +115,21 @@ def keyword_hits(files, leakfilter):
     return hits
 
 
-def write_home(home, cond, agents_ref):
+def write_home(home, cond, agents):
     home.mkdir(parents=True)
     for rel, text in common.BOOTSTRAP.items():
         (home / rel).write_text(text)
     if cond not in ('A0', 'A'):
         return
+    agents_repo, agents_ref = agents
     for src, dst in common.GLOBAL_FILES.items():
-        blob = common.show(agents_ref, src, repo=common.AGENTS_REPO)
+        blob = common.show(agents_ref, src, repo=agents_repo)
         if blob is None:
-            raise SystemExit(f'~/.agents {agents_ref} has no {src}')
+            raise SystemExit(f'{agents_repo} {agents_ref} has no {src}')
         (home / dst).parent.mkdir(parents=True, exist_ok=True)
         (home / dst).write_bytes(blob)
     tmp = home.parent / 'skills-tmp'
-    common.archive(agents_ref, tmp, ['skills'], repo=common.AGENTS_REPO, deref=True)
+    common.archive(agents_ref, tmp, ['skills'], repo=agents_repo, deref=True)
     shutil.move(str(tmp / 'skills'), str(home / '.claude/skills'))
     shutil.rmtree(tmp)
 
@@ -154,19 +180,20 @@ def git_init(repo):
     return run('rev-parse', 'HEAD').strip(), run('rev-parse', 'HEAD^{tree}').strip()
 
 
-def build(task_name, cond, out, text_ref=None, agents_ref=None, c_agents=None, checks_ref=None,
-          checks=None):
+def build(task_name, cond, out, src=None, checks_ref=None, checks=None):
+    """Build one cell. src is common.cell_sources(args)[cond] (default: every default source)."""
     task = common.load_task(task_name)
+    src = src or common.cell_sources(argparse.Namespace())[cond]
     out = Path(out)
     if out.exists():
         shutil.rmtree(out)
     repo, home = out / 'repo', out / 'home'
     notes = []
-    text_ref = common.rev(text_ref or common.A0_REPO_REF)
-    agents_ref = common.rev(agents_ref or agents_head(), repo=common.AGENTS_REPO)
-    if cond == 'A' and text_ref == common.rev(common.A0_REPO_REF) and agents_ref == agents_head():
+    text_repo, text_ref = src['text']
+    defaults = common.cell_sources(argparse.Namespace())['A0']
+    if cond == 'A' and src['text'] == defaults['text'] and src['agents'] == defaults['agents']:
         notes.append('A uses the A0 refs: the pruned text (Phase 2) is not available yet.')
-    c_agents = Path(c_agents or common.C_AGENTS_PLACEHOLDER)
+    c_agents = src['c_agents'] or common.C_AGENTS_PLACEHOLDER
     if cond in ('B', 'C') and c_agents.resolve() == common.C_AGENTS_PLACEHOLDER.resolve():
         notes.append("C's AGENTS.md is the placeholder text/C-AGENTS.placeholder.md.")
 
@@ -178,11 +205,13 @@ def build(task_name, cond, out, text_ref=None, agents_ref=None, c_agents=None, c
     removed = [p for p in common.files_under(repo) if common.is_s(p) or p in common.AGENT_TEXT_TESTS]
     for p in removed:
         (repo / p).unlink()
+    tooling = overlay_tooling(repo, task.get('tooling'))
 
     if cond in ('A0', 'A'):
-        text = {p: common.show(text_ref, p) for p in common.ls_tree(text_ref) if common.is_s(p)}
+        text = {p: common.show(text_ref, p, text_repo)
+                for p in common.ls_tree(text_ref, text_repo) if common.is_s(p)}
     else:
-        text = {p: common.show(text_ref, p) for p in common.D_FILES if cond == 'B'}
+        text = {p: common.show(text_ref, p, text_repo) for p in common.D_FILES if cond == 'B'}
         text = {p: b for p, b in text.items() if b is not None}
         text['AGENTS.md'] = c_agents.read_bytes()
     if text.get('CLAUDE.md', common.CLAUDE_LOADER) != common.CLAUDE_LOADER:
@@ -194,7 +223,7 @@ def build(task_name, cond, out, text_ref=None, agents_ref=None, c_agents=None, c
 
     agent_tests = []
     for t, reads in common.AGENT_TEXT_TESTS.items():
-        blob = common.show(text_ref, t)
+        blob = common.show(text_ref, t, text_repo)
         if blob is not None and all((repo / r).is_file() for r in reads):
             (repo / t).write_bytes(blob)
             agent_tests.append(t)
@@ -204,7 +233,7 @@ def build(task_name, cond, out, text_ref=None, agents_ref=None, c_agents=None, c
         check_results = overlay_checks(task_name, repo, common.rev(checks_ref), checks)
 
     leak = apply_leak_filter(repo, task['leakfilter_data'])
-    write_home(home, cond, agents_ref)
+    write_home(home, cond, src['agents'])
     text_files = [p for p in common.files_under(repo) if common.is_s(p)]
     home_files = common.files_under(home, skip=())
     scan = {p: repo / p for p in text_files}
@@ -218,8 +247,11 @@ def build(task_name, cond, out, text_ref=None, agents_ref=None, c_agents=None, c
     commit, tree = git_init(repo)
     entry = lambda p: {'sha256': common.sha256(p.read_bytes()), 'size': p.stat().st_size}  # noqa
     manifest = {
-        'task': task_name, 'cond': cond, 'base': base, 'text_ref': text_ref,
-        'agents_ref': agents_ref if cond in ('A0', 'A') else None,
+        'task': task_name, 'cond': cond, 'base': base, 'text_repo': str(text_repo),
+        'text_ref': text_ref, 'agents_repo': str(src['agents'][0]) if src['agents'] else None,
+        'agents_ref': src['agents'][1] if src['agents'] else None,
+        'sources': common.source_stamp({**src, 'c_agents': src['c_agents'] and c_agents}),
+        'tooling_overlay': tooling,
         'c_agents': {'path': str(c_agents), **entry(c_agents)} if cond in ('B', 'C') else None,
         'checks_ref': checks_ref, 'checks': check_results or 'none',
         'notes': notes, 'removed_from_base': removed, 'agent_text_tests': agent_tests,
@@ -235,20 +267,32 @@ def build(task_name, cond, out, text_ref=None, agents_ref=None, c_agents=None, c
     return manifest
 
 
+def build_all(tasks, sources, rebuild=False, checks_ref=None, checks=None, log=print):
+    """Build every cell of the tasks whose manifest does not match sources (all with rebuild)."""
+    for t in tasks:
+        for cond in common.CONDITIONS:
+            d = common.condition_dir(t, cond)
+            stamp = common.source_stamp(sources[cond])
+            mf = d / 'manifest.json'
+            if not rebuild and mf.is_file() and json.loads(mf.read_text()).get('sources') == stamp:
+                continue
+            m = build(t, cond, d, sources[cond], checks_ref, checks)
+            log(f"built {t} {cond}: text {m['text_bytes']} B, HOME {m['home_text_bytes']} B, "
+                f"commit {m['initial_commit'][:12]}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--task', required=True, choices=common.TASK_NAMES)
     ap.add_argument('--cond', required=True, choices=common.CONDITIONS)
     ap.add_argument('--out')
-    ap.add_argument('--text-ref')
-    ap.add_argument('--agents-ref')
-    ap.add_argument('--c-agents')
+    common.add_source_args(ap)
     ap.add_argument('--checks-ref')
     ap.add_argument('--checks', help='JSON list of {"path", "cmd"}')
     a = ap.parse_args()
     checks = json.loads(Path(a.checks).read_text()) if a.checks else None
     out = a.out or common.condition_dir(a.task, a.cond)
-    m = build(a.task, a.cond, out, a.text_ref, a.agents_ref, a.c_agents, a.checks_ref, checks)
+    m = build(a.task, a.cond, out, common.cell_sources(a)[a.cond], a.checks_ref, checks)
     print(f"{a.task} {a.cond}: {out} text {m['text_bytes']} B in {len(m['text_files'])} files, "
           f"HOME {m['home_text_bytes']} B in {len(m['home_files'])} files, commit "
           f"{m['initial_commit'][:12]}")

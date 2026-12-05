@@ -148,3 +148,52 @@ def write_json(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, sort_keys=True) + '\n')
+
+
+def resolve_source(spec, default_repo, default_ref='HEAD'):
+    """Where a condition's text comes from: (repo path, commit sha). spec is a ref in default_repo,
+    a checkout path (its HEAD), or PATH:REF (a ref in that checkout); None means default_ref."""
+    repo, ref = Path(default_repo), default_ref
+    if spec:
+        head, sep, tail = spec.partition(':')
+        if sep and Path(head).expanduser().is_dir():
+            repo, ref = Path(head).expanduser(), tail
+        elif Path(spec).expanduser().is_dir():
+            repo, ref = Path(spec).expanduser(), 'HEAD'
+        else:
+            ref = spec
+    repo = repo.resolve()
+    return repo, rev(ref, repo=repo)
+
+
+def add_source_args(ap):
+    """The text sources of the four conditions, shared by build_condition, run.py and
+    verify_conditions.py. A and B default to A0's sources until Phase 2's pruned text exists."""
+    g = ap.add_argument_group('text sources (a ref, a checkout path, or PATH:REF)')
+    g.add_argument('--a0-repo-ref', help=f'butter text for A0 (default {A0_REPO_REF[:7]})')
+    g.add_argument('--a0-agents-ref', help='global text for A0 (default ~/.agents HEAD)')
+    g.add_argument('--a-repo-ref', help="butter text for A and B's D files (default A0's)")
+    g.add_argument('--a-agents-ref', help="global text for A (default A0's); e.g. ~/Dev/agents:phase2")
+    g.add_argument('--c-agents-md', help="C's (and B's) AGENTS.md (default the placeholder)")
+
+
+def cell_sources(args):
+    """{cond: {'text': (repo, sha), 'agents': (repo, sha) or None, 'c_agents': Path or None}}."""
+    a0_text = resolve_source(getattr(args, 'a0_repo_ref', None), REPO, A0_REPO_REF)
+    a0_agents = resolve_source(getattr(args, 'a0_agents_ref', None), AGENTS_REPO)
+    a_text = resolve_source(args.a_repo_ref, REPO) if getattr(args, 'a_repo_ref', None) else a0_text
+    a_agents = (resolve_source(args.a_agents_ref, AGENTS_REPO)
+                if getattr(args, 'a_agents_ref', None) else a0_agents)
+    c_md = Path(getattr(args, 'c_agents_md', None) or C_AGENTS_PLACEHOLDER).expanduser().resolve()
+    return {'A0': {'text': a0_text, 'agents': a0_agents, 'c_agents': None},
+            'A': {'text': a_text, 'agents': a_agents, 'c_agents': None},
+            'B': {'text': a_text, 'agents': None, 'c_agents': c_md},
+            'C': {'text': a_text, 'agents': None, 'c_agents': c_md}}
+
+
+def source_stamp(src):
+    """What a manifest records of a cell's sources, to tell whether a built cell matches."""
+    return {'text_repo': str(src['text'][0]), 'text_ref': src['text'][1],
+            'agents_repo': str(src['agents'][0]) if src['agents'] else None,
+            'agents_ref': src['agents'][1] if src['agents'] else None,
+            'c_agents_sha256': sha256(src['c_agents'].read_bytes()) if src['c_agents'] else None}

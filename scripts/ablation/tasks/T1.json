@@ -20,5 +20,24 @@
     ]
   },
   "prompt": "T1.prompt.md",
-  "leakfilter": "T1.leakfilter.json"
+  "leakfilter": "T1.leakfilter.json",
+  "tooling": {
+    "ref": "3dc4738489cc2688a7509757db02124e01f88b60",
+    "package_scripts": [
+      "test",
+      "check"
+    ],
+    "why": "Today's text tells agents to run npm test and npm run check; both scripts came to package.json on 2026-11-21, after the base. They are added identically in every condition and in F.",
+    "check_at_base": {
+      "cell": "T1/A0",
+      "exit": 0,
+      "parts": {
+        "npm run format:check": 0,
+        "npm run lint": 0,
+        "npm test": 0,
+        "python3 -m unittest discover -s scripts -p 'test_*.py'": 0,
+        "python3 scripts/check-version.py": 0
+      }
+    }
+  }
 }

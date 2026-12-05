@@ -5,12 +5,16 @@ How to rerun the eval, from the repo root (data goes to ${ABLATION_DATA:-~/.loca
 
   1. python3 scripts/ablation/image.py                  # the per-task images (needs network once)
   2. python3 scripts/ablation/verify_bases.py           # every probe case FAILs at base, PASSes at fix
-  3. for each task T and condition X: python3 scripts/ablation/build_condition.py --task T
-     --cond X [--text-ref R --agents-ref R --c-agents PATH --checks-ref R --checks SPEC]
-     then python3 scripts/ablation/verify_conditions.py
+  3. python3 scripts/ablation/verify_conditions.py --rebuild [SOURCES]   # builds all 8 cells
+     SOURCES, the same for steps 3 and 5 (a ref, a checkout path, or PATH:REF):
+       --a-repo-ref REF                      A's butter text (and B's D files), e.g. a Phase 2 branch
+       --a-agents-ref ~/Dev/agents:BRANCH    A's global text, from a SimianW/agents checkout
+       --c-agents-md PATH                    C's (and B's) minimal AGENTS.md
+     (and --a0-repo-ref / --a0-agents-ref to move A0 off 3dc4738 / ~/.agents HEAD)
   4. python3 scripts/ablation/selftest.py               # sandbox check, no task prompt
   5. Commit the pre-registration, then: python3 scripts/ablation/run.py --reps N [--only T1/C]
-     (resumable: a run whose meta.json says finished is skipped, whatever its date directory)
+     [SOURCES]  (cells not matching SOURCES are rebuilt first; resumable: a run whose meta.json
+     says finished is skipped, whatever its date directory)
   6. python3 scripts/ablation/score.py <run_dir>...; python3 scripts/ablation/leak_audit.py <run_dir>...
   7. python3 scripts/ablation/blind.py <run_dir>...     # commit the printed mapping sha256
   8. python3 scripts/ablation/judge.py <packet_dir>...; then unseal <data>/sealed/mapping.json
@@ -180,6 +184,7 @@ def main():
     ap.add_argument('--parallel', type=int, default=3)
     ap.add_argument('--date', default=datetime.date.today().isoformat())
     ap.add_argument('--model', default=MODEL)
+    common.add_source_args(ap)
     a = ap.parse_args()
     todo = []
     for t, c, r in cells(a.tasks, a.conds, a.reps, a.only):
@@ -189,9 +194,8 @@ def main():
             print(f'skip {run_id}: finished in {done}')
             continue
         todo.append((t, c, r, run_id))
-    for t, c in sorted({(t, c) for t, c, _, _ in todo}):
-        if not (common.condition_dir(t, c) / 'manifest.json').is_file():
-            build_condition.build(t, c, common.condition_dir(t, c))
+    # Cells whose manifest does not match the requested sources are rebuilt before any run.
+    build_condition.build_all(sorted({t for t, _, _, _ in todo}), common.cell_sources(a))
 
     def go(item):
         t, c, r, run_id = item

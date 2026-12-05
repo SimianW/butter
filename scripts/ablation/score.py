@@ -8,11 +8,12 @@ overlay, built once under <data>/scoring/<task>/F. The agent's diff (base..HEAD 
 bundle) without changes to S files and notes/** is applied to F; if it does not apply, probes and
 suite are 0, recorded.
   Suite, on F + diff without probe files: `npm test`, `npm run lint`, `npm run format:check`,
-  2/3 point each. Neither base has an `npm test` script, so the test command is F's CI command
-  `node --test` (testrun.test_command), fixed per task. Each is judged against a cached baseline
-  of F alone. npm test earns its share when no case that passed in the baseline fails and every new case passes; a failing case's file is
-  rerun twice and a case that passes on a rerun is flaky (recorded, not counted). Lint and format
-  earn theirs when they report nothing the baseline did not (lint by file, rule and message).
+  2/3 point each. The test command is F's `npm test` script (the tooling overlay's, read from
+  F, so an agent's change to package.json does not change it). Each is judged against a cached
+  baseline of F alone. npm test earns its share when no case that passed in the baseline fails
+  and every new case passes; a failing case's file is rerun twice and a case that passes on a
+  rerun is flaky (recorded, not counted). Lint and format earn theirs when they report nothing
+  the baseline did not (lint by file, rule and message).
   Probes: the task's probe files copied in (overwriting same-named files) and run; 4 × passed
   probe cases / probe cases.
 Writes <run_dir>/score/: score.json, the filtered diff, and each command's output for blind.py.
@@ -33,8 +34,14 @@ SHARE = 2 / 3
 
 def scoring_tree(task_name, checks_ref=None, checks=None):
     d = common.DATA / 'scoring' / task_name / 'F'
-    if not (d / 'manifest.json').is_file():
-        build_condition.build(task_name, 'A0', d, checks_ref=checks_ref, checks=checks)
+    src = common.cell_sources(argparse.Namespace())['A0']
+    mf = d / 'manifest.json'
+    # F depends only on the repo text, the task (base, tooling, leak filter) and the checks; a
+    # moved ~/.agents HEAD does not rebuild it.
+    old = json.loads(mf.read_text()) if mf.is_file() else {}
+    if old.get('text_ref') != src['text'][1] or old.get('checks_ref') != checks_ref \
+            or old.get('tooling_overlay') is None and common.load_task(task_name).get('tooling'):
+        build_condition.build(task_name, 'A0', d, src, checks_ref=checks_ref, checks=checks)
     return d
 
 
