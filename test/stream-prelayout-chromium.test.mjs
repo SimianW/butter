@@ -8,7 +8,7 @@
 // and window.find lay out far fewer objects than without pre-layout, or than with pre-layout but no
 // pass after the font. They count layout objects (Layout trace events' dirty objects), not time,
 // so they do not depend on the machine; only the idle callbacks' length is time.
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
+// Needs Playwright's Chromium: `npx playwright install chromium`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

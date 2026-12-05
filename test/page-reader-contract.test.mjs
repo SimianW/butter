@@ -7,7 +7,7 @@
 // and markdown columns. Both adapters' answer-root rule is pinned by the marks placed from it: the
 // isolated reader's answer roots, the MAIN reader's blocks and preview items (an answer root's
 // children).
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
+// Needs Playwright's Chromium: `npx playwright install chromium`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';

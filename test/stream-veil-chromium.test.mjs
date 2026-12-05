@@ -8,7 +8,7 @@
 // as ChatGPT's, which the marker never queues and which leave the `auto` rules at completion with
 // no state-change event (#172); test/stream-veil-hr-chromium.test.mjs takes the veil's covers out
 // one at a time against them.
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
+// Needs Playwright's Chromium: `npx playwright install chromium`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

@@ -17,7 +17,7 @@
 // flush and found after the answer completes.
 // What the frame looks like (blank text without the fix) was checked with screenshots of single
 // frames: notes/runs/2026-11-24-veil-acceptance/final/find-frame/report.md.
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
+// Needs Playwright's Chromium: `npx playwright install chromium`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

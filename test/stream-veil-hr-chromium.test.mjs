@@ -9,7 +9,7 @@
 // covers (it must fail: a rendered <hr> computes opacity 0), with each cover alone (the <hr> stays
 // at opacity 1 once rendered), and the real build (no violation at all). The covers are cut from
 // the real sources by test/helpers/veil-variants.mjs. The sampler checks every block on every frame.
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
+// Needs Playwright's Chromium: `npx playwright install chromium`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

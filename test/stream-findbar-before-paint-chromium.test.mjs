@@ -12,7 +12,7 @@
 // git history, which a shallow checkout such as CI's does not have). A witness ResizeObserver made
 // after the probe's shows the event had not run at the sample, so the 8 comes from `sized` running
 // before the probe's observer.
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
+// Needs Playwright's Chromium: `npx playwright install chromium`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

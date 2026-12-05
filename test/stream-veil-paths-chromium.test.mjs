@@ -8,7 +8,7 @@
 // were veiled when it began, so that it cannot pass without testing anything. The fake-DOM models
 // of the same cases are in stream-veil-paths.test.js; the read-through is
 // notes/runs/2026-11-24-veil-state-paths/read-through.md.
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
+// Needs Playwright's Chromium: `npx playwright install chromium`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

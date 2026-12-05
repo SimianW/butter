@@ -8,7 +8,7 @@
 // containment selector whose :has() made Chromium restyle every block of the streaming answer on
 // each insertion (about 490 elements per update here, whatever the history) made a long stream's
 // style work grow with the square of its length (notes/runs/2026-11-11-replay-blocking).
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
+// Needs Playwright's Chromium: `npx playwright install chromium`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

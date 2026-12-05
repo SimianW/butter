@@ -23,8 +23,6 @@ const AGENT_TEXT = [
   ...readdirSync(join(root, 'docs/agents'))
     .filter((f) => f.endsWith('.md'))
     .map((f) => `docs/agents/${f}`),
-  'docs/bugfix.md',
-  'docs/development.md',
   'docs/history-rail.md',
   'docs/how-it-works.md',
   'docs/install.md',

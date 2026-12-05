@@ -1,9 +1,7 @@
-// CHANGELOG.md keeps the shape docs/agents/changelog.md sets: a standing `## [Unreleased]` first,
-// then one `## [<version>] - <YYYY-MM-DD>` per build, newest first; inside each, `###` headings only
-// from the guide's category table plus `### Known issues`, in the table's order with Known issues
-// last, none repeated or empty, and every entry a `- ` bullet. Replaces those shape rules in the
-// guide's prose; the categories are read from the guide's table, so the guide stays the one list.
-// Whether a bullet is something the user can notice stays a reviewer's call.
+// CHANGELOG.md keeps the Keep a Changelog shape: a standing `## [Unreleased]` first, then one
+// `## [<version>] - <YYYY-MM-DD>` per build, newest first; inside each, `###` headings only from
+// CATEGORIES, in its order with Known issues last, none repeated or empty, and every entry a `- `
+// bullet. Whether a bullet is something the user can notice stays a reviewer's call.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,30 +9,17 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const changelog = readFileSync(root + 'CHANGELOG.md', 'utf8');
-const guide = readFileSync(root + 'docs/agents/changelog.md', 'utf8');
 
-// The first cells of the rows of the guide's table headed `Category`, in order.
-function categoryTable(guide) {
-  const cells = (line) =>
-    line
-      .split('|')
-      .slice(1, -1)
-      .map((c) => c.trim());
-  const lines = guide.split('\n');
-  const start = lines.findIndex((l) => /^\s*\|/.test(l) && cells(l)[0] === 'Category');
-  if (start < 0) return [];
-  const rows = [];
-  for (const line of lines.slice(start + 2)) {
-    if (!/^\s*\|/.test(line)) break;
-    rows.push(cells(line)[0]);
-  }
-  return rows;
-}
-
-// The guide's category table rows, in order, then Known issues, which always goes last.
+// The `###` categories, in this order; a problem the build ships with goes last, under Known issues.
 const CATEGORIES = [
-  ...categoryTable(guide),
-  ...(/`### Known issues`/.test(guide) ? ['Known issues'] : []),
+  'Added',
+  'Changed',
+  'Fixed',
+  'Removed',
+  'Deprecated',
+  'Security',
+  'Performance',
+  'Known issues',
 ];
 
 const RELEASE = /^## \[(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\] - (\d{4}-\d{2}-\d{2})$/;
@@ -85,14 +70,6 @@ function compareVersions(a, b) {
   return 0;
 }
 
-test('docs/agents/changelog.md still lists its categories in a table', () => {
-  assert.ok(
-    CATEGORIES.includes('Added') && CATEGORIES.at(-1) === 'Known issues',
-    `read ${CATEGORIES} from docs/agents/changelog.md; keep its "| Category |" table and the ` +
-      '`### Known issues` rule, or update test/changelog-format.test.mjs to where they moved',
-  );
-});
-
 test('CHANGELOG.md opens with # Changelog and a standing ## [Unreleased]', () => {
   const all = releases(changelog);
   assert.equal(changelog.split('\n')[0], '# Changelog', 'keep "# Changelog" as the first line');
@@ -135,7 +112,7 @@ test('every release heading is ## [<version>] - <date>, newest first', () => {
   assert.deepEqual(problems, [], problems.join('\n'));
 });
 
-test('each section uses only the guide categories, in order, once, and none empty', () => {
+test('each section uses only the categories, in order, once, and none empty', () => {
   const problems = [];
   for (const r of releases(changelog)) {
     let last = -1;
@@ -167,20 +144,6 @@ test('each section uses only the guide categories, in order, once, and none empt
     }
   }
   assert.deepEqual(problems, [], problems.join('\n'));
-});
-
-test('categories come from the trimmed cells of the Category table only (fixture)', () => {
-  const fixture = [
-    '| Rule | Why |',
-    '| --- | --- |',
-    '| Bullets | one per change |',
-    '',
-    '| Category   | Use for |',
-    '| ---------- | ------- |',
-    '| Added      | new     |',
-    '| Fixed      | bugs    |',
-  ].join('\n');
-  assert.deepEqual(categoryTable(fixture), ['Added', 'Fixed']);
 });
 
 test('an indented line between a ### heading and its first bullet is stray (fixture)', () => {

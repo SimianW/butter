@@ -55,4 +55,4 @@ until then, and after a diff hash mismatch merge `origin/main` in and run `revie
 one: when the work reaches a step, tell the user it is time and give the command to type, such as
 `/to-spec`.
 
-A brief for delegated `implement` work names the `tdd` skill and [seams.md](seams.md).
+A brief for delegated `implement` work names the `tdd` skill.

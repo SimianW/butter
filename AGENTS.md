@@ -10,16 +10,11 @@
 
 - Opening, updating or merging a PR, or a `to-spec`, `to-tickets`, `implement` or `implement-spec`
   step: [docs/agents/workflow.md](docs/agents/workflow.md).
-- Bugs: [docs/bugfix.md](docs/bugfix.md). Choosing a test seam:
-  [docs/agents/seams.md](docs/agents/seams.md). A visible bug or change:
-  [docs/agents/recordings.md](docs/agents/recordings.md).
-- Setup and test commands: [docs/development.md](docs/development.md). Popup styling:
-  [design/palette.md](design/palette.md).
+- A visible bug or change: [docs/agents/recordings.md](docs/agents/recordings.md).
+- Popup styling: [design/palette.md](design/palette.md).
 - Lab runs: [lab/README.md](lab/README.md). Lab-run reports:
   [notes/runs/README.md](notes/runs/README.md).
-- A PR with a change the user can notice: [docs/agents/changelog.md](docs/agents/changelog.md).
-  Versions, packages,
-  test builds (`0.1.0.5` names `0.1.0-alpha.5`) and tags:
+- Versions, packages, test builds (`0.1.0.5` names `0.1.0-alpha.5`) and tags:
   [docs/agents/releasing.md](docs/agents/releasing.md).
 
 ## Rules

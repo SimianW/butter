@@ -10,7 +10,7 @@ when `X.Y.Z` itself moves. A stable `X.Y.Z` after alpha N takes the Chrome `vers
 On a version change, `scripts/check-version.py` (part of `npm run check`) checks that these agree:
 `version` and `version_name` in `extension/manifest.json`, README's "Current version" line,
 README.zh-CN's "当前版本" line, and the first version heading after `## [Unreleased]` in
-`CHANGELOG.md`; the changelog's part is in [Changelog](changelog.md).
+`CHANGELOG.md`.
 
 GitHub tags and releases are `v<version_name>`; alpha builds are marked as prereleases. A release's
 notes are its changelog entry without the `##` heading.

@@ -5,7 +5,7 @@
 // With `cv` off, the browser anchors as it does without Butter.
 // Real containment.css in headless Chromium (Playwright), over a synthetic chat: a turn above the
 // view grows, and the test reads whether the browser moved the chat to keep the view still.
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
+// Needs Playwright's Chromium: `npx playwright install chromium`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

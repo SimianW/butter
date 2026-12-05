@@ -27,7 +27,7 @@ Done when: both GIFs play in the PR's preview and show the same steps.
 
 ## Making one
 
-Record at the first seam in [seams.md](seams.md) that shows the behaviour. On the live lab, copy
+Record at the first seam that shows the behaviour. On the live lab, copy
 `lab/harness/rail-demo.mjs` and its `CROP`, and load a fixture chat from the lab's README.
 
 Convert to a GIF of at most 10 s, 800 px wide and 3 MB. When the behaviour needs longer, save the
