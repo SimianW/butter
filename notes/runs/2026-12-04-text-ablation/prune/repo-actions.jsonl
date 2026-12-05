@@ -172,11 +172,11 @@
 {"file": "docs/agents/popup-lab.md", "line": 20, "action": "deleted", "rule": 2, "note": "source stays the truth: lab/harness/popup-qa.mjs:386-430"}
 {"file": "docs/agents/popup-lab.md", "line": 22, "action": "deleted", "rule": 2, "note": "source stays the truth: lab/harness/popup-qa.mjs:305-310"}
 {"file": "docs/agents/popup-lab.md", "line": 23, "action": "deleted", "rule": 2, "note": "source stays the truth: lab/harness/popup-qa.mjs:308-310"}
-{"file": "docs/agents/popup-lab.md", "line": 25, "action": "tightened", "rule": 8, "note": "L3: restored in short: lab/README.md \"Reading specific scripts\", Popup QA (shared-browser probes need the lab lock and Butter loaded; popup-live needs a chat)", "restored": "#207 review"}
-{"file": "docs/agents/popup-lab.md", "line": 25, "action": "tightened", "rule": 8, "note": "L3: restored in short: lab/README.md \"Reading specific scripts\", Popup QA (shared-browser probes need the lab lock and Butter loaded; popup-live needs a chat)", "restored": "#207 review"}
-{"file": "docs/agents/popup-lab.md", "line": 26, "action": "tightened", "rule": 8, "note": "L3: restored in short: lab/README.md \"Reading specific scripts\", Popup QA (shared-browser probes need the lab lock and Butter loaded; popup-live needs a chat)", "restored": "#207 review"}
-{"file": "docs/agents/popup-lab.md", "line": 26, "action": "tightened", "rule": 8, "note": "L3: restored in short: lab/README.md \"Reading specific scripts\", Popup QA (shared-browser probes need the lab lock and Butter loaded; popup-live needs a chat)", "restored": "#207 review"}
-{"file": "docs/agents/popup-lab.md", "line": 26, "action": "tightened", "rule": 8, "note": "L3: restored in short: lab/README.md \"Reading specific scripts\", Popup QA (shared-browser probes need the lab lock and Butter loaded; popup-live needs a chat)", "restored": "#207 review"}
+{"file": "docs/agents/popup-lab.md", "line": 25, "action": "tightened", "rule": 8, "note": "L3: restored in short: lab/README.md \"Reading specific scripts\", Popup QA (shared-browser probes need the lab lock and Butter loaded; popup-live needs a chat); #207 review round 3: Popup QA: popup-live needs the lab 1 lock (CDP 9222) and is stale until its assertions are updated; probes take CDP for the locked lab; both overwrite the butter key, which lab-restore does not restore", "restored": "#207 review round 3"}
+{"file": "docs/agents/popup-lab.md", "line": 25, "action": "tightened", "rule": 8, "note": "L3: restored in short: lab/README.md \"Reading specific scripts\", Popup QA (shared-browser probes need the lab lock and Butter loaded; popup-live needs a chat); #207 review round 3: Popup QA: popup-live needs the lab 1 lock (CDP 9222) and is stale until its assertions are updated; probes take CDP for the locked lab; both overwrite the butter key, which lab-restore does not restore", "restored": "#207 review round 3"}
+{"file": "docs/agents/popup-lab.md", "line": 26, "action": "tightened", "rule": 8, "note": "L3: restored in short: lab/README.md \"Reading specific scripts\", Popup QA (shared-browser probes need the lab lock and Butter loaded; popup-live needs a chat); #207 review round 3: Popup QA: popup-live needs the lab 1 lock (CDP 9222) and is stale until its assertions are updated; probes take CDP for the locked lab; both overwrite the butter key, which lab-restore does not restore", "restored": "#207 review round 3"}
+{"file": "docs/agents/popup-lab.md", "line": 26, "action": "tightened", "rule": 8, "note": "L3: restored in short: lab/README.md \"Reading specific scripts\", Popup QA (shared-browser probes need the lab lock and Butter loaded; popup-live needs a chat); #207 review round 3: Popup QA: popup-live needs the lab 1 lock (CDP 9222) and is stale until its assertions are updated; probes take CDP for the locked lab; both overwrite the butter key, which lab-restore does not restore", "restored": "#207 review round 3"}
+{"file": "docs/agents/popup-lab.md", "line": 26, "action": "tightened", "rule": 8, "note": "L3: restored in short: lab/README.md \"Reading specific scripts\", Popup QA (shared-browser probes need the lab lock and Butter loaded; popup-live needs a chat); #207 review round 3: Popup QA: popup-live needs the lab 1 lock (CDP 9222) and is stale until its assertions are updated; probes take CDP for the locked lab; both overwrite the butter key, which lab-restore does not restore", "restored": "#207 review round 3"}
 {"file": "docs/agents/popup-lab.md", "line": 27, "action": "deleted", "rule": 4, "note": "duplicate; kept at lab/README.md:100"}
 {"file": "docs/agents/popup-lab.md", "line": 28, "action": "deleted", "rule": 4, "note": "duplicate; kept at lab/README.md:99"}
 {"file": "docs/agents/popup-lab.md", "line": 29, "action": "deleted", "rule": 2, "note": "source stays the truth: lab/harness/popup-bookmarks-shots.mjs:16-19"}
@@ -185,7 +185,7 @@
 {"file": "docs/agents/popup-lab.md", "line": 29, "action": "deleted", "rule": 2, "note": "source stays the truth: lab/harness/popup-bookmarks-shots.mjs:12-14"}
 {"file": "docs/agents/popup-lab.md", "line": 29, "action": "deleted", "rule": 2, "note": "source stays the truth: lab/harness/popup-bookmarks-shots.mjs:16-19"}
 {"file": "docs/agents/popup-lab.md", "line": 29, "action": "deleted", "rule": 2, "note": "source stays the truth: lab/harness/popup-qa.mjs:27-44"}
-{"file": "docs/agents/popup-lab.md", "line": 29, "action": "tightened", "rule": 8, "note": "L3: \"set OUT or it overwrites notes/runs/2026-11-13-popup-bookmarks\" restored in lab/README.md Popup QA", "restored": "#207 review"}
+{"file": "docs/agents/popup-lab.md", "line": 29, "action": "tightened", "rule": 8, "note": "L3: \"set OUT or it overwrites notes/runs/2026-11-13-popup-bookmarks\" restored in lab/README.md Popup QA; #207 review round 3: Popup QA entry rewritten around this clause; OUT rule unchanged", "restored": "#207 review round 3"}
 {"file": "docs/agents/real-use-test.md", "line": 3, "action": "deleted", "rule": 4, "note": "kept at docs/agents/releasing.md"}
 {"file": "docs/agents/real-use-test.md", "line": 3, "action": "kept", "rule": 6, "note": "manual test procedure; no check built"}
 {"file": "docs/agents/real-use-test.md", "line": 5, "action": "kept", "rule": 8, "note": ""}
@@ -321,10 +321,10 @@
 {"file": "docs/agents/seams.md", "line": 11, "action": "kept", "rule": 8, "note": ""}
 {"file": "docs/agents/seams.md", "line": 13, "action": "tightened", "rule": 8, "note": "what a seam reaches is the seam-choice judgment; kept short"}
 {"file": "docs/agents/seams.md", "line": 14, "action": "deleted", "rule": 4, "note": "duplicate; kept at docs/development.md:78"}
-{"file": "docs/agents/seams.md", "line": 15, "action": "tightened", "rule": 8, "note": "L4: restored as one clause in seam 2: CDP fixture scripts take the lab lock as in seam 3", "restored": "#207 review"}
+{"file": "docs/agents/seams.md", "line": 15, "action": "tightened", "rule": 8, "note": "L4: restored as one clause in seam 2: CDP fixture scripts take the lab lock as in seam 3; #207 review round 3: seam 2 lists only the CDP fixture scripts nav-earlier, nav-takeovers and popup-probes (nav-settle and nav-jumps drive real chats)", "restored": "#207 review round 3"}
 {"file": "docs/agents/seams.md", "line": 16, "action": "kept", "rule": 8, "note": ""}
 {"file": "docs/agents/seams.md", "line": 16, "action": "tightened", "rule": 8, "note": "folded into \"CI runs only the unit and tooling seams\""}
-{"file": "docs/agents/seams.md", "line": 18, "action": "pointer-kept", "rule": 5, "note": "lab/README.md link"}
+{"file": "docs/agents/seams.md", "line": 18, "action": "pointer-kept", "rule": 5, "note": "lab/README.md link; #207 review round 3: seam 3 is a script that drives a real chat; most are *-live.mjs, some not (nav-settle.mjs, nav-jumps.mjs)", "restored": "#207 review round 3"}
 {"file": "docs/agents/seams.md", "line": 19, "action": "deleted", "rule": 2, "note": "source stays the truth: lab/README.md:85"}
 {"file": "docs/agents/seams.md", "line": 20, "action": "deleted", "rule": 4, "note": "duplicate; kept at lab/README.md:85"}
 {"file": "docs/agents/seams.md", "line": 21, "action": "kept", "rule": 8, "note": ""}
@@ -570,9 +570,9 @@
 {"file": "docs/development.md", "line": 58, "action": "deleted", "rule": 2, "note": "source stays the truth: extension/seek/anchor-main.js:1-22"}
 {"file": "docs/development.md", "line": 59, "action": "deleted", "rule": 2, "note": "source stays the truth: extension/seek/preview-texts-main.js:1-12;extension/seek/landing-main.js:1-12;extension/seek/seek-diagnostics-main.js:1-12"}
 {"file": "docs/development.md", "line": 60, "action": "deleted", "rule": 2, "note": "source stays the truth: extension/manifest.json:55-105"}
-{"file": "docs/development.md", "line": 65, "action": "tightened", "rule": 8, "note": "short local setup instruction kept; L7: says both installs: --only-shell for npm run check, full chromium for extension fixture QA (channel: chromium)", "restored": "#207 review"}
-{"file": "docs/development.md", "line": 65, "action": "tightened", "rule": 8, "note": "short local setup instruction kept; L7: says both installs: --only-shell for npm run check, full chromium for extension fixture QA (channel: chromium)", "restored": "#207 review"}
-{"file": "docs/development.md", "line": 65, "action": "tightened", "rule": 8, "note": "short local setup instruction kept; L7: says both installs: --only-shell for npm run check, full chromium for extension fixture QA (channel: chromium)", "restored": "#207 review"}
+{"file": "docs/development.md", "line": 65, "action": "tightened", "rule": 8, "note": "short local setup instruction kept; L7: says both installs: --only-shell for npm run check, full chromium for extension fixture QA (channel: chromium); #207 review round 3: setup also says npm run check needs Python 3 and Chromium OS deps (CI: npx playwright install --with-deps --only-shell chromium)", "restored": "#207 review round 3"}
+{"file": "docs/development.md", "line": 65, "action": "tightened", "rule": 8, "note": "short local setup instruction kept; L7: says both installs: --only-shell for npm run check, full chromium for extension fixture QA (channel: chromium); #207 review round 3: setup also says npm run check needs Python 3 and Chromium OS deps (CI: npx playwright install --with-deps --only-shell chromium)", "restored": "#207 review round 3"}
+{"file": "docs/development.md", "line": 65, "action": "tightened", "rule": 8, "note": "short local setup instruction kept; L7: says both installs: --only-shell for npm run check, full chromium for extension fixture QA (channel: chromium); #207 review round 3: setup also says npm run check needs Python 3 and Chromium OS deps (CI: npx playwright install --with-deps --only-shell chromium)", "restored": "#207 review round 3"}
 {"file": "docs/development.md", "line": 66, "action": "deleted", "rule": 2, "note": "source stays the truth: test/fixtures/page/README.md:3-7;test/page-reader-contract.test.mjs:1-26"}
 {"file": "docs/development.md", "line": 66, "action": "deleted", "rule": 2, "note": "source stays the truth: test/page-reader-contract.test.mjs:1-200"}
 {"file": "docs/development.md", "line": 66, "action": "deleted", "rule": 2, "note": "source stays the truth: test/page-reader-contract.test.mjs:1-200"}
@@ -748,11 +748,11 @@
 {"file": "docs/development.md", "line": 284, "action": "deleted", "rule": 2, "note": "source stays the truth: package.json:9;test/helpers/rail-dom.mjs:1-15"}
 {"file": "docs/development.md", "line": 284, "action": "deleted", "rule": 2, "note": "source stays the truth: test/page-reader-contract.test.mjs:1-16;test/check-scope.test.mjs:1-16;test/max-lines-caps.test.mjs:1-16"}
 {"file": "docs/development.md", "line": 284, "action": "deleted", "rule": 4, "note": "duplicate; kept at docs/agents/workflow.md:76"}
-{"file": "docs/development.md", "line": 285, "action": "tightened", "rule": 8, "note": "short local setup instruction kept; L7: says both installs: --only-shell for npm run check, full chromium for extension fixture QA (channel: chromium)", "restored": "#207 review"}
-{"file": "docs/development.md", "line": 285, "action": "tightened", "rule": 8, "note": "short local setup instruction kept; L7: says both installs: --only-shell for npm run check, full chromium for extension fixture QA (channel: chromium)", "restored": "#207 review"}
-{"file": "docs/development.md", "line": 286, "action": "tightened", "rule": 8, "note": "pre-commit hook summary kept in the setup line"}
-{"file": "docs/development.md", "line": 286, "action": "tightened", "rule": 8, "note": "pre-commit hook summary kept in the setup line"}
-{"file": "docs/development.md", "line": 286, "action": "kept", "rule": 8, "note": ""}
+{"file": "docs/development.md", "line": 285, "action": "tightened", "rule": 8, "note": "short local setup instruction kept; L7: says both installs: --only-shell for npm run check, full chromium for extension fixture QA (channel: chromium); #207 review round 3: setup also says npm run check needs Python 3 and Chromium OS deps (CI: npx playwright install --with-deps --only-shell chromium)", "restored": "#207 review round 3"}
+{"file": "docs/development.md", "line": 285, "action": "tightened", "rule": 8, "note": "short local setup instruction kept; L7: says both installs: --only-shell for npm run check, full chromium for extension fixture QA (channel: chromium); #207 review round 3: setup also says npm run check needs Python 3 and Chromium OS deps (CI: npx playwright install --with-deps --only-shell chromium)", "restored": "#207 review round 3"}
+{"file": "docs/development.md", "line": 286, "action": "tightened", "rule": 8, "note": "pre-commit hook summary kept in the setup line; #207 review round 3: paragraph reflowed to 100 columns (no lone \"it.\")", "restored": "#207 review round 3"}
+{"file": "docs/development.md", "line": 286, "action": "tightened", "rule": 8, "note": "pre-commit hook summary kept in the setup line; #207 review round 3: paragraph reflowed to 100 columns (no lone \"it.\")", "restored": "#207 review round 3"}
+{"file": "docs/development.md", "line": 286, "action": "kept", "rule": 8, "note": "#207 review round 3: paragraph reflowed to 100 columns (no lone \"it.\")", "restored": "#207 review round 3"}
 {"file": "docs/development.md", "line": 290, "action": "pointer-kept", "rule": 5, "note": "runtime-api link"}
 {"file": "docs/development.md", "line": 294, "action": "deleted", "rule": 5, "note": "releasing.md has its AGENTS.md entry; dev-card section now one paragraph"}
 {"file": "docs/development.md", "line": 294, "action": "deleted", "rule": 5, "note": "releasing.md has its AGENTS.md entry; dev-card section now one paragraph"}
@@ -1016,27 +1016,27 @@
 {"file": "GLOSSARY.md", "line": 527, "action": "kept", "rule": 8, "note": "term distinction or rationale kept"}
 {"file": "GLOSSARY.md", "line": 528, "action": "kept", "rule": 8, "note": ""}
 {"file": "GLOSSARY.md", "line": 529, "action": "pointer-kept", "rule": 5, "note": "_Where_ pointer; resolved by test/agent-text-paths.test.mjs (rule 1)"}
-{"file": "docs/history-rail.md", "line": 3, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 5, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 5, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 6, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 10, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 11, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 12, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 12, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 12, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 12, "action": "corrected", "rule": 3, "note": "\"50 batches of earlier messages\"; the 100-turn figure removed"}
-{"file": "docs/history-rail.md", "line": 12, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 13, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 15, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 16, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 19, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 20, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 21, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 22, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 24, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 25, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
-{"file": "docs/history-rail.md", "line": 28, "action": "kept", "rule": 5, "note": "user page linked from README*, which this task may not edit; rules 2/4 not applied, flagged for the lead"}
+{"file": "docs/history-rail.md", "line": 3, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 5, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 5, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 6, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 10, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 11, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 12, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 12, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 12, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 12, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 12, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 13, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 15, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 16, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 19, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 20, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 21, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 22, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 24, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 25, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
+{"file": "docs/history-rail.md", "line": 28, "action": "kept", "rule": 9, "note": "user page linked from README; reverted to origin/main", "restored": "#207 review round 3"}
 {"file": "docs/how-it-works.md", "line": 3, "action": "kept", "rule": 8, "note": ""}
 {"file": "docs/how-it-works.md", "line": 4, "action": "tightened", "rule": 8, "note": ""}
 {"file": "docs/how-it-works.md", "line": 8, "action": "deleted", "rule": 2, "note": "source stays the truth: extension/stream/containment.css:1-8"}
@@ -1376,10 +1376,10 @@
 {"file": "docs/layout-storage-data.md", "line": 86, "action": "deleted", "rule": 4, "note": "duplicate; kept at docs/how-it-works.md:320"}
 {"file": "docs/layout-storage-data.md", "line": 87, "action": "deleted", "rule": 4, "note": "duplicate; kept at notes/runs/README.md:2"}
 {"file": "docs/layout-storage-data.md", "line": 87, "action": "deleted", "rule": 3, "note": "stale fact deleted"}
-{"file": "docs/layout-storage-data.md", "line": 89, "action": "tightened", "rule": 4, "note": "canonical bookmark-store semantics; Undo added as a deletion path (rule 3)"}
-{"file": "docs/layout-storage-data.md", "line": 91, "action": "tightened", "rule": 4, "note": "canonical bookmark-store semantics; Undo added as a deletion path (rule 3)"}
-{"file": "docs/layout-storage-data.md", "line": 93, "action": "tightened", "rule": 4, "note": "canonical bookmark-store semantics; Undo added as a deletion path (rule 3); L12: sentence given its subject (\"Bookmarks are independent of...\")", "restored": "#207 review"}
-{"file": "docs/layout-storage-data.md", "line": 94, "action": "tightened", "rule": 4, "note": "canonical bookmark-store semantics; Undo added as a deletion path (rule 3)"}
+{"file": "docs/layout-storage-data.md", "line": 89, "action": "tightened", "rule": 4, "note": "canonical bookmark-store semantics; Undo added as a deletion path (rule 3); #207 review round 3: paragraph reflowed to 100 columns", "restored": "#207 review round 3"}
+{"file": "docs/layout-storage-data.md", "line": 91, "action": "tightened", "rule": 4, "note": "canonical bookmark-store semantics; Undo added as a deletion path (rule 3); #207 review round 3: paragraph reflowed to 100 columns", "restored": "#207 review round 3"}
+{"file": "docs/layout-storage-data.md", "line": 93, "action": "tightened", "rule": 4, "note": "canonical bookmark-store semantics; Undo added as a deletion path (rule 3); L12: sentence given its subject (\"Bookmarks are independent of...\"); #207 review round 3: paragraph reflowed to 100 columns", "restored": "#207 review round 3"}
+{"file": "docs/layout-storage-data.md", "line": 94, "action": "tightened", "rule": 4, "note": "canonical bookmark-store semantics; Undo added as a deletion path (rule 3); #207 review round 3: paragraph reflowed to 100 columns", "restored": "#207 review round 3"}
 {"file": "docs/layout-storage-data.md", "line": 95, "action": "deleted", "rule": 2, "note": "source stays the truth: extension/bookmarks/worker.js:1-8; extension/storage/layout-worker.js:1-11"}
 {"file": "docs/layout-storage-data.md", "line": 96, "action": "deleted", "rule": 2, "note": "source stays the truth: extension/bookmarks/model.js:30-53; extension/bookmarks/worker.js:50-72"}
 {"file": "docs/layout-storage-data.md", "line": 101, "action": "deleted", "rule": 2, "note": "source stays the truth: extension/bookmarks/model.js:30-53; extension/bookmarks/worker.js:54-57; extension/bookmarks/session.js:14-16"}
@@ -1468,7 +1468,7 @@
 {"file": "docs/layout-storage-design.md", "line": 115, "action": "deleted", "rule": 4, "note": "duplicate; kept at docs/layout-storage-data.md:40"}
 {"file": "docs/layout-storage-design.md", "line": 115, "action": "deleted", "rule": 4, "note": "duplicate; kept at docs/runtime-api.md:20"}
 {"file": "docs/layout-storage-design.md", "line": 118, "action": "pointer-kept", "rule": 5, "note": "data inventory link"}
-{"file": "docs/runtime-api.md", "line": 3, "action": "corrected", "rule": 3, "note": "L1: intro scopes version: 1 to layout storage, bookmarks and command keys (layout-worker.js:227, bookmarks/worker.js:91,105, commands/worker.js:23); Ask in branch and dev messages carry none", "restored": "#207 review"}
+{"file": "docs/runtime-api.md", "line": 3, "action": "corrected", "rule": 3, "note": "L1: intro scopes version: 1 to layout storage, bookmarks and command keys (layout-worker.js:227, bookmarks/worker.js:91,105, commands/worker.js:23); Ask in branch and dev messages carry none; #207 review round 3: the popup status record (butter-status-record, shared/settings.js:49, storage/layout-worker.js:27) added to the messages with no version", "restored": "#207 review round 3"}
 {"file": "docs/runtime-api.md", "line": 7, "action": "deleted", "rule": 2, "note": "source stays the truth: extension/storage/layout-worker.js:215-235; extension/popup/popup.js:105-137"}
 {"file": "docs/runtime-api.md", "line": 10, "action": "deleted", "rule": 2, "note": "source stays the truth: extension/storage/layout-worker.js:215-235; extension/popup/popup.js:105-137"}
 {"file": "docs/runtime-api.md", "line": 11, "action": "deleted", "rule": 4, "note": "duplicate; kept at docs/layout-storage-data.md:44"}
@@ -2512,3 +2512,4 @@
 {"file": "notes/review.md", "line": 222, "action": "kept", "rule": 6, "note": "historical review, kept whole"}
 {"file": "notes/review.md", "line": 226, "action": "kept", "rule": 8, "note": "historical review, kept whole"}
 {"file": "docs/agents/popup-lab.md", "line": null, "action": "deleted", "rule": 8, "note": "file deleted: every claim restated the popup harness headers; inbound pointer in docs/development.md deleted"}
+{"file": "lab/harness/popup-live.mjs", "line": 5, "action": "corrected", "rule": 3, "note": "#207 review round 3: header says the script is stale until its assertions are updated (defaults leave seek and layout off; master off expects six keys, the extension writes nine)", "restored": "#207 review round 3"}
