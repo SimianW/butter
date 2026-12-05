@@ -13,3 +13,9 @@ Each entry says when it was decided relative to the attempts.
    resolved the default source there) and `b095453` (the leak audit flags `npx` only when it can
    fetch a package; `npx prettier` runs the locally installed bin offline and was a false network
    flag on the smoke attempt).
+3. **Extra replicates** (decided after the batch finished, before any of its attempts was scored,
+   blinded or judged). `run.py` defaults to 5 replicates and the batch command did not pass
+   `--reps 3`, so each cell also ran replicates 4 and 5: 40 attempts in all, 16 more than
+   registered. The pre-registered analysis and the prune rule use replicates 1–3 only (24
+   attempts). Replicates 4–5 are scored, blinded and judged the same way, in the same batch, and
+   reported separately as exploratory; they do not enter the prune rule.
