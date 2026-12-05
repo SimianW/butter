@@ -2,7 +2,9 @@
 // popup setting through chrome.storage and checks the page follows it live (container, off-screen
 // content, rail and language, stream throttle, older-page size via an intercepted request, master
 // switch). Sends no ChatGPT message; exits 0 with no checks when the sidebar lists no chat.
-// Needs Butter loaded in the lab browser and the lab lock (lab/README.md).
+// Needs Butter loaded in the lab browser and the lab lock (lab/README.md). Stale until its
+// assertions are updated: its defaults leave seek and layout off, and master off expects six keys
+// where the extension writes nine.
 // Run: node lab/harness/popup-live.mjs
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';

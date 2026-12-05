@@ -68,8 +68,13 @@ new machine. Off this Linux box (Windows or macOS), start Chrome with
 - `block-heights-live.mjs`: `WIDTH` has not been tried live; check the reported root widths.
 - `demo.mjs`: record once without and once with the extension before `lab/make-demo.py` joins them.
 - Popup QA: `popup-qa.mjs` starts its own isolated Chromium. `popup-live.mjs` and
-  `popup-probes.mjs` attach to the shared lab browser: take the lab lock and load Butter there
-  first; `popup-live.mjs` also needs an existing chat. `popup-bookmarks-shots.mjs`: set `OUT`, or
-  it overwrites the committed `notes/runs/2026-11-13-popup-bookmarks/` report.
+  `popup-probes.mjs` attach to the shared lab browser: load Butter there first. `popup-live.mjs`
+  always attaches to lab 1 (CDP 9222), so it needs the lab 1 lock and an existing chat; it is
+  stale until its assertions are updated (it expects six switches where the extension has nine).
+  `popup-probes.mjs` attaches to `CDP`, lab 1 by default: set `CDP=http://127.0.0.1:9223` when
+  you locked lab 2. Both overwrite the `butter` preference key (probes remove it on success) and
+  `lab-restore` does not put it back: snapshot and restore that key, or use a disposable profile.
+  `popup-bookmarks-shots.mjs`: set `OUT`, or it overwrites the committed
+  `notes/runs/2026-11-13-popup-bookmarks/` report.
 
 Raw output stays local; curated reports go in [`notes/runs/`](../notes/runs/README.md).

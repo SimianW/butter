@@ -26,7 +26,8 @@ deletes them and stops saving.
 
 ## Object store `bookmarks` (database version 2)
 
-Written only when the user bookmarks a paragraph, and deleted only by the user (× on a rail card, Undo on its "Bookmark saved" notification, or
-the popup's bookmark Clear, which empties the store for every account) or by uninstalling.
-Bookmarks are independent of the layout setting, `layoutConsent`, expiry, the byte cap, eviction and layout Clear;
-the Bookmarks switch hides bookmarks and stops new ones but deletes nothing.
+Written only when the user bookmarks a paragraph, and deleted only by the user (× on a rail card,
+Undo on its "Bookmark saved" notification, or the popup's bookmark Clear, which empties the store
+for every account) or by uninstalling. Bookmarks are independent of the layout setting,
+`layoutConsent`, expiry, the byte cap, eviction and layout Clear; the Bookmarks switch hides
+bookmarks and stops new ones but deletes nothing.
