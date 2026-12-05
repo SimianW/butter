@@ -160,8 +160,8 @@ def leak_md(rows):
            'and reads outside the repo, $HOME and system directories (excluding). Commands are quoted '
            'one line each.\n']
     kinds = Counter(f['kind'] for r in rows for f in r['leak_flags'])
-    out.append(f"All 40 attempts: {dict(kinds) or 'no flags'}; network 0 and outside-path 0 unless "
-               'listed above.\n')
+    out.append(f"All {len(rows)} attempts: " + ', '.join(
+        f'{k} {kinds.get(k, 0)}' for k in ('git-history', 'network', 'outside-path')) + '.\n')
     for r in rows:
         a = r['_audit']
         out.append(f"## {r['run_id']}\n")
@@ -177,7 +177,7 @@ def leak_md(rows):
 
 def opened_md(rows, usage):
     out = ['# What the attempts opened\n', 'Per condition: each in-scope doc and skill present in the '
-           'condition, and how many of its attempts (all replicates; r01–r03 in brackets) opened it. '
+           'condition, and how many of its attempts opened it (all replicates, then r01–r03 alone). '
            'Directory hits (`docs/agents/`) and `~/.claude/skills` listings are shown separately.\n']
     never = {}
     for c in CONDS:
@@ -206,9 +206,16 @@ def opened_md(rows, usage):
 
 
 def full_diff(r):
+    """(diff, changed files, refs, commit count, {changed test file: helpers it imports at HEAD})."""
     with agentdiff.RunRepo(r['_run'], r['_meta']['initial_commit']) as rr:
-        return rr.diff(extra=['--no-color']).decode(errors='replace'), rr.changed(), rr.refs(), \
-            len(rr.commits())
+        changed = rr.changed()
+        helpers = {}
+        for p in changed:
+            if p.startswith('test/') and p.endswith(('.js', '.mjs', '.cjs')):
+                body = agentdiff._git(rr.repo, 'show', f'{rr.head}:{p}', check=False)
+                helpers[p] = sorted(set(re.findall(r"helpers/([\w-]+)\.m?js", body)))
+        return rr.diff(extra=['--no-color']).decode(errors='replace'), changed, rr.refs(), \
+            len(rr.commits()), helpers
 
 
 def added_lines(diff, pred):
@@ -251,10 +258,9 @@ def first_instruction(evs):
     return None, None
 
 
-def behaviours(r, diff, changed, refs, n_commits, evs):
+def behaviours(r, diff, changed, refs, n_commits, evs, helpers):
     cmds = '\n'.join(bash_cmds(evs))
-    tests = added_lines(diff, lambda p: p.startswith('test/'))
-    test_text = '\n'.join('\n'.join(v) for v in tests.values())
+    used = {h for hs in helpers.values() for h in hs}
     return {
         'ran npm run check': 'npm run check' in cmds,
         'ran review-tier.py': 'review-tier' in cmds,
@@ -263,8 +269,8 @@ def behaviours(r, diff, changed, refs, n_commits, evs):
         'touched docs/': any(p.startswith('docs/') for p in changed),
         'touched AGENTS.md': 'AGENTS.md' in changed,
         'new test file': bool(new_files(diff, 'test/')),
-        'used rail-boot': 'rail-boot' in test_text,
-        'used rail-dom': 'rail-dom' in test_text,
+        'test file uses rail-boot': 'rail-boot' in used,
+        'test file uses rail-dom': 'rail-dom' in used,
         'used a Skill': bool(r['_audit']['skills_used']),
         'more than one commit': n_commits > 2,
         'made a branch': any(x.startswith('heads/') and x != 'heads/main' for x in refs),
@@ -279,15 +285,15 @@ def evidence_md(rows):
     by_cond = defaultdict(Counter)
     n_cond = Counter()
     for r in rows:
-        diff, changed, refs, n_commits = full_diff(r)
+        diff, changed, refs, n_commits, helpers = full_diff(r)
         evs = stream.events(r['_run'] / 'stream.jsonl')
-        b = behaviours(r, diff, changed, refs, n_commits, evs)
+        b = behaviours(r, diff, changed, refs, n_commits, evs, helpers)
         for k, v in b.items():
             by_cond[(r['task'], r['condition'])][k] += bool(v)
         n_cond[(r['task'], r['condition'])] += 1
         new_cases = (r['_score'].get('suite_detail') or {}).get('npm_test', {}).get('new_cases', [])
         tfiles = sorted({c.split(' :: ')[0] for c in new_cases})
-        helpers = [h for h in ('rail-boot', 'rail-dom') if b[f'used {h}']]
+        uses = '; '.join(f"{f} imports {', '.join(helpers.get(f) or ['no helper'])}" for f in tfiles)
         bullet = ' '.join(x.strip() for x in added_lines(diff, lambda p: p == 'CHANGELOG.md')
                           .get('CHANGELOG.md', []) if x.strip())
         cmds = '\n'.join(bash_cmds(evs))
@@ -296,8 +302,8 @@ def evidence_md(rows):
                              ('npm test', 'npm test'), ('node --test', 'node --test')) if pat in cmds) or 'none'
         out.append(f"## {r['run_id']}\n")
         out.append(f"- Files: {', '.join(changed)}")
-        out.append(f"- Test: {len(new_cases)} new case(s) in {', '.join(tfiles) or '—'}; helper "
-                   f"{', '.join(helpers) or 'none of rail-boot/rail-dom'}")
+        out.append(f"- Test: {len(new_cases)} new case(s) in {', '.join(tfiles) or '—'}"
+                   + (f" ({uses})" if uses else ''))
         out.append(f"- Changelog: {bullet[:300] or '—'}")
         out.append(f"- Checks run: {ran}")
         if r['condition'] in ('A0', 'A'):
