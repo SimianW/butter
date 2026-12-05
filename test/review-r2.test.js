@@ -1,3 +1,6 @@
+// Regressions from review round 2: F5, the first account discovery in history/conversation-main.js
+// keeps conversation publications in flight; F7, the layout codec accepts a computed normal
+// line-height. Unit seam, the scripts in a vm.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

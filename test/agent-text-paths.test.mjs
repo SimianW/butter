@@ -1,14 +1,16 @@
 // Every pointer in the agent text resolves: each relative Markdown link (and its #anchor, for a
 // Markdown target), each backticked repo-relative path, and each GLOSSARY `_Where_` path names a
-// file or folder that exists in the checkout. Replaces the prose rule that docs keep their pointers
+// file or folder that exists in the checkout. A backticked token counts as a path by its shape, not
+// by whether it exists: a bare file name with a known extension, or a path under a known root
+// folder (ROOT_FOLDERS), so a rename or deletion cannot turn its pointers into unchecked prose. Replaces the prose rule that docs keep their pointers
 // current: a renamed or deleted file now fails here instead of leaving a dead pointer.
 // Agent text is the instruction set agents read (AGENT_TEXT below); records such as run reports,
 // CHANGELOG.md and README files are not checked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, normalize } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -40,22 +42,35 @@ const AGENT_TEXT = [
 const ALLOWED_MISSING = new Set([
   // Gitignored on purpose: ChatGPT bundle notes kept only in the main checkout.
   'notes/bundle-hooks.md',
+  // Named conditionally: docs/agents/domain.md reads it "if it exists".
+  'GLOSSARY-MAP.md',
+  // Outside the repo: the live lab's registry, kept with its locks (lab/README.md).
+  'labs.json',
+  // Gitignored on purpose: a recorded answer in lab/harness/recordings/.
+  'en-t09.json',
 ]);
 
 // Tracked files plus untracked ones that are not ignored: what a fresh checkout (CI) has, plus
-// work in progress. A gitignored path (lab output, mockups/) is not something a doc can point to.
+// work in progress, less tracked files deleted from the working tree. A gitignored path (lab
+// output, mockups/) is not something a doc can point to.
 const FILES = execFileSync(
   'git',
   ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
   { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
 )
   .split('\0')
-  .filter(Boolean);
+  .filter((f) => f && existsSync(join(root, f)));
 const ENTRIES = new Set(FILES);
 for (const file of FILES) {
   for (let d = dirname(file); d !== '.'; d = dirname(d)) ENTRIES.add(d);
 }
-const TOP_LEVEL = new Set([...ENTRIES].map((p) => p.split('/')[0]));
+const BASENAMES = new Set(FILES.map((f) => basename(f)));
+// The repo's root folders, listed so that a token under one is a path even after the folder is
+// renamed; any other existing top-level entry counts too.
+const ROOT_FOLDERS = ['.github', 'design', 'docs', 'extension', 'lab', 'notes', 'scripts', 'test'];
+const TOP_LEVEL = new Set([...ROOT_FOLDERS, ...[...ENTRIES].map((p) => p.split('/')[0])]);
+// A bare name with one of these extensions is a file name, such as `CHANGELOG.md`.
+const FILE_NAME = /^[\w.-]+\.(md|mjs|cjs|js|json|css|html|py|sh|ya?ml|txt)$/;
 
 const allowedUsed = new Set();
 function exists(path) {
@@ -130,8 +145,10 @@ function checkLink(file, target, problems, where) {
 }
 
 // A backticked token is read as a path only when it looks like one: no spaces or placeholders, and
-// its first segment is a top-level entry of the repo (or of the doc's own folder). So `npm test`,
-// `rail.js` and `origin/main` are prose, `docs/bugfix.md` and `test/fixtures/` are paths.
+// either its first segment is a root folder or top-level entry of the repo (or of the doc's own
+// folder), or it is a bare file name. So `npm test` and `origin/main` are prose, `docs/bugfix.md`,
+// `test/fixtures/` and `CHANGELOG.md` are paths. A bare file name may also name a file deeper in
+// the repo by its base name, such as `rail.js`.
 function pathOfCode(code) {
   let token = code.trim();
   if (!token || /\s/.test(token) || PLACEHOLDER.test(token) || /[=(),;'"]/.test(token)) {
@@ -139,6 +156,8 @@ function pathOfCode(code) {
   }
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(token) || /^[~/]/.test(token)) return null;
   token = token.replace(/(:\d+([-,]\d+)*)+$/, '').replace(/#.*$/, '');
+  // ChatGPT's hashed bundle chunks, such as `77693.a20de07237.js`, are its files, not the repo's.
+  if (/^\d+\.[0-9a-f]{10}\.js$/.test(token)) return null;
   return token || null;
 }
 
@@ -148,8 +167,10 @@ function checkCode(file, code, problems, where) {
   const first = path.split('/')[0];
   const dir = dirname(file);
   const local = dir !== '.' && ENTRIES.has(join(dir, first));
-  if (!TOP_LEVEL.has(first) && !local) return;
+  const fileName = FILE_NAME.test(path);
+  if (!TOP_LEVEL.has(first) && !local && !fileName) return;
   if (exists(path) || (local && exists(join(dir, path)))) return;
+  if (fileName && BASENAMES.has(path)) return;
   problems.push(`${where}: \`${code}\` names ${path}, which does not exist`);
 }
 
@@ -171,6 +192,7 @@ function checkWhere(code, base, problems, where) {
 function problemsIn(file) {
   const problems = [];
   let whereBase = 'extension';
+  let inWhere = false;
   proseLines(file).forEach((line, i) => {
     if (/^## /.test(line)) whereBase = 'extension';
     whereBase = line.match(WHERE_BASE)?.[1] ?? whereBase;
@@ -184,9 +206,10 @@ function problemsIn(file) {
     for (const m of prose.matchAll(/^\[[^\]]+\]:\s+<?(\S+?)>?(\s|$)/g)) {
       checkLink(file, m[1], problems, where);
     }
-    const isWhere = file === 'GLOSSARY.md' && /^_Where_:/.test(line);
+    // A `_Where_` paragraph runs from its `_Where_:` line to the next blank line.
+    inWhere = file === 'GLOSSARY.md' && (/^_Where_:/.test(line) || (inWhere && line.trim() !== ''));
     for (const m of codeSpans) {
-      if (isWhere) checkWhere(m[2], whereBase, problems, where);
+      if (inWhere) checkWhere(m[2], whereBase, problems, where);
       else checkCode(file, m[2], problems, where);
     }
   });

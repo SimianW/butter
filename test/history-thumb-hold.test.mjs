@@ -1,3 +1,6 @@
+// The scrollbar thumb hold in history/conversation-main.js: while the reader holds the native
+// scrollbar, earlier-page fetches wait, and they are released once on the pointer's release (or a
+// hidden page, a timeout, aborts), leaving other requests alone. Unit seam, the script in a vm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

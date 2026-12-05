@@ -1,3 +1,6 @@
+// The manifest's locales: English is the default with Simplified Chinese supported, every
+// `__MSG_…__` resolves in each locale, and names and summaries fit the Chrome Web Store limits.
+// Unit seam over extension/manifest.json and extension/_locales/.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';

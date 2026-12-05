@@ -1,3 +1,6 @@
+// The seek preview's landing on stored layouts (seek/preview-main.js, layout-check-main.js, the
+// layout store over the worker fixture): queued and adopted geometry, invalidation, the render
+// before rail state, and valid scroll destinations. Unit seam, the MAIN-world scripts in a vm.
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   status = require('../extension/shared/status.js');
@@ -231,7 +234,6 @@ test('S3 warm layouts prepare after write invalidation without fetched source', 
     'Stored invalidation must remain intact',
   );
 });
-
 test('S5 stored heights install before the first native layout read in the clientWidth hook', async () => {
   const f = fixture();
   await f.store.setTexts(conv, texts);
@@ -310,7 +312,6 @@ test('the product render completes before publishing rail state for a known prev
   assert.equal(decision.render.unseen, false);
   assert.equal(decision.render.modelLength, 1);
 });
-
 test('S5 resize and font events retire the fingerprint without reading layout inside restore', async () => {
   for (const event of ['resize', 'loading', 'loadingdone']) {
     const f = fixture();
@@ -408,7 +409,6 @@ test('a nested math or answer box is not proof of ink when its text is clipped a
     'Intersecting child element boxes must not hide the absence of visible text',
   );
 });
-
 test('S1 rendered column resize invalidates adopted geometry before restore', async () => {
   const f = fixture();
   let width = 768;

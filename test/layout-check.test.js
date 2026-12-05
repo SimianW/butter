@@ -1,3 +1,6 @@
+// The seek preview's layout checks (seek/layout-check-main.js): semantic landing, which stored
+// records it trusts or rejects, the serializer that keeps geometry and never chat text, and stored
+// geometry in the preview model (seek/core-main.js). Unit seam, pure functions.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const c = require('../extension/seek/layout-check-main.js');

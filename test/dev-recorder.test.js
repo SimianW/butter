@@ -1,3 +1,6 @@
+// The dev build's activity recorder (dev/recorder.js): its time, count and byte caps, the
+// snapshot's shape, the privacy filter that drops text, ids and URLs, and file naming. Unit seam,
+// pure functions.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {

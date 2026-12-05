@@ -1,3 +1,6 @@
+// The master card's drip: the drip outline in popup.js meets the card border's centre line and its
+// butter rect hides the border across its width without covering the shadow. Unit seam over
+// popup.js and popup.css.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

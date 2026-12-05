@@ -1,3 +1,7 @@
+// The page's layout cache (seek/layout-persistence-main.js, layout-lean-main.js and
+// layout-cache-main.js) between the seek preview and the worker: no chat text stored, invalidation
+// on edits, resizes and font changes, account partitions, and layout off or a reopened chat. Unit
+// seam, the MAIN-world scripts in a vm over the worker fixture.
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   vm = require('node:vm'),

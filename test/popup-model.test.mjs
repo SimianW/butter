@@ -1,3 +1,6 @@
+// The popup's pure model (popup/model.js): usage sizes and the storage rows' lines in both
+// languages, the Clear question, each store's clear flow and its retries, and the version label.
+// Unit seam, pure functions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import model from '../extension/popup/model.js';

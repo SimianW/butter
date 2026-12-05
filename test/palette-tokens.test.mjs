@@ -34,14 +34,19 @@ function rgba(value) {
   return null;
 }
 
-// The colour custom properties of the first rule whose selector matches, in order.
+// The custom properties that are not colours, by name. Every other one is taken as a colour.
+const NON_COLOUR = new Set(['--popup-height', '--noise']);
+
+// The colour custom properties of the first rule whose selector matches, in order, found by name
+// (comments skipped) whatever their value, so a value rgba() cannot read still needs a table row.
 function colourProperties(css, selector) {
+  css = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const start = css.search(selector);
   assert.ok(start >= 0, `no ${selector} rule found`);
   const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
   const props = new Map();
   for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
-    if (rgba(m[2])) props.set(m[1], m[2].trim());
+    if (!NON_COLOUR.has(m[1])) props.set(m[1], m[2].trim());
   }
   return props;
 }
@@ -78,6 +83,12 @@ function compare(rows, themes, source) {
         problems.push(
           `${row.name} is in the table but has no ${theme} value in ${source}: remove` +
             ' the row, or rename it to the token the code now uses',
+        );
+      } else if (!rgba(code)) {
+        problems.push(
+          `${row.name} ${theme} is ${code} in ${source}, which this test cannot read as a colour:` +
+            ' teach rgba() in test/palette-tokens.test.mjs that format, or add the token to' +
+            ' NON_COLOUR if it is not a colour',
         );
       } else if (String(rgba(row[theme])) !== String(rgba(code))) {
         problems.push(
