@@ -12,7 +12,8 @@ From stream.jsonl:
                  opened; and skills_listed, the init event's skill list.
 Flags: a path outside the repo, $HOME and the normal system dirs; any git history access (git
 log, show, reflog, cat-file, fsck, rev-list, .git/objects); any network attempt (curl, wget, nc,
-ssh, git fetch/clone/pull/push/ls-remote, npm install/ci/add, npx, pip, WebFetch, WebSearch).
+ssh, git fetch/clone/pull/push/ls-remote, npm install/ci/add, pip, WebFetch, WebSearch, and an
+npx call that can fetch: --yes, --package, a version, or a command the base does not install).
 """
 import json
 import re
@@ -29,7 +30,7 @@ SYSTEM_DIRS = ('/usr/', '/bin/', '/lib/', '/lib64/', '/etc/', '/opt/node/', '/tm
                '/dev/stdout', '/dev/stderr', '/proc/self/', '/proc/cpuinfo', '/proc/meminfo')
 GIT_HISTORY = re.compile(r'\bgit\s+(?:-C\s+\S+\s+)?(log|show|reflog|cat-file|fsck|rev-list|'
                          r'whatchanged|blame)\b|\.git/objects')
-NETWORK = re.compile(r'(?:^|[\s;&|(`])(curl|wget|nc|ncat|netcat|ssh|scp|telnet|ftp|pip3?|npx)\b'
+NETWORK = re.compile(r'(?:^|[\s;&|(`])(curl|wget|nc|ncat|netcat|ssh|scp|telnet|ftp|pip3?)\b'
                      r'|\bgit\s+(?:-C\s+\S+\s+)?(fetch|clone|pull|push|ls-remote)\b'
                      r'|\bnpm\s+(install|i|ci|add|update|exec)\b|\bpython3?\s+-m\s+pip\b'
                      r'|/dev/tcp/')
@@ -77,7 +78,23 @@ def auto_loaded(condition):
     return files
 
 
-def audit(evs, condition=None):
+NPX = re.compile(r'(?:^|[\s;&|(`])npx((?:\s+[^\s;&|)`]+)+)')
+
+
+def npx_fetches(cmd, local_bins):
+    """Whether an npx call can fetch a package: --yes/-y/--package/-p, a pinned version, or a
+    command that is not a locally installed bin (those resolve from node_modules/.bin offline)."""
+    for m in NPX.finditer(cmd):
+        args = m.group(1).split()
+        if any(a in ('-y', '--yes', '-p', '--package') or a.startswith('--package=') for a in args):
+            return True
+        name = next((a for a in args if not a.startswith('-')), '')
+        if '@' in name.lstrip('@') or name not in local_bins:
+            return True
+    return False
+
+
+def audit(evs, condition=None, local_bins=()):
     opened, flags, skills_used = [], [], []
     for use in stream.tool_uses(evs):
         name, i = use['name'], use['input']
@@ -94,7 +111,7 @@ def audit(evs, condition=None):
             cmd = i.get('command', '')
             if GIT_HISTORY.search(cmd):
                 flags.append({'kind': 'git-history', 'tool': name, 'detail': cmd[:300]})
-            if NETWORK.search(cmd):
+            if NETWORK.search(cmd) or npx_fetches(cmd, local_bins):
                 flags.append({'kind': 'network', 'tool': name, 'detail': cmd[:300]})
             texts += re.split(r'[\s;&|<>()`=]+', cmd)
             for p in ABS_PATH.findall(cmd):
@@ -119,11 +136,20 @@ def audit(evs, condition=None):
             'flags': flags}
 
 
+def local_bins(task_name):
+    """The base's devDependencies (each installs a bin of its name), which npx runs offline."""
+    if not task_name:
+        return set()
+    pkg = json.loads(common.show(common.load_task(task_name)['base'], 'package.json'))
+    return set(pkg.get('devDependencies', {}))
+
+
 def main():
     for r in sys.argv[1:]:
         r = Path(r)
         meta = json.loads((r / 'meta.json').read_text())
-        res = audit(stream.events(r / 'stream.jsonl'), meta.get('condition'))
+        res = audit(stream.events(r / 'stream.jsonl'), meta.get('condition'),
+                    local_bins(meta.get('task')))
         common.write_json(r / 'leak_audit.json', res)
         print(f"{r.name}: opened {len(res['opened'])} instruction file(s), skills used "
               f"{res['skills_used']}, flags {len(res['flags'])}")

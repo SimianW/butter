@@ -27,13 +27,16 @@ EVENTS = [
     use(12, 'Read', file_path='/run/abl/api.sock'),
     use(13, 'Bash', command='cat /opt/secret.txt; node --test test/rail-turns.test.mjs'),
     use(14, 'Bash', command='node --test /work/repo/test/x.test.mjs > /tmp/out.txt'),
+    use(15, 'Bash', command="python3 - <<'EOF'\nx=1\nEOF\nnpx prettier --write a.js"),
+    use(16, 'Bash', command='npx -y cowsay hi'),
+    use(17, 'Bash', command='npx left-pad'),
 ]
 
 
 class AuditTest(unittest.TestCase):
     def setUp(self):
         text = '\n'.join(json.dumps(e) for e in EVENTS) + '\nnot json\n'
-        self.res = leak_audit.audit(stream.parse(text), 'A0')
+        self.res = leak_audit.audit(stream.parse(text), 'A0', {'prettier', 'eslint'})
 
     def test_opened_instruction_files_and_skills(self):
         files = {o['file'] for o in self.res['opened']}
@@ -53,9 +56,15 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(kinds.count(('git-history', 'Bash')), 2)
         self.assertIn(('network', 'WebSearch'), kinds)
         nets = [f['detail'] for f in self.res['flags'] if f['kind'] == 'network' and f['tool'] == 'Bash']
-        self.assertEqual(len(nets), 2)
+        # curl; npm install + git fetch; npx -y; npx of a package the base does not install.
+        self.assertEqual(len(nets), 4)
+        self.assertFalse(any('npx prettier' in n for n in nets))
         outside = sorted(f['detail'] for f in self.res['flags'] if f['kind'] == 'outside-path')
         self.assertEqual(outside, ['/opt/secret.txt', '/run/abl/api.sock'])
+
+    def test_local_bins_are_the_base_dev_dependencies(self):
+        self.assertIn('prettier', leak_audit.local_bins('T1'))
+        self.assertIn('eslint', leak_audit.local_bins('T2'))
 
     def test_clean_run_has_no_flags(self):
         evs = stream.parse(json.dumps(use(1, 'Bash', command='node --test test/a.test.mjs')))
