@@ -14,7 +14,7 @@ const changelog = readFileSync(root + 'CHANGELOG.md', 'utf8');
 const guide = readFileSync(root + 'docs/agents/changelog.md', 'utf8');
 
 // The first cells of the rows of the guide's table headed `Category`, in order.
-function categoryTable() {
+function categoryTable(guide) {
   const cells = (line) =>
     line
       .split('|')
@@ -33,14 +33,14 @@ function categoryTable() {
 
 // The guide's category table rows, in order, then Known issues, which always goes last.
 const CATEGORIES = [
-  ...categoryTable(),
+  ...categoryTable(guide),
   ...(/`### Known issues`/.test(guide) ? ['Known issues'] : []),
 ];
 
 const RELEASE = /^## \[(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\] - (\d{4}-\d{2}-\d{2})$/;
 
-// One { heading, line, sections: [{ name, line, bullets }] } per `## ` heading.
-function releases() {
+// One { heading, line, sections: [{ name, line, bullets }], stray } per `## ` heading.
+function releases(changelog) {
   const out = [];
   let section = null;
   let afterBullet = false;
@@ -94,7 +94,7 @@ test('docs/agents/changelog.md still lists its categories in a table', () => {
 });
 
 test('CHANGELOG.md opens with # Changelog and a standing ## [Unreleased]', () => {
-  const all = releases();
+  const all = releases(changelog);
   assert.equal(changelog.split('\n')[0], '# Changelog', 'keep "# Changelog" as the first line');
   assert.equal(
     all[0]?.heading,
@@ -113,7 +113,7 @@ test('CHANGELOG.md opens with # Changelog and a standing ## [Unreleased]', () =>
 test('every release heading is ## [<version>] - <date>, newest first', () => {
   const problems = [];
   let prev = null;
-  for (const r of releases().slice(1)) {
+  for (const r of releases(changelog).slice(1)) {
     const m = r.heading.match(RELEASE);
     if (!m) {
       problems.push(`line ${r.line}: "${r.heading}" should read "## [<version>] - <YYYY-MM-DD>"`);
@@ -137,7 +137,7 @@ test('every release heading is ## [<version>] - <date>, newest first', () => {
 
 test('each section uses only the guide categories, in order, once, and none empty', () => {
   const problems = [];
-  for (const r of releases()) {
+  for (const r of releases(changelog)) {
     let last = -1;
     const seen = new Set();
     for (const s of r.sections) {
@@ -167,4 +167,23 @@ test('each section uses only the guide categories, in order, once, and none empt
     }
   }
   assert.deepEqual(problems, [], problems.join('\n'));
+});
+
+test('categories come from the trimmed cells of the Category table only (fixture)', () => {
+  const fixture = [
+    '| Rule | Why |',
+    '| --- | --- |',
+    '| Bullets | one per change |',
+    '',
+    '| Category   | Use for |',
+    '| ---------- | ------- |',
+    '| Added      | new     |',
+    '| Fixed      | bugs    |',
+  ].join('\n');
+  assert.deepEqual(categoryTable(fixture), ['Added', 'Fixed']);
+});
+
+test('an indented line between a ### heading and its first bullet is stray (fixture)', () => {
+  const fixture = ['## [Unreleased]', '### Added', '  orphan', '- a bullet', '  its continuation'];
+  assert.deepEqual(releases(fixture.join('\n'))[0].stray, [3]);
 });
