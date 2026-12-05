@@ -474,8 +474,8 @@ _Where_: `bookmarks-live/needs.mjs`; the runner's `precondition(t)`
 
 **Runner**:
 The code shared by the fixture QAs and bookmarks-live that selects scenarios, runs them, skips those
-whose precondition is unmet, prints their counts and, for the fixture QAs, writes `summary.json`
-(bookmarks-live writes its own, `bookmarks-live/record.mjs`).
+whose precondition is unmet, prints their counts and, for the fixture QAs, writes
+`<SHOTS>/summary.json` (bookmarks-live writes its own, `bookmarks-live/record.mjs`).
 _Where_: `runner/index.mjs`
 
 **Butter driver**:

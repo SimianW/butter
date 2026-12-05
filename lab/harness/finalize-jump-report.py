@@ -1,3 +1,8 @@
+# Finishes the jump-typing experiment's report: after summarize-jump.py has written
+# scratch/jump-typing/report.md (next to this script), it inserts that run's hand-written Findings
+# before "## Method and limits", fills in the Recommendation, appends method-notes.md as the
+# Measurement audit and links the scripts that made the data. One-off and not idempotent: run it
+# once, `python3 lab/harness/finalize-jump-report.py`; it prints the report's path and size.
 from pathlib import Path
 import json
 b=Path(__file__).resolve().parent/'scratch/jump-typing';p=b/'report.md';s=p.read_text()

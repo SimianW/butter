@@ -60,10 +60,29 @@ const ENTRIES = new Set(FILES);
 for (const file of FILES) {
   for (let d = dirname(file); d !== '.'; d = dirname(d)) ENTRIES.add(d);
 }
-const BASENAMES = new Set(FILES.map((f) => basename(f)));
-// The repo's root folders, listed so that a token under one is a path even after the folder is
-// renamed; any other existing top-level entry counts too.
-const ROOT_FOLDERS = ['.github', 'design', 'docs', 'extension', 'lab', 'notes', 'scripts', 'test'];
+// Base names for a bare file name, such as `rail.js`. Run reports under notes/runs/ keep copies of
+// old scripts, so a copy there never stands in for a file a doc points to.
+const BASENAMES = new Set(
+  FILES.filter((f) => !f.startsWith('notes/runs/')).map((f) => basename(f)),
+);
+// Docs whose bare file names all live in one folder: lab/README.md names harness scripts.
+const BARE_NAME_HOME = { 'lab/README.md': 'lab/harness' };
+// The repo's root folders, listed by hand so that a token under one is a path even after the folder
+// is renamed or deleted (a test below keeps every current folder listed); any other existing
+// top-level entry counts too.
+const ROOT_FOLDERS = [
+  '.github',
+  '.husky',
+  'design',
+  'docs',
+  'extension',
+  'lab',
+  'notes',
+  'report',
+  'results',
+  'scripts',
+  'test',
+];
 const TOP_LEVEL = new Set([...ROOT_FOLDERS, ...[...ENTRIES].map((p) => p.split('/')[0])]);
 // A bare name with one of these extensions is a file name, such as `CHANGELOG.md`.
 const FILE_NAME = /^[\w.-]+\.(md|mjs|cjs|js|json|css|html|py|sh|ya?ml|txt)$/;
@@ -77,22 +96,20 @@ function exists(path) {
 }
 
 // The doc's text with fenced code blocks blanked, so line numbers stay right.
-function proseLines(file) {
+function proseLines(text) {
   let fence = null;
-  return readFileSync(join(root, file), 'utf8')
-    .split('\n')
-    .map((line) => {
-      const open = line.match(/^\s*(`{3,}|~{3,})/);
-      if (fence) {
-        if (open && open[1][0] === fence[0] && open[1].length >= fence.length) fence = null;
-        return '';
-      }
-      if (open) {
-        fence = open[1];
-        return '';
-      }
-      return line;
-    });
+  return text.split('\n').map((line) => {
+    const open = line.match(/^\s*(`{3,}|~{3,})/);
+    if (fence) {
+      if (open && open[1][0] === fence[0] && open[1].length >= fence.length) fence = null;
+      return '';
+    }
+    if (open) {
+      fence = open[1];
+      return '';
+    }
+    return line;
+  });
 }
 
 // GitHub's heading anchors for a Markdown file, plus explicit <a id|name="…"> anchors.
@@ -101,7 +118,7 @@ function anchorsOf(file) {
   if (anchorCache.has(file)) return anchorCache.get(file);
   const anchors = new Set();
   const seen = new Map();
-  for (const line of proseLines(file)) {
+  for (const line of proseLines(readFileSync(join(root, file), 'utf8'))) {
     for (const m of line.matchAll(/<a\s+(?:id|name)="([^"]+)"/g)) anchors.add(m[1]);
     const h = line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
     if (!h) continue;
@@ -144,7 +161,7 @@ function checkLink(file, target, problems, where) {
 // either its first segment is a root folder or top-level entry of the repo (or of the doc's own
 // folder), or it is a bare file name. So `npm test` and `origin/main` are prose, `docs/bugfix.md`,
 // `test/fixtures/` and `CHANGELOG.md` are paths. A bare file name may also name a file deeper in
-// the repo by its base name, such as `rail.js`.
+// the repo by its base name, such as `rail.js`, or in its doc's BARE_NAME_HOME folder.
 function pathOfCode(code) {
   let token = code.trim();
   if (!token || /\s/.test(token) || PLACEHOLDER.test(token) || /[=(),;'"]/.test(token)) {
@@ -166,7 +183,8 @@ function checkCode(file, code, problems, where) {
   const fileName = FILE_NAME.test(path);
   if (!TOP_LEVEL.has(first) && !local && !fileName) return;
   if (exists(path) || (local && exists(join(dir, path)))) return;
-  if (fileName && BASENAMES.has(path)) return;
+  const home = BARE_NAME_HOME[file];
+  if (fileName && (home ? exists(join(home, path)) : BASENAMES.has(path))) return;
   problems.push(`${where}: \`${code}\` names ${path}, which does not exist`);
 }
 
@@ -185,11 +203,12 @@ function checkWhere(code, base, problems, where) {
   problems.push(`${where}: _Where_ path \`${code}\` resolves to ${fromBase}, which does not exist`);
 }
 
-function problemsIn(file) {
+// The dead pointers in `file`, read from disk unless the fixture tests pass its `text`.
+function problemsIn(file, text = readFileSync(join(root, file), 'utf8')) {
   const problems = [];
   let whereBase = 'extension';
   let inWhere = false;
-  proseLines(file).forEach((line, i) => {
+  proseLines(text).forEach((line, i) => {
     if (/^## /.test(line)) whereBase = 'extension';
     whereBase = line.match(WHERE_BASE)?.[1] ?? whereBase;
     const where = `${file}:${i + 1}`;
@@ -241,4 +260,28 @@ test('every ALLOWED_MISSING entry is still named in the agent text and still mis
     [],
     `remove these entries from ALLOWED_MISSING in test/agent-text-paths.test.mjs: ${stale}`,
   );
+});
+
+test('ROOT_FOLDERS lists every top-level folder, so pointers into one stay checked', () => {
+  const folders = [...new Set(FILES.filter((f) => f.includes('/')).map((f) => f.split('/')[0]))];
+  const unlisted = folders.filter((d) => !ROOT_FOLDERS.includes(d)).sort();
+  assert.deepEqual(
+    unlisted,
+    [],
+    `add these folders to ROOT_FOLDERS in test/agent-text-paths.test.mjs (keep a deleted one ` +
+      `listed): ${unlisted}`,
+  );
+});
+
+test('a bare file name is not satisfied by a historical copy under notes/runs/ (fixture)', () => {
+  // before-gif.py exists only in notes/runs/2026-11-24-rail-jump-before/adhoc/.
+  assert.equal(problemsIn('docs/agents/fixture.md', 'Run `before-gif.py`.').length, 1);
+  assert.deepEqual(problemsIn('docs/agents/fixture.md', 'See `rail.js`.'), []);
+});
+
+test('a bare file name in lab/README.md names a script in lab/harness/ (fixture)', () => {
+  assert.deepEqual(problemsIn('lab/README.md', '- `bench.mjs`: notes.'), []);
+  // rail.js exists, but in extension/rail/, not lab/harness/.
+  assert.equal(problemsIn('lab/README.md', '- `rail.js`: notes.').length, 1);
+  assert.equal(problemsIn('lab/README.md', '- `before-gif.py`: notes.').length, 1);
 });

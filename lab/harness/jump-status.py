@@ -1,3 +1,7 @@
+# Prints the progress of the jump-typing experiment (jump-typing.mjs): for each mode folder under
+# scratch/jump-typing/, every run's rep, T, validity, worst key-handler delay, jump time and
+# older-page requests, and the mode's correctness.json checks. Reads only; paths are relative to
+# the working folder, so run it from lab/harness: `python3 jump-status.py`.
 from pathlib import Path
 import json
 base=Path('scratch/jump-typing')

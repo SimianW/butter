@@ -1,3 +1,8 @@
+# Makes the Markdown tables of the typing-lag experiment: reads the runs typing-lag.mjs wrote to
+# scratch/typing/<mode>/ and the -analysis.json files typing-trace.py wrote beside them, groups them
+# by mode and composer position, and writes key-delay, per-event, trace-time and per-run frame
+# tables to scratch/typing-tables.md (it prints the start). Run it from lab/harness:
+# `python3 summarize-typing.py`; `--all` adds the current and variant-v1 modes.
 import json,glob,collections,statistics,pathlib,sys
 base=pathlib.Path('scratch/typing')
 def q(a,p):
