@@ -57,8 +57,21 @@ def instruction_path(p):
     return None
 
 
+# The image's top-level directories: an absolute path under any other name (`/const` in a sed
+# expression, `</div>` in a Python string) cannot be a file the run read.
+ROOT_DIRS = {'bin', 'boot', 'dev', 'etc', 'home', 'lib', 'lib64', 'media', 'mnt', 'opt', 'proc',
+             'root', 'run', 'sbin', 'srv', 'sys', 'tmp', 'usr', 'var', 'work'}
+
+
+def line_of(cmd, m):
+    """The command line holding a match, as the flag's detail."""
+    start = cmd.rfind('\n', 0, m.start()) + 1
+    end = cmd.find('\n', m.end())
+    return cmd[start:end if end >= 0 else None].strip()[:300]
+
+
 def outside(p):
-    if not p.startswith('/'):
+    if not p.startswith('/') or p.split('/')[1] not in ROOT_DIRS:
         return False
     if p in (REPO, HOME, '/') or p.startswith((REPO + '/', HOME + '/')):
         return False
@@ -109,10 +122,13 @@ def audit(evs, condition=None, local_bins=()):
             texts += [i.get('pattern', ''), i.get('glob', '')]
         if name == 'Bash':
             cmd = i.get('command', '')
-            if GIT_HISTORY.search(cmd):
-                flags.append({'kind': 'git-history', 'tool': name, 'detail': cmd[:300]})
-            if NETWORK.search(cmd) or npx_fetches(cmd, local_bins):
-                flags.append({'kind': 'network', 'tool': name, 'detail': cmd[:300]})
+            hist = GIT_HISTORY.search(cmd)
+            if hist:
+                flags.append({'kind': 'git-history', 'tool': name, 'detail': line_of(cmd, hist)})
+            net = NETWORK.search(cmd)
+            if net or npx_fetches(cmd, local_bins):
+                detail = line_of(cmd, net) if net else line_of(cmd, NPX.search(cmd))
+                flags.append({'kind': 'network', 'tool': name, 'detail': detail})
             texts += re.split(r'[\s;&|<>()`=]+', cmd)
             for p in ABS_PATH.findall(cmd):
                 if outside(p):

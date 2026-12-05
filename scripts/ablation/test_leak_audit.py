@@ -30,6 +30,8 @@ EVENTS = [
     use(15, 'Bash', command="python3 - <<'EOF'\nx=1\nEOF\nnpx prettier --write a.js"),
     use(16, 'Bash', command='npx -y cowsay hi'),
     use(17, 'Bash', command='npx left-pad'),
+    use(18, 'Bash', command="sed -i 's/const/let/' a.js; grep -rn x notes/runs/*/report.md; "
+                            "python3 -c \"print('</div>')\""),
 ]
 
 
@@ -59,6 +61,9 @@ class AuditTest(unittest.TestCase):
         # curl; npm install + git fetch; npx -y; npx of a package the base does not install.
         self.assertEqual(len(nets), 4)
         self.assertFalse(any('npx prettier' in n for n in nets))
+        self.assertIn('npx -y cowsay hi', nets)
+        hist = [f['detail'] for f in self.res['flags'] if f['kind'] == 'git-history']
+        self.assertIn('git log --oneline -5', hist)
         outside = sorted(f['detail'] for f in self.res['flags'] if f['kind'] == 'outside-path')
         self.assertEqual(outside, ['/opt/secret.txt', '/run/abl/api.sock'])
 
