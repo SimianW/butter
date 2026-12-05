@@ -3,7 +3,7 @@
 The custom properties at the top of `extension/popup/popup.css` are the implementation of record,
 and the card shell on the ChatGPT page (`extension/consent/card.js`, the bookmark notice's card)
 copies the tokens it uses from them. If this page and the stylesheet disagree, the stylesheet
-wins. Fix the page.
+wins. Fix the page. Regenerating the icons: `design/icon/REGENERATING.md`.
 
 ## The rail's bookmark dot
 

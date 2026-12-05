@@ -7,15 +7,14 @@ when `X.Y.Z` itself moves. A stable `X.Y.Z` after alpha N takes the Chrome `vers
 `version` / `version_name` mapping, and `scripts/package.py` the package and test-build rules
 (`--test <tag>`, `--dev`).
 
-On a version change, update both manifest fields, "Current version" in `README.md` and "当前版本"
-in `README.zh-CN.md`, and the changelog (see [Changelog](changelog.md)); `scripts/check-version.py`
-verifies them.
+On a version change, `scripts/check-version.py` (part of `npm run check`) names every place that
+must agree; the changelog's part is in [Changelog](changelog.md).
 
 GitHub tags and releases are `v<version_name>`; alpha builds are marked as prereleases. A release's
 notes are its changelog entry without the `##` heading.
 
 Commit messages from before 2026-11-01 use the old version names: 0.0.1-alpha is now 0.1.0-alpha,
-and 0.0.2-alpha.N is 0.1.0-alpha.N.
+0.0.2-alpha is 0.1.0-alpha.1, and 0.0.2-alpha.N is 0.1.0-alpha.N.
 
 ## Before a release: the real-use test
 

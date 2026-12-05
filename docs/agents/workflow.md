@@ -15,7 +15,7 @@ their header comments; this file holds what they cannot check.
    passes. Merge on green CI.
 
 **After approval.** When `main` moves and GitHub reports a conflict, follow review-loop's After
-approval: merge `origin/main` in, never rebase, and never edit the Verdict yourself.
+approval.
 
 **Codex GitHub bot.** Do not wait for its review before merging. If it has already posted when CI
 is green, handle its comments first; comments that arrive after the merge become a follow-up
