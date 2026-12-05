@@ -152,7 +152,9 @@ Why the last two went to the user instead of being merged (the user declined bot
 
 1. **A vs B** fails only on T1's half point, which is judge variance on the same fix design; on the
    one measure that separated conditions (T2's hidden probe) A beats B by 2. A literal reading
-   deletes the very guides every passing T2 attempt opened first.
+   deletes the guides that every A0 and A attempt read first; those attempts passed the hidden case
+   6/6, against 1/6 for B and C (r01–r03). That favours keeping the guides but does not show them
+   necessary: one C attempt passed without them.
 2. **B vs C** measured only fix quality. CODING_STANDARDS.md's reader is the review loop, which
    pastes it into every reviewer brief; GLOSSARY.md is read by tests (`agent-text-paths`) and by
    the domain-modeling skill. None of that was in the tasks.
