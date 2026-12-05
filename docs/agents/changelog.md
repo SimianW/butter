@@ -16,7 +16,8 @@ Use these `###` categories, in this order, and only the ones the build has:
 | Deprecated | features to be removed later |
 | Security | security fixes |
 | Performance | speed and resource use |
-| Known issues | a problem the build ships with; always last |
+
+A problem the build ships with goes last, under `### Known issues`.
 
 Each bullet is one change the user can notice, opening with a past-tense verb ("Added",
 "Fixed", "Reduced"); a known issue instead describes the problem. Name what the user sees, keep

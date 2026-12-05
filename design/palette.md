@@ -7,6 +7,10 @@ wins. Fix the page. Regenerating the icons: `design/icon/REGENERATING.md`.
 
 ## The rail's bookmark dot
 
+| Colour  | Light     | Dark      | Used for                                                                  |
+| ------- | --------- | --------- | ------------------------------------------------------------------------- |
+| `--dot` | `#d39e10` | `#e3c766` | the rail's bookmark dot (solid, or a 1 px ring when stale), card row dots |
+
 The rail's own `--dot` (`extension/rail/style.js`) takes a deeper butter than `--butter` in the
 light theme: `#d39e10` is 2.42:1 on ChatGPT's white page, where `#fbe07a` is 1.31:1 and a resting
 tick 1.92:1. The dark theme keeps the rail's butter, `#e3c766`, 9.68:1 on `#212121`.
