@@ -40,6 +40,8 @@ const AGENT_TEXT = [
 
 // Paths that may be named although they do not exist. Keep it short; each entry says why.
 const ALLOWED_MISSING = new Set([
+  // The domain-modeling skill creates the ADR folder with the first ADR (docs/agents/domain.md).
+  'docs/adr',
   // Gitignored on purpose: ChatGPT bundle notes kept only in the main checkout.
   'notes/bundle-hooks.md',
 ]);

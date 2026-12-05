@@ -8,7 +8,9 @@ the behaviour. Prefer the first one that reaches it:
    HTML fixtures. Misses the loaded extension in a real browser and ChatGPT's live markup.
 2. Fixture harness, `lab/harness/` (`node lab/harness/<script>.mjs`): real extension code over a
    synthetic page, with no ChatGPT requests. Reaches layout and the wiring between scripts and
-   shortcuts; misses ChatGPT's live markup.
+   shortcuts; misses ChatGPT's live markup. Fixture scripts that attach to the lab browser over CDP
+   (`nav-earlier.mjs`, `nav-takeovers.mjs`, `nav-settle.mjs`, `nav-jumps.mjs`, `popup-probes.mjs`)
+   take the lab lock as in seam 3.
 3. Live lab script, a `lab/harness/` script named `*-live.mjs`, under the lab lock as
    [lab/README.md](../../lab/README.md) says. Only when the bug needs a real ChatGPT page; the PR
    names the script and the steps. Slow.

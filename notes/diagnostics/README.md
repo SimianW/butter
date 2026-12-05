@@ -66,7 +66,8 @@ The dev build saves what the first four snippets report, except the saved layout
 (`persisted`), plus the last 30 s of seek, press and preview decisions and of rail jumps, as one
 JSON file per bug, so a dev-build tester does not paste those four. The scroll-freeze capture is
 the exception: the bug file holds no long frames yet (#192). The snippets stay for store builds.
-Use the readiness snippet when the saved variants themselves are needed.
+Use [capture-preview-record.js](capture-preview-record.js) when the saved variants themselves are
+needed.
 
 To install it: unzip the `python3 scripts/package.py --dev` zip, turn on Developer mode in
 `chrome://extensions`, remove any other Butter install, and load the unzipped `butter/` folder

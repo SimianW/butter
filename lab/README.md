@@ -23,7 +23,9 @@ $B/lab-lock release --lab "$LAB" --owner <task>
 ```
 
 The `lab` script in this folder is the original single-lab launcher, kept for setting up a lab on a
-new machine. Off this Linux box, start Chrome for CDP with `--user-data-dir=<new profile>`.
+new machine. Off this Linux box (Windows or macOS), start Chrome with
+`--remote-debugging-port=9222 --user-data-dir=<new profile>` and run the harness scripts without
+`EXT=`, which would restart the browser through the Linux launcher.
 
 ## Rules for lab runs
 
@@ -65,5 +67,9 @@ new machine. Off this Linux box, start Chrome for CDP with `--user-data-dir=<new
 - `hunt-live.mjs`: give paired peers a fresh, empty `SYNC` directory and start them together.
 - `block-heights-live.mjs`: `WIDTH` has not been tried live; check the reported root widths.
 - `demo.mjs`: record once without and once with the extension before `lab/make-demo.py` joins them.
+- Popup QA: `popup-qa.mjs` starts its own isolated Chromium. `popup-live.mjs` and
+  `popup-probes.mjs` attach to the shared lab browser: take the lab lock and load Butter there
+  first; `popup-live.mjs` also needs an existing chat. `popup-bookmarks-shots.mjs`: set `OUT`, or
+  it overwrites the committed `notes/runs/2026-11-13-popup-bookmarks/` report.
 
 Raw output stays local; curated reports go in [`notes/runs/`](../notes/runs/README.md).

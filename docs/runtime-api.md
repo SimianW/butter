@@ -1,7 +1,8 @@
 # Runtime API
 
-The extension's internal contracts: the version-1 runtime messages to the service worker. Every
-request carries `version: 1`; another version gets the API's protocol error. Each worker file's
+The extension's internal contracts: the runtime messages to the service worker. Layout storage,
+bookmarks and command-key requests carry `version: 1`, and another version gets that API's
+protocol error; the Ask in branch and dev-build messages carry no version. Each worker file's
 header comment holds the rest of its behaviour.
 
 ## Layout storage API

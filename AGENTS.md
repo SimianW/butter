@@ -1,10 +1,13 @@
 # Agent notes
 
-## Read first
+## Agent skills
 
 - Issues: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md); triage labels:
   [docs/agents/triage-labels.md](docs/agents/triage-labels.md); domain docs:
   [docs/agents/domain.md](docs/agents/domain.md).
+
+## Read first
+
 - Opening, updating or merging a PR, or a `to-spec`, `to-tickets`, `implement` or `implement-spec`
   step: [docs/agents/workflow.md](docs/agents/workflow.md).
 - Bugs: [docs/bugfix.md](docs/bugfix.md). Choosing a test seam:
