@@ -88,6 +88,11 @@ def show(ref, path, repo=REPO):
     return out.stdout if out.returncode == 0 else None
 
 
+def is_shallow(repo=REPO):
+    """True in a shallow clone (CI's checkout), which lacks the pinned commits some tests read."""
+    return git('rev-parse', '--is-shallow-repository', cwd=repo).strip() == 'true'
+
+
 def ls_tree(ref, repo=REPO):
     return [p for p in git('ls-tree', '-r', '--name-only', '-z', ref, cwd=repo).split('\0') if p]
 

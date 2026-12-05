@@ -3,7 +3,10 @@ prompt, and the flags for outside paths, git history and network attempts. No Do
 import json
 import unittest
 
-from ablation import leak_audit, stream
+from ablation import common, leak_audit, stream
+
+# CI's checkout is a shallow clone without the pinned commits; these tests run in a full clone.
+NEEDS_HISTORY = unittest.skipIf(common.is_shallow(), 'a shallow clone lacks the pinned commits')
 
 
 def use(i, name, **inp):
@@ -67,6 +70,7 @@ class AuditTest(unittest.TestCase):
         outside = sorted(f['detail'] for f in self.res['flags'] if f['kind'] == 'outside-path')
         self.assertEqual(outside, ['/opt/secret.txt', '/run/abl/api.sock'])
 
+    @NEEDS_HISTORY
     def test_local_bins_are_the_base_dev_dependencies(self):
         self.assertIn('prettier', leak_audit.local_bins('T1'))
         self.assertIn('eslint', leak_audit.local_bins('T2'))

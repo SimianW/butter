@@ -7,6 +7,9 @@ from pathlib import Path
 
 from ablation import build_condition, common, testrun
 
+# CI's checkout is a shallow clone without the pinned commits; these tests run in a full clone.
+NEEDS_HISTORY = unittest.skipIf(common.is_shallow(), 'a shallow clone lacks the pinned commits')
+
 
 class LeakFilterTest(unittest.TestCase):
     def test_apply_reports_applied_absent_unmatched(self):
@@ -49,12 +52,14 @@ class TextSetsTest(unittest.TestCase):
         self.assertFalse(common.is_s('notes/runs/2026-11-13-x/report.md'))
         self.assertEqual(len(common.CLAUDE_LOADER), 11)
 
+    @NEEDS_HISTORY
     def test_placeholder_lines_are_from_a0_agents_md(self):
         a0 = common.show(common.A0_REPO_REF, 'AGENTS.md').decode().splitlines()
         for line in common.C_AGENTS_PLACEHOLDER.read_text().splitlines():
             self.assertIn(line, a0)
 
 
+@NEEDS_HISTORY
 class SourcesAndToolingTest(unittest.TestCase):
     def test_resolve_source_forms(self):
         sha = common.rev(common.A0_REPO_REF)
@@ -116,6 +121,7 @@ class PinnedSourcesTest(unittest.TestCase):
         subprocess.run(['git', 'commit', '-qm', 'x'], cwd=repo, check=True, env=env)
         return repo
 
+    @NEEDS_HISTORY
     def test_pinned_build_never_reads_the_default_agents_repo(self):
         import argparse
         from unittest import mock

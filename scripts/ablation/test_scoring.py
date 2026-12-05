@@ -10,6 +10,9 @@ from unittest import mock
 
 from ablation import common, image, score, testrun
 
+# CI's checkout is a shallow clone without the pinned commits; these tests run in a full clone.
+NEEDS_HISTORY = unittest.skipIf(common.is_shallow(), 'a shallow clone lacks the pinned commits')
+
 BASE = {'cases': {'test/a.test.mjs :: one': 'pass', 'test/a.test.mjs :: two': 'pass',
                   'test/b.test.mjs :: old': 'fail'},
         'test_exit': 0, 'lint': [], 'lint_exit': 0, 'format': [], 'format_exit': 0}
@@ -95,6 +98,7 @@ class LintFormatTest(unittest.TestCase):
         self.assertFalse(score.format_problems({**BASE, 'format_exit': 2}, run_with({}, format_exit=2)))
 
 
+@NEEDS_HISTORY
 class ProbeOverlayTest(unittest.TestCase):
     def test_probe_overlay_pins_the_helpers(self):
         for t in common.TASK_NAMES:
@@ -109,6 +113,7 @@ class ProbeOverlayTest(unittest.TestCase):
 
 
 class CacheKeyTest(unittest.TestCase):
+    @NEEDS_HISTORY
     def test_f_key_covers_the_checks_spec(self):
         a = score.f_key('T1')
         self.assertEqual(a, score.f_key('T1', argparse.Namespace()))
