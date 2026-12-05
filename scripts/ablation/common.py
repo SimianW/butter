@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import subprocess
 import tarfile
 from pathlib import Path
@@ -198,3 +199,25 @@ def source_stamp(src):
             'agents_repo': str(src['agents'][0]) if src['agents'] else None,
             'agents_ref': src['agents'][1] if src['agents'] else None,
             'c_agents_sha256': sha256(src['c_agents'].read_bytes()) if src['c_agents'] else None}
+
+
+IMPORT = re.compile(r"""(?:import|from)\s*['"](\.{1,2}/[^'"]+)['"]|import\([^)]*['"](\.{1,2}/[^'"]+)['"]""")
+
+
+def probe_pins(files, ref_of=None):
+    """{path: ref} of the local modules the probe files import, transitively (test/helpers/* and
+    harness lists such as lab/harness/rail-scripts.mjs), each from the ref its importer came from;
+    extension/** (the code under test) and the probe files themselves are left out."""
+    pins, todo = {}, [(p, r) for p, r in files.items()]
+    while todo:
+        path, ref = todo.pop()
+        text = (show(ref, path) or b'').decode(errors='replace')
+        for m in IMPORT.finditer(text):
+            dep = os.path.normpath(os.path.join(os.path.dirname(path), m.group(1) or m.group(2)))
+            if dep.startswith('extension/') or dep in files or dep in pins:
+                continue
+            if show(ref, dep) is None:
+                continue
+            pins[dep] = ref
+            todo.append((dep, ref))
+    return dict(sorted(pins.items()))

@@ -17,7 +17,12 @@
     },
     "cases": [
       "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content"
-    ]
+    ],
+    "pinned": {
+      "lab/harness/rail-scripts.mjs": "79d65d45bd1aaf0746d73cc55e0f9ca6997dba63",
+      "test/helpers/rail-boot.mjs": "79d65d45bd1aaf0746d73cc55e0f9ca6997dba63",
+      "test/helpers/rail-dom.mjs": "79d65d45bd1aaf0746d73cc55e0f9ca6997dba63"
+    }
   },
   "prompt": "T1.prompt.md",
   "leakfilter": "T1.leakfilter.json",

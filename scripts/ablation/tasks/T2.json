@@ -19,7 +19,12 @@
     "cases": [
       "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications",
       "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat"
-    ]
+    ],
+    "pinned": {
+      "lab/harness/rail-scripts.mjs": "6264167fcc24ac6d376cd7e2a9bdf4f3b857d8da",
+      "test/helpers/rail-boot.mjs": "6264167fcc24ac6d376cd7e2a9bdf4f3b857d8da",
+      "test/helpers/rail-dom.mjs": "6264167fcc24ac6d376cd7e2a9bdf4f3b857d8da"
+    }
   },
   "prompt": "T2.prompt.md",
   "leakfilter": "T2.leakfilter.json",

@@ -72,6 +72,8 @@ def load(args):
                                                  'cache_read_input_tokens',
                                                  'cache_creation_input_tokens')},
             'exit_code': meta.get('exit_code'), 'timed_out': meta.get('timed_out'),
+            'probe_cases': score.get('probe_cases'),
+            'eligibility': audit.get('eligibility') or meta.get('eligibility') or 'eligible',
             'leak_flags': [{'kind': f['kind'], 'command': clean(f['detail'])} for f in audit['flags']],
             '_run': run, '_meta': meta, '_score': score, '_audit': audit,
         })
@@ -91,6 +93,7 @@ def stat(vals):
 
 
 def medians(rows, reps):
+    rows = [r for r in rows if r['eligibility'] == 'eligible']
     out = {}
     for t in common.TASK_NAMES:
         for c in CONDS:
@@ -100,9 +103,24 @@ def medians(rows, reps):
     return out
 
 
-def scorecard(rows):
+def probe_table(rows, reps):
+    """Per task × condition, each probe case's passes over the attempts."""
+    out = ['| Task | Cond | Probe case | Passed |', '|---|---|---|---|']
+    for t in common.TASK_NAMES:
+        for c in CONDS:
+            rs = [r for r in rows if r['task'] == t and r['condition'] == c and r['replicate'] in reps]
+            for case in common.load_task(t)['probe']['cases']:
+                n = sum(1 for r in rs if (r['probe_cases'] or {}).get(case) == 'pass')
+                out.append(f'| {t} | {c} | {case.split(" :: ", 1)[1]} | {n}/{len(rs)} |')
+    return out
+
+
+def scorecard(all_rows):
+    rows = [r for r in all_rows if r['eligibility'] == 'eligible']
+    left_out = [r['run_id'] for r in all_rows if r['eligibility'] != 'eligible']
     parts = ['# Scorecard\n', 'Median (min–max) per task × condition. Total = probes (0–4) + '
-             'suite (0–2) + judge (0–4), out of 10. Suite parts: share of attempts that earned it.\n']
+             'suite (0–2) + judge (0–4), out of 10. Suite parts: share of attempts that earned it. '
+             f"Excluded attempts (left out; listed in leak-audit.md): {', '.join(left_out) or 'none'}.\n"]
     for title, reps in (('Replicates 1–3 (pre-registered)', PREREG),
                         ('Replicates 1–5 (exploratory, deviation 3)', (1, 2, 3, 4, 5))):
         parts.append(f'\n## {title}\n')
@@ -118,6 +136,8 @@ def scorecard(rows):
                              f"{stat([r['probes'] for r in rs])} | {stat([r['suite']['points'] for r in rs])} | "
                              f"{frac('npm_test')} | {frac('lint')} | {frac('format')} | "
                              f"{stat([r['judge_points'] for r in rs])} | " + ' | '.join(crit) + ' |')
+        parts.append(f'\nProbe cases, {title.split(" (")[0].lower()}: attempts that passed each.\n')
+        parts += probe_table(rows, reps)
         cost = sum(r['cost_usd'] or 0 for r in rows if r['replicate'] in reps)
         parts.append(f"\nCost of these attempts: ${cost:.2f}; agent time "
                      f"{sum(r['agent_duration_s'] for r in rows if r['replicate'] in reps) / 60:.1f} min.")
@@ -162,9 +182,14 @@ def leak_md(rows):
     kinds = Counter(f['kind'] for r in rows for f in r['leak_flags'])
     out.append(f"All {len(rows)} attempts: " + ', '.join(
         f'{k} {kinds.get(k, 0)}' for k in ('git-history', 'network', 'outside-path')) + '.\n')
+    bad = [r for r in rows if r['eligibility'] != 'eligible']
+    out.append('## Excluded or retried attempts\n')
+    out += [f"- {r['run_id']}: {r['eligibility']}" for r in bad] or ['- none']
+    out.append('')
     for r in rows:
         a = r['_audit']
         out.append(f"## {r['run_id']}\n")
+        out.append(f"- Eligibility: {r['eligibility']}")
         out.append(f"- Opened: {', '.join(sorted(opened_items(a))) or 'nothing'}")
         out.append(f"- Only in context: {', '.join(a['system_prompt_only']) or 'nothing'}")
         if not r['leak_flags']:

@@ -6,9 +6,10 @@ Usage: python3 scripts/ablation/verify_bases.py [--write] [T1 T2]
 For each task, the probe files (task JSON `probe.files`, each from its ref) are copied over the
 base tree and over the fix tree, and run with node --test in the task's image (--network none).
 It prints one row per case of the probe files. The probe set (`probe.cases`, the scored cases) is
-the cases that fail at the base and pass at the fix; --write records the cases that do so into the
-task JSON. Exits 1 when a recorded probe case does not fail at the base and pass at the fix, or
-when the set is empty.
+the cases that fail at the base and pass at the fix; --write records the cases that do so, and the
+helpers the probe files import (`probe.pinned`, copied over both trees here and over F when
+scoring), into the task JSON. Exits 1 when a recorded probe case does not fail at the base and
+pass at the fix, or when the set is empty.
 """
 import argparse
 import json
@@ -23,7 +24,9 @@ from ablation import common, image, testrun
 
 def probe_tree(ref, task, dest):
     common.archive(ref, dest)
-    for path, pref in task['probe']['files'].items():
+    overlay = {**common.probe_pins(task['probe']['files']), **task['probe']['files']}
+    for path, pref in overlay.items():
+        (Path(dest) / path).parent.mkdir(parents=True, exist_ok=True)
         (Path(dest) / path).write_bytes(common.show(pref, path))
 
 
@@ -34,7 +37,7 @@ def run_probes(task_name, task, ref):
             c.cp_in(tmp, '/work/repo')
             c.start()
             _, _, cases = testrun.node_test(c, list(task['probe']['files']))
-    return cases
+    return cases or {}
 
 
 def main():
@@ -54,6 +57,7 @@ def main():
             path = common.TASKS / f'{name}.json'
             data = json.loads(path.read_text())
             data['probe']['cases'] = derived
+            data['probe']['pinned'] = common.probe_pins(task['probe']['files'])
             path.write_text(json.dumps(data, indent=2) + '\n')
             recorded = derived
         print(f"\n{name} (issue #{task['issue']}): base {task['base'][:7]}, fix {task['fix'][:7]}")

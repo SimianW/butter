@@ -41,12 +41,25 @@ def parse_junit(xml_text, root=REPO_DIR):
     return out
 
 
+def read_report(xml):
+    """The cases of a JUnit report, or None when it is missing, empty, unparsable or has no case:
+    a crashed run must not read as an empty, all-passing one."""
+    if not xml.lstrip().startswith('<'):
+        return None
+    try:
+        cases = parse_junit(xml)
+    except ET.ParseError:
+        return None
+    return cases or None
+
+
 def node_test(container, files, timeout=1800):
-    """Run `node --test` on the given files; returns (exit code, spec output, {id: status})."""
+    """Run `node --test` on the given files; returns (exit code, spec output, {id: status} or
+    None when no report was written)."""
     cmd = f'rm -f /tmp/abl-junit.xml; node --test {REPORTERS} ' + ' '.join(map(shlex.quote, files))
     code, out = container.sh(cmd, timeout=timeout)
     _, xml = container.sh('cat /tmp/abl-junit.xml 2>/dev/null')
-    return code, out, parse_junit(xml if xml.lstrip().startswith('<') else '')
+    return code, out, read_report(xml)
 
 
 def test_command(package_json_text):
@@ -60,13 +73,15 @@ def test_command(package_json_text):
 
 
 def npm_test(container, command, timeout=3600):
-    """The test command, per case when it is `node --test ...`. Returns (code, output, cases or
-    None)."""
+    """The test command. Returns (code, output, cases, mode): mode `junit` with per-case results,
+    `junit-missing` when a `node --test` command wrote no usable report (scored as a failure), or
+    `exit-code` for any other command (cases None)."""
     if command == 'node --test' or command.startswith('node --test '):
         rest = command[len('node --test'):]
         cmd = f'rm -f /tmp/abl-junit.xml; node --test {REPORTERS}{rest} 2>&1'
         code, out = container.sh(cmd, timeout=timeout)
         _, xml = container.sh('cat /tmp/abl-junit.xml 2>/dev/null')
-        return code, out, parse_junit(xml if xml.lstrip().startswith('<') else '')
+        cases = read_report(xml)
+        return code, out, cases, 'junit' if cases is not None else 'junit-missing'
     code, out = container.sh(f'{command} 2>&1', timeout=timeout)
-    return code, out, None
+    return code, out, None, 'exit-code'

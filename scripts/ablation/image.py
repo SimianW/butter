@@ -38,6 +38,26 @@ def node_home():
     return node.parent.parent
 
 
+NODE_PARTS = ['bin/node', 'bin/npm', 'bin/npx', 'bin/corepack', 'include', 'share',
+              'lib/node_modules/npm', 'lib/node_modules/corepack']
+
+
+def copy_node(prefix, dest):
+    """Copy only Node itself (node, npm, npx, corepack, headers, man pages) from the host prefix,
+    not the other CLIs installed into it (other agents' global packages). Symlinks are kept, so
+    bin/npm still points into lib/node_modules/npm."""
+    prefix, dest = Path(prefix), Path(dest)
+    for part in NODE_PARTS:
+        src = prefix / part
+        if not (src.exists() or src.is_symlink()):
+            continue
+        (dest / part).parent.mkdir(parents=True, exist_ok=True)
+        if src.is_dir() and not src.is_symlink():
+            shutil.copytree(src, dest / part, symlinks=True)
+        else:
+            shutil.copy2(src, dest / part, follow_symlinks=False)
+
+
 def headless_revision(lock_json):
     """The chromium-headless-shell revision of the playwright-core the base installs: read from
     the host copy of the same version (browsers.json ships in the package)."""
@@ -63,7 +83,7 @@ def build(task_name, quiet=False):
     rev = headless_revision(lock)
     shell = f'chromium_headless_shell-{rev}'
     shutil.copytree(PW_CACHE / shell, ctx / 'ms-playwright' / shell, symlinks=False)
-    shutil.copytree(node_home(), ctx / 'node', symlinks=True)
+    copy_node(node_home(), ctx / 'node')
     if not CLAUDE_BIN.is_file():
         raise SystemExit(f'missing {CLAUDE_BIN}')
     shutil.copy2(CLAUDE_BIN, ctx / 'claude')
@@ -83,6 +103,16 @@ def digest(task_name):
 
 def ensure(task_name):
     return digest(task_name) or build(task_name)
+
+
+def run_capture(argv, timeout=None):
+    """(exit code, combined output) of argv; (124, output so far + a note) on a timeout."""
+    try:
+        p = subprocess.run(argv, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or b'') + (e.stderr or b'')
+        return 124, out.decode(errors='replace') + f'\n[timed out after {timeout} s]'
+    return p.returncode, (p.stdout + p.stderr).decode(errors='replace')
 
 
 class Container:
@@ -125,10 +155,10 @@ class Container:
         return p
 
     def sh(self, script, timeout=None, user='agent'):
-        """Run a bash script; returns (exit code, combined output)."""
-        p = subprocess.run(['docker', 'exec', '-u', user, '-w', '/work/repo', self.name,
-                            'bash', '-c', script], capture_output=True, timeout=timeout)
-        return p.returncode, (p.stdout + p.stderr).decode(errors='replace')
+        """Run a bash script; returns (exit code, combined output). A timeout is exit 124 with
+        the output so far, recorded like any failed check rather than raised."""
+        return run_capture(['docker', 'exec', '-u', user, '-w', '/work/repo', self.name,
+                            'bash', '-c', script], timeout)
 
     def close(self):
         subprocess.run(['docker', 'rm', '-f', self.name], capture_output=True)

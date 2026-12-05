@@ -12,6 +12,14 @@ global AGENTS.md, skills, MCP servers or hooks load. It runs with --sandbox read
 --ephemeral and --ignore-rules from a temp dir outside any git repo that holds only the packet,
 rubric.md and conventions.md, and answers through --output-schema. The reply is checked against
 the schema before it is saved.
+
+Codex runs under bwrap (bubblewrap) with a filesystem view of only that temp dir (the packet's
+copy, CODEX_HOME, HOME, schema and reply), /usr read-only, the Codex release directory read-only,
+the DNS and TLS files it needs, a private /tmp, /proc and /dev; every other namespace is
+unshared and it dies with this process. The host's home, the run data and the sealed mapping are
+not in the view. bwrap cannot limit the network to one host, so the network namespace is shared
+(--share-net): Codex reaches the model provider directly, as it would outside bwrap. The key goes
+in through bwrap's environment, never its command line.
 """
 import argparse
 import json
@@ -89,6 +97,25 @@ def validate(reply):
         raise ValueError('total is not the sum')
 
 
+def codex_release(codex=None):
+    """The directory of the Codex release the `codex` on PATH runs (static binaries)."""
+    path = Path(shutil.which(codex or 'codex')).resolve()
+    return path.parent.parent, path
+
+
+def bwrap_argv(tmp, release):
+    """bwrap's arguments: a view of only tmp (read-write) and the runtime Codex needs."""
+    argv = ['bwrap', '--unshare-all', '--share-net', '--die-with-parent', '--new-session',
+            '--ro-bind', '/usr', '/usr', '--symlink', 'usr/lib', '/lib',
+            '--symlink', 'usr/lib64', '/lib64', '--symlink', 'usr/bin', '/bin',
+            '--symlink', 'usr/sbin', '/sbin', '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp']
+    for f in ('/etc/resolv.conf', '/etc/hosts', '/etc/nsswitch.conf', '/etc/ssl', '/etc/ca-certificates'):
+        if os.path.exists(f):
+            argv += ['--ro-bind', os.path.realpath(f), f]
+    argv += ['--ro-bind', str(release), str(release), '--bind', str(tmp), str(tmp)]
+    return argv
+
+
 def judge(packet_dir, out_dir):
     packet_dir = Path(packet_dir)
     config, key = provider_config()
@@ -102,10 +129,12 @@ def judge(packet_dir, out_dir):
             shutil.copy2(common.HERE / f, work / f)
         (codex_home / 'config.toml').write_text(config)
         (tmp / 'schema.json').write_text(json.dumps(SCHEMA))
-        env = {'PATH': os.environ['PATH'], 'HOME': str(home), 'CODEX_HOME': str(codex_home),
+        release, codex_bin = codex_release()
+        env = {'PATH': '/usr/bin:/bin', 'HOME': str(home), 'CODEX_HOME': str(codex_home),
                'LANG': 'C.UTF-8', KEY_ENV: key}
-        cmd = ['codex', 'exec', '--ephemeral', '--ignore-rules', '--skip-git-repo-check',
-               '--sandbox', 'read-only', '-m', MODEL, '-c', f'model_reasoning_effort="{EFFORT}"',
+        cmd = bwrap_argv(tmp, release) + [
+            '--chdir', str(work), '--', str(codex_bin), 'exec', '--ephemeral', '--ignore-rules',
+            '--skip-git-repo-check', '--sandbox', 'read-only', '-m', MODEL, '-c', f'model_reasoning_effort="{EFFORT}"',
                '--output-schema', str(tmp / 'schema.json'), '-o', str(tmp / 'reply.json'),
                '--color', 'never', '-C', str(work), PROMPT]
         p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=1800,
@@ -117,7 +146,7 @@ def judge(packet_dir, out_dir):
                                            text=True).stdout.strip(),
            'rubric_sha256': common.sha256((common.HERE / 'rubric.md').read_bytes()),
            'conventions_sha256': common.sha256((common.HERE / 'conventions.md').read_bytes()),
-           'exit_code': p.returncode}
+           'exit_code': p.returncode, 'isolation': 'bwrap: temp dir + runtime only, network shared'}
     try:
         out['reply'] = json.loads(raw)
         validate(out['reply'])

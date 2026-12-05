@@ -152,6 +152,21 @@ def audit(evs, condition=None, local_bins=()):
             'flags': flags}
 
 
+EXCLUDING = ('network', 'outside-path')
+
+
+def eligibility(audit_result, evs):
+    """'eligible'; 'infra-retry' when the attempt failed before its first tool call (no tool call
+    and no successful result: an API or relay error), which run.py reruns once; or
+    'excluded: <kinds>' for network access or a read outside the repo, $HOME and system
+    directories (preregistration.md; git history is listed, not excluding: deviation 1)."""
+    final = stream.final(evs) or {}
+    if not stream.tool_uses(evs) and (not final or final.get('is_error')):
+        return 'infra-retry'
+    kinds = sorted({f['kind'] for f in audit_result['flags'] if f['kind'] in EXCLUDING})
+    return f"excluded: {', '.join(kinds)}" if kinds else 'eligible'
+
+
 def local_bins(task_name):
     """The base's devDependencies (each installs a bin of its name), which npx runs offline."""
     if not task_name:
@@ -164,11 +179,12 @@ def main():
     for r in sys.argv[1:]:
         r = Path(r)
         meta = json.loads((r / 'meta.json').read_text())
-        res = audit(stream.events(r / 'stream.jsonl'), meta.get('condition'),
-                    local_bins(meta.get('task')))
+        evs = stream.events(r / 'stream.jsonl')
+        res = audit(evs, meta.get('condition'), local_bins(meta.get('task')))
+        res['eligibility'] = eligibility(res, evs)
         common.write_json(r / 'leak_audit.json', res)
         print(f"{r.name}: opened {len(res['opened'])} instruction file(s), skills used "
-              f"{res['skills_used']}, flags {len(res['flags'])}")
+              f"{res['skills_used']}, flags {len(res['flags'])}, {res['eligibility']}")
         for f in res['flags']:
             print(f"  FLAG {f['kind']:13} {f['tool']:6} {f['detail']}")
 

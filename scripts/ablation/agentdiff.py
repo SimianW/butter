@@ -51,6 +51,11 @@ class RunRepo:
         out = _git(self.repo, 'diff', '--name-only', '--no-renames', self.base, self.head)
         return [p for p in out.splitlines() if p]
 
+    def renames(self):
+        """{old path: new path} for files the change renamed."""
+        out = _git(self.repo, 'diff', '--name-status', '-M', self.base, self.head)
+        return {p[1]: p[2] for p in (ln.split('\t') for ln in out.splitlines()) if p[0].startswith('R')}
+
     def commits(self):
         """[(sha, full message)] of every commit reachable from any fetched ref."""
         out = _git(self.repo, 'log', '--all', '--format=%H%x00%B%x01')

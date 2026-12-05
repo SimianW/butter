@@ -31,6 +31,7 @@ import datetime
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -39,7 +40,7 @@ from pathlib import Path
 
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ablation import build_condition, common, image, proxy
+from ablation import agentdiff, build_condition, common, image, leak_audit, proxy, stream
 
 MODEL = 'claude-opus-5-5'
 TIMEOUT = 3600
@@ -72,25 +73,78 @@ def result_event(stream_path):
 
 
 def write_env_file(path):
-    """The secrets for abl-agent, 0600; values are never printed."""
+    """abl-agent's environment file: the inner base URL and a dummy credential. The real one stays
+    on the host, in the relay (proxy.py)."""
     lines = [f'ABL_BASE_URL={proxy.inner_base_url()}']
-    for k in ('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY'):
-        if os.environ.get(k):
-            lines.append(f'{k}={os.environ[k]}')
+    lines += [f'{k}={v}' for k, v in proxy.container_env().items()]
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w') as f:
         f.write('\n'.join(lines) + '\n')
 
 
+def secret_values():
+    return [os.environ[k].encode() for k in ('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY')
+            if os.environ.get(k)]
+
+
 def redact(*paths):
-    """Replace the secrets' values in saved output (an agent may print its environment)."""
-    secrets = [os.environ[k].encode() for k in ('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY')
-               if os.environ.get(k)]
+    """Replace the secrets' values in saved output (defence in depth: the container never gets
+    them)."""
     for p in paths:
         data = Path(p).read_bytes()
-        for v in secrets:
+        for v in secret_values():
             data = data.replace(v, b'<redacted>')
         Path(p).write_bytes(data)
+
+
+def bundle_has_secret(bundle, secrets):
+    """Whether any commit's files or message in the bundle holds one of the secret values. The
+    values go to git through a 0600 file, never on a command line, and are never printed."""
+    if not secrets:
+        return False
+    with tempfile.TemporaryDirectory(prefix='abl-scan-') as tmp:
+        repo = Path(tmp) / 'r'
+        env = agentdiff.ENV
+        common.git('init', '-q', '--template=', str(repo), env=env)
+        common.git('fetch', '-q', str(bundle), '+refs/*:refs/scan/*', cwd=repo, env=env)
+        pats = Path(tmp) / 'p'
+        fd = os.open(pats, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'wb') as f:
+            f.write(b'\n'.join(secrets) + b'\n')
+        for rev in common.git('rev-list', '--all', cwd=repo, env=env).split():
+            hit = subprocess.run(['git', 'grep', '-q', '-I', '-F', '-f', str(pats), rev],
+                                 cwd=repo, env=env, capture_output=True)
+            if hit.returncode == 0:
+                return True
+        msgs = common.git('log', '--all', '--format=%B', cwd=repo, env=env, binary=True)
+        return any(v in msgs for v in secrets)
+
+
+REQUIRED = ('final.bundle', 'status.txt', 'head.txt')
+OPTIONAL = ('post-stderr.txt',)
+
+
+def collect(container, out_dir):
+    """Copy abl-post's files out of /run/abl-out (a directory the attempt could not write: /run is
+    root's, and it is made after every agent process is killed). Returns an error or None: a
+    required file missing or failing to copy, or any collected path that is not a regular file."""
+    code, listing = container.sh('find /run/abl-out -mindepth 1 -maxdepth 1 ! -type f', user='root')
+    if code or listing.strip():
+        return f'abl-out holds a non-regular file: {listing.strip()[:200]}'
+    for f in REQUIRED + OPTIONAL:
+        ok = container.cp_out(f'/run/abl-out/{f}', Path(out_dir) / f)
+        if not ok and f in REQUIRED:
+            return f'copy of {f} failed'
+    return check_regular(out_dir, REQUIRED)
+
+
+def check_regular(out_dir, names):
+    """An error naming the first of names under out_dir that is missing or not a regular file."""
+    for f in names:
+        p = Path(out_dir) / f
+        if p.is_symlink() or not p.is_file():
+            return f'{f} is missing or not a regular file'
+    return None
 
 
 def run_one(task_name, cond_dir, out_dir, prompt, meta_extra, model=MODEL, timeout=TIMEOUT,
@@ -133,11 +187,23 @@ def run_one(task_name, cond_dir, out_dir, prompt, meta_extra, model=MODEL, timeo
         code = None if p is None else p.returncode
         meta['exit_code'] = code
         meta['timed_out'] = p is None or code in (124, 137)
-        container.exec(['abl-post'], timeout=600)
-        for f in ('final.bundle', 'status.txt', 'head.txt', 'post-stderr.txt'):
-            container.cp_out(f'/tmp/abl-out/{f}', out_dir / f)
+        meta['relay_denied'] = list(relay.denied)
+        # No agent process may outlive the attempt and touch what is collected.
+        container.exec(['pkill', '-KILL', '-u', 'agent'], user='root', timeout=60)
+        container.exec(['sh', '-c', 'rm -rf /run/abl-out && install -d -o agent -m 0700 /run/abl-out'],
+                       user='root', timeout=60)
+        container.exec(['abl-post', '/run/abl-out'], timeout=600)
+        error = collect(container, out_dir)
+        if not error and bundle_has_secret(out_dir / 'final.bundle', secret_values()):
+            error = 'a secret value is in the bundle'
         meta['result'] = result_event(out_dir / 'stream.jsonl')
-        meta['finished'] = True
+        evs = stream.events(out_dir / 'stream.jsonl')
+        audit = leak_audit.audit(evs, meta.get('condition'), leak_audit.local_bins(task_name))
+        meta['eligibility'] = leak_audit.eligibility(audit, evs)
+        if error:
+            meta['error'] = error
+        else:
+            meta['finished'] = meta['eligibility'] == 'eligible'
     finally:
         if container:
             container.close()
@@ -201,12 +267,25 @@ def main():
         t, c, r, run_id = item
         task = common.load_task(t)
         out = common.DATA / a.date / 'runs' / run_id
-        if out.exists():
-            shutil.rmtree(out)  # an unfinished earlier attempt of this run
-        meta = run_one(t, common.condition_dir(t, c), out, task['prompt_text'],
-                       {'run_id': run_id, 'condition': c, 'replicate': r}, model=a.model)
+        extra = {'run_id': run_id, 'condition': c, 'replicate': r, 'attempt': 1}
+        prior = [p for p in common.DATA.glob(f'*/runs/{run_id}') if (p / 'meta.json').is_file()]
+        ineligible = [(p, m) for p, m in ((p, json.loads((p / 'meta.json').read_text())) for p in prior)
+                      if m.get('eligibility', 'eligible') != 'eligible' and 'error' not in m]
+        if ineligible:
+            # Excluded, or an infrastructure failure before the first tool call: rerun once,
+            # keeping the first try beside it.
+            p, m = ineligible[0]
+            p.rename(p.with_name(f'{run_id}.try1'))
+            extra.update(attempt=2, retry_of=m.get('eligibility'))
+        elif out.exists():
+            shutil.rmtree(out)  # a harness failure (error recorded): not an attempt
+        meta = run_one(t, common.condition_dir(t, c), out, task['prompt_text'], extra, model=a.model)
+        if meta.get('attempt') == 2 and 'error' not in meta and not meta.get('finished'):
+            meta['finished'] = True  # rerun once only; results.py leaves it out if excluded
+            common.write_json(out / 'meta.json', meta)
         cost = (meta.get('result') or {}).get('total_cost_usd')
-        return f"{run_id}: exit {meta.get('exit_code')} timed_out {meta.get('timed_out')} cost {cost}"
+        return (f"{run_id}: exit {meta.get('exit_code')} timed_out {meta.get('timed_out')} "
+                f"eligibility {meta.get('eligibility')} cost {cost}")
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=a.parallel) as ex:
         for line in ex.map(go, todo):

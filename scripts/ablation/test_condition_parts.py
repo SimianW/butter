@@ -96,6 +96,43 @@ class SourcesAndToolingTest(unittest.TestCase):
                                  {k: v for k, v in base.items() if k != 'scripts'})
 
 
+class PinnedSourcesTest(unittest.TestCase):
+    """Regression test for 9234529: with every source pinned, building a cell never touches the
+    default global source (~/.agents). AGENTS_REPO points at a missing path here, so any read of
+    it fails the build."""
+
+    def agents_repo(self, d):
+        import subprocess
+        env = {'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_AUTHOR_NAME': 'a',
+               'GIT_AUTHOR_EMAIL': 'a@x', 'GIT_COMMITTER_NAME': 'a', 'GIT_COMMITTER_EMAIL': 'a@x',
+               'PATH': '/usr/bin:/bin'}
+        repo = Path(d) / 'agents'
+        for f, text in (('claude/CLAUDE.md', '@~/.agents/AGENTS.md\n'), ('AGENTS.md', '# Global\n'),
+                        ('delegation.md', '# Roles\n'), ('skills/demo/SKILL.md', '# Demo\n')):
+            (repo / f).parent.mkdir(parents=True, exist_ok=True)
+            (repo / f).write_text(text)
+        subprocess.run(['git', 'init', '-q', str(repo)], check=True, env=env)
+        subprocess.run(['git', 'add', '-A'], cwd=repo, check=True, env=env)
+        subprocess.run(['git', 'commit', '-qm', 'x'], cwd=repo, check=True, env=env)
+        return repo
+
+    def test_pinned_build_never_reads_the_default_agents_repo(self):
+        import argparse
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            repo = self.agents_repo(d)
+            args = argparse.Namespace(a0_repo_ref=common.A0_REPO_REF, a0_agents_ref=f'{repo}:HEAD',
+                                      a_repo_ref=common.A0_REPO_REF, a_agents_ref=f'{repo}:HEAD',
+                                      c_agents_md=str(common.C_AGENTS_PLACEHOLDER))
+            with mock.patch.object(common, 'AGENTS_REPO', Path(d) / 'missing'):
+                src = common.cell_sources(args)
+                for cond in ('A', 'C'):
+                    m = build_condition.build('T1', cond, Path(d) / cond, src[cond])
+                    self.assertTrue(m['initial_commit'])
+            self.assertTrue((Path(d) / 'A/home/.claude/skills/demo/SKILL.md').is_file())
+            self.assertEqual(m['sources']['agents_ref'], None)
+
+
 class JunitTest(unittest.TestCase):
     XML = '''<?xml version="1.0" encoding="utf-8"?>
 <testsuites>

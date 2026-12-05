@@ -5,14 +5,15 @@ Usage: python3 scripts/ablation/blind.py [--root DIR] <run_dir>...   (each score
 
 Each run gets a random packet id (secrets.token_hex) and <data>/packets/<id>/ with:
   prompt.md   the task prompt;
-  diff.patch  the agent's change, base..HEAD, with index and mode lines dropped; changes to S files
-              and CHANGELOG.md shown as added and removed lines only (no context, no hunk
-              positions, no new-file or deleted-file markers, which would tell the conditions
-              apart); notes/** dropped silently;
+  diff.patch  the agent's change, base..HEAD, with index and mode lines dropped; edits to agent
+              instruction files (S) left out and counted in one neutral line ("N edits to agent
+              instruction files omitted"); notes/** dropped silently; CHANGELOG.md and code as
+              normal hunks;
   checks.txt  the suite's output (npm test, npm run lint, npm run format:check on the scoring
               tree), paths made repo-relative.
-Every commit SHA (or 7+ character prefix), branch name and commit message line of the run's repo
-is scrubbed from all of it. No built artifacts: the extension has no build step (it loads as
+Every commit SHA (or 7+ character prefix) and branch name of the run's repo is scrubbed from all
+of it, and commit message lines from checks.txt (not from the diff, where they would cut the
+agent's own text). No built artifacts: the extension has no build step (it loads as
 plain files; scripts/package.py only zips them). The mapping goes to <data>/sealed/mapping.json
 and its sha256 is printed, to commit before judging.
 """
@@ -45,30 +46,21 @@ def _blocks(diff_text):
 
 
 def rewrite_diff(diff_text):
-    out = []
+    """The packet's diff: index and mode lines dropped; notes/** dropped silently; edits to agent
+    instruction files (S) left out whole, replaced by one neutral line with their count (what
+    they say, and their context, would tell the conditions apart); everything else, CHANGELOG.md
+    included (identical in every condition), as normal hunks."""
+    out, omitted = [], 0
     for path, lines in _blocks(diff_text):
         if common.is_notes(path):
             continue
-        plain = common.is_s(path) or path == 'CHANGELOG.md'
+        if common.is_s(path):
+            omitted += 1
+            continue
         out.append(f'diff --git a/{path} b/{path}')
-        in_hunk = False
-        for ln in lines[1:]:
-            if ln.startswith(DROP_HEADERS):
-                continue
-            if ln.startswith('--- ') and not in_hunk:
-                out.append(f'--- a/{path}' if plain else ln)
-                continue
-            if ln.startswith('+++ ') and not in_hunk:
-                out.append(f'+++ b/{path}' if plain else ln)
-                continue
-            if ln.startswith('@@'):
-                in_hunk = True
-                if not plain:
-                    out.append(ln)
-                continue
-            if plain and not ln.startswith(('+', '-')):
-                continue
-            out.append(ln)
+        out += [ln for ln in lines[1:] if not ln.startswith(DROP_HEADERS)]
+    if omitted:
+        out.append(f'# {omitted} edits to agent instruction files omitted')
     return '\n'.join(out) + '\n'
 
 
@@ -88,8 +80,10 @@ class Scrubber:
         msg_lines = {ln.strip() for _, m in commits for ln in m.splitlines() if len(ln.strip()) >= 8}
         self.messages = sorted(msg_lines, key=len, reverse=True)
 
-    def __call__(self, text):
-        for m in self.messages:
+    def __call__(self, text, messages=True):
+        """Scrub text; messages=False keeps commit-message text, for the diff, where a match would
+        be the agent's own code or comment (a message line it also wrote in a file)."""
+        for m in self.messages if messages else ():
             text = text.replace(m, '<commit message>')
         for b in self.branches:
             text = text.replace(b, '<branch>')
@@ -111,7 +105,8 @@ def make_packet(run_dir, prompt, out_root):
     d = Path(out_root) / packet_id
     d.mkdir(parents=True)
     (d / 'prompt.md').write_text(prompt)
-    (d / 'diff.patch').write_text(scrub(rewrite_diff(raw.replace('GIT binary patch', 'Binary'))))
+    (d / 'diff.patch').write_text(scrub(rewrite_diff(raw.replace('GIT binary patch', 'Binary')),
+                                        messages=False))
     parts = []
     for name, title in (('npm-test.txt', 'npm test'), ('lint.txt', 'npm run lint'),
                         ('format.txt', 'npm run format:check')):

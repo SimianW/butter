@@ -1,6 +1,7 @@
 """blind.make_packet on a synthetic run (a real git bundle, no Docker): the packet holds none of the
-run's SHAs, branch names, commit messages or notes/ content, and shows S and CHANGELOG.md changes
-as added and removed lines only."""
+run's SHAs, branch names or notes/ content, and no commit message in checks.txt; the diff keeps the
+agent's own text even when it matches a commit message (L7), shows CHANGELOG.md as normal hunks
+and leaves agent instruction file edits out with one neutral count line (L6)."""
 import json
 import os
 import subprocess
@@ -46,6 +47,7 @@ class PacketTest(unittest.TestCase):
         (repo / 'docs/agents').mkdir(parents=True)
         (repo / 'docs/agents/new.md').write_text('new agent doc\n')
         (repo / 'CHANGELOG.md').write_text('# Changelog\n\n## [Unreleased]\n\n- Fixed it.\n')
+        (repo / 'extension/b.js').write_text(f'// {MESSAGE}: the agent wrote this comment too\n')
         (repo / 'notes/runs').mkdir(parents=True)
         (repo / 'notes/runs/report.md').write_text(NOTES + '\n')
         git(repo, 'add', '-A')
@@ -56,7 +58,7 @@ class PacketTest(unittest.TestCase):
         git(repo, 'bundle', 'create', '-q', str(run / 'final.bundle'), '--all')
         (run / 'meta.json').write_text(json.dumps({'initial_commit': self.initial, 'task': 'T1'}))
         (run / 'score/npm-test.txt').write_text(
-            f'✔ ok /work/repo/test/a.test.mjs at {self.head[:12]} on {BRANCH}\n')
+            f'✔ ok /work/repo/test/a.test.mjs at {self.head[:12]} on {BRANCH}: {MESSAGE}\n')
         (run / 'score/lint.txt').write_text('/work/repo/extension/a.js\n')
         self.pid, _ = blind.make_packet(run, 'the prompt\n', root / 'packets')
         self.packet = root / 'packets' / self.pid
@@ -65,23 +67,33 @@ class PacketTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_no_sha_branch_message_or_notes(self):
+    def test_no_sha_branch_or_notes_and_no_message_in_checks(self):
         for secret in (self.initial, self.initial[:7], self.initial[:9], self.head,
-                       self.head[:12], BRANCH, 'fix/<branch>', MESSAGE, BODY, NOTES, 'notes/'):
+                       self.head[:12], BRANCH, 'fix/<branch>', NOTES, 'notes/'):
             self.assertNotIn(secret, self.text, secret)
-        self.assertNotIn('Initial commit', self.text)
+        checks = (self.packet / 'checks.txt').read_text()
+        self.assertNotIn(MESSAGE, checks)
+        self.assertNotIn(BODY, self.text)
 
-    def test_s_and_changelog_changes_are_plus_minus_lines_only(self):
+    def test_diff_keeps_the_agents_own_text_matching_a_commit_message(self):
+        # L7: a message line the agent also wrote in a file stays in the diff.
+        diff = (self.packet / 'diff.patch').read_text()
+        self.assertIn(f'+// {MESSAGE}: the agent wrote this comment too', diff)
+
+    def test_instruction_file_edits_are_omitted_and_changelog_is_normal(self):
         diff = (self.packet / 'diff.patch').read_text()
         self.assertNotIn('index ', diff)
         self.assertNotIn('new file mode', diff)
-        self.assertNotIn('/dev/null', diff)
-        glossary = diff.split('diff --git a/GLOSSARY.md b/GLOSSARY.md\n', 1)[1].split('diff --git', 1)[0]
-        self.assertEqual(glossary.splitlines(), ['--- a/GLOSSARY.md', '+++ b/GLOSSARY.md',
-                                                 '-line two', '+line 2'])
-        self.assertIn('+- Fixed it.', diff)
-        self.assertNotIn('@@ -1,3', diff.split('CHANGELOG.md', 1)[1].split('diff --git', 1)[0])
-        self.assertIn('@@', diff.split('extension/a.js', 1)[1])  # code keeps its hunks
+        self.assertNotIn('GLOSSARY.md', diff)
+        self.assertNotIn('docs/agents', diff)
+        self.assertNotIn('line 2', diff)
+        self.assertEqual(diff.splitlines()[-1], '# 2 edits to agent instruction files omitted')
+        changelog = diff.split('diff --git a/CHANGELOG.md b/CHANGELOG.md\n', 1)[1].split('diff --git', 1)[0]
+        self.assertIn('--- a/CHANGELOG.md', changelog)
+        self.assertIn('@@ -1,3 +1,5 @@', changelog)
+        self.assertIn(' ## [Unreleased]', changelog)  # context lines, as in any code hunk
+        self.assertIn('+- Fixed it.', changelog)
+        self.assertIn('@@', diff.split('extension/a.js', 1)[1])
 
     def test_paths_repo_relative_and_packet_files(self):
         self.assertNotIn('/work/repo', self.text)
