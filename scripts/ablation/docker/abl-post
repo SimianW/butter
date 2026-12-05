@@ -1,0 +1,12 @@
+#!/bin/bash
+# After a run, inside the container (still --network none): the repo's `git status --porcelain`,
+# HEAD and a git bundle of every ref, written to /tmp/abl-out for the host to copy out. Running
+# git on the agent's repo here, not on the host, keeps any config the agent wrote off the host.
+set -u
+out=/tmp/abl-out
+mkdir -p "$out"
+cd /work/repo || exit 1
+git status --porcelain >"$out/status.txt" 2>"$out/post-stderr.txt"
+git rev-parse HEAD >"$out/head.txt" 2>>"$out/post-stderr.txt"
+git bundle create "$out/final.bundle" --all 2>>"$out/post-stderr.txt"
+echo "bundle exit $?" >>"$out/post-stderr.txt"

@@ -1,0 +1,26 @@
+{
+  "task": "T2",
+  "issue": 111,
+  "title": "Middle-button autoscroll shakes and stalls after a rail jump",
+  "base": "5f429d465d6195bf835dafaa7ae87a0d11819490",
+  "fix": "6264167fcc24ac6d376cd7e2a9bdf4f3b857d8da",
+  "gold": {
+    "from": "5f429d465d6195bf835dafaa7ae87a0d11819490",
+    "to": "6264167fcc24ac6d376cd7e2a9bdf4f3b857d8da",
+    "exclude": [
+      "test/**"
+    ]
+  },
+  "probe": {
+    "files": {
+      "test/middle-button-autoscroll.test.mjs": "6264167fcc24ac6d376cd7e2a9bdf4f3b857d8da",
+      "test/rail-turns.test.mjs": "6264167fcc24ac6d376cd7e2a9bdf4f3b857d8da"
+    },
+    "cases": [
+      "test/middle-button-autoscroll.test.mjs :: middle scrolling after a rail jump keeps downward progress through resize notifications",
+      "test/rail-turns.test.mjs :: user scrolling: wheel, touch and the scrollbar on the visible scroller; scroll keys aimed at the chat"
+    ]
+  },
+  "prompt": "T2.prompt.md",
+  "leakfilter": "T2.leakfilter.json"
+}

@@ -1,0 +1,150 @@
+"""Shared paths, text sets, task loading and git helpers for the text ablation harness.
+
+The text sets are fixed here: S (every in-scope agent text file), D (the domain subset that
+condition B keeps) and the agent-text tests (tests whose only job is to check agent text, present
+only where every file they read is present). Everything else in a condition comes from the task's
+base. Data (conditions, runs, packets, the sealed mapping) lives outside the repo under
+$ABLATION_DATA, default ~/.local/share/text-ablation.
+"""
+import fnmatch
+import hashlib
+import io
+import json
+import os
+import subprocess
+import tarfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+TASKS = HERE / 'tasks'
+TEXT = HERE / 'text'
+DATA = Path(os.environ.get('ABLATION_DATA') or Path.home() / '.local/share/text-ablation')
+AGENTS_REPO = Path.home() / '.agents'
+
+# Default refs. A0 is today's unpruned text; A (the pruned text) defaults to the same refs until
+# Phase 2 lands, and build_condition records that in the manifest.
+A0_REPO_REF = '3dc4738489cc2688a7509757db02124e01f88b60'
+C_AGENTS_PLACEHOLDER = TEXT / 'C-AGENTS.placeholder.md'
+CLAUDE_LOADER = b'@AGENTS.md\n'  # 11 bytes: Claude Code loads AGENTS.md through it.
+
+S_FILES = [
+    'AGENTS.md', 'CLAUDE.md', 'CODING_STANDARDS.md', 'GLOSSARY.md',
+    'docs/bugfix.md', 'docs/development.md', 'docs/history-rail.md', 'docs/how-it-works.md',
+    'docs/install.md', 'docs/layout-storage-data.md', 'docs/layout-storage-design.md',
+    'docs/runtime-api.md', 'design/palette.md', 'lab/README.md', 'notes/runs/README.md',
+    'notes/diagnostics/README.md', 'notes/review.md',
+]
+S_DIRS = ['docs/agents/']
+D_FILES = [
+    'GLOSSARY.md', 'CODING_STANDARDS.md', 'design/palette.md', 'docs/how-it-works.md',
+    'docs/history-rail.md', 'docs/install.md', 'docs/layout-storage-data.md',
+    'docs/layout-storage-design.md', 'docs/runtime-api.md',
+]
+# Tests whose only job is to check agent text, with the text files each reads. Searched with
+# `git grep` over test/ and scripts/ at the bases and at A0_REPO_REF: only this one qualifies (the
+# others name a doc in a comment or list paths as data).
+AGENT_TEXT_TESTS = {'test/agent-doc-size.test.mjs': ['AGENTS.md', 'docs/development.md']}
+
+CONDITIONS = ['A0', 'A', 'B', 'C']
+TASK_NAMES = ['T1', 'T2']
+
+# The orphan commit every condition repo starts from.
+GIT_IDENTITY = {'name': 'agent', 'email': 'agent@example.invalid'}
+GIT_DATE = '2026-01-01T00:00:00+0000'
+
+# Global text copied into HOME for A0 and A, from a commit of ~/.agents (never machine.md).
+GLOBAL_FILES = {'claude/CLAUDE.md': '.claude/CLAUDE.md', 'AGENTS.md': '.agents/AGENTS.md',
+                'delegation.md': '.agents/delegation.md'}
+# Identical in every condition: Claude Code's own bootstrap, so it skips onboarding.
+BOOTSTRAP = {'.claude.json': json.dumps({'hasCompletedOnboarding': True}, indent=2) + '\n'}
+
+
+def is_s(path):
+    """Whether a repo-relative path is in-scope agent text (S)."""
+    return path in S_FILES or any(path.startswith(d) for d in S_DIRS)
+
+
+def is_notes(path):
+    return path.startswith('notes/')
+
+
+def git(*args, cwd=REPO, check=True, binary=False, env=None, input=None):
+    out = subprocess.run(['git', *args], cwd=cwd, capture_output=True, check=False, env=env,
+                         input=input)
+    if check and out.returncode:
+        raise RuntimeError(f"git {' '.join(args)} failed: {out.stderr.decode(errors='replace')}")
+    return out.stdout if binary else out.stdout.decode()
+
+
+def rev(ref, repo=REPO):
+    return git('rev-parse', '--verify', f'{ref}^{{commit}}', cwd=repo).strip()
+
+
+def show(ref, path, repo=REPO):
+    """A file's bytes at a ref, or None when it is not there."""
+    out = subprocess.run(['git', 'show', f'{ref}:{path}'], cwd=repo, capture_output=True)
+    return out.stdout if out.returncode == 0 else None
+
+
+def ls_tree(ref, repo=REPO):
+    return [p for p in git('ls-tree', '-r', '--name-only', '-z', ref, cwd=repo).split('\0') if p]
+
+
+def archive(ref, dest, paths=(), repo=REPO, deref=True):
+    """Extract a ref's tree (or some paths of it) into dest. With deref, a symlink in the tree
+    is replaced by a copy of what it points to inside the same tree."""
+    data = git('archive', '--format=tar', ref, '--', *paths, cwd=repo, binary=True)
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+        members = tar.getmembers()
+        links = {m.name: m.linkname for m in members if m.issym()}
+        tar.extractall(dest, members=[m for m in members if not m.issym()], filter='data')
+    for name, target in links.items():
+        if not deref:
+            (dest / name).symlink_to(target)
+            continue
+        resolved = os.path.normpath(os.path.join(os.path.dirname(name), target))
+        blob = show(ref, resolved, repo)
+        if blob is None:
+            raise RuntimeError(f'symlink {name} -> {target} leaves the tree; not copied')
+        (dest / name).write_bytes(blob)
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def files_under(root, skip=('.git', 'node_modules')):
+    """Repo-relative POSIX paths of every regular file under root, sorted."""
+    root = Path(root)
+    out = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in skip)
+        for f in filenames:
+            p = Path(dirpath, f)
+            if p.is_file() and not p.is_symlink():
+                out.append(p.relative_to(root).as_posix())
+    return sorted(out)
+
+
+def load_task(name):
+    task = json.loads((TASKS / f'{name}.json').read_text())
+    task['prompt_text'] = (TASKS / task['prompt']).read_text()
+    task['leakfilter_data'] = json.loads((TASKS / task['leakfilter']).read_text())
+    return task
+
+
+def match_any(path, globs):
+    return any(fnmatch.fnmatchcase(path, g) for g in globs)
+
+
+def condition_dir(task, cond):
+    return DATA / 'conditions' / task / cond
+
+
+def write_json(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, sort_keys=True) + '\n')

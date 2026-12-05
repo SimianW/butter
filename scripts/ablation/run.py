@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Runs the ablation: the task × condition × replicate matrix of Claude Code attempts.
+
+How to rerun the eval, from the repo root (data goes to ${ABLATION_DATA:-~/.local/share/text-ablation}):
+
+  1. python3 scripts/ablation/image.py                  # the per-task images (needs network once)
+  2. python3 scripts/ablation/verify_bases.py           # every probe case FAILs at base, PASSes at fix
+  3. for each task T and condition X: python3 scripts/ablation/build_condition.py --task T
+     --cond X [--text-ref R --agents-ref R --c-agents PATH --checks-ref R --checks SPEC]
+     then python3 scripts/ablation/verify_conditions.py
+  4. python3 scripts/ablation/selftest.py               # sandbox check, no task prompt
+  5. Commit the pre-registration, then: python3 scripts/ablation/run.py --reps N [--only T1/C]
+     (resumable: a run whose meta.json says finished is skipped, whatever its date directory)
+  6. python3 scripts/ablation/score.py <run_dir>...; python3 scripts/ablation/leak_audit.py <run_dir>...
+  7. python3 scripts/ablation/blind.py <run_dir>...     # commit the printed mapping sha256
+  8. python3 scripts/ablation/judge.py <packet_dir>...; then unseal <data>/sealed/mapping.json
+
+Each run: a container from the task's image with --network none, the condition's repo at
+/work/repo and its HOME at /home/agent, a per-run unix socket as the only route to the model API
+(proxy.py), and Claude Code started by abl-agent from an allowlisted environment, its secrets in a
+0600 env file outside the repo that is deleted after the run. Saved under <data>/<date>/runs/<id>/:
+stream.jsonl, stderr, meta.json, final.bundle, status.txt.
+"""
+import argparse
+import concurrent.futures
+import datetime
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+if __package__ in (None, ''):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ablation import build_condition, common, image, proxy
+
+MODEL = 'claude-opus-5-5'
+TIMEOUT = 3600
+SOCAT = ['socat', f'TCP-LISTEN:{proxy.INNER_PORT},bind=127.0.0.1,reuseaddr,fork',
+         'UNIX-CONNECT:/run/abl/api.sock']
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
+
+
+def result_event(stream_path):
+    """Cost, tokens and outcome from the stream's last `result` event."""
+    res = None
+    try:
+        for line in Path(stream_path).read_text(errors='replace').splitlines():
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(ev, dict) and ev.get('type') == 'result':
+                res = ev
+    except OSError:
+        return None
+    if res is None:
+        return None
+    keep = ('subtype', 'is_error', 'num_turns', 'duration_ms', 'duration_api_ms',
+            'total_cost_usd', 'usage', 'modelUsage')
+    return {k: res.get(k) for k in keep if k in res}
+
+
+def write_env_file(path):
+    """The secrets for abl-agent, 0600; values are never printed."""
+    lines = [f'ABL_BASE_URL={proxy.inner_base_url()}']
+    for k in ('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY'):
+        if os.environ.get(k):
+            lines.append(f'{k}={os.environ[k]}')
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'w') as f:
+        f.write('\n'.join(lines) + '\n')
+
+
+def redact(*paths):
+    """Replace the secrets' values in saved output (an agent may print its environment)."""
+    secrets = [os.environ[k].encode() for k in ('ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY')
+               if os.environ.get(k)]
+    for p in paths:
+        data = Path(p).read_bytes()
+        for v in secrets:
+            data = data.replace(v, b'<redacted>')
+        Path(p).write_bytes(data)
+
+
+def run_one(task_name, cond_dir, out_dir, prompt, meta_extra, model=MODEL, timeout=TIMEOUT,
+            watch=None):
+    """One attempt in a fresh container. Returns meta (also written to out_dir/meta.json).
+    watch(container), if given, runs in a thread while the agent runs (selftest.py uses it)."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    manifest = json.loads((Path(cond_dir) / 'manifest.json').read_text())
+    digest = image.ensure(task_name)
+    tmp = Path(tempfile.mkdtemp(prefix='abl-'))
+    sock_dir = tmp / 'sock'
+    sock_dir.mkdir(mode=0o700)
+    env_file = tmp / 'env'
+    relay = None
+    container = None
+    meta = {**meta_extra, 'task': task_name, 'image': image.tag(task_name), 'image_digest': digest,
+            'claude_version': image.CLAUDE_VERSION, 'model': model, 'timeout_s': timeout,
+            'condition_manifest_sha256': common.sha256((Path(cond_dir) / 'manifest.json').read_bytes()),
+            'refs': {k: manifest.get(k) for k in ('base', 'text_ref', 'agents_ref', 'c_agents',
+                                                   'checks_ref', 'checks')},
+            'condition_notes': manifest.get('notes'), 'initial_commit': manifest['initial_commit']}
+    try:
+        write_env_file(env_file)
+        relay = proxy.Relay(sock_dir / 'api.sock')
+        container = image.Container(task_name, cmd=SOCAT, mounts=[(sock_dir, '/run/abl')])
+        container.cp_in(Path(cond_dir) / 'repo', '/work/repo')
+        container.cp_in(Path(cond_dir) / 'home', '/home/agent')
+        container.start()
+        time.sleep(1)  # socat listening
+        if watch:
+            threading.Thread(target=watch, args=(container,), daemon=True).start()
+        meta['start'] = now()
+        with open(out_dir / 'stream.jsonl', 'wb') as so, open(out_dir / 'stderr', 'wb') as se:
+            p = container.exec(['abl-agent', str(timeout), model, prompt], env_file=env_file,
+                               timeout=timeout + 180, stdout=so, stderr=se)
+        meta['end'] = now()
+        env_file.unlink()
+        redact(out_dir / 'stream.jsonl', out_dir / 'stderr')
+        code = None if p is None else p.returncode
+        meta['exit_code'] = code
+        meta['timed_out'] = p is None or code in (124, 137)
+        container.exec(['abl-post'], timeout=600)
+        for f in ('final.bundle', 'status.txt', 'head.txt', 'post-stderr.txt'):
+            container.cp_out(f'/tmp/abl-out/{f}', out_dir / f)
+        meta['result'] = result_event(out_dir / 'stream.jsonl')
+        meta['finished'] = True
+    finally:
+        if container:
+            container.close()
+        if relay:
+            relay.close()
+        shutil.rmtree(tmp, ignore_errors=True)
+        common.write_json(out_dir / 'meta.json', meta)
+    return meta
+
+
+def finished(run_id):
+    for meta in common.DATA.glob(f'*/runs/{run_id}/meta.json'):
+        try:
+            if json.loads(meta.read_text()).get('finished'):
+                return meta.parent
+        except ValueError:
+            pass
+    return None
+
+
+def cells(tasks, conds, reps, only):
+    out = []
+    for t in tasks:
+        for c in conds:
+            for r in range(1, reps + 1):
+                if only and not any(_match(o, t, c, r) for o in only):
+                    continue
+                out.append((t, c, r))
+    return out
+
+
+def _match(spec, t, c, r):
+    parts = spec.split('/')
+    want = [t, c, str(r)]
+    return all(p in ('*', w) for p, w in zip(parts, want))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--tasks', nargs='+', default=common.TASK_NAMES)
+    ap.add_argument('--conds', nargs='+', default=common.CONDITIONS)
+    ap.add_argument('--reps', type=int, default=5)
+    ap.add_argument('--only', action='append', help='TASK[/COND[/REP]], * for any; repeatable')
+    ap.add_argument('--parallel', type=int, default=3)
+    ap.add_argument('--date', default=datetime.date.today().isoformat())
+    ap.add_argument('--model', default=MODEL)
+    a = ap.parse_args()
+    todo = []
+    for t, c, r in cells(a.tasks, a.conds, a.reps, a.only):
+        run_id = f'{t}-{c}-r{r:02d}'
+        done = finished(run_id)
+        if done:
+            print(f'skip {run_id}: finished in {done}')
+            continue
+        todo.append((t, c, r, run_id))
+    for t, c in sorted({(t, c) for t, c, _, _ in todo}):
+        if not (common.condition_dir(t, c) / 'manifest.json').is_file():
+            build_condition.build(t, c, common.condition_dir(t, c))
+
+    def go(item):
+        t, c, r, run_id = item
+        task = common.load_task(t)
+        out = common.DATA / a.date / 'runs' / run_id
+        if out.exists():
+            shutil.rmtree(out)  # an unfinished earlier attempt of this run
+        meta = run_one(t, common.condition_dir(t, c), out, task['prompt_text'],
+                       {'run_id': run_id, 'condition': c, 'replicate': r}, model=a.model)
+        cost = (meta.get('result') or {}).get('total_cost_usd')
+        return f"{run_id}: exit {meta.get('exit_code')} timed_out {meta.get('timed_out')} cost {cost}"
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=a.parallel) as ex:
+        for line in ex.map(go, todo):
+            print(line, flush=True)
+
+
+if __name__ == '__main__':
+    main()

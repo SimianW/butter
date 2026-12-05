@@ -1,0 +1,24 @@
+{
+  "task": "T1",
+  "issue": 113,
+  "title": "Rail jump to the next question stalls, then returns to the question it started from",
+  "base": "6264167fcc24ac6d376cd7e2a9bdf4f3b857d8da",
+  "fix": "79d65d45bd1aaf0746d73cc55e0f9ca6997dba63",
+  "gold": {
+    "from": "6264167fcc24ac6d376cd7e2a9bdf4f3b857d8da",
+    "to": "79d65d45bd1aaf0746d73cc55e0f9ca6997dba63",
+    "exclude": [
+      "test/**"
+    ]
+  },
+  "probe": {
+    "files": {
+      "test/rail-jump-returns.test.mjs": "79d65d45bd1aaf0746d73cc55e0f9ca6997dba63"
+    },
+    "cases": [
+      "test/rail-jump-returns.test.mjs :: a rail click lands on the unmounted next question with partial source content"
+    ]
+  },
+  "prompt": "T1.prompt.md",
+  "leakfilter": "T1.leakfilter.json"
+}
