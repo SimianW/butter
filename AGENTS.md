@@ -18,8 +18,7 @@
 - Lab runs: [lab/README.md](lab/README.md). Lab-run reports:
   [notes/runs/README.md](notes/runs/README.md).
 - A PR with a change the user can notice: [docs/agents/changelog.md](docs/agents/changelog.md).
-  Versions, packages,
-  test builds (`0.1.0.5` names `0.1.0-alpha.5`) and tags:
+  Versions, packages, test builds (`0.1.0.5` names `0.1.0-alpha.5`) and tags:
   [docs/agents/releasing.md](docs/agents/releasing.md).
 
 ## Rules
@@ -29,3 +28,4 @@
   `code-review` pass before it.
 - The lab runs its harness from the main checkout, so that checkout stays on `main`: never switch
   branches there, even when a brief says to. Work in a worktree, or stop and report.
+- Before any visible frontend change, run `mockup-first` and wait for the user to approve.
