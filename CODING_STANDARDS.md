@@ -1,7 +1,6 @@
 # Coding standards
 
-Read at review time. Formatting is Prettier's job (`npm run format:check`, run in CI); this file
-holds only judgement calls a check can't make.
+Judgement calls a check can't make.
 
 ## Regression tests for fixed bugs
 

@@ -1,3 +1,7 @@
+// Lab login check: attaches to the shared lab browser (CDP 9222), lists its tabs and prints whether
+// ChatGPT's session is logged in, with its plan and expiry; saves /tmp/lab-loggedin.png. Prints the
+// account email, so keep its output out of reports. Under the lab lock (lab/README.md).
+// Run: node lab/harness/session.mjs
 import { chromium } from 'playwright';
 const b = await chromium.connectOverCDP('http://127.0.0.1:9222');
 const ctx = b.contexts()[0];

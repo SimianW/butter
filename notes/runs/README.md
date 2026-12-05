@@ -1,8 +1,6 @@
-Reusable Butter lab reports, benchmark tables and small result summaries live here; historical caveats remain part of the evidence.
-Privacy: remove personal/chat identifiers, credentials, captured prompts/answers and private machine endpoints; exclude raw captures and mark missing artifacts.
-new lab-run reports go to `notes/runs/<date>-<slug>/` directly
-
-Dates use the primary report/result file's UTC modification time. Follow-up files may be newer; `data/archive.json` records source mtimes and transformations. These are historical measurements, not fresh release qualification.
+New lab-run reports and result data go to `notes/runs/<date>-<slug>/`, never only `/tmp`; raw captures stay local.
+Privacy: remove personal/chat identifiers, credentials, captured prompts/answers and private machine endpoints; mark missing artifacts.
+Historical caveats remain part of the evidence: these are measurements of the builds and environments recorded, not fresh release qualification.
 
 [Source inventory and curation decisions](INVENTORY.md). Build labels are preserved as recorded; unspecified versions are identified explicitly.
 

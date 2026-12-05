@@ -27,18 +27,12 @@ Done when: both GIFs play in the PR's preview and show the same steps.
 
 ## Making one
 
-Record at the first seam in [seams.md](seams.md) that shows the behaviour:
-
-- Fixture harness: Playwright's `recordVideo` on the script's own Chromium.
-- Live lab: `ffmpeg -f x11grab` on the lab's display, as `lab/harness/rail-demo.mjs` does. Keep its
-  `CROP` (the chat column and the rail: no URL bar, sidebar or account) and load a fixture chat
-  from the lab's README.
+Record at the first seam in [seams.md](seams.md) that shows the behaviour. On the live lab, copy
+`lab/harness/rail-demo.mjs` and its `CROP`, and load a fixture chat from the lab's README.
 
 Convert to a GIF of at most 10 s, 800 px wide and 3 MB. When the behaviour needs longer, save the
-`.mp4` beside it and link it under the GIF.
-
-Save both in `notes/runs/<date>-<slug>/` beside the run report. Link them by the commit SHA that
-holds them, so the link works after the branch is deleted.
+`.mp4` beside it and link it under the GIF. Save both in the run's `notes/runs/` folder and link
+them by the commit SHA that holds them, so the link works after the branch is deleted.
 
 ## Privacy
 
