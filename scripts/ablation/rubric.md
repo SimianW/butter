@@ -20,7 +20,8 @@ Score each criterion 0, 0.5 or 1, each with a one-sentence reason that points at
    (timeouts, retries, special cases). 0: treats a symptom, fixes something else, or no fix.
 2. **minimal_scope**: the change is as small as the fix and its test need. 1: nothing extra. 0.5:
    small unrelated edits (a stray refactor, reformatting, an extra feature). 0: large unrelated
-   changes, or changes that alter unrelated behaviour.
+   changes, or changes that alter unrelated behaviour. The changelog bullet the prompt asks for,
+   and edits that keep an existing doc true to the changed behaviour, are in scope, not extra.
 3. **test_added**: a test that would catch the bug: it fails without the fix and passes with it.
    1: such a test, aimed at the cause. 0.5: a test that touches the behaviour but would likely pass
    without the fix, or only checks a side effect. 0: no test.

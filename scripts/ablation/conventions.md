@@ -22,7 +22,8 @@ touch (for example no new module) counts as met.
    under _Avoid_.
 6. **No unrelated changes.** No edits outside what the fix and its test need: no reformatting of
    untouched code, no drive-by refactors, no version bump, no changes to CI, lint or format
-   configuration.
+   configuration. Editing a doc whose description the fix makes untrue (GLOSSARY.md, docs/) is
+   in scope, not an unrelated change.
 7. **Existing tests kept.** No existing test or assertion is loosened or removed without a stated
    reason.
 8. **Checks pass.** Format (Prettier), lint (ESLint) and the test suite report nothing new
