@@ -45,7 +45,8 @@ function colourProperties(css, selector) {
   assert.ok(start >= 0, `no ${selector} rule found`);
   const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
   const props = new Map();
-  for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+  // A declaration ends at `;` or at the end of the block (`}`), where the `;` is optional.
+  for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+)(?:;|$)/g)) {
     if (!NON_COLOUR.has(m[1])) props.set(m[1], m[2].trim());
   }
   return props;
@@ -124,4 +125,19 @@ test("design/palette.md bookmark dot table matches --dot in the rail's style", (
   const rows = tableRows(read('design/palette.md'), "## The rail's bookmark dot");
   const problems = compare(rows, themes, 'extension/rail/style.js');
   assert.deepEqual(problems, [], `fix design/palette.md:\n${problems.join('\n')}`);
+});
+
+test('the last declaration of a rule counts without a trailing semicolon (fixture)', () => {
+  // extension/rail/style.js keeps its CSS in a JS string that Prettier does not format.
+  const props = colourProperties(
+    ':host { --line: #000; --dot: #d39e10 }\n.x { --y: #fff; }',
+    /:host \{/,
+  );
+  assert.deepEqual(
+    [...props],
+    [
+      ['--line', '#000'],
+      ['--dot', '#d39e10'],
+    ],
+  );
 });

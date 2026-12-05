@@ -1,5 +1,9 @@
+// Lists the user turns the server has for the chat at $CHAT, to check that benchmark replays never
+// reached the server: `CHAT=<chat URL> node lab/harness/convcheck.mjs`. It attaches to lab 1's
+// browser (CDP 9222), which needs a chatgpt.com tab open, reads the conversation through ChatGPT's
+// backend API with the tab's session and prints its title and the first 20 characters of each user
+// turn. Read-only: it sends nothing.
 import { chromium } from 'playwright';
-// Lists the user turns the server has for $CHAT (checks that benchmark replays never reached the server).
 const b = await chromium.connectOverCDP('http://127.0.0.1:9222');
 const p = b.contexts()[0].pages().find(x => x.url().startsWith('https://chatgpt.com'));
 const r = await p.evaluate(async id => {
