@@ -65,10 +65,11 @@
   // if so, whatever came before: a block may be reported first when it already renders (veiled,
   // then removed or at display: none before its first report, and back in view). A block with an
   // element child asks its children (checkVisibility: inside a skipped block none is rendered). A
-  // plain one (text only) has nothing to ask: it renders when its height is not its placeholder,
-  // the contain-intrinsic-height containment.css gives it, read from its computed style so that the
-  // stylesheet stays the one place that sets it. Layout is clean in the callback, and neither read
-  // forces style or layout (traced, #188). Limits: a block that renders at its placeholder height
+  // plain one (text only) has nothing to ask: it renders when its height is half a pixel or more off
+  // its placeholder (layout rounds a skipped block's to 1/64 px), the contain-intrinsic-height
+  // containment.css gives it, read from its computed style so that the stylesheet stays the one
+  // place that sets it. Layout is clean in the callback, and neither read forces style or layout
+  // (traced, #188). Limits: a block that renders at its placeholder height
   // (or, with element children, at the height its own style holds it to) gets no report and waits
   // for the event, as does a rendered one whose element children all have no box; a plain block
   // whose own style sets its height is unveiled at its first report, which loses only the gain. A
@@ -78,7 +79,9 @@
   const renders = (el, height) =>
     el.firstElementChild
       ? [...el.children].some((c) => c.checkVisibility({ contentVisibilityAuto: true }))
-      : height !== parseFloat(getComputedStyle(el).containIntrinsicHeight.split(' ').at(-1));
+      : Math.abs(
+          height - parseFloat(getComputedStyle(el).containIntrinsicHeight.split(' ').at(-1)),
+        ) >= 0.5;
   const sized = new ResizeObserver((entries) => {
     for (const { target: el, contentRect: r } of entries)
       if (!el.hasAttribute(VEIL) || !el.isConnected) sized.unobserve(el);
