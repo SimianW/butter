@@ -13,10 +13,10 @@
 // skipped in the same task that marks the answer complete, before any observer callback runs, so
 // letting a long answer's never-rendered blocks render then cost a 0.5 s freeze.
 // An answer block that starts being skipped before it ever rendered is veiled (data-butter-veil,
-// containment.css) until it renders: the veil comes off first thing when it stops being skipped,
-// in the frame where its height leaves the placeholder (after a find, see `sized`), at the flush
-// that marks it seen, when its answer leaves in_progress (unless it is held), when cv goes off or
-// comes back on, when its turn starts streaming again, and when it comes back into the page
+// containment.css) until it renders: the veil comes off first thing when it stops being skipped, in
+// the frame where a height report finds its content rendered (after a find, see `sized`), at the
+// flush that marks it seen, when its answer leaves in_progress (unless it is held), when cv goes
+// off or comes back on, when its turn starts streaming again, and when it comes back into the page
 // outside the veil's rules (see watch()).
 // Pre-layout: a held block's first style and layout, and the relayout its math fonts bring, would
 // otherwise wait for whatever first needs them (a find, a jump into the answer); see prelayout().
@@ -67,21 +67,34 @@
   // busy page, the browser's find bar) lays the block out and draws it veiled, blank. So a veiled
   // block is also watched for its height: skipped, it has its placeholder height; it renders at its
   // own (very rarely the same), and a ResizeObserver reports that in the frame, after layout and
-  // before paint, where the block is unveiled. The first report is the placeholder; a block that
-  // leaves the page or is unveiled is let go. One hidden in the page (0 px, display: none) stays
-  // watched, as no event or insertion comes when it is shown again; if it then leaves the page with
-  // no further report, Chromium still collects it (measured: observed and a WeakMap key).
-  const placeholder = new WeakMap(),
-    sized = new ResizeObserver((entries) => {
-      for (const { target: el, contentRect: r } of entries)
-        if (!el.hasAttribute(VEIL) || !el.isConnected) sized.unobserve(el);
-        else if (!r.height) continue;
-        else if (!placeholder.has(el)) placeholder.set(el, r.height);
-        else if (r.height !== placeholder.get(el)) unveil(el);
-    });
+  // before paint. Each non-zero report asks whether the block's content renders now, and unveils it
+  // if so, whatever came before: a block may be reported first when it already renders (veiled,
+  // then removed or at display: none before its first report, and back in view). A block with an
+  // element child asks its children (checkVisibility: inside a skipped block none is rendered). A
+  // plain one (text only) has nothing to ask: it renders when its height is half a pixel or more off
+  // its placeholder (layout rounds a skipped block's to 1/64 px), the contain-intrinsic-height
+  // containment.css gives it, read from its computed style so that the stylesheet stays the one
+  // place that sets it. Layout is clean in the callback, and neither read forces style or layout
+  // (traced, #188). Limits: a block that renders at its placeholder height
+  // (or, with element children, at the height its own style holds it to) gets no report and waits
+  // for the event, as does a rendered one whose element children all have no box; a plain block
+  // whose own style sets its height is unveiled at its first report, which loses only the gain. A
+  // block that leaves the page or is unveiled is let go. One hidden in the page (0 px, display:
+  // none) stays watched, as no event or insertion comes when it is shown again; if it then leaves
+  // the page with no further report, Chromium still collects it (measured while observed).
+  const renders = (el, height) =>
+    el.firstElementChild
+      ? [...el.children].some((c) => c.checkVisibility({ contentVisibilityAuto: true }))
+      : Math.abs(
+          height - parseFloat(getComputedStyle(el).containIntrinsicHeight.split(' ').at(-1)),
+        ) >= 0.5;
+  const sized = new ResizeObserver((entries) => {
+    for (const { target: el, contentRect: r } of entries)
+      if (!el.hasAttribute(VEIL) || !el.isConnected) sized.unobserve(el);
+      else if (r.height && renders(el, r.height)) unveil(el);
+  });
   const veil = (el) => {
     el.setAttribute(VEIL, '');
-    placeholder.delete(el);
     sized.observe(el);
   };
   const unveil = (el) => {
@@ -222,9 +235,8 @@
       unveil(el);
     // Any other block that comes back still veiled (a Dil remount, its turn back in the page), held
     // or not held yet, posts no state-change event if it stays skipped, and the height watch let it
-    // go when it left: watch it again. It keeps the placeholder it had (a skipped block's comes back
-    // the same), so one that comes back rendered, in view, is unveiled at its first report, before
-    // the event.
+    // go when it left: watch it again. One that comes back rendered, in view, is unveiled at its
+    // first report there, before the event.
     else if (el.hasAttribute(VEIL)) sized.observe(el);
     if (!off() && !el.hasAttribute('data-butter-seen')) ro.observe(el);
   };
