@@ -5,11 +5,11 @@
 // node lab/harness/placeholder-variants-dry.mjs [--px <N>]     (--px: the fixed variant's value)
 //
 // The recipe: a 900 px view; an `in_progress` answer whose markdown root receives, one per frame,
-// 80 paragraphs of known heights (22..82 px, not all equal; their mean is well away from 120 and
-// from the fixed value); after the marker's flush the turn completes. Verdict lines per variant
+// 80 paragraphs of known heights (22..82 px, not all equal; their mean is well away from the
+// checkout's own value and the fixed one); after the marker's flush the turn completes. Verdict lines per variant
 // (`PASS`/`FAIL <variant> <check>: <why>`, exit 1 on any FAIL):
-//   placeholder  every held block's height is the variant's placeholder within 0.6 px: 120, the
-//                fixed value, or the mean of the blocks that rendered before the first skip (as the
+//   placeholder  every held block's height is the variant's placeholder within 0.6 px: the
+//                checkout's answer-block rule's value, the fixed value, or the mean of the blocks that rendered before the first skip (as the
 //                adaptive rule rounds it); for adaptive, --butter-ph was set exactly once, to that,
 //                from at least 8 rendered blocks
 //   veiled       the blocks veiled just before completion are as many as `leave`'s, and none lost
@@ -29,12 +29,17 @@ const N = 80, TOL = 0.6;
 const HEIGHTS = Array.from({ length: N }, (_, i) => 22 + ((i * 37) % 61));
 const argPx = process.argv.indexOf('--px');
 const FIXED = argPx > 0 ? Number(process.argv[argPx + 1]) : patchPx();
+// The `leave` build's placeholder: the answer-block rule's value in this checkout (the turn rule's
+// `auto 1500px` is not followed by it).
+const LEAVE = Number(readFileSync(new URL('../../extension/stream/containment.css', import.meta.url), 'utf8')
+  .match(/TableFrame-'\]\) \{\s*contain-intrinsic-size: auto (\d+(?:\.\d+)?)px;/)?.[1]);
+if (!LEAVE) { console.error('setup: no answer-block `contain-intrinsic-size: auto <N>px;` in containment.css'); process.exit(2); }
 let fails = 0;
 const verdict = (ok, check, why) => { if (!ok) fails++; console.log(ok ? `PASS ${check}` : `FAIL ${check}: ${why}`); };
 const report = (s) => console.log(`REPORT ${s}`);
 const mean = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
-const off = Math.min(Math.abs(mean(HEIGHTS) - 120), Math.abs(mean(HEIGHTS) - FIXED));
-if (off < 5) { console.error(`setup: the paragraphs' mean ${mean(HEIGHTS)} is within 5 px of 120 or ${FIXED}`); process.exit(2); }
+const off = Math.min(Math.abs(mean(HEIGHTS) - LEAVE), Math.abs(mean(HEIGHTS) - FIXED));
+if (off < 5) { console.error(`setup: the paragraphs' mean ${mean(HEIGHTS)} is within 5 px of ${LEAVE} or ${FIXED}`); process.exit(2); }
 
 /* global document, requestAnimationFrame, getComputedStyle, MutationObserver -- runs in the page */
 function build() {
@@ -116,7 +121,7 @@ async function runVariant(browser, name, dir, leaveVeiled) {
     const held = before.blocks.filter((b) => b.held);
     const veiled = before.blocks.filter((b) => b.veil).length;
     const sampleH = before.sample.map((i) => HEIGHTS[i]);
-    const want = name === 'leave' ? 120 : name === 'fixed' ? FIXED : adaptivePlaceholder(sampleH, { fallback: 120 });
+    const want = name === 'leave' ? LEAVE : name === 'fixed' ? FIXED : adaptivePlaceholder(sampleH, { fallback: 120 });
     report(`${name}: ${N} blocks, ${before.sample.length} rendered before the first skip, ${held.length} held, ${veiled} veiled; placeholder expected ${want}px; --butter-ph set ${JSON.stringify(before.ph)}`);
     const wrong = held.filter((b) => Math.abs(b.h - want) > TOL);
     let phWhy = '';

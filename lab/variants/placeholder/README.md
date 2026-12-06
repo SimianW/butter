@@ -5,9 +5,11 @@ its answer blocks are skipped before they ever render (`data-butter-unrendered`)
 the placeholder from `contain-intrinsic-size: auto 120px` (`extension/stream/containment.css`)
 until it comes into view. These patches are the candidate fixes, kept as `git diff` patches against
 `extension/` so they follow the current code; `leave` (today's build, no patch) is the control.
+The fix took the fixed variant's 34 px, so `leave` now builds 34 px too and `fixed` differs from it
+only with `--px`; the patches are rebased onto that rule.
 
-- `fixed.patch`: changes only `containment.css`. The answer-block rule's `auto 120px` becomes
-  `auto 34px`; the turn rule (`auto 1500px`) stays. The value sizes the block's content box, so a
+- `fixed.patch`: changes only `containment.css`. The answer-block rule's value becomes
+  `auto 34px` (it was `auto 120px` before the fix); the turn rule (`auto 1500px`) stays. The value sizes the block's content box, so a
   display-math block (32 px of padding) is held at 66 px. 34 px is 1.5 to 3 px above the best fixed
   values in the survey of 45 real answers (31 to 32.5 px), and no surveyed block has that content
   height: the veil's height watch (`offscreen.js`, `sized`) unveils a block when its height leaves
