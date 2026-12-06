@@ -219,7 +219,7 @@
   };
   const boxless = (el) => !!el.getClientRects && el.getClientRects().length === 0;
   // A block skipped by the streaming rule before it ever rendered is only its placeholder size
-  // (contain-intrinsic-size 120px: a display formula read as 152 px). stream/offscreen.js marks a
+  // (contain-intrinsic-size 34px: a display formula reads as 66 px). stream/offscreen.js marks a
   // block data-butter-seen only once it has rendered at its real size; until then, a block it held
   // back (data-butter-unrendered) stays skipped after the answer completes.
   const placeholder = (b, t) => {
