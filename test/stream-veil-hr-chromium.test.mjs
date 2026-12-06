@@ -5,9 +5,9 @@
 // leave the `content-visibility: auto` rules with no state-change event, where they render
 // (notes/runs/2026-11-24-veil-unmarked/report.md). The first veil prototype left 19 of them at
 // opacity 0 after completion.
-// Each moment #172 names gets a case, and each case runs four builds: with neither of its two
-// covers (it must fail: a rendered <hr> computes opacity 0), with each cover alone (the <hr> stays
-// at opacity 1 once rendered), and the real build (no violation at all). The covers are cut from
+// Each moment #172 names gets a case, and each case runs its builds: with none of its covers (two,
+// three for cv off; it must fail: a rendered <hr> computes opacity 0), with each cover alone (the
+// <hr> stays at opacity 1 once rendered), and the real build (no violation at all). The covers are cut from
 // the real sources by test/helpers/veil-variants.mjs. The sampler checks every block on every frame.
 // Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
 import { test, before, after } from 'node:test';
@@ -115,6 +115,7 @@ const MOMENTS = [
     name: 'cv off',
     covers: [
       ['the cv-off sweep', marker.cvSweep],
+      ['the cv-off unmark', marker.cvUnmark],
       ["the stylesheet's cv guard", stylesheet.cvGuard],
     ],
     body: async ({ page, step }) => {

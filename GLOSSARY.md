@@ -107,7 +107,7 @@ _Where_: `stream/offscreen.js`
 **Streamed block**:
 An answer block of a turn that is streaming (`data-talvt-turn-state` `in_progress`), marked
 `data-butter-streamed` as it comes in or as its turn starts streaming, while cv is on; skipped from
-its first frame. The mark stays after the answer completes.
+its first frame. The mark stays after the answer completes, and goes when cv goes off.
 _Where_: `stream/offscreen.js`, `stream/containment.css`
 
 **Never-rendered block**:

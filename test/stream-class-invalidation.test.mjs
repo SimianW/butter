@@ -103,7 +103,9 @@ function complete() {
 
 // Elements restyled by `measure` (a function run in the page, with `arg`), in a fresh page with
 // Butter's stylesheet and marker and `off` as <html>'s data-butter-off (none: every option on).
-async function restyled({ off, measure, arg }) {
+// `switchOff` starts with every option on and then switches Butter off by its master switch, as
+// shared/settings.js does (data-butter-off, then the butter-settings event), before measuring.
+async function restyled({ off, measure, arg, switchOff }) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
   try {
     await page.route('**/*', (route) =>
@@ -124,6 +126,14 @@ async function restyled({ off, measure, arg }) {
     // With cv on, the marker marks the history blocks seen at its flush; let it pass, and the
     // streaming answer's, so none lands inside the measured window.
     await page.waitForTimeout(off ? 300 : 2500);
+    if (switchOff) {
+      await page.evaluate((v) => {
+        document.documentElement.setAttribute('data-butter-off', v);
+        document.documentElement.setAttribute('data-butter-disabled', '');
+        document.dispatchEvent(new CustomEvent('butter-settings'));
+      }, MASTER_OFF);
+      await page.waitForTimeout(300);
+    }
     await browser.startTracing(page, { categories: ['devtools.timeline'] });
     const result = await page.evaluate(measure, arg);
     const trace = JSON.parse(await browser.stopTracing());
@@ -179,3 +189,18 @@ for (const [mode, off, perBlock] of [
     if (perBlock) assert.ok(elements >= 1, 'no UpdateLayoutTree element counts in the trace');
     assert.ok(elements <= limit, `${elements} elements restyled (limit ${limit})`);
   });
+
+// Switched off after the streaming answer's blocks were marked (mid-answer, or before a Regenerate
+// or Continue streams into the same elements), Butter costs the completion no more than it does
+// when it starts off: a block still marked data-butter-streamed would match the streaming rules'
+// rightmost compound, so the completion would restyle each marked block (#202 review).
+test('Butter switched off by its master switch mid-answer: the answer completing restyles a handful of elements', async () => {
+  const {
+    elements,
+    result: { subtree, blocks },
+  } = await restyled({ off: null, switchOff: true, measure: complete });
+  console.log(
+    `switched off mid-answer, completion (${subtree} elements, ${blocks} blocks): ${elements} restyled`,
+  );
+  assert.ok(elements <= LIMIT, `${elements} elements restyled (limit ${LIMIT})`);
+});

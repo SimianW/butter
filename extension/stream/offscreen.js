@@ -41,9 +41,10 @@
   // data-butter-streamed, which scan() sets on each block in a streaming turn as it comes into the
   // page and the observer on every block of a turn that starts streaming (both before the next
   // style pass: a mutation callback runs first). Only while cv is on: with cv off a marked block
-  // would still be restyled when its turn completes, and cv coming back on marks the blocks of a
-  // turn still streaming (scan()). The mark stays when the answer completes, so completion and a
-  // later stream into the same turn (Regenerate, Continue) write no attribute for it.
+  // would still be restyled when its turn completes, so cv going off removes every mark, and cv
+  // coming back on marks the blocks of a turn still streaming (scan()). The mark stays when the
+  // answer completes, so completion and a later stream into the same turn (Regenerate, Continue)
+  // write no attribute for it.
   const STREAMED = 'data-butter-streamed',
     STREAMING = `${BUSY} ${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${BUSY} ${COLUMN} [${DIL_ROOT}] > ${KEEP}`;
   // Marks are flushed in one batch per second: each flush is one style invalidation pass instead
@@ -308,6 +309,7 @@
       waiting.clear();
       // Every block renders with cv off, so none may be veiled again once it is back on.
       for (const el of document.querySelectorAll(`[${VEIL}]`)) (unveil(el), drawn.add(el));
+      for (const el of document.querySelectorAll(`[${STREAMED}]`)) el.removeAttribute(STREAMED);
     } else {
       // Back on: every block in the page rendered while cv was off, also one streamed or brought
       // back then, which no event recorded and the cv-off sweep did not see. None keeps a veil,
