@@ -26,9 +26,15 @@
   // Turns, and the answer blocks stream/containment.css may skip (copied from there; separate
   // script world): the markdown root's children except the Dil source wrapper, and the children of
   // a Dil response root; never wide blocks or table frames. No :has(), as there.
+  // The stylesheet names a Dil response root by data-butter-dil-root, which scan() sets on each one
+  // in an answer as it comes into the page, before the style pass that lays out its blocks (a
+  // mutation callback runs first), whether cv is on or off: it costs nothing, and the stylesheet
+  // finds the roots already named when cv comes back on.
   const COLUMN = '[data-markdown-text-style="assistant-message"]';
   const KEEP = ':not([data-wide-block]):not([class*="TableFrame-"])';
-  const BLOCKS = `${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${COLUMN} [class*="DilResponseRoot"] > ${KEEP}`;
+  const DIL_ROOT = 'data-butter-dil-root',
+    DIL = `${COLUMN} [class*="DilResponseRoot"]`;
+  const BLOCKS = `${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${COLUMN} [${DIL_ROOT}] > ${KEEP}`;
   const TARGETS = `[data-turn-key], ${BLOCKS}`;
   const BUSY = '[data-talvt-turn-state="in_progress"]'; // a turn whose answer is streaming
   // Marks are flushed in one batch per second: each flush is one style invalidation pass instead
@@ -222,10 +228,14 @@
     else if (el.hasAttribute(VEIL)) sized.observe(el);
     if (!off() && !el.hasAttribute('data-butter-seen')) ro.observe(el);
   };
+  const name = (el) => el.hasAttribute(DIL_ROOT) || el.setAttribute(DIL_ROOT, '');
   const scan = (root) => {
-    if (root.matches?.(TARGETS)) watch(root);
     // Text and KaTeX spans make up most insertions while streaming; only containers can hold targets.
-    if (root.firstElementChild) root.querySelectorAll(TARGETS).forEach(watch);
+    const inner = !!root.firstElementChild;
+    if (root.matches?.(DIL)) name(root);
+    if (inner) root.querySelectorAll(DIL).forEach(name);
+    if (root.matches?.(TARGETS)) watch(root);
+    if (inner) root.querySelectorAll(TARGETS).forEach(watch);
   };
   new MutationObserver((records) => {
     for (const r of records) {

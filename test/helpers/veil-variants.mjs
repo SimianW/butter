@@ -62,7 +62,7 @@ export const stylesheet = {
       RULE,
       `@media screen {
   html:not([data-butter-off~='cv']) [data-markdown-text-style='assistant-message'] > [data-butter-veil]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*='TableFrame-']),
-  html:not([data-butter-off~='cv']) [data-markdown-text-style='assistant-message'] [class*='DilResponseRoot'] > [data-butter-veil]:not([data-wide-block]):not([class*='TableFrame-']) {
+  html:not([data-butter-off~='cv']) [data-markdown-text-style='assistant-message'] [data-butter-dil-root] > [data-butter-veil]:not([data-wide-block]):not([class*='TableFrame-']) {
     opacity: 0;
   }
 }`,

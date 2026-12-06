@@ -1,10 +1,10 @@
 diff --git a/extension/stream/containment.css b/extension/stream/containment.css
-index aee6f26..c611707 100644
+index 3637290..76a90c2 100644
 --- a/extension/stream/containment.css
 +++ b/extension/stream/containment.css
-@@ -27,7 +27,9 @@ html:not([data-butter-off~='cv'])
+@@ -30,7 +30,9 @@ html:not([data-butter-off~='cv'])
    [data-markdown-text-style='assistant-message']
-   [class*='DilResponseRoot']
+   [data-butter-dil-root]
    > :not([data-wide-block]):not([class*='TableFrame-']) {
 -  contain-intrinsic-size: auto 120px;
 +  /* Lab variant (lab/variants/placeholder/fixed.patch, #131): a never-rendered block's placeholder

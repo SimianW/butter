@@ -87,12 +87,13 @@
       ...scope.querySelectorAll('div.\\[container-type\\:inline-size\\].min-h-full'),
     ].find(visible);
     // The elements stream/containment.css skips, with its selectors: the markdown root's children
-    // except the Dil source wrapper, and a Dil response root's children.
+    // except the Dil source wrapper, and a Dil response root's children (data-butter-dil-root, set
+    // by stream/offscreen.js).
     const column = '[data-markdown-text-style="assistant-message"]';
     const keep = ':not([data-wide-block]):not([class*="TableFrame-"])';
     const blocks = [
       `${column} > :not([data-dil-source-message-id])`,
-      `${column} [class*="DilResponseRoot"] > *`,
+      `${column} [data-butter-dil-root] > *`,
     ];
     const cv = scope.querySelector(
       [
