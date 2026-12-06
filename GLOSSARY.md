@@ -104,6 +104,12 @@ A turn or answer block that has rendered once and so may be skipped off-screen w
 jumping.
 _Where_: `stream/offscreen.js`
 
+**Streamed block**:
+An answer block of a turn that is streaming (`data-talvt-turn-state` `in_progress`), marked
+`data-butter-streamed` as it comes in or as its turn starts streaming, while cv is on; skipped from
+its first frame. The mark stays after the answer completes.
+_Where_: `stream/offscreen.js`, `stream/containment.css`
+
 **Never-rendered block**:
 A streamed block still skipped at the flush, so never drawn; it stays skipped until it comes into
 view.

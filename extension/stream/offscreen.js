@@ -37,6 +37,15 @@
   const BLOCKS = `${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${COLUMN} [${DIL_ROOT}] > ${KEEP}`;
   const TARGETS = `[data-turn-key], ${BLOCKS}`;
   const BUSY = '[data-talvt-turn-state="in_progress"]'; // a turn whose answer is streaming
+  // containment.css skips a streaming answer's blocks from their first frame, and names them by
+  // data-butter-streamed, which scan() sets on each block in a streaming turn as it comes into the
+  // page and the observer on every block of a turn that starts streaming (both before the next
+  // style pass: a mutation callback runs first). Only while cv is on: with cv off a marked block
+  // would still be restyled when its turn completes, and cv coming back on marks the blocks of a
+  // turn still streaming (scan()). The mark stays when the answer completes, so completion and a
+  // later stream into the same turn (Regenerate, Continue) write no attribute for it.
+  const STREAMED = 'data-butter-streamed',
+    STREAMING = `${BUSY} ${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${BUSY} ${COLUMN} [${DIL_ROOT}] > ${KEEP}`;
   // Marks are flushed in one batch per second: each flush is one style invalidation pass instead
   // of one per streamed block. The delay also lets Chrome record the sizes before we mark.
   const FLUSH_MS = 1000;
@@ -241,11 +250,16 @@
     if (!off() && !el.hasAttribute('data-butter-seen')) ro.observe(el);
   };
   const name = (el) => el.hasAttribute(DIL_ROOT) || el.setAttribute(DIL_ROOT, '');
+  const stream = (el) => el.hasAttribute(STREAMED) || el.setAttribute(STREAMED, '');
   const scan = (root) => {
     // Text and KaTeX spans make up most insertions while streaming; only containers can hold targets.
     const inner = !!root.firstElementChild;
     if (root.matches?.(DIL)) name(root);
     if (inner) root.querySelectorAll(DIL).forEach(name);
+    if (!off()) {
+      if (root.matches?.(STREAMING)) stream(root);
+      if (inner) root.querySelectorAll(STREAMING).forEach(stream);
+    }
     if (root.matches?.(TARGETS)) watch(root);
     if (inner) root.querySelectorAll(TARGETS).forEach(watch);
   };
@@ -258,6 +272,8 @@
       // Every veiled block that is not held renders now too, also one that was never queued:
       // unveil them all.
       if (r.type === 'attributes') {
+        if (r.oldValue !== 'in_progress' && !off() && r.target.matches(BUSY))
+          r.target.querySelectorAll(STREAMING).forEach(stream);
         const t = r.target.closest?.('[data-turn-key]');
         if (t && !t.matches(BUSY) && !t.querySelector(BUSY)) {
           for (const el of queue)
