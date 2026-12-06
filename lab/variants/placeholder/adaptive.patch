@@ -14,11 +14,11 @@ index aee6f26..9554752 100644
  html:not([data-butter-off~="cv"]) [data-turn-key][data-butter-seen],
  html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] > [data-butter-seen]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),
 diff --git a/extension/stream/offscreen.js b/extension/stream/offscreen.js
-index 8181cf1..2868991 100644
+index 2177c38..174d6cf 100644
 --- a/extension/stream/offscreen.js
 +++ b/extension/stream/offscreen.js
-@@ -78,6 +78,24 @@
-     placeholder.delete(el);
+@@ -88,6 +88,24 @@
+     el.setAttribute(VEIL, '');
      sized.observe(el);
    };
 +  // Lab variant (lab/variants/placeholder/adaptive.patch, #131): the first time a block of an answer
@@ -42,7 +42,7 @@ index 8181cf1..2868991 100644
    const unveil = (el) => {
      if (!el.hasAttribute(VEIL)) return;
      sized.unobserve(el);
-@@ -190,7 +208,7 @@
+@@ -200,7 +218,7 @@
        }
        skipped.add(el);
        if (!off() && !drawn.has(el) && !el.hasAttribute('data-butter-seen') && el.matches(BLOCKS))
