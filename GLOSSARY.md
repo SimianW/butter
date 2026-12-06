@@ -115,6 +115,13 @@ The `opacity: 0` that a streamed answer block computes while it is skipped and h
 so that ChatGPT's paint-readiness telemetry does not read into it. A block is **veiled** or not.
 _Where_: `stream/offscreen.js`, `stream/containment.css`
 
+**Placeholder**:
+The height a skipped block that has never rendered takes: the `contain-intrinsic-size` that
+`stream/containment.css` gives answer blocks (and turns), the one place it is set.
+`stream/offscreen.js` reads it from a veiled block's computed style when a height report comes for
+a block with no element child to ask: a height other than the placeholder means the block renders.
+_Where_: `stream/containment.css`, `stream/offscreen.js`
+
 **Pre-layout**:
 Laying out a completed answer's held never-rendered blocks in idle time, a few per idle callback
 (on a page that is never idle, a few every 50 ms), without rendering them: they stay skipped, held and veiled, and the page neither grows nor moves.

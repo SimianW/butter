@@ -117,6 +117,9 @@ function offscreenFixture({ blocks: count = 1, frames = true, readMs = 1 } = {})
         },
       }),
     },
+    // A block's computed placeholder, the height the tests report for a skipped block (120 px). The
+    // fake blocks have no element children, so the marker compares a reported height with it.
+    getComputedStyle: () => ({ containIntrinsicHeight: 'auto 120px' }),
     performance: { now: () => clock },
     requestIdleCallback: (fn, opts) => (idleTimeouts.push(opts?.timeout), idles.push(fn)),
     cancelIdleCallback: (id) => (idles[id - 1] = null),
