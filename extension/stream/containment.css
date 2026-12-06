@@ -27,7 +27,7 @@ html:not([data-butter-off~='cv'])
   [data-markdown-text-style='assistant-message']
   [class*='DilResponseRoot']
   > :not([data-wide-block]):not([class*='TableFrame-']) {
-  contain-intrinsic-size: auto 120px;
+  contain-intrinsic-size: auto 34px;
 }
 html:not([data-butter-off~="cv"]) [data-turn-key][data-butter-seen],
 html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] > [data-butter-seen]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),
