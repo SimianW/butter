@@ -1,0 +1,69 @@
+REPORT storage before the run: sha256 b141befa2bc99003, local keys [butter], sync keys [], opts null; OPTS {"rail":true,"bookmark":true}
+REPORT build 0.1.0-alpha.23 (butter), fixture ats12, 357 chunks over 107 s
+REPORT opened: scrollTop 9446 of 10358 (fromEnd 0), entries 5, rail 5 ticks, lit [3,4], fetch hook outermost false, rAF hook outermost false
+REPORT selector counts, typed: {"pre-jump SEND_BUTTON":1,"branch SEND (testid + aria-labels)":1,"branch structural button[type=submit]":1,"[data-testid=\"send-button\"]":0,"#composer-submit-button":0,"[data-testid=\"stop-button\"]":0}
+REPORT pre-jump condition with text typed: SEND_BUTTON in form true, would fire on Enter true
+PASS replay-hook
+REPORT long animation frames, Enter to 5 s after stream complete (112799.5 ms): LoAF 163, total 12990.2 ms, blocking 1888.7 ms, longest 632.7 ms; longtask 84, total 6005 ms, blocking 1805 ms, longest 598 ms
+REPORT laf marks (ms after Enter): replay POST 44.7, first chunk 508, last chunk 107406.9, in_progress on 2535.9, in_progress gone 105623.6, observed until 112798.2; in_progress transitions 2; butter mark batches 76 (seen +24, unrendered +571)
+REPORT laf top 1: start 105054.7 ms (before in_progress gone), duration 632.7, blocking 581.6, script part 599.7, rAF part 19.4, render part 13.6, scripts 3; top script 598.4 ms other user-callback "TimerHandler:setTimeout" fn "" forced 235.3 pause 0; nearest mark inProgressGone -568.9 ms; nearest butter batch -271.8 ms (+0s/+4u)
+REPORT laf top 2: start 105696.5 ms (after in_progress gone), duration 320.5, blocking 0, script part 316.6, rAF part 0.8, render part 3.1, scripts 0; top script none; nearest mark inProgressGone +72.9 ms; nearest butter batch -913.6 ms (+0s/+4u)
+REPORT laf top 3: start 76230.5 ms (before in_progress gone), duration 299.5, blocking 248.7, script part 246.8, rAF part 45.1, render part 7.6, scripts 2; top script 245.8 ms other user-callback "TimerHandler:setTimeout" fn "" forced 55.1 pause 0; nearest mark inProgressGone -29393.1 ms; nearest butter batch -626.2 ms (+0s/+4u)
+REPORT laf top 4: start 244.8 ms (before in_progress gone), duration 256.1, blocking 0, script part 254.8, rAF part 1, render part 0.3, scripts 1; top script 15.4 ms chatgpt:878089.c2282cae36.js event-listener "IDBRequest.onsuccess" fn "" forced 0 pause 0; nearest mark replayPost +200.1 ms; nearest butter batch 996 ms (+1s/+0u)
+REPORT laf top 5: start 0.1 ms (before in_progress gone), duration 233.3, blocking 181.9, script part 220.5, rAF part 7.9, render part 4.9, scripts 1; top script 218 ms chatgpt:344106.909707258c.js event-listener "DIV.onkeydown" fn "" forced 67.5 pause 0; nearest mark enter +0.1 ms; nearest butter batch 1240.7 ms (+1s/+0u)
+REPORT laf top 6: start 100266.4 ms (before in_progress gone), duration 233, blocking 39, script part 187, rAF part 16.5, render part 29.5, scripts 0; top script none; nearest mark inProgressGone -5357.2 ms; nearest butter batch 281.2 ms (+0s/+7u)
+REPORT laf top 7: start 44744.2 ms (before in_progress gone), duration 175.4, blocking 0, script part 173.8, rAF part 0.7, render part 0.9, scripts 0; top script none; nearest mark inProgressOn +42208.3 ms; nearest butter batch 445.8 ms (+0s/+21u)
+REPORT laf top 8: start 59910.3 ms (before in_progress gone), duration 170.7, blocking 0, script part 169, rAF part 0.7, render part 1, scripts 0; top script none; nearest mark inProgressGone -45713.3 ms; nearest butter batch -371.7 ms (+0s/+13u)
+REPORT laf top 9: start 94143 ms (before in_progress gone), duration 168, blocking 0.9, script part 156.6, rAF part 9.2, render part 2.2, scripts 1; top script 8.5 ms chatgpt:841255.19d87090ab.js user-callback "FrameRequestCallback" fn "" forced 0.4 pause 0; nearest mark inProgressGone -11480.6 ms; nearest butter batch -11.1 ms (+0s/+9u)
+REPORT laf top 10: start 42354.8 ms (before in_progress gone), duration 163.7, blocking 0, script part 162.2, rAF part 0.7, render part 0.8, scripts 0; top script none; nearest mark inProgressOn +39818.9 ms; nearest butter batch 1767.4 ms (+0s/+22u)
+REPORT laf histogram: >=200 ms 6, >=500 ms 1, >=1000 ms 0 (before in_progress gone {"ge200":5,"ge500":1,"ge1000":0}, after {"ge200":1,"ge500":0,"ge1000":0})
+REPORT laf blocking per 10 s from Enter: 0s:245 10s:0 20s:14 30s:38 40s:66 50s:27 60s:0 70s:387 80s:122 90s:237 100s:753 110s:0
+REPORT laf sums over 163 frames (total 12990.2, blocking 1888.7): script by source {"other":1349.1,"chatgpt:*":1175.8}; forced style/layout 651; script part 6437.6; rAF part 1835.7; render part 4716.9
+REPORT laf butter files: {}
+REPORT laf totals: before in_progress gone {"frames":160,"blockingMs":1888.7,"longestMs":632.7}, after {"frames":3,"blockingMs":0,"longestMs":320.5}
+REPORT hydration over time (s after Enter: hydrated/pending/measuring/unrendered/seen/veiled in the last turn): 0s:-/-/0/0/0/0 11s:-/-/0/13/23/19 21s:-/-/0/89/23/93 30s:-/-/0/139/23/139 41s:-/-/0/177/23/177 51s:-/-/0/249/23/251 60s:-/-/0/316/23/319 70s:-/-/0/367/23/372 80s:-/-/0/435/23/436 90s:-/-/0/494/23/499 100s:-/-/0/547/23/555 110s:-/-/0/567/23/567
+REPORT hydration at completion: first sample after in_progress gone (106044.7 ms) -/-/0/567/23/567; 5 s later (110674.6 ms) -/-/0/567/23/567; most blocks measuring at once 0
+REPORT completion frame: start 105054.7 ms, duration 632.7, blocking 581.6, script part 599.7, rAF part 19.4, render part 13.6; scripts 598.4/235.3 forced other user-callback "TimerHandler:setTimeout"; 9.5/0.4 forced chatgpt:841255.19d87090ab.js user-callback "FrameRequestCallback"; 5.2/2.6 forced chatgpt:903884.cef0de3217.js user-callback "ResizeObserverCallback"
+REPORT answer height after the window: last turn 35994 px, answer root 0 px, scrollHeight 46364 px
+REPORT blocks after the window: 612 in the last turn, content-visibility auto 590, data-butter-seen 23, data-butter-unrendered 567, data-butter-settle left 0
+REPORT last turn height: before the completion frame 35950 px at 104262.1 ms; 1 s after in_progress gone 35994 px at 106539.7 ms; window end 35994 px at 112191.8 ms; after the window 35994 px; at its final height from 106044.7 ms (421.1 ms after in_progress gone)
+REPORT butter mark batches in the 6 s after in_progress gone: none
+REPORT veil counts (last turn): mid-stream 261 at 52838.3 ms (max 567 at 104262.1); just before the completion frame 567 at 104262.1 ms; after the window 567; veiled but not content-visibility auto: max 0 in samples, 0 after the window
+REPORT tail: none (TAIL_MS 5000); hydration marks in the window: {"batches":0,"first":null,"lastOn":null,"lastOff":null,"mostMeasuringFromMarks":0,"measureOn":0,"veilOff":19}
+REPORT replay: started true, chunks 357/357, done true, local answers [/backend-api/conversation/init, /backend-api/sentinel/chat-requirements/prepare, /backend-api/f/conversation/prepare, /__replay_selftest, /backend-api/sentinel/chat-requirements/prepare, /backend-api/f/conversation/prepare], denied in page 44: ["POST /v1/initialize","POST /ces/v1/rgstr","POST /ces/v1/telemetry/intake","POST /backend-api/ads-manager/sidebar/opportunity","POST /ces/statsc/flush"], request keys ["turn_attribution","conversation_id","action","model","parent_message_id","timezone","timezone_offset_min","model_response_contracts","is_do_not_remember","client_contextual_info","conversation_mode","gizmo_id","local_function_names","messages","supported_encodings","genui_state_snapshots","client_prepare_state"]
+PASS replay-streams
+PASS in-progress
+REPORT in_progress in 459/477 samples; mid-stream: turn 5/6, 284 blocks, 284 computed content-visibility auto, seen 23, unrendered 249, AdaptiveStreaming 0, turn cv auto
+REPORT streaming turn blocks over time (blocks/cvAuto/seen/unrendered): 1/1/0/0 75/75/23/48 167/167/23/134 203/203/23/163 284/284/23/249 374/374/23/336 436/436/23/399 540/540/23/494 612/612/23/563
+REPORT after completion: turn 5/6, in_progress 0, 612 blocks, cv auto 590, seen 23, unrendered 567, answer 248 chars, scrollTop 9622 of 46364 (fromEnd 35830)
+PASS cv-blocks
+PASS seen-marks
+REPORT marks on the streamed answer: max during stream seen 23, unrendered 567; after: seen 23, unrendered 567
+PASS throttle-matched
+REPORT __butterStats {"smootherFrames":368,"published":367}
+REPORT answer DOM updates while streaming: 342, interval p10 250.7, median 266.2, p90 296.5 ms
+REPORT view while streaming: at the end (within 4 px) in 0/459 samples; fromEnd min 26, median 16043, max 35786; scrollTop first 9622, last 9622; after completion fromEnd 35830
+PASS stream-no-jump
+PASS rail-new-tick
+PASS rail-new-tick-lit
+REPORT rail after completion: 6 ticks, lit [3,4,5]; during stream ticks 6
+REPORT reader heights before the jump to the end: scrollTop 9622, scrollHeight 46364, clientHeight 912, thumb 2% of the track; last turn 35993.8 px, 612 answer blocks, held 567, content-visibility auto and skipped 568
+REPORT reader heights after the jump to the end: scrollTop 45288, scrollHeight 46200, clientHeight 912, thumb 2% of the track; last turn 35830.4 px, 612 answer blocks, held 532, content-visibility auto and skipped 555
+REPORT reader drag-first: thumb pressed 18 px above the track's end, 40 moves of 5 px; scrollHeight 46194 at the start, 46202 at the end; scrollTop 45282 → 35093; after drawing, 351 frames sampled, 351 with an element tracked in both samples; backward frames (> 4 px against the motion) 34 (sum 943.7 px, largest 47 px; first -17@6 -43.6@9 -43@10 -27.3@14 -28@14 -40@17); in-view reflow frames (tracked elements moved > 4 px apart) 0 (largest 0 px); frame-start backward 48, reflow 0; scrollTop against the thumb's position: gap > 4 px in 40/40 moves, largest -429.4 px at move 37 (reached 35765, implied 36194.4) with the usable track measured before the drag (918.6 px); gap > 4 px in 39/40 moves, largest 311.1 px at move 40 (reached 35093, implied 34781.9) with the track from ARROW=15 (862 px); held 517 at the drag's start, 371 at its end; the press-point search made 1 test drag of 17 px and scrolled at most 838 px up from the end
+REPORT reader heights after the drag-first: scrollTop 35093, scrollHeight 46202, clientHeight 912, thumb 2% of the track; last turn 35831.7 px, 612 answer blocks, held 371, content-visibility auto and skipped 528
+REPORT wheel phase: last turn 35832 px high, 54 steps up
+REPORT reader heights after the wheel-up: scrollTop 8177, scrollHeight 46856, clientHeight 912, thumb 1.9% of the track; last turn 1397.8 px, 25 answer blocks, held 0, content-visibility auto and skipped 0
+REPORT reader heights after the wheel-down: scrollTop 45944, scrollHeight 46856, clientHeight 912, thumb 1.9% of the track; last turn 36519.3 px, 612 answer blocks, held 0, content-visibility auto and skipped 555
+REPORT view shift up (54 steps): 6/54 over 4px (39, -10, 87, 14, 84, -33 px), median 0.1, max 87 (lost 0, none 0, clamped 0); in the streamed answer: 6/53 over 4px (39, -10, 87, 14, 84, -33 px), median 0.1, max 87 (lost 0, none 0, clamped 0)
+REPORT view shift down (54 steps, ended fromEnd 0): 0/53 over 4px, median 0, max 0 (lost 0, none 0, clamped 1); in the streamed answer: 0/51 over 4px, median 0, max 0 (lost 0, none 0, clamped 1)
+PASS wheel-no-jump
+REPORT veil-none-rendered: blocks at opacity 0 that are not content-visibility auto or whose content is rendered: 0 of 123 samples (most 0); 0 after the window
+PASS veil-none-rendered
+REPORT veil-effective: 567 blocks veiled before completion; ChatGPT's rAF callback in the completion frame forced 0.4 ms of style and layout (frame 632.7 ms at 105054.7 ms)
+PASS veil-effective
+PASS no-escape
+REPORT network: guard-blocked non-GET 11 [["POST /v1/sdk_exception",1],["POST /ces/v1/rgstr",6],["POST /backend-api/codex/notification/subscriptions",1],["POST /backend-api/ads-manager/sidebar/opportunity",1],["POST /backend-api/amphora/<id>",1],["POST /cdn-cgi/challenge-platform/h/g/jsd/oneshot/<id>",1]], WebSockets closed 40
+PASS server-unchanged
+REPORT composer after reload: 0 chars
+REPORT OPTS put back: sha256 b141befa2bc99003, same as before true, opts null
+SUMMARY fixed34-gif: 0 FAILs
