@@ -1,12 +1,13 @@
-// What a class change costs in style work with Butter's real stream/containment.css and
-// stream/offscreen.js, in headless Chromium (Playwright), with Butter switched off by its master
-// switch and with every option on. The page is synthetic: completed history turns that alternate
-// classic and Dil answers and one Dil answer still streaming, inside an inline-size container as
-// on chatgpt.com. The test toggles a class on an element with a large subtree (the streaming
-// answer's markdown root, a history turn, the container) and counts the elements Chromium restyles
-// (the elementCount of every UpdateLayoutTree trace event): a count, not a time. The toggled class
-// matches no rule, and nothing else changes, so no layout is dirty and the restyle shows in the
-// count instead of hiding inside Layout.
+// What a class change and an answer's completion cost in style work with Butter's real
+// stream/containment.css and stream/offscreen.js, in headless Chromium (Playwright), with Butter
+// switched off by its master switch and with every option on. The page is synthetic: completed
+// history turns that alternate classic and Dil answers and one Dil answer still streaming, inside
+// an inline-size container as on chatgpt.com. The test toggles a class on an element with a large
+// subtree (the streaming answer's markdown root, a history turn, the container), or completes the
+// streaming answer (its data-talvt-turn-state), and counts the elements Chromium restyles (the
+// elementCount of every UpdateLayoutTree trace event): a count, not a time. Each change is followed
+// by a forced style pass before any layout, so the restyle shows in the count instead of hiding
+// inside Layout.
 // A class change on one element should restyle a handful of elements. A stylesheet that named the
 // Dil response root by its class ([class*='DilResponseRoot']) in front of a compound Chromium cannot
 // narrow (`> :not(...)`) made every class change anywhere restyle the changed element's whole
@@ -85,9 +86,24 @@ function toggle({ target, n }) {
   return el.getElementsByTagName('*').length;
 }
 
-// Elements restyled per class change on `target`, in a fresh page with Butter's stylesheet and
-// marker and `off` as <html>'s data-butter-off (none: every option on).
-async function restyledPerChange({ off, target }) {
+// In the page: the streaming turn's answer completes, as ChatGPT marks it: its
+// data-talvt-turn-state goes from in_progress to complete, followed by a forced style pass, which
+// shows the restyle before any layout can hide it. Returns the size of the state element's subtree
+// and the number of the answer's blocks.
+function complete() {
+  const el = document.querySelector('[data-talvt-turn-state="in_progress"]');
+  el.setAttribute('data-talvt-turn-state', 'complete');
+  getComputedStyle(el).color;
+  void document.documentElement.scrollHeight;
+  return {
+    subtree: el.getElementsByTagName('*').length,
+    blocks: el.querySelector('[class*="DilResponseRoot"]').childElementCount,
+  };
+}
+
+// Elements restyled by `measure` (a function run in the page, with `arg`), in a fresh page with
+// Butter's stylesheet and marker and `off` as <html>'s data-butter-off (none: every option on).
+async function restyled({ off, measure, arg }) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
   try {
     await page.route('**/*', (route) =>
@@ -109,12 +125,12 @@ async function restyledPerChange({ off, target }) {
     // streaming answer's, so none lands inside the measured window.
     await page.waitForTimeout(off ? 300 : 2500);
     await browser.startTracing(page, { categories: ['devtools.timeline'] });
-    const subtree = await page.evaluate(toggle, { target, n: TOGGLES });
+    const result = await page.evaluate(measure, arg);
     const trace = JSON.parse(await browser.stopTracing());
     const elements = trace.traceEvents
       .filter((e) => e.name === 'UpdateLayoutTree')
       .reduce((sum, e) => sum + (e.args?.elementCount ?? e.args?.data?.elementCount ?? 0), 0);
-    return { perChange: elements / TOGGLES, subtree };
+    return { elements, result };
   } finally {
     await page.close();
   }
@@ -126,10 +142,40 @@ for (const [mode, off] of [
 ])
   for (const target of ['markdown', 'turn', 'container'])
     test(`${mode}: a class change on the ${target} restyles a handful of elements, not its subtree`, async () => {
-      const { perChange, subtree } = await restyledPerChange({ off, target });
+      const { elements, result: subtree } = await restyled({
+        off,
+        measure: toggle,
+        arg: { target, n: TOGGLES },
+      });
+      const perChange = elements / TOGGLES;
       console.log(
         `${mode}, ${target} (${subtree} elements below): ${perChange} restyled per change`,
       );
       assert.ok(perChange >= 1, 'no UpdateLayoutTree element counts in the trace');
       assert.ok(perChange <= LIMIT, `${perChange} elements restyled per change (limit ${LIMIT})`);
     });
+
+// The answer completing restyles a handful of elements with Butter off, and with cv on at most one
+// per block of the answer (they leave the streaming rule: each stays skipped under another), plus
+// a handful. A stylesheet whose rule for a streaming answer's blocks had a compound Chromium
+// cannot narrow (`> :not(...)`) under [data-talvt-turn-state="in_progress"] made the change restyle
+// the turn's whole subtree, whether or not the rule could match: live, about 1 s of style work
+// inside ChatGPT's completion layout with Butter off (#202).
+for (const [mode, off, perBlock] of [
+  ['Butter off by its master switch', MASTER_OFF, 0],
+  ['every option on', null, 1],
+])
+  test(`${mode}: the answer completing restyles ${perBlock ? 'about one element per block' : 'a handful of elements'}, not the turn`, async () => {
+    const {
+      elements,
+      result: { subtree, blocks },
+    } = await restyled({ off, measure: complete });
+    const limit = perBlock * blocks + LIMIT;
+    console.log(
+      `${mode}, completion (${subtree} elements, ${blocks} blocks): ${elements} restyled`,
+    );
+    // With Butter off nothing needs restyling, and 0 is the expected count; the class changes
+    // above show that the trace's counts are read.
+    if (perBlock) assert.ok(elements >= 1, 'no UpdateLayoutTree element counts in the trace');
+    assert.ok(elements <= limit, `${elements} elements restyled (limit ${limit})`);
+  });
