@@ -132,7 +132,7 @@ After the fix a change to an attribute or class named in an ancestor position re
 
 ## Headless seam tests
 
-`test/stream-class-invalidation.test.mjs` and `test/stream-dil-root-chromium.test.mjs` run Butter's real `containment.css` and `offscreen.js` on a synthetic page in Playwright's Chromium and count the elements restyled (the `elementCount` of every `UpdateLayoutTree` trace event, a count and not a time). Counts recorded when they were written (from the tests' authors; not re-run for this report):
+`test/stream-class-invalidation.test.mjs` and `test/stream-dil-root-chromium.test.mjs` run Butter's real `containment.css` and `offscreen.js` on a synthetic page in Playwright's Chromium and count the elements restyled (the `elementCount` of every `UpdateLayoutTree` trace event, a count and not a time). Counts from `node --test test/stream-class-invalidation.test.mjs`, re-run on dev-5600 (Chromium 158 headless) on the fix and, with `BUTTER_EXTENSION=<dir>/`, on a `git archive` of the earlier build's `extension/`: the class-change "before" column is `ca05c88` (`main`), the completion "before" column is `4ee6612` (the round-1 fix, Dil root only; `main` has the same in-progress selectors). Each "before" count failed its assertion (`… elements restyled (limit 10)` or `(limit 130)`); every "after" count passed:
 
 | Change | Before the fix | After the fix |
 |---|---:|---:|

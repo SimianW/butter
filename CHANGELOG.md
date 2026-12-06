@@ -23,7 +23,8 @@
 
 - Reduced the freeze at the end of a long answer with Smoother streaming or Butter switched off:
   it lasted about 1 s longer than without the extension (1.6 s against 0.6 s on an 18-question
-  chat). The end of an answer also does a little less work with Smoother streaming on.
+  chat) and now matches it. With Smoother streaming on, the same freeze is shorter too, from about
+  0.63 s to 0.49 s.
 
 ## [0.1.0-alpha.23] - 2026-11-27
 
