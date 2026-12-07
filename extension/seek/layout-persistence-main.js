@@ -5,8 +5,10 @@
 // (butter-seek-write), an account change or a clear, and matches none for a conversation with
 // unsupported media (butter-seek-data).
 // Classic script, loaded after seek/layout-codec.js and before seek/layout-cache-main.js, which
-// calls the factory once; its listeners and observers register at that call.
-globalThis.__butterLayoutPersistence = ({ turns, conv, scroller, shownColumn }) => {
+// calls the factory once; its listeners and observers register at that call. `available` is called
+// whenever stored records may have become available for the open chat: its texts were matched, its
+// records loaded, or a new layout fingerprint was hashed. stored() then finds them without layout.
+globalThis.__butterLayoutPersistence = ({ turns, conv, scroller, shownColumn, available }) => {
   const unsupported = new Set(),
     invalidated = new Set(),
     epochs = new Map();
@@ -50,7 +52,8 @@ globalThis.__butterLayoutPersistence = ({ turns, conv, scroller, shownColumn }) 
     [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
       .map((x) => x.toString(16).padStart(2, '0'))
       .join('');
-  // Fingerprints are refreshed only outside the restore hook. Invalidations are layout-free.
+  // Fingerprints are refreshed only outside restore, which reads the cached one (stored()).
+  // Invalidations are layout-free.
   let layouts = new WeakMap();
   const invalidateLayout = () => {
     layouts = new WeakMap();
@@ -140,7 +143,10 @@ globalThis.__butterLayoutPersistence = ({ turns, conv, scroller, shownColumn }) 
   const rememberLayout = (value) => {
     if (value && !layoutHashes.has(value)) {
       layoutHashes.set(value, null);
-      hashed(value).then((h) => layoutHashes.set(value, h));
+      hashed(value).then((h) => {
+        layoutHashes.set(value, h);
+        available();
+      });
     }
     return value;
   };
@@ -223,6 +229,7 @@ globalThis.__butterLayoutPersistence = ({ turns, conv, scroller, shownColumn }) 
       S.ready = true;
       outcome = 'ok';
       S.bytes = [...memory.values()].reduce((n, x) => n + ButterLayoutCodec.bytes(x), 0);
+      available();
     })().finally(() => {
       if (sequence === loadSerial) loading = null;
     });
@@ -278,6 +285,29 @@ globalThis.__butterLayoutPersistence = ({ turns, conv, scroller, shownColumn }) 
     );
     document.dispatchEvent?.(new CustomEvent('butter-account-request'));
   });
+  // A turn's stored record for layout fingerprint l, matched to its source; null without one.
+  const storedRecord = (turn, l) => {
+    const ctx = contexts.get(turn),
+      layoutHash = l && layoutHashes.get(l);
+    if (!ctx?.wire || ctx.wire.account !== account || !layoutHash) return null;
+    const wire = { ...ctx.wire, layout: layoutHash };
+    const packed = memory.get(ButterLayoutCodec.key(wire));
+    if (!packed) return null;
+    const x = ButterLayoutCodec.unpack(packed);
+    const why = c.acceptStored(x, wire);
+    if (why) {
+      reject(why);
+      return null;
+    }
+    S.hits++;
+    return {
+      ...c.hydrate(x, rows.get(turn).parts, rows.get(turn).q),
+      ...ctx,
+      layout: l,
+      account,
+      fromStorage: true,
+    };
+  };
   const persistence = {
     async setTexts(conv, texts) {
       const epoch = epochs.get(conv) || 0;
@@ -307,36 +337,28 @@ globalThis.__butterLayoutPersistence = ({ turns, conv, scroller, shownColumn }) 
         if ((epochs.get(conv) || 0) !== epoch || token !== scope) return;
         contexts.set(turn, ctx);
       }
-      const sc = scroller();
-      if (sc) rememberLayout(layout(sc));
+      // Resolves once the open chat's records can be matched: the fingerprint's hash is known.
+      const sc = scroller(),
+        l = sc && rememberLayout(layout(sc));
+      if (l) await hashed(l);
+      if ((epochs.get(conv) || 0) !== epoch || token !== scope) return;
+      available();
     },
     records(s) {
       const out = {},
         l = layout(s);
       if (!diskEnabled || !account) return out;
       rememberLayout(l);
-      for (const [turn, ctx] of contexts) {
-        if (!ctx.wire || ctx.wire.account !== account) continue;
-        const wire = { ...ctx.wire, layout: layoutHashes.get(l) };
-        const packed = memory.get(ButterLayoutCodec.key(wire));
-        if (!packed) continue;
-        const x = ButterLayoutCodec.unpack(packed);
-        const why = c.acceptStored(x, wire);
-        if (why) {
-          reject(why);
-          continue;
-        }
-        out[turn] = {
-          ...c.hydrate(x, rows.get(turn).parts, rows.get(turn).q),
-          ...ctx,
-          layout: l,
-          account,
-          fromStorage: true,
-        };
-        S.hits++;
+      for (const turn of contexts.keys()) {
+        const r = storedRecord(turn, l);
+        if (r) out[turn] = r;
       }
       return out;
     },
+    // One turn's stored record at the scroller's last fingerprint, or null. Reads no layout: a
+    // fingerprint invalidated since (resize, fonts, theme) or not yet hashed finds nothing.
+    stored: (turn, s) =>
+      diskEnabled && account && contexts.has(turn) ? storedRecord(turn, cachedLayout(s)) : null,
     refreshLayout: (s) => rememberLayout(layout(s)),
     valid(turn, r, s) {
       const ctx = contexts.get(turn),

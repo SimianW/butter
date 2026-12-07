@@ -21,7 +21,6 @@
     restored: 0,
     blocksRestored: 0,
     restoreMisses: {},
-    hooks: 0,
     parked: 0,
     released: 0,
     held: 0,
@@ -58,7 +57,7 @@
   const scroller = () =>
     [...document.querySelectorAll('.thread-scroll-container')].find((s) => s.clientHeight > 0);
   // Stored layout records: seek/layout-persistence-main.js. Its listeners register here.
-  const persistence = persistenceOf({ turns, conv, scroller, shownColumn });
+  const persistence = persistenceOf({ turns, conv, scroller, shownColumn, available: restoreAll });
 
   const complete = (t) =>
     !t.matches('[data-talvt-turn-state="in_progress"]') &&
@@ -548,7 +547,12 @@
   new MutationObserver((rs) => {
     let removed = false;
     const dirty = new Set(),
+      added = new Set(),
       states = new Set(); // turns whose generation state may have changed
+    const mount = (t) => {
+      watch(t);
+      added.add(t);
+    };
     for (const r of rs) {
       if (r.removedNodes?.length) removed = true;
       const parent = (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest?.(
@@ -564,13 +568,12 @@
       let state = r.attributeName === 'data-talvt-turn-state';
       for (const n of r.addedNodes || []) {
         if (n.nodeType !== 1) continue;
-        if (n.hasAttribute('data-turn-key')) watch(n);
+        if (n.hasAttribute('data-turn-key')) mount(n);
         else if (parent)
           state ||=
             n.hasAttribute('data-talvt-turn-state') ||
             (!!n.firstElementChild && !!n.querySelector('[data-talvt-turn-state]'));
-        else if (n.firstElementChild)
-          n.querySelectorAll('[data-turn-key]').forEach((t) => watch(t));
+        else if (n.firstElementChild) n.querySelectorAll('[data-turn-key]').forEach(mount);
       }
       if (!parent) continue;
       if (state) states.add(parent);
@@ -614,6 +617,8 @@
         meta.get(t)?.blocks?.clear();
         live.delete(t);
       }
+    // Last: a remounted copy comes in the batch its old element leaves in, marked removed above.
+    for (const t of [...added, ...dirty]) restore(t);
   }).observe(document, {
     childList: true,
     subtree: true,
@@ -634,16 +639,26 @@
     }
     return e;
   };
-  // Restore only when identity, width, completeness and every block size still agree.
-  // Inline content-visibility is the cv feature: with cv (or Butter) off, leave turns as they are.
-  const restore = (t) => {
-    if (cvOff()) return;
-    const e = currentEntry(t.dataset.turnKey, t.closest('.thread-scroll-container'));
+  // Gives a remounted or reopened turn its recorded sizes, read from no layout: from the document
+  // observer as the turn is inserted or changes (a microtask, before ChatGPT's next layout), and for
+  // every mounted turn when stored records arrive (restoreAll). A stored record enters the cache on
+  // first use; a turn that misses tries again on its next change. Restore only when identity, width
+  // (sw unknown until measured: a stored fingerprint holds it), completeness and every block size
+  // still agree. Inline content-visibility is the cv feature: with cv or Butter off, leave turns be.
+  function restore(t) {
+    if (applied.has(t) || busy.has(t) || !t.isConnected || cvOff()) return;
+    const key = t.dataset.turnKey,
+      sc = t.closest('.thread-scroll-container');
+    if (!key || !sc) return;
+    const stored = !turns.has(key) && persistence.stored(key, sc);
+    if (stored) turns.set(key, stored);
+    const e = currentEntry(key, sc);
+    if (!e?.ready || !e.removed) return; // unrecorded, or never unmounted: nothing to restore
     const bs = page.blocksIn(t);
     const why = core.canRestore(e, {
       conv: conv(),
       vw: innerWidth,
-      sw: scWidths.get(t.closest('.thread-scroll-container')),
+      sw: scWidths.get(sc),
       complete: complete(t),
       msg: identity(t),
       mathReady: mathReady(t),
@@ -675,7 +690,10 @@
     if (tap) emit('restore', { blocks: n }, t.dataset.turnKey);
     if (S.hits.length < 200)
       S.hits.push({ t: performance.now(), key: t.dataset.turnKey, h: e.h, n });
-  };
+  }
+  function restoreAll() {
+    for (const t of live) restore(t);
+  }
   const unrestore = (t) => {
     for (const el of [t, ...page.blocksIn(t)]) {
       el.style.contentVisibility = '';
@@ -692,24 +710,6 @@
     }).observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['data-butter-off', 'data-butter-disabled'],
-    });
-  const d = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
-  if (d?.configurable && d.get)
-    Object.defineProperty(Element.prototype, 'clientWidth', {
-      ...d,
-      get() {
-        S.hooks++;
-        if (
-          this.firstElementChild?.classList.contains('text-size-chat') &&
-          this.closest('[data-user-message-bubble]')
-        ) {
-          const sc = this.closest('.thread-scroll-container');
-          if (sc)
-            for (const t of sc.querySelectorAll('[data-turn-key]'))
-              if (!applied.has(t) && !busy.has(t)) restore(t);
-        }
-        return Reflect.apply(d.get, this, []);
-      },
     });
 
   // Read API for seek/preview-main.js (same world). Records carry chat text: never dump them.
