@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const core = require('../extension/seek/core-main.js');
-const { fixture } = require('./helpers/height-cache-fixture.cjs');
+const { fixture, layoutReady } = require('./helpers/height-cache-fixture.cjs');
 test('real recorder observes blocks inserted after the empty turn, before a later layout', () => {
   const f = fixture();
   f.mutation([{ target: {}, addedNodes: [f.turn], removedNodes: [] }]);
@@ -636,17 +636,6 @@ test('restore leaves content-visibility alone when the cv setting is off', () =>
     assert.equal(f.item.style.containIntrinsicSize, cvOff ? undefined : 'auto 26px', off);
   }
 });
-
-// What the layout fingerprint reads, for tests that run it (a page root, the scroller's column).
-const layoutReady = (f, off = null) => {
-  f.sc.querySelector = () => null;
-  f.context.devicePixelRatio = 1;
-  f.context.document.documentElement = {
-    className: '',
-    hasAttribute: () => false,
-    getAttribute: (n) => (n === 'data-butter-off' ? off : null),
-  };
-};
 
 // Saved layouts serve only the seek preview, so layouts on alone (seek and cv off) measure nothing.
 test('nothing is measured while seek and cv are off, whatever layouts are', () => {
