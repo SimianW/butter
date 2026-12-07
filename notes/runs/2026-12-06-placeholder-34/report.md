@@ -1,5 +1,12 @@
 # Live acceptance of the 34 px answer placeholder (#131)
 
+> **This is the first of five rounds; read [acceptance-2](acceptance-2/report.md) first.** ChatGPT's front end
+> changed after this round (five script hashes, [baseline-check](baseline-check/report.md)), and stream
+> blocking rose about 17 times for every build, native included. The rounds in order: this acceptance;
+> [stream-blocking](stream-blocking/report.md), where this round's +273 ms went; [stream-cause](stream-cause/report.md),
+> whether it was the 34 px build's (the block-render hypothesis was refuted); [baseline-check](baseline-check/report.md);
+> [acceptance-2](acceptance-2/report.md), the full acceptance on the new front end.
+
 Fixture: `ats12`, default `en-t09.json` local replay, lab 2. Main at `ca05c88`, fix at `9842bdf`, and native Chromium. The unpacked extensions differ only in `extension/stream/containment.css`. All Butter runs enabled rail and bookmarks. The harness blocked sends and verified the server's turn count on reload for each usable run.
 
 ## Acceptance verdicts

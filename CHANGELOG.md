@@ -9,6 +9,9 @@
   popup now waits for the answer's text before it judges.
 - Fixed a far jump from the question rail sometimes snapping the last part of its slide onto the
   question instead of sliding all the way.
+- Fixed a long answer that finished streaming off screen being more than twice its real height
+  until you scrolled through it, which made the scrollbar point far from the text you were
+  reading. The page now has about the answer's real height as soon as it finishes.
 
 ### Removed
 
