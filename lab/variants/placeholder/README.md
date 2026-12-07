@@ -1,9 +1,9 @@
 # Placeholder variants (#131)
 
 With Butter, a long streamed answer is far taller once it finishes than it is natively: most of
-its answer blocks are skipped before they ever render (`data-butter-unrendered`), and each keeps
+its answer blocks are skipped before they ever render (`data-butter-unrendered`), and each kept
 the placeholder from `contain-intrinsic-size: auto 120px` (`extension/stream/containment.css`)
-until it comes into view. These patches are the candidate fixes, kept as `git diff` patches against
+until it came into view, before the fix. These patches are the candidate fixes, kept as `git diff` patches against
 `extension/` so they follow the current code; `leave` (today's build, no patch) is the control.
 The fix took the fixed variant's 34 px, so `leave` now builds 34 px too and `fixed` differs from it
 only with `--px`; the patches are rebased onto that rule.
