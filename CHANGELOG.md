@@ -19,6 +19,13 @@
   of Ask in branch's question box. The box only shows a bottom line when your question didn't go
   through, such as when Chrome blocked the new tab.
 
+### Performance
+
+- Reduced the freeze at the end of a long answer with Smoother streaming or Butter switched off:
+  it lasted about 1 s longer than without the extension (1.6 s against 0.6 s on an 18-question
+  chat) and now matches it. With Smoother streaming on, the same freeze is shorter too, from about
+  0.63 s to 0.49 s.
+
 ## [0.1.0-alpha.23] - 2026-11-27
 
 ### Added

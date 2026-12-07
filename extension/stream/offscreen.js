@@ -26,11 +26,27 @@
   // Turns, and the answer blocks stream/containment.css may skip (copied from there; separate
   // script world): the markdown root's children except the Dil source wrapper, and the children of
   // a Dil response root; never wide blocks or table frames. No :has(), as there.
+  // The stylesheet names a Dil response root by data-butter-dil-root, which scan() sets on each one
+  // in an answer as it comes into the page, before the style pass that lays out its blocks (a
+  // mutation callback runs first), whether cv is on or off: it costs nothing, and the stylesheet
+  // finds the roots already named when cv comes back on.
   const COLUMN = '[data-markdown-text-style="assistant-message"]';
   const KEEP = ':not([data-wide-block]):not([class*="TableFrame-"])';
-  const BLOCKS = `${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${COLUMN} [class*="DilResponseRoot"] > ${KEEP}`;
+  const DIL_ROOT = 'data-butter-dil-root',
+    DIL = `${COLUMN} [class*="DilResponseRoot"]`;
+  const BLOCKS = `${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${COLUMN} [${DIL_ROOT}] > ${KEEP}`;
   const TARGETS = `[data-turn-key], ${BLOCKS}`;
   const BUSY = '[data-talvt-turn-state="in_progress"]'; // a turn whose answer is streaming
+  // containment.css skips a streaming answer's blocks from their first frame, and names them by
+  // data-butter-streamed, which scan() sets on each block in a streaming turn as it comes into the
+  // page and the observer on every block of a turn that starts streaming (both before the next
+  // style pass: a mutation callback runs first). Only while cv is on: with cv off a marked block
+  // would still be restyled when its turn completes, so cv going off removes every mark, and cv
+  // coming back on marks the blocks of a turn still streaming (scan()). The mark stays when the
+  // answer completes, so completion and a later stream into the same turn (Regenerate, Continue)
+  // write no attribute for it.
+  const STREAMED = 'data-butter-streamed',
+    STREAMING = `${BUSY} ${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${BUSY} ${COLUMN} [${DIL_ROOT}] > ${KEEP}`;
   // Marks are flushed in one batch per second: each flush is one style invalidation pass instead
   // of one per streamed block. The delay also lets Chrome record the sizes before we mark.
   const FLUSH_MS = 1000;
@@ -234,10 +250,19 @@
     else if (el.hasAttribute(VEIL)) sized.observe(el);
     if (!off() && !el.hasAttribute('data-butter-seen')) ro.observe(el);
   };
+  const name = (el) => el.hasAttribute(DIL_ROOT) || el.setAttribute(DIL_ROOT, '');
+  const stream = (el) => el.hasAttribute(STREAMED) || el.setAttribute(STREAMED, '');
   const scan = (root) => {
-    if (root.matches?.(TARGETS)) watch(root);
     // Text and KaTeX spans make up most insertions while streaming; only containers can hold targets.
-    if (root.firstElementChild) root.querySelectorAll(TARGETS).forEach(watch);
+    const inner = !!root.firstElementChild;
+    if (root.matches?.(DIL)) name(root);
+    if (inner) root.querySelectorAll(DIL).forEach(name);
+    if (!off()) {
+      if (root.matches?.(STREAMING)) stream(root);
+      if (inner) root.querySelectorAll(STREAMING).forEach(stream);
+    }
+    if (root.matches?.(TARGETS)) watch(root);
+    if (inner) root.querySelectorAll(TARGETS).forEach(watch);
   };
   new MutationObserver((records) => {
     for (const r of records) {
@@ -248,6 +273,8 @@
       // Every veiled block that is not held renders now too, also one that was never queued:
       // unveil them all.
       if (r.type === 'attributes') {
+        if (r.oldValue !== 'in_progress' && !off() && r.target.matches(BUSY))
+          r.target.querySelectorAll(STREAMING).forEach(stream);
         const t = r.target.closest?.('[data-turn-key]');
         if (t && !t.matches(BUSY) && !t.querySelector(BUSY)) {
           for (const el of queue)
@@ -282,6 +309,7 @@
       waiting.clear();
       // Every block renders with cv off, so none may be veiled again once it is back on.
       for (const el of document.querySelectorAll(`[${VEIL}]`)) (unveil(el), drawn.add(el));
+      for (const el of document.querySelectorAll(`[${STREAMED}]`)) el.removeAttribute(STREAMED);
     } else {
       // Back on: every block in the page rendered while cv was off, also one streamed or brought
       // back then, which no event recorded and the cv-off sweep did not see. None keeps a veil,

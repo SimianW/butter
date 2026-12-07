@@ -11,8 +11,15 @@
    inside it. The wrapper must never become one huge skipped block. The selectors name the wrapper
    instead of asking whether the markdown root :has() a DilResponseRoot: a :has() there made
    Chromium restyle every block of the streaming answer on each inserted node, multiplying the
-   style work of a long stream (notes/runs/2026-11-11-replay-blocking). stream/offscreen.js and
-   shared/settings.js copy these selectors.
+   style work of a long stream (notes/runs/2026-11-11-replay-blocking). The DilResponseRoot is named
+   by data-butter-dil-root, which stream/offscreen.js sets, not by its class: a class selector in
+   front of a `> :not(...)` compound made Chromium restyle the whole subtree of any element whose
+   class changed, even with cv off, and ChatGPT's completion layout paid for it (#202). For the
+   same reason no rule puts an attribute ChatGPT changes (data-talvt-turn-state) in front of a
+   compound with no attribute of its own: the streaming rules below name Butter's
+   data-butter-streamed mark on the block. A change to an attribute or class named in an ancestor
+   position then restyles only the elements below it that carry the rightmost compound's mark.
+   stream/offscreen.js and shared/settings.js copy these selectors.
    The paint containment that skipping brings clips at the turn's edge; the clip margin lets small
    overflow through, such as ChatGPT's pulsing "responding" dot, which sits flush with the turn's
    left edge and grows past it as it pulses. */
@@ -25,21 +32,26 @@ html:not([data-butter-off~='cv'])
   > :not([data-dil-source-message-id]):not([data-wide-block]):not([class*='TableFrame-']),
 html:not([data-butter-off~='cv'])
   [data-markdown-text-style='assistant-message']
-  [class*='DilResponseRoot']
+  [data-butter-dil-root]
   > :not([data-wide-block]):not([class*='TableFrame-']) {
   contain-intrinsic-size: auto 120px;
 }
 html:not([data-butter-off~="cv"]) [data-turn-key][data-butter-seen],
 html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] > [data-butter-seen]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),
-html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] [class*="DilResponseRoot"] > [data-butter-seen]:not([data-wide-block]):not([class*="TableFrame-"]),
+html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] [data-butter-dil-root] > [data-butter-seen]:not([data-wide-block]):not([class*="TableFrame-"]),
 /* Blocks of the answer being streamed appear on screen and render before they can scroll away,
-   so they are safe to skip right away; waiting for their mark leaves them all rendering. */
-html:not([data-butter-off~="cv"]) [data-talvt-turn-state="in_progress"] [data-markdown-text-style="assistant-message"] > :not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),
-html:not([data-butter-off~="cv"]) [data-talvt-turn-state="in_progress"] [data-markdown-text-style="assistant-message"] [class*="DilResponseRoot"] > :not([data-wide-block]):not([class*="TableFrame-"]),
+   so they are safe to skip right away; waiting for their mark leaves them all rendering.
+   stream/offscreen.js marks each with data-butter-streamed as it comes into the streaming turn
+   (and every block of a turn that starts streaming), before its first style pass. The rule names
+   the mark rather than any child of the answer root: with a featureless `> :not(...)` compound
+   under the turn-state attribute, ChatGPT flipping that attribute at completion made Chromium
+   restyle the turn's whole subtree, even with cv off, inside its completion layout (#202). */
+html:not([data-butter-off~="cv"]) [data-talvt-turn-state="in_progress"] [data-markdown-text-style="assistant-message"] > [data-butter-streamed]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),
+html:not([data-butter-off~="cv"]) [data-talvt-turn-state="in_progress"] [data-markdown-text-style="assistant-message"] [data-butter-dil-root] > [data-butter-streamed]:not([data-wide-block]):not([class*="TableFrame-"]),
 /* A streamed block skipped before it ever rendered stays skipped after the answer completes, until
    it comes into view: rendering them all at completion froze the page (stream/offscreen.js). */
 html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] > [data-butter-unrendered]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),
-html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] [class*="DilResponseRoot"] > [data-butter-unrendered]:not([data-wide-block]):not([class*="TableFrame-"]) {
+html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] [data-butter-dil-root] > [data-butter-unrendered]:not([data-wide-block]):not([class*="TableFrame-"]) {
   content-visibility: auto;
 }
 /* Veil (GLOSSARY.md): an answer block skipped since before it ever rendered computes opacity 0, so
@@ -53,14 +65,14 @@ html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"]
   html:not([data-butter-off~='cv'])
     [data-talvt-turn-state='in_progress']
     [data-markdown-text-style='assistant-message']
-    > [data-butter-veil]:not([data-dil-source-message-id]):not([data-wide-block]):not(
-      [class*='TableFrame-']
-    ),
+    > [data-butter-veil][data-butter-streamed]:not([data-dil-source-message-id]):not(
+      [data-wide-block]
+    ):not([class*='TableFrame-']),
   html:not([data-butter-off~='cv'])
     [data-talvt-turn-state='in_progress']
     [data-markdown-text-style='assistant-message']
-    [class*='DilResponseRoot']
-    > [data-butter-veil]:not([data-wide-block]):not([class*='TableFrame-']),
+    [data-butter-dil-root]
+    > [data-butter-veil][data-butter-streamed]:not([data-wide-block]):not([class*='TableFrame-']),
   html:not([data-butter-off~='cv'])
     [data-markdown-text-style='assistant-message']
     > [data-butter-veil][data-butter-unrendered]:not([data-dil-source-message-id]):not(
@@ -68,7 +80,7 @@ html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"]
     ):not([class*='TableFrame-']),
   html:not([data-butter-off~='cv'])
     [data-markdown-text-style='assistant-message']
-    [class*='DilResponseRoot']
+    [data-butter-dil-root]
     > [data-butter-veil][data-butter-unrendered]:not([data-wide-block]):not(
       [class*='TableFrame-']
     ) {
