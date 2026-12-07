@@ -196,3 +196,31 @@ test('a stored entry gone stale while its turn was unmounted gives way to the cu
   assert.ok(isRestored(f), 'restored from the dark-theme row');
   assert.equal(restoredTurns(f), 1);
 });
+
+// Its blocks keep their restored sizes while skipped, whatever the layout since (a resize lays out
+// nothing). A record taken at another viewport or scroller width counts a skipped block as a
+// placeholder and is rejected; at the restored layout it is the block's real size (review L8).
+test('a restored turn re-recorded after a resize: a skipped block counts as a placeholder', async () => {
+  for (const change of ['none', 'viewport', 'scroller']) {
+    const f = await reopened();
+    await storedTexts(f);
+    mount(f);
+    assert.ok(isRestored(f), change);
+    const base = f.context.getComputedStyle;
+    f.context.getComputedStyle = (el) => ({
+      ...base(el),
+      contentVisibility: el.style?.contentVisibility,
+    });
+    f.listeners.contentvisibilityautostatechange({ target: f.item, skipped: true });
+    if (change === 'viewport') f.context.innerWidth = 1000;
+    if (change === 'scroller') Object.defineProperty(f.sc, 'clientWidth', { get: () => 600 });
+    f.resize([{ target: f.item, contentRect: { height: 26 } }]);
+    f.flush();
+    const { records, rejected } = f.context.__heightCacheDump().stats;
+    assert.deepEqual(
+      { records, placeholder: rejected.placeholder ?? 0 },
+      change === 'none' ? { records: 1, placeholder: 0 } : { records: 0, placeholder: 1 },
+      change,
+    );
+  }
+});
