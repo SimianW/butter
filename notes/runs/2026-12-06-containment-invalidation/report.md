@@ -20,7 +20,7 @@ Lab run on the live page; the fix under test is the branch `t3/disable-containme
 | Main (`f742d9c`), every option on | `Am-1`, `Am-2` | 629.0, 632.0 | 256.7, 258.9 |
 
    Before the fix, the same arms on `main` (`ca05c88`, stage 1) were 1618.6 and 1768.3 ms (master off) and 1628.6 ms (Smoother streaming off).
-3. **Done-when of #202:** master switch off and Smoother streaming off are each within 250 ms of no extension in the same stage (largest gap: 584.7 − 574.2 = 10.5 ms in stage 4; 36.4 ms against the lower no-extension run, 548.3). With every option on the task is 477–501 ms, no longer than main's 629–632 ms in the same stage (and below the 745–866 ms the issue quoted from the earlier trace). `stream-replay-live.mjs` passes with all nine options on, three times on the fix (`R-fix-all` in stages 3 and 4b, `R-fix-all-2` in 4b): `cv-blocks`, `seen-marks`, `veil-none-rendered` (0 of 121–122 samples), `veil-effective` (567 blocks veiled before completion, the completion frame forced 0.3 ms).
+3. **Done-when of #202:** master switch off and Smoother streaming off are each within 250 ms of no extension in the same stage (largest gap: 584.7 − 574.2 = 10.5 ms in stage 4; 36.4 ms against the lower no-extension run, 548.3). With every option on the task is 477–501 ms, no longer than main's 629–632 ms in the same stage (and below the 745–866 ms the issue quoted from the earlier trace). `stream-replay-live.mjs` passes with all nine options on, twice on the fix `d4cace3` (`R-fix-all` and `R-fix-all-2` in stage 4b) and once on round 1 `4ee6612` (`R-fix-all` in stage 3, before `data-butter-streamed`): `cv-blocks`, `seen-marks`, `veil-none-rendered` (0 of 121–122 samples), `veil-effective` (567 blocks veiled before completion, the completion frame forced 0.3 ms).
 
 ## Verdict lines
 
@@ -150,7 +150,7 @@ Established, on this fixture (`hunt18`, one recorded answer replayed with nothin
 - The completion freeze with options off comes from the two in-progress selectors, not from the 120 px rule, the `cv` rules as such, or the page-world scripts (stage 1: emptied stylesheet; stage 3: two selectors removed, 569.6 and 565.4 ms; the 120 px rule removed, 1785.0 ms).
 - The fix brings master switch off and Smoother streaming off to the no-extension task (stage 4, two runs per arm, gaps of 0.0–36.4 ms against no extension in the same stage) and costs nothing with every option on (477–501 ms against 629–632 ms for `main` in the same stage).
 - Round 1 alone (Dil root by attribute) did not remove it (stage 2).
-- The nine replay verdicts pass with every option on (three replays on the fix, none failed).
+- The nine replay verdicts pass with every option on (two replays on the fix `d4cace3` and one on round 1 `4ee6612`, none failed).
 
 Not established:
 
@@ -158,6 +158,7 @@ Not established:
 - Any other fixture, answer, chat length or Chromium version, and any phase other than the completion (the sweep and the reload were not run on these builds).
 - Two runs per arm: the spread is a few tens of ms (no extension: 548.3–574.2 ms in stage 4, 572.5–658.5 ms in stage 1), not enough for a claim of a difference of that size, such as `Af` 477–501 ms being below `Am` 629–632 ms (stage 2's all-on pair, round 1, was within the spread of `main`).
 - A real answer, sent, with the extension in the user's own browser; the lab only replays.
+- The PR's last commit (`4edbf41`, review: switching `cv` off removes every `data-butter-streamed` mark) was not run in the lab; it is covered by the headless tests (`stream-class-invalidation.test.mjs`, a switch-off mid-answer: 120 → 0 elements restyled at completion, and `stream-veil-hr-chromium.test.mjs`).
 
 ## Caveats
 
