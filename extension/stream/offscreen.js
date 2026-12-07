@@ -19,8 +19,8 @@
 // off or comes back on, when its turn starts streaming again, and when it comes back into the page
 // outside the veil's rules (see watch()). A block seek/layout-cache-main.js restored to its
 // recorded size (data-butter-restored) is neither veiled nor held: skipped, it already has its real
-// size, so the height watch would get no report when it renders (#183). Never rendered, it is not
-// marked seen either: its turn unrestored, it would skip at the placeholder as if that were real.
+// size, so the height watch would get no report when it renders (#183). It is not marked seen
+// until it renders: its turn unrestored, it would skip at the placeholder as if that were real.
 // Pre-layout: a held block's first style and layout, and the relayout its math fonts bring, would
 // otherwise wait for whatever first needs them (a find, a jump into the answer); see prelayout().
 (() => {
@@ -193,7 +193,7 @@
     for (const el of queue)
       if (!el.isConnected) continue;
       else if (skipped.has(el) && !shown.has(el)) {
-        if (!el.hasAttribute(RESTORED)) hold(el); // restored: neither held nor seen (see above)
+        if (!el.hasAttribute(RESTORED)) hold(el); // restored: not seen until it renders (above)
       } else {
         el.setAttribute('data-butter-seen', '');
         el.removeAttribute('data-butter-unrendered');
@@ -209,7 +209,9 @@
   const rendered = (el) => {
     skipped.delete(el);
     drawn.add(el);
-    if (waiting.delete(el) && el.isConnected) {
+    // A restored block the flush let go unrendered (not held: not in `waiting`) is measured too.
+    const restored = el.hasAttribute(RESTORED) && !el.hasAttribute('data-butter-seen');
+    if ((waiting.delete(el) || restored) && el.isConnected) {
       shown.add(el);
       ro.observe(el); // reports its rendered size
     }
@@ -284,8 +286,12 @@
       // Every veiled block that is not held renders now too, also one that was never queued:
       // unveil them all.
       if (r.type === 'attributes') {
+        // A block not seen, its turn streaming again, is measured again: one restored (then
+        // unrestored) that never rendered is still skipped, with no state-change event, and the
+        // flush holds it, or it would be laid out at completion.
         if (r.oldValue !== 'in_progress' && !off() && r.target.matches(BUSY))
-          r.target.querySelectorAll(STREAMING).forEach(stream);
+          for (const el of r.target.querySelectorAll(STREAMING))
+            (stream(el), el.hasAttribute('data-butter-seen') || ro.observe(el));
         const t = r.target.closest?.('[data-turn-key]');
         if (t && !t.matches(BUSY) && !t.querySelector(BUSY)) {
           for (const el of queue)

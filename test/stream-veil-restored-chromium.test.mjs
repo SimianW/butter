@@ -296,3 +296,64 @@ test('a restored turn unrestored: its blocks that never rendered lay out at thei
     await page.close();
   }
 });
+
+// In the page: the target block's marks and whether it is skipped.
+function targetState() {
+  const b = window.target;
+  return {
+    seen: b.hasAttribute('data-butter-seen'),
+    held: b.hasAttribute('data-butter-unrendered'),
+    skipped: !b.firstElementChild.checkVisibility({ contentVisibilityAuto: true }),
+  };
+}
+
+// A restored block that never rendered by the flush is marked seen once it renders, as any block
+// is: unrestored later, it then skips at its real size instead of laying out (review L7).
+test('a restored block that renders after the flush is marked seen', async () => {
+  const { page } = await restoredChat();
+  try {
+    assert.deepEqual(await page.evaluate(targetState), { seen: false, held: false, skipped: true });
+    await page.evaluate(scrollTo, { selector: '#restored p', index: 200, offset: 100 });
+    await page.evaluate(frames, 3);
+    await page.waitForTimeout(1300); // the flush after its rendered size is reported
+    assert.deepEqual(await page.evaluate(targetState), { seen: true, held: false, skipped: false });
+  } finally {
+    await page.close();
+  }
+});
+
+// The turn streams again into its old elements (Regenerate with the block elements reused,
+// notes/runs/2026-11-24-veil-state-paths/read-through.md, case 2b): seek/layout-cache-main.js
+// parks the turn and unrestores it (inline sizes and mark gone), and the streaming rule keeps a
+// restored block that never rendered skipped, now at the 120px placeholder, with no state-change
+// event. At completion it must stay skipped (held), not be laid out with the rest (review L7).
+test('a restored turn that streams again into its old elements: a block that never rendered stays skipped at completion', async () => {
+  const { page } = await restoredChat();
+  try {
+    await page.evaluate((mark) => {
+      document
+        .querySelector('#restored [data-talvt-turn-state]')
+        .setAttribute('data-talvt-turn-state', 'in_progress');
+      for (const el of [
+        document.getElementById('restored'),
+        ...document.querySelectorAll('#restored p'),
+      ]) {
+        el.style.contentVisibility = '';
+        el.style.containIntrinsicSize = '';
+        el.removeAttribute(mark);
+      }
+    }, MARK);
+    await page.evaluate(frames, 3);
+    assert.equal((await page.evaluate(targetState)).skipped, true, 'skipped by the streaming rule');
+    await page.waitForTimeout(1300); // a flush
+    await page.evaluate(() =>
+      document
+        .querySelector('#restored [data-talvt-turn-state]')
+        .setAttribute('data-talvt-turn-state', 'complete'),
+    );
+    await page.evaluate(frames, 3);
+    assert.deepEqual(await page.evaluate(targetState), { seen: false, held: true, skipped: true });
+  } finally {
+    await page.close();
+  }
+});
