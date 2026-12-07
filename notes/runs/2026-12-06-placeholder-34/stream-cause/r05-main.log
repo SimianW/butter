@@ -1,0 +1,258 @@
+REPORT build arm main, fixture ats12
+PASS replay-hook
+REPORT long animation frames, Enter to 5 s after stream complete (112590.9 ms): LoAF 349, total 51233.4 ms, blocking 28340.4 ms, longest 938.8 ms; longtask 331, total 44757 ms, blocking 28207 ms, longest 758 ms
+REPORT laf marks (ms after Enter): replay POST 77.6, first chunk 613.1, last chunk 107441.3, in_progress on 2599, in_progress gone 105576.8, observed until 112589.5; in_progress transitions 2; butter mark batches 65 (seen +24, unrendered +571)
+REPORT laf blocking per 10 s from Enter: 0s:777 10s:833 20s:1024 30s:1031 40s:1620 50s:2403 60s:2440 70s:4849 80s:3897 90s:6099 100s:3368 110s:0
+REPORT laf totals: before in_progress gone {"frames":348,"blockingMs":28340.4,"longestMs":938.8}, after {"frames":1,"blockingMs":0,"longestMs":332.3}
+REPORT stream-block visibility {"enterUtcMs":1796605461984,"uniqueRendered":25,"uniqueRenderedStillMounted":24,"trackedTurns":1,"falseEvents":25,"trueEvents":618,"samples":[{"seconds":30,"observedMs":30000,"activeTurns":1,"rendered":24,"skipped":145,"unknown":0,"uniqueRendered":25},{"seconds":60,"observedMs":60000,"activeTurns":1,"rendered":23,"skipped":328,"unknown":0,"uniqueRendered":25},{"seconds":76,"observedMs":76089,"activeTurns":1,"rendered":23,"skipped":413,"unknown":0,"uniqueRendered":25},{"seconds":77,"observedMs":77363,"activeTurns":1,"rendered":23,"skipped":413,"unknown":3,"uniqueRendered":25},{"seconds":100,"observedMs":100321,"activeTurns":1,"rendered":23,"skipped":572,"unknown":5,"uniqueRendered":25}]}
+PASS replay-streams
+PASS in-progress
+REPORT in_progress in 393/410 samples; mid-stream: turn 5/6, 282 blocks, 282 computed content-visibility auto, seen 23, unrendered 247, AdaptiveStreaming 0, turn cv auto
+REPORT streaming turn blocks over time (blocks/cvAuto/seen/unrendered): 1/1/0/0 75/75/23/38 168/168/23/138 199/199/23/159 282/282/23/247 372/372/23/332 434/434/23/395 537/537/23/490 612/612/23/561
+REPORT after completion: turn 5/6, in_progress 0, 612 blocks, cv auto 590, seen 23, unrendered 567, answer 248 chars, scrollTop 9622 of 95126 (fromEnd 84592)
+PASS cv-blocks
+PASS seen-marks
+REPORT marks on the streamed answer: max during stream seen 23, unrendered 561; after: seen 23, unrendered 567
+PASS throttle-matched
+REPORT answer DOM updates while streaming: 330, interval p10 250.4, median 266.6, p90 454.5 ms
+REPORT view while streaming: at the end (within 4 px) in 0/393 samples; fromEnd min 26, median 37345, max 84548; scrollTop first 9622, last 9622; after completion fromEnd 84592
+PASS stream-no-jump
+PASS rail-new-tick
+PASS rail-new-tick-lit
+REPORT reader heights before the jump to the end: scrollTop 9622, scrollHeight 95126, clientHeight 912, thumb 1% of the track; last turn 84755.8 px, 612 answer blocks, held 567, content-visibility auto and skipped 568
+REPORT reader heights after the jump to the end: scrollTop 91040, scrollHeight 91952, clientHeight 912, thumb 1% of the track; last turn 81582.4 px, 612 answer blocks, held 532, content-visibility auto and skipped 555
+REPORT reader heights after the wheel-up: scrollTop 23009, scrollHeight 53037, clientHeight 912, thumb 1.7% of the track; last turn 42667.4 px, 612 answer blocks, held 76, content-visibility auto and skipped 529
+REPORT reader heights after the wheel-down: scrollTop 52125, scrollHeight 53037, clientHeight 912, thumb 1.7% of the track; last turn 42667.4 px, 612 answer blocks, held 68, content-visibility auto and skipped 555
+PASS wheel-no-jump
+PASS veil-none-rendered
+PASS veil-effective
+PASS no-escape
+REPORT network: guard-blocked non-GET 5 [["POST /v1/initialize",2],["POST /backend-api/ads-manager/sidebar/opportunity",1],["POST /backend-api/codex/notification/subscriptions",1],["POST /cdn-cgi/challenge-platform/h/g/jsd/oneshot/<id>",1]], WebSockets closed 37
+PASS server-unchanged
+REPORT composer after reload: 0 chars
+SUMMARY r05-main: 0 FAILs
+Harness exit 0
+
+Stream LoAFs ≥100 ms (start ms after Enter, duration ms, blocking ms, forced style/layout ms, largest script type/source/duration ms)
+0.3	346.9	295.4	155.7	event-listener/chatgpt/293.1
+352.1	241.5	0	0.0	—
+3282.1	101.8	38.7	41.0	user-callback/other/84.6
+3535.1	108.3	57.7	39.7	user-callback/other/99.4
+4530.5	105.4	38.8	41.4	user-callback/chatgpt/43.5
+9270.4	139.8	87.5	0.0	—
+24213.2	101	38.5	0.3	user-callback/chatgpt/11.9
+26199.3	104.8	54.1	68.3	user-callback/other/96.3
+29014.6	117.4	62.9	69.6	user-callback/other/102.8
+30321.9	102.1	51.6	70.0	user-callback/other/92
+32479.8	184	133.8	137.1	user-callback/other/175.5
+33445.6	159.7	104.8	0.0	—
+34227.7	101.5	33.4	0.0	—
+35764.5	106.2	41.5	0.0	—
+36029.9	123.1	69.6	0.0	—
+38386.6	107.2	46.4	0.2	user-callback/chatgpt/14.9
+42296.7	207.4	142.2	83.7	user-callback/chatgpt/86.3
+42550	160.8	0	0.0	—
+42714.4	108.9	55.8	0.4	user-callback/chatgpt/14.2
+42984	112.1	51.1	0.0	—
+43250.5	112.1	50.6	0.0	—
+43521.8	104.3	46.2	0.0	—
+44045.1	107.8	57.5	0.0	—
+44295.7	112.6	46.6	0.0	—
+44562.6	113.4	47.1	0.0	—
+44830.1	126.9	61.7	0.0	—
+45007.6	164.5	0	0.0	—
+45177.7	134.1	72	0.7	user-callback/chatgpt/15.6
+45455.9	109.5	53.7	0.0	—
+45712.2	119.6	53.3	0.0	—
+45980.6	118.6	53.6	0.0	—
+46246.5	119.3	53.9	0.0	—
+46513.3	117.9	52.6	0.0	—
+46779.6	125.1	59.7	0.0	—
+47045.4	122	54.9	0.0	—
+47312.9	127.1	61.1	0.0	—
+47578.3	122	54.9	0.0	—
+47830.2	125.1	60.5	0.0	—
+48356.8	125.3	72.4	0.2	user-callback/chatgpt/18.6
+49162.3	121.3	55.3	0.0	—
+49428.4	129	62.8	0.0	—
+49696.5	117.1	52	0.0	—
+49961.6	121.6	69.9	0.2	user-callback/chatgpt/15
+50227.9	130.7	63.1	0.0	—
+50763.7	137	73.4	0.0	—
+51027.5	110.1	59.1	0.0	—
+51278.1	125.8	58.8	0.0	—
+51545.2	121.2	55.1	0.0	—
+52061.9	120.3	54.2	0.0	—
+52319.5	132.1	70	0.2	user-callback/chatgpt/13.4
+53112.5	124	58	0.0	—
+53618.2	145	82.4	0.2	user-callback/chatgpt/14.1
+53880.5	120.9	56.8	0.0	—
+54144.7	115.8	65.5	0.0	—
+54264.4	282.2	0	0.4	user-callback/chatgpt/5.3
+54551.9	127.7	73.2	0.0	—
+54807.2	127.2	73.3	0.0	—
+55061.6	125.6	75.4	0.0	—
+55312.2	144.7	78.7	0.0	—
+55578.5	139.9	73.4	0.0	—
+55850.3	141.3	90.5	0.4	user-callback/chatgpt/13.8
+56115	138.4	75.1	0.0	—
+56378.3	148.2	81.5	0.0	—
+56645.3	153.3	87.1	0.0	—
+56911.6	141.6	75.2	0.0	—
+57178.5	140.6	74	0.0	—
+57445	141.4	74.7	0.0	—
+57711.5	144.5	78.4	0.0	—
+57977.6	126.1	75.7	0.0	—
+58228	131.1	80.9	0.0	—
+58470.4	151	91.1	0.2	user-callback/chatgpt/14.5
+58745.2	143.6	77.1	0.0	—
+59011.6	142.9	76.6	0.0	—
+59277.6	127.6	77.4	0.0	—
+59527.7	144.4	77.1	0.0	—
+59808	147.5	91.2	0.0	—
+60005.8	157.1	0	0.0	—
+60168.6	158.1	91.4	0.0	—
+60438.3	148.5	90.7	0.0	—
+60700	148.1	86.9	0.0	—
+60961.6	158.6	92.4	0.0	—
+61230.1	154.3	90	0.0	—
+61496.6	152.2	87.3	0.0	—
+61747.1	150	85.5	0.0	—
+62011.6	153.4	87.3	0.0	—
+62811.6	153.4	87.8	0.0	—
+63328.3	155.8	89.2	0.0	—
+63597.1	158.8	95.1	0.0	—
+64128	167.7	101.2	0.0	—
+64911.1	139.5	89.2	0.0	—
+65956.3	152.1	97.8	0.0	—
+66211.2	143.5	93.3	0.0	—
+66434.5	167.5	105.1	0.2	user-callback/chatgpt/14.7
+66711	139.6	89.2	0.0	—
+66950.7	159.3	96.9	0.2	user-callback/chatgpt/14.3
+67477.8	156.3	89.9	0.0	—
+67746	159.2	93.9	0.0	—
+68004.8	185.7	126.4	0.2	user-callback/chatgpt/13.8
+68277.9	152.9	86.7	0.0	—
+68547.6	153.3	90.2	0.0	—
+69061.1	155.7	89.4	0.0	—
+69327.9	148.9	82.8	0.0	—
+69863.1	169.8	104.9	0.0	—
+70117.6	177.5	119.1	0.4	user-callback/chatgpt/18
+70389.6	161	103.7	0.2	user-callback/chatgpt/14.4
+70663.6	147.6	83.8	0.0	—
+70928.2	165.9	99.9	0.0	—
+71099.4	319.6	0	0.4	user-callback/chatgpt/6
+71422.9	163.3	107.9	0.0	—
+71683.1	160.1	98.6	0.0	—
+71944.4	175.9	109.6	0.0	—
+72201.9	186.3	123.5	0.4	user-callback/chatgpt/13.8
+72478.4	187.7	125.6	0.5	user-callback/chatgpt/14.8
+72748.9	179.8	118.4	0.0	—
+73010.5	185.1	132.2	0.2	user-callback/chatgpt/14
+73277.4	205.8	147.4	0.2	user-callback/chatgpt/13.8
+73553.6	171.3	114	0.0	—
+73810.6	190.8	123.5	0.0	—
+74078.3	186.2	120.2	0.0	—
+74343.9	169.4	119	0.0	—
+74594.5	175.5	109.6	0.0	—
+74847.4	207.2	156.8	156.2	user-callback/other/188.6
+75058.7	192.7	123.4	0.0	—
+75594.2	178.8	112	0.0	—
+75862.5	190.5	125.6	0.0	—
+76112.4	186.5	121.8	0.2	user-callback/chatgpt/5.7
+76324.3	938.8	887.5	773.3	user-callback/other/757.9
+77268	262.6	150.6	0.0	user-callback/other/6.5
+77630.4	173.4	110	0.0	—
+77903.2	178.4	121.3	0.0	—
+78160.7	194.5	128.1	0.0	—
+78401	207.8	146.3	0.2	user-callback/chatgpt/15.3
+78682.9	179.7	119.3	0.0	—
+78943.6	190.3	123.1	0.0	—
+79211.4	178	112.4	0.0	—
+79458.5	182.8	128.3	0.2	user-callback/chatgpt/14.6
+79727.6	177.9	112.2	0.0	—
+79993.5	164.3	114	0.0	—
+80243.5	178.2	124.8	0.2	user-callback/chatgpt/14.3
+80508.1	177	122.8	0.2	user-callback/chatgpt/14.7
+81043.9	210.2	144.2	0.0	—
+81828.8	196.5	143.1	0.2	user-callback/chatgpt/15.3
+82097.6	192.1	129.5	0.0	—
+82369.9	173.4	116.4	0.0	—
+82642.4	166.9	111	0.0	—
+82898.5	183.6	121.5	0.0	—
+83160.2	186.5	127.8	0.2	user-callback/chatgpt/13
+83696.4	174.7	110.3	0.0	—
+83960.5	175.2	119.3	0.2	user-callback/chatgpt/14.3
+84493.1	162.1	111.5	0.0	—
+84744.8	169.5	104.1	0.0	—
+85010.7	171.2	117.4	0.2	user-callback/chatgpt/13.1
+85279.3	169.3	105.3	0.0	—
+85534	202	145.2	0.3	user-callback/chatgpt/20.2
+85810.8	179.8	113.8	0.0	—
+86077.2	178.2	112.2	0.0	—
+86343.5	188.7	136.3	0.2	user-callback/chatgpt/14.1
+86610	169	118.6	0.0	—
+86862.7	184.2	129.5	0.2	user-callback/chatgpt/13.2
+87130.4	179	116.4	0.0	—
+87393	168.1	117.3	0.0	—
+87629	183.3	118.7	0.0	—
+87896.3	190	135.2	0.2	user-callback/chatgpt/14.4
+88165.4	177.8	116.4	0.0	—
+88437.2	173.1	114.5	0.0	—
+88710.8	183.2	116.8	0.0	—
+88977.3	184.7	129.6	0.2	user-callback/chatgpt/15.1
+89247.1	180	117.1	0.0	—
+89510.2	185.5	119.1	0.0	—
+89777.7	188.4	131.2	0.2	user-callback/chatgpt/14.7
+90049.4	174.3	113.6	0.0	—
+90310.7	361.3	295.1	155.7	user-callback/chatgpt/159.7
+90711.2	345.7	173.7	0.0	—
+91129.2	195.9	131.5	0.0	—
+91373.3	210.6	145.4	0.7	user-callback/chatgpt/15.6
+91654	188.4	131.2	0.0	—
+91918	185.7	127	0.0	—
+92177	387.1	321	169.4	user-callback/chatgpt/173.3
+92613.3	158.8	0	0.0	—
+92775.8	237.1	168.3	0.4	user-callback/chatgpt/15.6
+93123.6	215.5	163.8	0.6	user-callback/chatgpt/15.9
+93392	208.1	154.4	2.5	user-callback/chatgpt/6.3
+93650.8	226.3	161.8	0.4	user-callback/chatgpt/15.1
+93932.7	201.5	141.4	0.0	—
+94192.9	411.1	357.4	184.0	user-callback/chatgpt/188.2
+94609.3	266.4	195.7	3.0	user-callback/chatgpt/15.7
+94879.9	172.1	3.9	2.4	user-callback/chatgpt/10.7
+95056.4	297.6	218.1	210.8	user-callback/chatgpt/216.2
+95358.4	267.4	197	2.9	user-callback/chatgpt/17.2
+95670	228	176.5	0.0	—
+95950.7	256	189.7	0.3	user-callback/chatgpt/15.4
+96246.8	235.2	183.6	0.2	user-callback/chatgpt/16.1
+96522.9	243	192.4	0.2	user-callback/chatgpt/16.3
+96806.2	216	165.2	0.0	—
+97026.4	276.5	201.2	3.2	user-callback/chatgpt/16.2
+97344.2	224.8	171.2	0.0	—
+97609	230.5	178.2	0.2	user-callback/chatgpt/15.2
+97881	222.2	171.4	0.0	—
+98155.5	249.5	184.6	0.2	user-callback/chatgpt/15
+98409.2	269.1	202.3	2.4	user-callback/chatgpt/22.3
+98719	217.1	166.5	0.0	—
+98977.7	229.8	178.2	0.2	user-callback/chatgpt/15.1
+99257.4	249.7	183.6	0.2	user-callback/chatgpt/15.5
+99547.2	230.7	179.5	0.2	user-callback/chatgpt/15.2
+99820.7	225.4	174.4	0.0	—
+100086.7	229.9	179.1	0.2	user-callback/chatgpt/15.7
+100376.5	252.1	186.7	0.2	user-callback/chatgpt/15.1
+100668.7	242.4	188.8	2.6	user-callback/chatgpt/6.4
+100915.4	170.3	4.1	2.4	user-callback/chatgpt/10.8
+101090.5	281.2	210.3	210.2	user-callback/chatgpt/218.3
+101375.9	307.1	229.1	222.2	user-callback/chatgpt/227.9
+101722.3	239	187.1	0.0	—
+102004.5	250.6	199.4	0.5	user-callback/chatgpt/15.6
+102567.1	241.8	182.1	0.0	—
+102850.3	234.5	183.4	0.0	—
+103127.1	250.8	198.8	0.2	user-callback/chatgpt/16.6
+103687.9	237	181.4	0.0	—
+103967.4	240.4	181.8	0.0	—
+104247.4	227.4	176.5	0.0	—
+104508.9	226.2	175.7	0.0	—
+104776	244.8	180.9	0.0	—
+105071.3	565.8	514.6	218.7	user-callback/other/534.9
