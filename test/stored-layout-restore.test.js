@@ -1,0 +1,145 @@
+// Remember long-chat layouts (#183): stored layouts restored as a reopened chat's turns mount, with
+// no read by ChatGPT to trigger it. The real store, recorder and cache over the fake DOM of
+// height-cache-fixture.cjs and the worker of layout-fixture.cjs.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { fixture, layoutReady } = require('./helpers/height-cache-fixture.cjs');
+const { workerFixture } = require('./helpers/layout-fixture.cjs');
+
+// A stored layout is restored as its turn mounts or changes, and for mounted turns when the stored
+// records become available. Turn a is recorded and written to the store in one page load; the
+// returned fixture is the reload over that store, with layouts on, the account known and the turn
+// not yet mounted.
+const CONV = '00000000-0000-0000-0000-000000000000';
+const TEXTS = { a: { q: 'question', answer: 'sample', ids: ['m1'], msg: 'm1' } };
+const settle = () => new Promise(setImmediate);
+async function reopened({ off = null, account = 'a'.repeat(64) } = {}) {
+  const worker = workerFixture();
+  const first = fixture({ storage: worker });
+  layoutReady(first);
+  first.store.account();
+  await settle();
+  await first.context.__butterLayoutCache.setTexts(CONV, TEXTS);
+  first.blocks.push(first.item);
+  first.mutation([{ target: {}, addedNodes: [first.turn], removedNodes: [] }]);
+  first.resize([
+    { target: first.turn, contentRect: { height: 500 } },
+    { target: first.item, contentRect: { height: 26 } },
+  ]);
+  first.flush();
+  await first.context.__butterLayoutCache.flush();
+  assert.equal(worker.disk.size, 1, 'the first load stored its layout');
+  const f = fixture({ storage: worker });
+  layoutReady(f, off);
+  f.store.event('butter-account', account);
+  await settle();
+  f.blocks.push(f.item);
+  return f;
+}
+const mount = (f) => f.mutation([{ target: {}, addedNodes: [f.turn], removedNodes: [] }]);
+const storedTexts = (f) => f.context.__butterLayoutCache.setTexts(CONV, TEXTS);
+const restoredTurns = (f) => f.context.__heightCacheDump().stats.restored;
+const isRestored = (f) =>
+  f.turn.style.contentVisibility === 'auto' &&
+  f.turn.style.containIntrinsicSize === 'auto 500px' &&
+  f.item.style.contentVisibility === 'auto' &&
+  f.item.style.containIntrinsicSize === 'auto 26px';
+
+test('a reopened chat restores a stored layout as its turn mounts, with no read by ChatGPT', async () => {
+  const f = await reopened();
+  await storedTexts(f);
+  f.nativeReads.length = 0;
+  mount(f);
+  assert.ok(isRestored(f), JSON.stringify([f.turn.style, f.item.style]));
+  assert.equal(restoredTurns(f), 1);
+  assert.equal(f.nativeReads.length, 0, 'restore reads no layout');
+});
+
+test('stored layouts that become available after their turn mounted restore it', async () => {
+  const f = await reopened();
+  mount(f);
+  assert.equal(restoredTurns(f), 0, 'nothing stored is known yet');
+  f.nativeReads.length = 0;
+  await storedTexts(f);
+  assert.ok(isRestored(f), JSON.stringify([f.turn.style, f.item.style]));
+  assert.equal(restoredTurns(f), 1);
+});
+
+test('a turn that misses its stored layout tries again on its next change', async () => {
+  const f = await reopened();
+  await storedTexts(f);
+  f.c.math = false;
+  mount(f);
+  assert.equal(restoredTurns(f), 0);
+  assert.equal(f.context.__heightCacheDump().stats.restoreMisses['math-pending'], 1);
+  f.c.math = true;
+  f.mutation([
+    { type: 'attributes', attributeName: 'data-math-source', target: f.item, addedNodes: [] },
+  ]);
+  assert.ok(isRestored(f));
+  assert.equal(restoredTurns(f), 1);
+});
+
+test('a restored turn is not restored again as it changes', async () => {
+  const f = await reopened();
+  await storedTexts(f);
+  mount(f);
+  assert.equal(restoredTurns(f), 1);
+  const hits = f.context.__heightCacheDump().stats.hits.length;
+  f.mutation([{ target: f.item, addedNodes: [], removedNodes: [] }]);
+  mount(f);
+  await storedTexts(f);
+  assert.equal(restoredTurns(f), 1);
+  assert.equal(f.context.__heightCacheDump().stats.hits.length, hits, 'no further attempt');
+});
+
+test('a turn whose answer is generating gets its stored layout only once it completes', async () => {
+  const f = await reopened();
+  await storedTexts(f);
+  f.c.complete = false;
+  mount(f);
+  assert.equal(restoredTurns(f), 0);
+  await storedTexts(f);
+  assert.equal(restoredTurns(f), 0, 'not while it generates');
+  f.c.complete = true;
+  f.mutation([
+    {
+      type: 'attributes',
+      attributeName: 'data-talvt-turn-state',
+      target: f.turn,
+      addedNodes: [],
+      removedNodes: [],
+    },
+  ]);
+  assert.ok(isRestored(f));
+  assert.equal(restoredTurns(f), 1);
+});
+
+test('with Smoother scrolling (cv) off, no stored layout is applied', async () => {
+  for (const order of ['texts-first', 'mount-first']) {
+    const f = await reopened({ off: 'cv' });
+    if (order === 'texts-first') await storedTexts(f);
+    mount(f);
+    if (order === 'mount-first') await storedTexts(f);
+    assert.equal(f.turn.style.contentVisibility, undefined, order);
+    assert.equal(f.item.style.contentVisibility, undefined, order);
+    assert.equal(restoredTurns(f), 0, order);
+  }
+});
+
+test("another account's stored layouts, or a stale text set, are never restored", async () => {
+  const other = await reopened({ account: 'b'.repeat(64) });
+  await storedTexts(other);
+  mount(other);
+  assert.equal(restoredTurns(other), 0, 'other account');
+  assert.equal(other.turn.style.contentVisibility, undefined);
+  // Texts set for one account, superseded by an account switch before they finish.
+  const f = await reopened();
+  mount(f);
+  const stale = storedTexts(f);
+  f.store.event('butter-account', 'b'.repeat(64));
+  await stale;
+  await settle();
+  assert.equal(restoredTurns(f), 0, 'stale texts');
+  assert.equal(f.turn.style.contentVisibility, undefined);
+});
