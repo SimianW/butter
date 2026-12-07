@@ -13,7 +13,8 @@ const { workerFixture } = require('./helpers/layout-fixture.cjs');
 const CONV = '00000000-0000-0000-0000-000000000000';
 const TEXTS = { a: { q: 'question', answer: 'sample', ids: ['m1'], msg: 'm1' } };
 const settle = () => new Promise(setImmediate);
-async function reopened({ off = null, account = 'a'.repeat(64) } = {}) {
+// With `themes`, the first load records the turn once under each root class.
+async function reopened({ off = null, account = 'a'.repeat(64), themes = [''] } = {}) {
   const worker = workerFixture();
   const first = fixture({ storage: worker });
   layoutReady(first);
@@ -22,13 +23,16 @@ async function reopened({ off = null, account = 'a'.repeat(64) } = {}) {
   await first.context.__butterLayoutCache.setTexts(CONV, TEXTS);
   first.blocks.push(first.item);
   first.mutation([{ target: {}, addedNodes: [first.turn], removedNodes: [] }]);
-  first.resize([
-    { target: first.turn, contentRect: { height: 500 } },
-    { target: first.item, contentRect: { height: 26 } },
-  ]);
-  first.flush();
-  await first.context.__butterLayoutCache.flush();
-  assert.equal(worker.disk.size, 1, 'the first load stored its layout');
+  for (const theme of themes) {
+    first.context.document.documentElement.className = theme;
+    first.resize([
+      { target: first.turn, contentRect: { height: 500 } },
+      { target: first.item, contentRect: { height: 26 } },
+    ]);
+    first.flush();
+    await first.context.__butterLayoutCache.flush();
+  }
+  assert.equal(worker.disk.size, themes.length, 'the first load stored its layouts');
   const f = fixture({ storage: worker });
   layoutReady(f, off);
   f.store.event('butter-account', account);
@@ -142,4 +146,29 @@ test("another account's stored layouts, or a stale text set, are never restored"
   await settle();
   assert.equal(restoredTurns(f), 0, 'stale texts');
   assert.equal(f.turn.style.contentVisibility, undefined);
+});
+
+test("a stored layout is checked against its own fingerprint's width, not a stale measured one", async () => {
+  const f = await reopened();
+  // The scroller was prepared at 700 px, then widened back to the recorded 768 px before the texts
+  // fingerprinted it: the stored row matches; the remembered 700 px is stale.
+  Object.defineProperty(f.sc, 'clientWidth', { value: 700, configurable: true });
+  f.context.__butterLayoutCache.adopt({}, f.sc);
+  delete f.sc.clientWidth;
+  await storedTexts(f);
+  mount(f);
+  assert.deepEqual({ ...f.context.__heightCacheDump().stats.restoreMisses }, {});
+  assert.ok(isRestored(f));
+});
+
+test('a stored entry gone stale while its turn was unmounted gives way to the current one', async () => {
+  const f = await reopened({ themes: ['', 'dark'] });
+  const api = f.context.__butterLayoutCache;
+  await storedTexts(f);
+  api.adopt(api.records(f.sc), f.sc); // the light-theme row, adopted by a seek press
+  f.context.document.documentElement.className = 'dark';
+  await storedTexts(f); // fingerprints the dark theme
+  mount(f);
+  assert.ok(isRestored(f), 'restored from the dark-theme row');
+  assert.equal(restoredTurns(f), 1);
 });

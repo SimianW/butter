@@ -643,22 +643,21 @@
   // observer as the turn is inserted or changes (a microtask, before ChatGPT's next layout), and for
   // every mounted turn when stored records arrive (restoreAll). A stored record enters the cache on
   // first use; a turn that misses tries again on its next change. Restore only when identity, width
-  // (sw unknown until measured: a stored fingerprint holds it), completeness and every block size
-  // still agree. Inline content-visibility is the cv feature: with cv or Butter off, leave turns be.
+  // (scWidths can be stale: only warm entries use it), completeness and every block size still
+  // agree. Inline content-visibility is the cv feature: with cv or Butter off, leave turns be.
   function restore(t) {
     if (applied.has(t) || busy.has(t) || !t.isConnected || cvOff()) return;
     const key = t.dataset.turnKey,
       sc = t.closest('.thread-scroll-container');
     if (!key || !sc) return;
-    const stored = !turns.has(key) && persistence.stored(key, sc);
-    if (stored) turns.set(key, stored);
-    const e = currentEntry(key, sc);
+    let e = currentEntry(key, sc); // drops a stored entry gone stale: the current row replaces it
+    if (!e && (e = persistence.stored(key, sc))) turns.set(key, e);
     if (!e?.ready || !e.removed) return; // unrecorded, or never unmounted: nothing to restore
     const bs = page.blocksIn(t);
     const why = core.canRestore(e, {
       conv: conv(),
       vw: innerWidth,
-      sw: scWidths.get(sc),
+      sw: e.fromStorage ? null : scWidths.get(sc), // a stored fingerprint holds sw (valid())
       complete: complete(t),
       msg: identity(t),
       mathReady: mathReady(t),
