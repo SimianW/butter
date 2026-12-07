@@ -16,6 +16,13 @@ function fixture({ mounted = false, setup = () => {}, storage = null } = {}) {
   const nativeReads = [];
   const c = { complete: true, math: true, revealing: false };
   class Element {
+    // Attributes Butter sets (restore()'s mark); hasAttribute stays each element's own stub.
+    setAttribute(n) {
+      (this.marks ??= new Set()).add(n);
+    }
+    removeAttribute(n) {
+      this.marks?.delete(n);
+    }
     get clientWidth() {
       nativeReads.push(turn.style.contentVisibility || 'unrestored');
       return 768;

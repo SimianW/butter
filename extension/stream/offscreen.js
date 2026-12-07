@@ -17,7 +17,10 @@
 // the frame where a height report finds its content rendered (after a find, see `sized`), at the
 // flush that marks it seen, when its answer leaves in_progress (unless it is held), when cv goes
 // off or comes back on, when its turn starts streaming again, and when it comes back into the page
-// outside the veil's rules (see watch()).
+// outside the veil's rules (see watch()). A block seek/layout-cache-main.js restored to its
+// recorded size (data-butter-restored) is neither veiled nor held: skipped, it already has its real
+// size, so the height watch would get no report when it renders (#183). Never rendered, it is not
+// marked seen either: its turn unrestored, it would skip at the placeholder as if that were real.
 // Pre-layout: a held block's first style and layout, and the relayout its math fonts bring, would
 // otherwise wait for whatever first needs them (a find, a jump into the answer); see prelayout().
 (() => {
@@ -66,6 +69,7 @@
   // the blocks unveiled before a frame are taken at its start and cleared at the next one's.
   const VEIL = 'data-butter-veil',
     UNVEILED = 'data-butter-unveiled',
+    RESTORED = 'data-butter-restored', // set by seek/layout-cache-main.js restore()
     unveiled = new Set();
   const settle = () => {
     const batch = [...unveiled];
@@ -188,8 +192,9 @@
     }
     for (const el of queue)
       if (!el.isConnected) continue;
-      else if (skipped.has(el) && !shown.has(el)) hold(el);
-      else {
+      else if (skipped.has(el) && !shown.has(el)) {
+        if (!el.hasAttribute(RESTORED)) hold(el); // restored: neither held nor seen (see above)
+      } else {
         el.setAttribute('data-butter-seen', '');
         el.removeAttribute('data-butter-unrendered');
         unveil(el);
@@ -218,7 +223,13 @@
         return rendered(el);
       }
       skipped.add(el);
-      if (!off() && !drawn.has(el) && !el.hasAttribute('data-butter-seen') && el.matches(BLOCKS))
+      if (
+        !off() &&
+        !drawn.has(el) &&
+        !el.hasAttribute('data-butter-seen') &&
+        !el.hasAttribute(RESTORED) &&
+        el.matches(BLOCKS)
+      )
         veil(el);
     },
     true,

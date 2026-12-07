@@ -35,7 +35,6 @@ const record = {
 function fixture() {
   const events = {},
     resizeObservers = [];
-
   let restoring = false,
     prematureReads = 0,
     turnObserver = null; // the layout cache's document observer
@@ -53,8 +52,9 @@ function fixture() {
     querySelector: () => turn,
     querySelectorAll: () => [turn],
   });
-  const block = { style: {} };
+  const block = { style: {}, setAttribute() {}, removeAttribute() {} }; // restore() marks it
   const turn = {
+    ...block,
     nodeType: 1,
     isConnected: true,
     hasAttribute: (n) => n === 'data-turn-key',

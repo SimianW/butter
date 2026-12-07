@@ -2,23 +2,28 @@
 // Butter's real stream/containment.css and stream/offscreen.js over the synthetic chat of
 // test/helpers/veil-page.mjs. seek/layout-cache-main.js restore() gives a remounted or reopened
 // turn, and each of its answer blocks, inline `content-visibility: auto` and
-// `contain-intrinsic-size: auto <recorded height>px` before its first layout. The blocks below the
-// fold are skipped before they ever rendered, so the marker veils them, and its flush holds them
-// (data-butter-unrendered): they compute opacity 0. Their skipped height is their real height, so
-// when a find, a selection, a focus, a scrollIntoView or a scroll jump renders one, its size does
-// not change: the marker's height watch (`sized`, #188) gets no report, and the frame that renders
-// it, which runs before the state-change event's task, draws the block at opacity 0, blank. A before-paint sample (a
-// ResizeObserver created after the marker's, on a sentinel resized in every frame's
-// requestAnimationFrame) records the target block in each frame, after layout and the marker's
-// observers and before paint: it must not be rendered at opacity 0 then.
+// `contain-intrinsic-size: auto <recorded height>px` before its first layout, and marks each
+// element it sizes data-butter-restored. The blocks below the fold are skipped before they ever
+// rendered, at their real height. Were the marker to veil and hold them (opacity 0), as it did
+// before the mark, a find, a selection, a focus, a scrollIntoView or a scroll jump that renders one
+// would not change its size: the marker's height watch (`sized`, #188) would get no report, and the
+// frame that renders it, which runs before the state-change event's task, would draw it at opacity
+// 0, blank. A before-paint sample (a ResizeObserver created after the marker's, on a sentinel resized
+// in every frame's requestAnimationFrame) records the target block in each frame, after layout and
+// the marker's observers and before paint: it must not be rendered at opacity 0 then.
 // Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { openChat, scrollTo, frames } from './helpers/veil-page.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+// The page below does what restore() does: inline sizes and this mark on the turn and each block.
+const MARK = 'data-butter-restored';
+const cache = readFileSync(`${root}extension/seek/layout-cache-main.js`, 'utf8');
+assert.ok(cache.includes(`RESTORED = '${MARK}'`) && cache.includes('el.setAttribute(RESTORED'));
 
 let browser;
 before(async () => {
@@ -31,12 +36,12 @@ after(() => browser?.close());
 
 // In the page: a completed turn of `n` math blocks (each with the word `zq<i>zq`), inserted before
 // the in_progress answer, first as recorded (rendered, every block measured), then removed and
-// inserted again as fresh elements with the inline sizes restore() gives them, set before their
-// first layout, as restore() does (it runs in a mutation callback). With `off` (the control), the
-// blocks' sizes are that many px off their recorded heights instead, and come from a stylesheet,
-// not inline, so that a marker which tells restored blocks by their inline size still veils them.
-// Returns the turn's height and its block count.
-async function restoredTurn({ n, off = 0 }) {
+// inserted again as fresh elements with the inline sizes and the mark restore() gives them, set
+// before their first layout, as restore() does (it runs in a mutation callback). With `off` (the
+// control), the blocks' sizes are that many px off their recorded heights instead, from a
+// stylesheet, and the blocks are not marked, so the marker veils and holds them. Returns the
+// turn's height and its block count.
+async function restoredTurn({ n, off = 0, mark }) {
   const nest = (k, d) =>
     d ? `<span class="katex">x${k}<span class="mord">${nest(k, d - 1)}</span></span>` : `y${k}`;
   const p = (i) =>
@@ -69,6 +74,7 @@ async function restoredTurn({ n, off = 0 }) {
   const t = make();
   t.style.contentVisibility = 'auto';
   t.style.containIntrinsicSize = `auto ${h}px`;
+  t.setAttribute(mark, '');
   if (off) {
     const style = document.createElement('style');
     style.textContent = blocks
@@ -82,6 +88,7 @@ async function restoredTurn({ n, off = 0 }) {
     [...t.querySelectorAll('p')].forEach((b, i) => {
       b.style.contentVisibility = 'auto';
       b.style.containIntrinsicSize = `auto ${blocks[i]}px`;
+      b.setAttribute(mark, '');
     });
   anchor.before(t);
   return { h, blocks: blocks.length };
@@ -98,7 +105,7 @@ async function restoredChat({ off = 0 } = {}) {
     isolated: true,
   });
   await page.addStyleTag({ content: '#restored p { height: auto }' });
-  const r = await page.evaluate(restoredTurn, { n: 240, off });
+  const r = await page.evaluate(restoredTurn, { n: 240, off, mark: MARK });
   assert.equal(r.blocks, 240);
   await page.evaluate(scrollTo, { selector: '#restored', index: 0 });
   await page.waitForTimeout(1300); // the flush holds the restored blocks below the fold
@@ -112,6 +119,7 @@ async function restoredChat({ off = 0 } = {}) {
       target: {
         veil: b.hasAttribute('data-butter-veil'),
         held: b.hasAttribute('data-butter-unrendered'),
+        seen: b.hasAttribute('data-butter-seen'),
         opacity: getComputedStyle(b).opacity,
         skipped: !b.firstElementChild.checkVisibility({ contentVisibilityAuto: true }),
       },
@@ -190,12 +198,9 @@ const ACTS = [
 
 for (const busy of [false, true])
   for (const name of ACTS)
-    test(`a restored turn: ${name} ${busy ? 'on a busy page' : 'in a frame'}, the frame that renders a veiled restored block draws it unveiled`, async () => {
+    test(`a restored turn: ${name} ${busy ? 'on a busy page' : 'in a frame'}, the frame that renders a restored block draws it unveiled, and none is veiled`, async () => {
       const { page, state } = await restoredChat();
       try {
-        // Today the restored blocks below the fold are veiled and held, as in the #183 lab run (811
-        // at opacity 0); only that the target is still skipped is required here.
-        assert.ok(state.target.skipped, `the restored block is skipped: ${JSON.stringify(state)}`);
         await page.evaluate(beforePaint);
         await page.evaluate(frames, 3);
         await page.evaluate(() => (window.seen = []));
@@ -211,6 +216,14 @@ for (const busy of [false, true])
           [],
           `frames drawn with the restored block rendered at opacity 0 (state before: ${JSON.stringify(state)})`,
         );
+        // No restored block is veiled, held or at opacity 0 (the #183 lab run had 811 at opacity
+        // 0); the target is still skipped, and not marked seen, as it never rendered.
+        assert.deepEqual(state, {
+          target: { veil: false, held: false, seen: false, opacity: '1', skipped: true },
+          veiled: 0,
+          held: 0,
+          opacity0: 0,
+        });
       } finally {
         await page.close();
       }
@@ -223,7 +236,13 @@ for (const busy of [false, true])
   test(`control, skipped sizes 7 px off: find, then scrollIntoView ${busy ? 'on a busy page' : 'in a frame'}, the height watch unveils the block before paint`, async () => {
     const { page, state } = await restoredChat({ off: 7 });
     try {
-      assert.deepEqual(state.target, { veil: true, held: true, opacity: '0', skipped: true });
+      assert.deepEqual(state.target, {
+        veil: true,
+        held: true,
+        seen: false,
+        opacity: '0',
+        skipped: true,
+      });
       await page.evaluate(beforePaint);
       await page.evaluate(frames, 3);
       await page.evaluate(() => (window.seen = []));
@@ -242,3 +261,38 @@ for (const busy of [false, true])
       await page.close();
     }
   });
+
+// Its turn unrestored (seek/layout-cache-main.js unrestore(): the turn regenerates into its old
+// elements, or cv goes off), a restored block that never rendered loses its inline size and mark.
+// Had the marker marked it seen, containment.css would keep it skipped at the 120px placeholder,
+// which the layout cache would then record as its size; unmarked, it renders at its real height.
+test('a restored turn unrestored: its blocks that never rendered lay out at their real height, not the placeholder', async () => {
+  const { page } = await restoredChat();
+  try {
+    const target = await page.evaluate((mark) => {
+      for (const el of [
+        document.getElementById('restored'),
+        ...document.querySelectorAll('#restored p'),
+      ]) {
+        el.style.contentVisibility = '';
+        el.style.containIntrinsicSize = '';
+        el.removeAttribute(mark);
+      }
+      return new Promise((resolve) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const b = window.target;
+            resolve({
+              seen: b.hasAttribute('data-butter-seen'),
+              cv: getComputedStyle(b).contentVisibility,
+              placeholder: b.getBoundingClientRect().height === 120,
+            });
+          }),
+        ),
+      );
+    }, MARK);
+    assert.deepEqual(target, { seen: false, cv: 'visible', placeholder: false });
+  } finally {
+    await page.close();
+  }
+});

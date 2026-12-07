@@ -44,7 +44,8 @@
     contentH = new WeakMap(),
     leanCache = new WeakMap(),
     mathGeometry = new WeakMap(),
-    applied = new WeakSet(); // turns restore() gave their recorded sizes
+    applied = new WeakSet(), // turns restore() gave their recorded sizes
+    RESTORED = 'data-butter-restored'; // each element restore() sized (read by stream/offscreen.js)
   const conv = () => location.pathname.match(/\/c\/([0-9a-f-]{36})/)?.[1] || null;
   // Any answer column serves for width and font. Reading one inside a turn that content-visibility
   // skips forced style and layout of that whole turn (a DisplayLock update: 0.6 s for a long answer).
@@ -675,20 +676,18 @@
         });
       return;
     }
-    t.style.contentVisibility = 'auto';
-    t.style.containIntrinsicSize = `auto ${e.h}px`;
-    let n = 0;
-    bs.forEach((b, i) => {
-      b.style.contentVisibility = 'auto';
-      b.style.containIntrinsicSize = `auto ${e.blocks[i]}px`;
-      n++;
+    // Marked: skipped, it is at its real size, so stream/offscreen.js neither veils nor holds it.
+    [t, ...bs].forEach((el, i) => {
+      el.style.contentVisibility = 'auto';
+      el.style.containIntrinsicSize = `auto ${i ? e.blocks[i - 1] : e.h}px`;
+      el.setAttribute(RESTORED, '');
     });
     applied.add(t);
     S.restored++;
-    S.blocksRestored += n;
-    if (tap) emit('restore', { blocks: n }, t.dataset.turnKey);
+    S.blocksRestored += bs.length;
+    if (tap) emit('restore', { blocks: bs.length }, t.dataset.turnKey);
     if (S.hits.length < 200)
-      S.hits.push({ t: performance.now(), key: t.dataset.turnKey, h: e.h, n });
+      S.hits.push({ t: performance.now(), key: t.dataset.turnKey, h: e.h, n: bs.length });
   }
   function restoreAll() {
     for (const t of live) restore(t);
@@ -697,6 +696,7 @@
     for (const el of [t, ...page.blocksIn(t)]) {
       el.style.contentVisibility = '';
       el.style.containIntrinsicSize = '';
+      el.removeAttribute(RESTORED);
     }
     applied.delete(t);
   };

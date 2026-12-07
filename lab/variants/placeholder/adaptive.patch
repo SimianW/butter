@@ -1,8 +1,8 @@
 diff --git a/extension/stream/containment.css b/extension/stream/containment.css
-index 3637290..9554752 100644
+index 94c2210..2eb8da7 100644
 --- a/extension/stream/containment.css
 +++ b/extension/stream/containment.css
-@@ -30,7 +30,9 @@ html:not([data-butter-off~='cv'])
+@@ -34,7 +34,9 @@ html:not([data-butter-off~='cv'])
    [data-markdown-text-style='assistant-message']
    [data-butter-dil-root]
    > :not([data-wide-block]):not([class*='TableFrame-']) {
@@ -14,10 +14,10 @@ index 3637290..9554752 100644
  html:not([data-butter-off~="cv"]) [data-turn-key][data-butter-seen],
  html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] > [data-butter-seen]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),
 diff --git a/extension/stream/offscreen.js b/extension/stream/offscreen.js
-index 2177c38..174d6cf 100644
+index 74b90d4..6602e07 100644
 --- a/extension/stream/offscreen.js
 +++ b/extension/stream/offscreen.js
-@@ -88,6 +88,24 @@
+@@ -111,6 +111,24 @@
      el.setAttribute(VEIL, '');
      sized.observe(el);
    };
@@ -42,10 +42,10 @@ index 2177c38..174d6cf 100644
    const unveil = (el) => {
      if (!el.hasAttribute(VEIL)) return;
      sized.unobserve(el);
-@@ -200,7 +218,7 @@
-       }
-       skipped.add(el);
-       if (!off() && !drawn.has(el) && !el.hasAttribute('data-butter-seen') && el.matches(BLOCKS))
+@@ -230,7 +248,7 @@
+         !el.hasAttribute(RESTORED) &&
+         el.matches(BLOCKS)
+       )
 -        veil(el);
 +        (sizeRoot(el), veil(el)); // lab variant: the placeholder is set before the first veil
      },

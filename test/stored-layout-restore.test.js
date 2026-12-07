@@ -47,7 +47,9 @@ const isRestored = (f) =>
   f.turn.style.contentVisibility === 'auto' &&
   f.turn.style.containIntrinsicSize === 'auto 500px' &&
   f.item.style.contentVisibility === 'auto' &&
-  f.item.style.containIntrinsicSize === 'auto 26px';
+  f.item.style.containIntrinsicSize === 'auto 26px' &&
+  // The mark stream/offscreen.js reads: a restored block is neither veiled nor held.
+  [f.turn, f.item].every((el) => el.marks?.has('data-butter-restored'));
 
 test('a reopened chat restores a stored layout as its turn mounts, with no read by ChatGPT', async () => {
   const f = await reopened();
@@ -119,6 +121,27 @@ test('a turn whose answer is generating gets its stored layout only once it comp
   assert.equal(restoredTurns(f), 1);
 });
 
+test('a restored turn whose answer generates again drops its sizes and its restored mark', async () => {
+  const f = await reopened();
+  await storedTexts(f);
+  mount(f);
+  assert.ok(isRestored(f));
+  f.c.complete = false;
+  f.mutation([
+    {
+      type: 'attributes',
+      attributeName: 'data-talvt-turn-state',
+      target: f.turn,
+      addedNodes: [],
+      removedNodes: [],
+    },
+  ]);
+  for (const el of [f.turn, f.item]) {
+    assert.equal(el.style.contentVisibility, '');
+    assert.equal(el.marks?.has('data-butter-restored'), false);
+  }
+});
+
 test('with Smoother scrolling (cv) off, no stored layout is applied', async () => {
   for (const order of ['texts-first', 'mount-first']) {
     const f = await reopened({ off: 'cv' });
@@ -127,6 +150,7 @@ test('with Smoother scrolling (cv) off, no stored layout is applied', async () =
     if (order === 'mount-first') await storedTexts(f);
     assert.equal(f.turn.style.contentVisibility, undefined, order);
     assert.equal(f.item.style.contentVisibility, undefined, order);
+    assert.equal(f.item.marks?.size ?? 0, 0, order);
     assert.equal(restoredTurns(f), 0, order);
   }
 });
