@@ -191,7 +191,6 @@
     'restoreMisses',
     'recordMs',
     'recordMax',
-    'hooks',
     'parked',
     'released',
     'adopted',

@@ -15,7 +15,7 @@ export const maxLinesCaps = {
   'lab/harness/dev-capture-qa.mjs': 799,
   'lab/harness/popup-qa.mjs': 510,
   'test/branch-run.test.js': 509,
-  'test/dev-sources.test.js': 519,
+  'test/dev-sources.test.js': 517,
   'test/height-cache-dom.test.js': 1303,
   'test/layout-storage.test.js': 530,
   'test/seek-landing.test.js': 914,
