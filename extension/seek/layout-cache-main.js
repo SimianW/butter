@@ -44,7 +44,7 @@
     contentH = new WeakMap(),
     leanCache = new WeakMap(),
     mathGeometry = new WeakMap(),
-    applied = new WeakMap(), // turn -> the viewport and scroller widths restore() sized it at
+    applied = new WeakMap(), // turn -> its restored sizes' layout fingerprint (widths, font, theme)
     RESTORED = 'data-butter-restored'; // each element restore() sized (read by stream/offscreen.js)
   const conv = () => location.pathname.match(/\/c\/([0-9a-f-]{36})/)?.[1] || null;
   // Any answer column serves for width and font. Reading one inside a turn that content-visibility
@@ -218,14 +218,13 @@
     return top === Infinity ? r : { top, left, width: right - left, height: bottom - top };
   };
   const boxless = (el) => !!el.getClientRects && el.getClientRects().length === 0;
-  // A block skipped by the streaming rule before it ever rendered is only its placeholder size
-  // (contain-intrinsic-size 120px: a display formula read as 152 px) until stream/offscreen.js
-  // marks it data-butter-seen, rendered at its real size; one held back (data-butter-unrendered)
-  // stays skipped. A restored one is at its real size only at the widths restore() sized it at.
-  const placeholder = (b, t, sc) => {
+  // A block skipped by the streaming rule before it ever rendered is its placeholder size (120px:
+  // a display formula read as 152 px) until stream/offscreen.js marks it data-butter-seen; one held
+  // back (data-butter-unrendered) stays so. A restored one is real only if `sized`, in its layout.
+  const placeholder = (b, sized) => {
     if (!skipped.has(b) || b.hasAttribute?.('data-butter-seen')) return false;
     if (b.hasAttribute?.('data-butter-unrendered') && !cvOff()) return true;
-    if (applied.get(t)?.vw === innerWidth && applied.get(t).sw === sc.clientWidth) return false;
+    if (sized) return false;
     if (getComputedStyle(b).contentVisibility === 'auto') return true;
     skipped.delete(b); // no longer content-visibility: auto, so no event said it stopped skipping
     return false;
@@ -281,7 +280,8 @@
         // Register blocks that appeared after the turn was first seen; a block without an observed
         // size makes this snapshot non-authoritative (RO re-queues the turn).
         for (const b of els) register(b, t);
-        snap.placeholder = els.some((b) => placeholder(b, t, sc));
+        const sized = !!applied.get(t) && applied.get(t) === persistence.refreshLayout(sc);
+        snap.placeholder = els.some((b) => placeholder(b, sized));
       }
       const prev = turns.get(key);
       if (!core.validateSnapshot({ ...snap, h: 1, blocks: [1] })) {
@@ -470,7 +470,7 @@
           },
           key,
         );
-      verified.set(t, entry);
+      verified.set(t, Object.assign(entry, { layout })); // its fingerprint, for restore()
       turns.delete(key);
       turns.set(key, entry);
       if (!approx) persistence.record(key, entry, sc, layout);
@@ -682,7 +682,7 @@
       el.style.containIntrinsicSize = `auto ${i ? e.blocks[i - 1] : e.h}px`;
       el.setAttribute(RESTORED, '');
     });
-    applied.set(t, { vw: innerWidth, sw: e.sw });
+    applied.set(t, e.layout ?? null); // stored: the fingerprint it matched; warm: its record's
     S.restored++;
     S.blocksRestored += bs.length;
     if (tap) emit('restore', { blocks: bs.length }, t.dataset.turnKey);

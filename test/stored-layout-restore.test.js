@@ -224,3 +224,53 @@ test('a restored turn re-recorded after a resize: a skipped block counts as a pl
     );
   }
 });
+
+// The widths alone do not say a restored size still holds: at the same widths, a font change (here
+// the root font size) re-lays every block, and a skipped one keeps its old restored size. A record
+// at another full layout fingerprint counts it as a placeholder, for a stored restore and for one
+// from a record measured this session alike; in the layout it was sized in, it is real (review F1).
+test('a restored turn re-recorded after a font change at the same widths: a skipped block counts as a placeholder', async () => {
+  for (const source of ['stored', 'warm'])
+    for (const change of ['none', 'font']) {
+      const label = `${source}, ${change}`;
+      let f = await reopened();
+      if (source === 'stored') {
+        await storedTexts(f);
+        mount(f);
+      } else {
+        f = fixture();
+        layoutReady(f);
+        f.blocks.push(f.item);
+        mount(f);
+        f.resize([
+          { target: f.turn, contentRect: { height: 500 } },
+          { target: f.item, contentRect: { height: 26 } },
+        ]);
+        f.flush();
+        f.context.__butterLayoutCache.get('a').removed = true;
+        mount(f);
+      }
+      assert.ok(isRestored(f), label);
+      const base = f.context.getComputedStyle;
+      f.context.getComputedStyle = (el) => ({
+        ...base(el),
+        ...(change === 'font' && { font: '400 18px / 28px system-ui' }), // measured at 16px
+        contentVisibility: el.style?.contentVisibility,
+      });
+      if (change === 'font') {
+        const root = f.context.document.documentElement.getAttribute;
+        f.context.document.documentElement.getAttribute = (n) =>
+          n === 'style' ? 'font-size: 18px' : root(n);
+      }
+      f.listeners.contentvisibilityautostatechange({ target: f.item, skipped: true });
+      f.resize([{ target: f.item, contentRect: { height: 26 } }]);
+      f.flush();
+      const { records, rejected } = f.context.__heightCacheDump().stats;
+      const before = source === 'warm' ? 1 : 0; // the warm turn's first record
+      assert.deepEqual(
+        { records: records - before, placeholder: rejected.placeholder ?? 0 },
+        change === 'none' ? { records: 1, placeholder: 0 } : { records: 0, placeholder: 1 },
+        label,
+      );
+    }
+});
