@@ -346,6 +346,7 @@ async function veiledInFirstFrame(how, plain) {
     sampler: false,
   });
   await page.addStyleTag({ content: '#answer p { height: auto }' });
+  await page.evaluate(trackRendered); // the gain check (gain) skips blocks that rendered
   await page.evaluate(scrollTo, { selector: '#answer', index: 0 });
   await page.evaluate(stream, { n: 240, perFrame: 6, math: 1 });
   await page.waitForTimeout(1300); // the flush holds the first batch
