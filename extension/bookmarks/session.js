@@ -101,7 +101,7 @@
       const onPage = new Map(shown.map((h, i) => [h, rendered[i]]));
       const groups = B.resolve(
         bookmarks,
-        items.map((x, i) => ({ msg: hashes[i], q: x.q != null })),
+        items.map((x, i) => ({ msg: hashes[i], q: x.q != null, at: x.at })),
         {
           complete,
           paragraphs: (msg) => onPage.get(msg)?.paragraphs(),
@@ -161,6 +161,8 @@
       const owner = account;
       if (!id || !ask || !conv || !owner || !excerpt) return;
       const questions = view.conv === conv ? view.items.filter((x) => x.q != null) : [];
+      // Its question's time orders it in earlier history (#66); unknown for one sent in this tab.
+      const asked = questions.find((x) => x.id === ask)?.at;
       const [convHash, msg, askHash] = await Promise.all([digest(conv), digest(id), digest(ask)]);
       const bookmark = {
         account: owner,
@@ -178,6 +180,7 @@
         line,
         time: Date.now(),
       };
+      if (Number.isFinite(asked)) bookmark.asked = asked;
       const r = await store('butter-bookmark-create', { bookmark });
       if (!r.bookmark) return;
       const list = await listOf(owner, conv);
@@ -238,7 +241,8 @@
         refresh();
         return true;
       },
-      // The rail rendered conversation `conv`'s `items` (raw ids, oldest first) at `revision`.
+      // The rail rendered conversation `conv`'s `items` (raw ids, oldest first, with each message's
+      // time `at` when known) at `revision`.
       // `complete`: they reach back to the conversation's start (no earlier page left to load).
       view(conv, items, complete = false, revision = null) {
         if (conv === view.conv && items === view.items && complete === view.complete) return;

@@ -266,3 +266,36 @@ test('an answer that streamed in this tab and then left the page stays live (not
   const shownOther = view({ [A2NEW]: ['Intro', 'A different answer.'] }, [0, 1], false);
   assert.equal(B.resolve([b], sent, shownOther)[0].bookmarks[0].stale, true);
 });
+
+// #66: the question's time (`asked`) tells a bookmark in the unloaded history from one whose
+// question and answer left the loaded part (an edit). Question k was asked at 1000 + 10k seconds.
+const qOf = (k) => String(k).padStart(64, 'e'),
+  aOf = (k) => String(k).padStart(64, 'f');
+const turnOf = (k, at = 1000 + 10 * k) => [
+  { msg: qOf(k), q: true, at },
+  { msg: aOf(k), q: false, at: at + 5 },
+];
+const onAnswer = (k, turn) =>
+  mark({ msg: aOf(k), ask: qOf(k), turn, asked: 1000 + 10 * k, key: `k-${k}` });
+
+test('edited question while earlier history is unloaded: stale under the edit, not on the earlier dots', () => {
+  // Questions 1–10 loaded (listed 0–9), earlier history not. Bookmarks on answers 5 and 8.
+  const five = onAnswer(5, 4),
+    eight = onAnswer(8, 7);
+  // Question 5 edited: the edit (5', asked now) has new ids, and questions 6–10 left the branch.
+  const now = [1, 2, 3, 4].flatMap((k) => turnOf(k));
+  now.push({ msg: h('5'), q: true, at: 5000 }, { msg: h('6'), q: false, at: 5005 });
+  const groups = B.resolve([five, eight], now, view({}, [], false));
+  // Under listed question 4 (5', the question that follows them), stale.
+  assert.deepEqual(flags(groups), [{ question: 4, stale: true, rows: [true, true] }]);
+  assert.deepEqual(
+    groups[0].bookmarks.map((b) => b.key),
+    ['k-5', 'k-8'],
+  );
+});
+
+test('a timed bookmark older than the loaded questions is still on the earlier dots, live', () => {
+  const now = [8, 9, 10].flatMap((k) => turnOf(k));
+  const groups = B.resolve([onAnswer(5, 0)], now, view({}, [], false));
+  assert.deepEqual(flags(groups), [{ question: B.EARLIER, stale: false, rows: [false] }]);
+});

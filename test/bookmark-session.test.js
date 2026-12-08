@@ -203,6 +203,26 @@ test('while seeking nothing is read or published; one read and one publish when 
   assert.equal(t.published.length, 1, 'a seek that asked for nothing runs nothing');
 });
 
+test("a new bookmark stores its question's time from the listed question (#66)", async () => {
+  const t = tab();
+  t.page.texts.set('a1', [TEXT]).set('a2', ['Another answer.']);
+  t.session.setAccount(A);
+  const timed = [{ ...ITEMS[0], at: 1731140000.5 }, ITEMS[1], { ...ITEMS[2], at: 1731140100.25 }];
+  t.session.view('conv-1', [...timed, ITEMS[3]], true, 1);
+  await settle();
+  await t.save({ id: 'a2', ask: 'q2' });
+  await settle();
+  const [stored] = t.store.rows.values();
+  assert.equal(stored.asked, 1731140100.25);
+  // A question sent in this tab carries no time: the record has none either.
+  t.session.view('conv-1', ITEMS, true, 2);
+  await settle();
+  await t.save({ id: 'a1', ask: 'q1', para: 2 });
+  await settle();
+  const untimed = [...t.store.rows.values()].find((b) => b.para === 2);
+  assert.equal('asked' in untimed, false);
+});
+
 test('a streamed answer, unmounted: its raw id still lands, and its staleness is remembered', async () => {
   const t = tab();
   // The answer streamed in this tab: on the page, never listed.

@@ -55,7 +55,9 @@ function setup({ rtl = false, overlay = false } = {}) {
               id: 'q',
               author: { role: 'user' },
               content: { content_type: 'text', parts: ['hello'] },
+              create_time: 1731140000.25,
             },
+            { id: 'a', author: { role: 'assistant' }, create_time: null },
           ],
           page_info: { has_previous_page: true },
         }),
@@ -135,6 +137,9 @@ test('native scrollbar hold defers earlier pages, preserving init, receiver and 
   assert.equal(new URL(s.calls[0].input).searchParams.get('num_turns'), '2');
   assert.equal(s.messages[0].before, true);
   assert.equal(s.messages[0].items[0].q, 'hello');
+  // Each item carries its message's time when ChatGPT gives one (#66), and none otherwise.
+  assert.equal(s.messages[0].items[0].at, 1731140000.25);
+  assert.equal('at' in s.messages[0].items[1], false);
 });
 for (const type of ['mouseup', 'pointerup', 'pointercancel', 'blur'])
   test(`release on window ${type} flushes once`, async () => {

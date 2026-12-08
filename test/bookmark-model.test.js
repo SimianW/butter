@@ -84,6 +84,20 @@ test("clean keeps the question's hashed id and the first line's length when pres
   assert.deepEqual(Object.keys(B.clean(mark())).includes('line'), false);
 });
 
+test("clean keeps the question's time (`asked`, seconds) when present and refuses a bad one (#66)", () => {
+  const timed = mark({ asked: 1731140000.123 });
+  assert.deepEqual(B.clean({ ...timed, html: '<p>' }), timed);
+  assert.equal(B.clean(mark({ asked: 0 })).asked, 0);
+  for (const bad of [
+    { asked: -1 },
+    { asked: Number.NaN },
+    { asked: '1731140000' },
+    { asked: null },
+  ])
+    assert.equal(B.clean(mark(bad)), null, JSON.stringify(bad));
+  assert.equal(Object.keys(B.clean(mark())).includes('asked'), false);
+});
+
 test('group puts each bookmark under its question, in answer order', () => {
   // Conversation order, oldest first: questions and the answers that follow them.
   const items = [
@@ -186,6 +200,44 @@ test('while earlier history is not loaded, a bookmark whose message is not liste
       [1, ['latest question']],
     ],
   );
+});
+
+// #66: `turn` counts from whichever question the loaded window started at when the bookmark was
+// made; `asked`, its question's time, doesn't depend on the window.
+// Question k of a chat was asked at 1000 + 10k seconds, its answer 5 s later.
+const at = (k, answer = false) => 1000 + 10 * k + (answer ? 5 : 0);
+const qOf = (k) => String(k).padStart(64, 'e'),
+  aOf = (k) => String(k).padStart(64, 'f');
+const chat = (from, to) =>
+  Array.from({ length: to - from + 1 }, (_, i) => [
+    { msg: qOf(from + i), q: true, at: at(from + i) },
+    { msg: aOf(from + i), q: false, at: at(from + i, true) },
+  ]).flat();
+
+test('the earlier dots list bookmarks by their question time, whatever window they were made in (#66)', () => {
+  // Made with questions 6–12 loaded: question 6 was listed question 0.
+  const six = mark({ msg: aOf(6), ask: qOf(6), turn: 0, asked: at(6), excerpt: 'question 6' });
+  // Made after loading down to question 4: question 5 was listed question 1.
+  const five = mark({ msg: aOf(5), ask: qOf(5), turn: 1, asked: at(5), excerpt: 'question 5' });
+  // Reopened with questions 8–12 loaded.
+  const groups = B.group([six, five], chat(8, 12), { complete: false });
+  assert.deepEqual(
+    groups.map((g) => [g.question, g.bookmarks.map((b) => b.excerpt)]),
+    [[-1, ['question 5', 'question 6']]],
+  );
+});
+
+test('on the earlier dots, records without a question time come first by turn, then timed ones by time', () => {
+  const legacyLate = mark({ msg: aOf(4), turn: 3, excerpt: 'legacy, turn 3' });
+  const legacyEarly = mark({ msg: aOf(2), turn: 1, excerpt: 'legacy, turn 1' });
+  const timedLate = mark({ msg: aOf(6), turn: 0, asked: at(6), excerpt: 'timed, question 6' });
+  const timedEarly = mark({ msg: aOf(3), turn: 2, asked: at(3), excerpt: 'timed, question 3' });
+  const all = [timedLate, legacyLate, timedEarly, legacyEarly];
+  const order = (list) =>
+    B.group(list, chat(8, 12), { complete: false }).map((g) => g.bookmarks.map((b) => b.excerpt));
+  const want = [['legacy, turn 1', 'legacy, turn 3', 'timed, question 3', 'timed, question 6']];
+  assert.deepEqual(order(all), want);
+  assert.deepEqual(order([...all].reverse()), want, 'the same order whatever the stored order');
 });
 
 test('a bookmark on an answer rendered now stays under a question, even while history is incomplete', () => {
