@@ -129,13 +129,17 @@ function gain() {
 }
 
 // In the page: the witness. On each of its callbacks (the target's size changed: it rendered or
-// was skipped), whether the target is rendered and whether it computes opacity 0.
+// was skipped), whether the target is rendered and whether it computes opacity 0. A target with no
+// element child to ask is a one-line plain paragraph: rendered, it is one line tall (24px, the
+// fixture's line-height).
 function witness() {
   const b = window.target;
   window.seen = [];
-  new ResizeObserver(() =>
+  new ResizeObserver(([e]) =>
     window.seen.push({
-      rendered: b.firstElementChild.checkVisibility({ contentVisibilityAuto: true }),
+      rendered: b.firstElementChild
+        ? b.firstElementChild.checkVisibility({ contentVisibilityAuto: true })
+        : e.contentRect.height === 24,
       opacity: getComputedStyle(b).opacity,
     }),
   ).observe(b);
@@ -328,3 +332,138 @@ for (const busy of [false, true])
       await page.close();
     }
   });
+
+// A Dil answer still streaming, its first batch below the fold held by the flush: a block appended
+// below the fold is skipped and veiled, and in the task of that state-change event, before the
+// height watch's first report on it (the next frame), it leaves the page (`how` 'remount') or is
+// set to display: none ('hide'). It is window.target. Frames pass. With
+// `plain`, the block is plain text, with no element child (a paragraph without markup).
+async function veiledInFirstFrame(how, plain) {
+  const page = await openChat(browser, `${root}extension/`, {
+    turns: 2,
+    blocks: 40,
+    renderer: 'dil',
+    sampler: false,
+  });
+  await page.addStyleTag({ content: '#answer p { height: auto }' });
+  await page.evaluate(scrollTo, { selector: '#answer', index: 0 });
+  await page.evaluate(stream, { n: 240, perFrame: 6, math: 1 });
+  await page.waitForTimeout(1300); // the flush holds the first batch
+  const caught = await page.evaluate(
+    ({ how, plain }) =>
+      new Promise((resolve) => {
+        const column = document.querySelector('#answer [class*="DilResponseRoot"]');
+        const b = document.createElement('p');
+        b.innerHTML = plain
+          ? 'Streamed zq999zq, plain prose.'
+          : 'Streamed zq999zq <span class="katex">x<span class="mord">y</span></span>';
+        window.target = b;
+        // Registered after the marker's listener on the same target and phase: runs after it.
+        document.addEventListener(
+          'contentvisibilityautostatechange',
+          (e) => {
+            if (e.target !== b || !e.skipped) return;
+            const veiled = b.hasAttribute('data-butter-veil');
+            if (how === 'hide') b.style.display = 'none';
+            else b.remove();
+            resolve({ veiled });
+          },
+          true,
+        );
+        column.append(b);
+      }),
+    { how, plain },
+  );
+  assert.deepEqual(caught, { veiled: true }, 'veiled by its first state-change event');
+  await page.evaluate(frames, 3);
+  await page.evaluate(witness);
+  const target = await page.evaluate(() => ({
+    streaming: !!document.querySelector('#answer [data-talvt-turn-state="in_progress"]'),
+    veiled: window.target.hasAttribute('data-butter-veil'),
+    held: window.target.hasAttribute('data-butter-unrendered'),
+  }));
+  assert.deepEqual(
+    target,
+    { streaming: true, veiled: true, held: false },
+    'still veiled, not held, its answer streaming',
+  );
+  return page;
+}
+
+for (const plain of [false, true]) {
+  const shape = plain ? ' (plain text)' : '';
+  test(`a veiled block that leaves the page before its first height report, re-attached in view while streaming${shape}: the frame that renders it draws it unveiled`, async () => {
+    const page = await veiledInFirstFrame('remount', plain);
+    try {
+      await page.evaluate(() => (window.seen = []));
+      await page.evaluate(reattachInView, { busy: false });
+      await page.evaluate(frames, 6);
+      await drawnUnveiled(page);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test(`a veiled block at display: none before its first height report, shown in view while streaming${shape}: the frame that renders it draws it unveiled`, async () => {
+    const page = await veiledInFirstFrame('hide', plain);
+    try {
+      // The view moves to the answer's end, where the hidden block shows.
+      await page.evaluate(scrollTo, { selector: '#answer p', index: -2, offset: 100 });
+      await page.evaluate(frames, 3);
+      await page.evaluate(() => (window.seen = []));
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => resolve((window.target.style.display = ''))),
+          ),
+      );
+      await page.evaluate(frames, 6);
+      const inView = await page.evaluate(() => {
+        const v = document.querySelector('.thread-scroll-container').getBoundingClientRect();
+        const r = window.target.getBoundingClientRect();
+        return r.top < v.bottom && r.bottom > v.top;
+      });
+      assert.ok(inView, 'shown in view');
+      await drawnUnveiled(page);
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+// A plain block (text only) is unveiled when its height is not its placeholder. Chromium lays out
+// in 1/64 px steps, so a skipped block whose placeholder is off that grid (34.1px, as
+// lab/variants/placeholder/adaptive.patch gives) reports a height a little off it (34.09375).
+test('a veiled plain-text block with a fractional placeholder, still skipped after its height reports: stays veiled', async () => {
+  const page = await openChat(browser, `${root}extension/`, {
+    turns: 2,
+    blocks: 40,
+    renderer: 'dil',
+    sampler: false,
+  });
+  try {
+    await page.addStyleTag({
+      content:
+        '#answer p { height: auto } #answer p.fractional { contain-intrinsic-size: auto 34.1px }',
+    });
+    await page.evaluate(scrollTo, { selector: '#answer', index: 0 });
+    await page.evaluate(stream, { n: 240, perFrame: 6, math: 1 });
+    await page.evaluate(() => {
+      const b = document.createElement('p');
+      b.className = 'fractional';
+      b.textContent = 'Streamed zq999zq, plain prose.';
+      window.target = b;
+      document.querySelector('#answer [class*="DilResponseRoot"]').append(b);
+    });
+    await page.evaluate(frames, 6);
+    const target = await page.evaluate(() => ({
+      streaming: !!document.querySelector('#answer [data-talvt-turn-state="in_progress"]'),
+      // Rendered, it would be one line tall (24px, the fixture's line-height).
+      skipped: Math.abs(window.target.getBoundingClientRect().height - 34.1) < 0.5,
+      opacity: getComputedStyle(window.target).opacity,
+    }));
+    assert.deepEqual(target, { streaming: true, skipped: true, opacity: '0' });
+  } finally {
+    await page.close();
+  }
+});

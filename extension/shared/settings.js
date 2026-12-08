@@ -87,18 +87,21 @@
       ...scope.querySelectorAll('div.\\[container-type\\:inline-size\\].min-h-full'),
     ].find(visible);
     // The elements stream/containment.css skips, with its selectors: the markdown root's children
-    // except the Dil source wrapper, and a Dil response root's children.
+    // except the Dil source wrapper, and a Dil response root's children (data-butter-dil-root, set
+    // by stream/offscreen.js); a streaming answer's blocks by data-butter-streamed, set there too.
     const column = '[data-markdown-text-style="assistant-message"]';
     const keep = ':not([data-wide-block]):not([class*="TableFrame-"])';
     const blocks = [
       `${column} > :not([data-dil-source-message-id])`,
-      `${column} [class*="DilResponseRoot"] > *`,
+      `${column} [data-butter-dil-root] > *`,
     ];
     const cv = scope.querySelector(
       [
         '[data-turn-key][data-butter-seen]',
         ...blocks.map((b) => `${b}[data-butter-seen]${keep}`),
-        ...blocks.map((b) => `[data-talvt-turn-state="in_progress"] ${b}${keep}`),
+        ...blocks.map(
+          (b) => `[data-talvt-turn-state="in_progress"] ${b}[data-butter-streamed]${keep}`,
+        ),
       ].join(', '),
     );
     // ChatGPT's smoother, which the throttle matches, runs only while answer text arrives. A turn

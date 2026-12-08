@@ -1,10 +1,10 @@
 diff --git a/extension/stream/containment.css b/extension/stream/containment.css
-index 8c3f9cd..b09fdf4 100644
+index f9290f7..82e9095 100644
 --- a/extension/stream/containment.css
 +++ b/extension/stream/containment.css
-@@ -34,7 +34,9 @@ html:not([data-butter-off~='cv'])
+@@ -41,6 +41,8 @@ html:not([data-butter-off~='cv'])
    [data-markdown-text-style='assistant-message']
-   [class*='DilResponseRoot']
+   [data-butter-dil-root]
    > :not([data-wide-block]):not([class*='TableFrame-']) {
 -  contain-intrinsic-size: auto 34px;
 +  /* Lab variant (lab/variants/placeholder/fixed.patch, #131): a never-rendered block's placeholder
@@ -12,4 +12,3 @@ index 8c3f9cd..b09fdf4 100644
 +  contain-intrinsic-size: auto 34px;
  }
  html:not([data-butter-off~="cv"]) [data-turn-key][data-butter-seen],
- html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] > [data-butter-seen]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),

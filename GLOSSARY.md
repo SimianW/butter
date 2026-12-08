@@ -104,6 +104,12 @@ A turn or answer block that has rendered once and so may be skipped off-screen w
 jumping.
 _Where_: `stream/offscreen.js`
 
+**Streamed block**:
+An answer block of a turn that is streaming (`data-talvt-turn-state` `in_progress`), marked
+`data-butter-streamed` as it comes in or as its turn starts streaming, while cv is on; skipped from
+its first frame. The mark stays after the answer completes, and goes when cv goes off.
+_Where_: `stream/offscreen.js`, `stream/containment.css`
+
 **Never-rendered block**:
 A streamed block still skipped at the flush, so never drawn; it stays skipped until it comes into
 view.
@@ -114,6 +120,13 @@ _Where_: `stream/offscreen.js`
 The `opacity: 0` that a streamed answer block computes while it is skipped and has never rendered,
 so that ChatGPT's paint-readiness telemetry does not read into it. A block is **veiled** or not.
 _Where_: `stream/offscreen.js`, `stream/containment.css`
+
+**Placeholder**:
+The height a skipped block that has never rendered takes: the `contain-intrinsic-size` that
+`stream/containment.css` gives answer blocks (and turns), the one place it is set.
+`stream/offscreen.js` reads it from a veiled block's computed style when a height report comes for
+a block with no element child to ask: a height other than the placeholder means the block renders.
+_Where_: `stream/containment.css`, `stream/offscreen.js`
 
 **Pre-layout**:
 Laying out a completed answer's held never-rendered blocks in idle time, a few per idle callback

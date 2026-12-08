@@ -28,6 +28,15 @@ export const marker = {
       '',
       'the cv-off sweep',
     ),
+  // The cv-off unmark: every streamed mark in the page when cv goes off, which the veil's rules for
+  // a streaming answer's blocks also name.
+  cvUnmark: (js) =>
+    cut(
+      js,
+      /\n\s*for \(const el of document\.querySelectorAll\(`\[\$\{STREAMED\}\]`\)\)\s*el\.removeAttribute\(STREAMED\);/,
+      '',
+      'the cv-off unmark',
+    ),
   // The re-entry unveil (watch()): a veiled block that comes back outside a streaming turn.
   reentry: (js) =>
     cut(
@@ -62,7 +71,7 @@ export const stylesheet = {
       RULE,
       `@media screen {
   html:not([data-butter-off~='cv']) [data-markdown-text-style='assistant-message'] > [data-butter-veil]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*='TableFrame-']),
-  html:not([data-butter-off~='cv']) [data-markdown-text-style='assistant-message'] [class*='DilResponseRoot'] > [data-butter-veil]:not([data-wide-block]):not([class*='TableFrame-']) {
+  html:not([data-butter-off~='cv']) [data-markdown-text-style='assistant-message'] [data-butter-dil-root] > [data-butter-veil]:not([data-wide-block]):not([class*='TableFrame-']) {
     opacity: 0;
   }
 }`,

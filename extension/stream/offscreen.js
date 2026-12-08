@@ -13,10 +13,10 @@
 // skipped in the same task that marks the answer complete, before any observer callback runs, so
 // letting a long answer's never-rendered blocks render then cost a 0.5 s freeze.
 // An answer block that starts being skipped before it ever rendered is veiled (data-butter-veil,
-// containment.css) until it renders: the veil comes off first thing when it stops being skipped,
-// in the frame where its height leaves the placeholder (after a find, see `sized`), at the flush
-// that marks it seen, when its answer leaves in_progress (unless it is held), when cv goes off or
-// comes back on, when its turn starts streaming again, and when it comes back into the page
+// containment.css) until it renders: the veil comes off first thing when it stops being skipped, in
+// the frame where a height report finds its content rendered (after a find, see `sized`), at the
+// flush that marks it seen, when its answer leaves in_progress (unless it is held), when cv goes
+// off or comes back on, when its turn starts streaming again, and when it comes back into the page
 // outside the veil's rules (see watch()).
 // Pre-layout: a held block's first style and layout, and the relayout its math fonts bring, would
 // otherwise wait for whatever first needs them (a find, a jump into the answer); see prelayout().
@@ -26,11 +26,27 @@
   // Turns, and the answer blocks stream/containment.css may skip (copied from there; separate
   // script world): the markdown root's children except the Dil source wrapper, and the children of
   // a Dil response root; never wide blocks or table frames. No :has(), as there.
+  // The stylesheet names a Dil response root by data-butter-dil-root, which scan() sets on each one
+  // in an answer as it comes into the page, before the style pass that lays out its blocks (a
+  // mutation callback runs first), whether cv is on or off: it costs nothing, and the stylesheet
+  // finds the roots already named when cv comes back on.
   const COLUMN = '[data-markdown-text-style="assistant-message"]';
   const KEEP = ':not([data-wide-block]):not([class*="TableFrame-"])';
-  const BLOCKS = `${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${COLUMN} [class*="DilResponseRoot"] > ${KEEP}`;
+  const DIL_ROOT = 'data-butter-dil-root',
+    DIL = `${COLUMN} [class*="DilResponseRoot"]`;
+  const BLOCKS = `${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${COLUMN} [${DIL_ROOT}] > ${KEEP}`;
   const TARGETS = `[data-turn-key], ${BLOCKS}`;
   const BUSY = '[data-talvt-turn-state="in_progress"]'; // a turn whose answer is streaming
+  // containment.css skips a streaming answer's blocks from their first frame, and names them by
+  // data-butter-streamed, which scan() sets on each block in a streaming turn as it comes into the
+  // page and the observer on every block of a turn that starts streaming (both before the next
+  // style pass: a mutation callback runs first). Only while cv is on: with cv off a marked block
+  // would still be restyled when its turn completes, so cv going off removes every mark, and cv
+  // coming back on marks the blocks of a turn still streaming (scan()). The mark stays when the
+  // answer completes, so completion and a later stream into the same turn (Regenerate, Continue)
+  // write no attribute for it.
+  const STREAMED = 'data-butter-streamed',
+    STREAMING = `${BUSY} ${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${BUSY} ${COLUMN} [${DIL_ROOT}] > ${KEEP}`;
   // Marks are flushed in one batch per second: each flush is one style invalidation pass instead
   // of one per streamed block. The delay also lets Chrome record the sizes before we mark.
   const FLUSH_MS = 1000;
@@ -61,21 +77,34 @@
   // busy page, the browser's find bar) lays the block out and draws it veiled, blank. So a veiled
   // block is also watched for its height: skipped, it has its placeholder height; it renders at its
   // own (very rarely the same), and a ResizeObserver reports that in the frame, after layout and
-  // before paint, where the block is unveiled. The first report is the placeholder; a block that
-  // leaves the page or is unveiled is let go. One hidden in the page (0 px, display: none) stays
-  // watched, as no event or insertion comes when it is shown again; if it then leaves the page with
-  // no further report, Chromium still collects it (measured: observed and a WeakMap key).
-  const placeholder = new WeakMap(),
-    sized = new ResizeObserver((entries) => {
-      for (const { target: el, contentRect: r } of entries)
-        if (!el.hasAttribute(VEIL) || !el.isConnected) sized.unobserve(el);
-        else if (!r.height) continue;
-        else if (!placeholder.has(el)) placeholder.set(el, r.height);
-        else if (r.height !== placeholder.get(el)) unveil(el);
-    });
+  // before paint. Each non-zero report asks whether the block's content renders now, and unveils it
+  // if so, whatever came before: a block may be reported first when it already renders (veiled,
+  // then removed or at display: none before its first report, and back in view). A block with an
+  // element child asks its children (checkVisibility: inside a skipped block none is rendered). A
+  // plain one (text only) has nothing to ask: it renders when its height is half a pixel or more off
+  // its placeholder (layout rounds a skipped block's to 1/64 px), the contain-intrinsic-height
+  // containment.css gives it, read from its computed style so that the stylesheet stays the one
+  // place that sets it. Layout is clean in the callback, and neither read forces style or layout
+  // (traced, #188). Limits: a block that renders at its placeholder height
+  // (or, with element children, at the height its own style holds it to) gets no report and waits
+  // for the event, as does a rendered one whose element children all have no box; a plain block
+  // whose own style sets its height is unveiled at its first report, which loses only the gain. A
+  // block that leaves the page or is unveiled is let go. One hidden in the page (0 px, display:
+  // none) stays watched, as no event or insertion comes when it is shown again; if it then leaves
+  // the page with no further report, Chromium still collects it (measured while observed).
+  const renders = (el, height) =>
+    el.firstElementChild
+      ? [...el.children].some((c) => c.checkVisibility({ contentVisibilityAuto: true }))
+      : Math.abs(
+          height - parseFloat(getComputedStyle(el).containIntrinsicHeight.split(' ').at(-1)),
+        ) >= 0.5;
+  const sized = new ResizeObserver((entries) => {
+    for (const { target: el, contentRect: r } of entries)
+      if (!el.hasAttribute(VEIL) || !el.isConnected) sized.unobserve(el);
+      else if (r.height && renders(el, r.height)) unveil(el);
+  });
   const veil = (el) => {
     el.setAttribute(VEIL, '');
-    placeholder.delete(el);
     sized.observe(el);
   };
   const unveil = (el) => {
@@ -216,16 +245,24 @@
       unveil(el);
     // Any other block that comes back still veiled (a Dil remount, its turn back in the page), held
     // or not held yet, posts no state-change event if it stays skipped, and the height watch let it
-    // go when it left: watch it again. It keeps the placeholder it had (a skipped block's comes back
-    // the same), so one that comes back rendered, in view, is unveiled at its first report, before
-    // the event.
+    // go when it left: watch it again. One that comes back rendered, in view, is unveiled at its
+    // first report there, before the event.
     else if (el.hasAttribute(VEIL)) sized.observe(el);
     if (!off() && !el.hasAttribute('data-butter-seen')) ro.observe(el);
   };
+  const name = (el) => el.hasAttribute(DIL_ROOT) || el.setAttribute(DIL_ROOT, '');
+  const stream = (el) => el.hasAttribute(STREAMED) || el.setAttribute(STREAMED, '');
   const scan = (root) => {
-    if (root.matches?.(TARGETS)) watch(root);
     // Text and KaTeX spans make up most insertions while streaming; only containers can hold targets.
-    if (root.firstElementChild) root.querySelectorAll(TARGETS).forEach(watch);
+    const inner = !!root.firstElementChild;
+    if (root.matches?.(DIL)) name(root);
+    if (inner) root.querySelectorAll(DIL).forEach(name);
+    if (!off()) {
+      if (root.matches?.(STREAMING)) stream(root);
+      if (inner) root.querySelectorAll(STREAMING).forEach(stream);
+    }
+    if (root.matches?.(TARGETS)) watch(root);
+    if (inner) root.querySelectorAll(TARGETS).forEach(watch);
   };
   new MutationObserver((records) => {
     for (const r of records) {
@@ -236,6 +273,8 @@
       // Every veiled block that is not held renders now too, also one that was never queued:
       // unveil them all.
       if (r.type === 'attributes') {
+        if (r.oldValue !== 'in_progress' && !off() && r.target.matches(BUSY))
+          r.target.querySelectorAll(STREAMING).forEach(stream);
         const t = r.target.closest?.('[data-turn-key]');
         if (t && !t.matches(BUSY) && !t.querySelector(BUSY)) {
           for (const el of queue)
@@ -270,6 +309,7 @@
       waiting.clear();
       // Every block renders with cv off, so none may be veiled again once it is back on.
       for (const el of document.querySelectorAll(`[${VEIL}]`)) (unveil(el), drawn.add(el));
+      for (const el of document.querySelectorAll(`[${STREAMED}]`)) el.removeAttribute(STREAMED);
     } else {
       // Back on: every block in the page rendered while cv was off, also one streamed or brought
       // back then, which no event recorded and the cv-off sweep did not see. None keeps a veil,
