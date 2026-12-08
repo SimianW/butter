@@ -409,3 +409,70 @@ test('a scroller shown with no new turn reported queues one reconcile of its own
   t.runTimers();
   assert.deepEqual(own(t.model.reconciled.at(-1)[0]), ['k0']);
 });
+
+// ChatGPT unmounts a turn (its virtualizer, or the chat's DOM thrown away): it leaves its scroller
+// and the page.
+const unmount = (el) => {
+  el.remove();
+  el.isConnected = false;
+};
+// The same element put back without being reported, to see whether the tracker still holds it.
+const putBack = (s, el) => {
+  s.append(el);
+  el.isConnected = true;
+};
+const gone = { boundingClientRect: { top: 0, height: 0 }, rootBounds: { top: 0 } };
+
+test('a turn ChatGPT unmounts is let go: unobserved by both observers and no longer held (#220)', () => {
+  const t = setup();
+  const { s, els } = visible(t, 4);
+  const [pos, band] = t.io();
+  const watched = (el) => pos.observed.has(el) || band.observed.has(el);
+  band.callback([{ target: els[0], isIntersecting: true }]); // q0 lit
+  // q0 leaves the top as the window slides down: its position observer reports it.
+  unmount(els[0]);
+  pos.callback([{ target: els[0], ...gone }]);
+  assert.equal(watched(els[0]), false, 'q0 unobserved once reported gone');
+  // q1 leaves while no observer reports it: the next turn to mount sweeps it.
+  unmount(els[1]);
+  t.ctx.butterNavTurn(turn(s, 'q4', 500));
+  assert.equal(watched(els[1]), false, 'q1 unobserved when the next turn mounts');
+  // q2 leaves and a reader meets it first.
+  unmount(els[2]);
+  t.turns.measure(new Set());
+  assert.equal(watched(els[2]), false, 'q2 unobserved by the reader that met it');
+  // None of them is held any longer.
+  for (const el of els.slice(0, 3)) putBack(s, el);
+  for (const id of ['q0', 'q1', 'q2']) assert.equal(t.turns.el(id), null, `${id} not held`);
+  const each = [];
+  t.turns.each((el) => each.push(el.getAttribute('data-turn-key')));
+  assert.deepEqual(each, ['q3', 'q4']);
+  assert.deepEqual(own(t.turns.onScreen()), [], 'q0 no longer lit');
+});
+
+test("pruning keeps a hidden kept chat's turns and a turn remounted under the same key (#220)", () => {
+  const t = setup();
+  const { s, els } = visible(t);
+  const kept = scroller();
+  const k = [turn(kept, 'k0', 100), turn(kept, 'k1', 200)];
+  for (const el of k) t.ctx.butterNavTurn(el);
+  const [pos, band] = t.io();
+  // q0 unmounts and ChatGPT mounts a new element for it; the old one's report comes after.
+  unmount(els[0]);
+  const q0 = turn(s, 'q0', 100);
+  t.ctx.butterNavTurn(q0);
+  pos.callback([{ target: els[0], ...gone }]);
+  assert.equal(t.turns.el('q0'), q0, 'the new q0 stays');
+  assert.ok(pos.observed.has(q0) && band.observed.has(q0));
+  // Every reader meets the hidden copy's turns, connected but not in the visible scroller.
+  t.turns.el('k0');
+  t.turns.measure(new Set());
+  t.turns.reband();
+  t.turns.each(() => {});
+  t.ctx.butterNavTurn(turn(s, 'q3', 400));
+  t.observers.resize(kept); // shown again: its turns are still known
+  assert.equal(t.turns.el('k1'), k[1]);
+  assert.deepEqual(ids(t.io()[0].observed), ['k0', 'k1']);
+  t.observers.resize(s); // and back
+  assert.deepEqual(ids(t.io()[0].observed).sort(), ['q0', 'q1', 'q2', 'q3']);
+});
