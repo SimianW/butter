@@ -9,6 +9,8 @@
   popup now waits for the answer's text before it judges.
 - Fixed a far jump from the question rail sometimes snapping the last part of its slide onto the
   question instead of sliding all the way.
+- Fixed the bookmark notice keeping its old light or dark look after you switched ChatGPT's theme
+  in Settings, until you reloaded the page.
 
 ### Removed
 
