@@ -9,6 +9,10 @@
   popup now waits for the answer's text before it judges.
 - Fixed a far jump from the question rail sometimes snapping the last part of its slide onto the
   question instead of sliding all the way.
+- Fixed bookmarks in a long chat's earlier, not-yet-loaded history being listed out of order when
+  they were made with different parts of the chat loaded.
+- Fixed bookmarks on a question you then edited showing as live in earlier history when the
+  chat's start wasn't loaded. They now show as changed, under the edited question.
 
 ### Removed
 
