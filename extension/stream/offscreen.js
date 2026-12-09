@@ -226,11 +226,11 @@
   // before it in the page. Only a block's first real size counts, and only one never rendered
   // before: a block drawn once keeps its remembered size, and a restored one (never held) its
   // recorded size. Nothing is written with cv off, for a block whose turn streams (it is laid out
-  // as it comes), when the block scrolls in a scroller of its own, while the reader holds the
-  // scrollbar (the thumb is under the pointer: a write would pull it away) or while a scroll is
-  // under way (from its first scroll event to its scrollend), whoever started it: a write stops a
-  // smooth scroll dead (the rail's slide-in, #160). An instant write, as in #218, is not under way
-  // by then: its scroll event and scrollend both come before the frame that renders the blocks. A
+  // as it comes), when the block scrolls in a scroller of its own or while a scroll is under way
+  // (from its first scroll event to its scrollend), whoever started it: a write stops a smooth
+  // scroll dead (the rail's slide-in, #160), and a scrollbar drag's scrollend comes only after the
+  // pointerup, even with the thumb held still. An instant write, as in #218, is not under way by
+  // then: its scroll event and scrollend both come before the frame that renders the blocks. A
   // reader's animated wheel or key scroll into held blocks is not corrected (a follow-up). Near the
   // chat's end the browser clamps scrollTop to the shrunk scroll range itself, which moves the view
   // up before the report: a block's place is read from before that drop (from the scrollTop of the
@@ -238,8 +238,7 @@
   const SCROLLER = '.thread-scroll-container',
     placeholder = new WeakMap(); // a watched block's height while skipped, from its last report
   const at = new WeakMap(); // scroller -> its scrollTop at its last scroll event
-  let pressed = false, // the reader holds the scrollbar down
-    moving = false; // a scroll is under way (until its scrollend)
+  let moving = false; // a scroll is under way (until its scrollend)
   // The chat's scroller, when it is the block's scroll container: no ancestor between scrolls.
   const scroller = (el) => {
     for (let p = el.parentElement; p; p = p.parentElement)
@@ -263,7 +262,7 @@
         const was = placeholder.get(el);
         if (was && r.height !== was) moved.push({ el, change: r.height - was });
       }
-    if (!moved.length || off() || pressed || moving) return;
+    if (!moved.length || off() || moving) return;
     moved.sort((a, b) => (a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1)); // in page order
     // scroller -> its edge, the clamp's drop, the change of the blocks before and the compensation
     const per = new Map();
@@ -290,12 +289,6 @@
   });
   const opts = { capture: true, passive: true },
     on = (type, fn) => document.addEventListener(type, fn, opts);
-  on(
-    'pointerdown',
-    (e) => (pressed = e.isTrusted && e.button === 0 && !!e.target.matches?.(SCROLLER)),
-  );
-  on('pointerup', () => (pressed = false));
-  on('pointercancel', () => (pressed = false));
   on('scroll', (e) => {
     if (!e.isTrusted || !e.target.matches?.(SCROLLER)) return;
     at.set(e.target, e.target.scrollTop);

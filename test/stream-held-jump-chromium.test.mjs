@@ -8,10 +8,11 @@
 // their summed change in one drawn frame (on ChatGPT: -724 px, 16 blocks past the target).
 // The view must also stay for a held block that left the page and came back, and the point of a
 // held block across the view's top must stay there. The other tests check where the marker must
-// not write scrollTop (each one fails with its own check taken out of the marker): blocks that
-// render below the view's top, cv going off, an answer still streaming, a block that rendered
-// before, a restored block (#183: its size was taken as real, never the placeholder), the reader
-// holding the scrollbar thumb, and a script's smooth scroll, which a write would stop dead.
+// not write scrollTop, and each one fails with its own check taken out of the marker (cv off has
+// two: the write's off() check and the observer's disconnect): blocks that render below the view's
+// top, cv going off, an answer still streaming, a block that rendered before, a restored block
+// (#183: its size was taken as real, never the placeholder), and a scroll under way, as the reader
+// holding the scrollbar thumb or a script's smooth scroll, which a write would stop dead.
 // What a frame draws is read once per frame by a ResizeObserver created after the marker's
 // (`record`): it runs after layout and the marker's observers, before paint, and a 1 px element
 // whose width changes every frame makes it report in every frame. A read at the start of a frame
