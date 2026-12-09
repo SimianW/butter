@@ -31,7 +31,7 @@ test('the scroll-freeze capture copies its JSON, reads no address or dump, and r
     window: {
       __heightCacheDump() {
         reads.push('dump');
-        return { stats: { restored: 1, hooks: 2 } };
+        return { stats: { restored: 1 } };
       },
     },
     innerWidth: 1200,

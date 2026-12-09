@@ -35,9 +35,9 @@ const record = {
 function fixture() {
   const events = {},
     resizeObservers = [];
-
   let restoring = false,
-    prematureReads = 0;
+    prematureReads = 0,
+    turnObserver = null; // the layout cache's document observer
   class Element {
     get clientWidth() {
       if (restoring && block.style.containIntrinsicSize !== 'auto 26px') prematureReads++;
@@ -52,8 +52,12 @@ function fixture() {
     querySelector: () => turn,
     querySelectorAll: () => [turn],
   });
-  const block = { style: {} };
+  const block = { style: {}, setAttribute() {}, removeAttribute() {} }; // restore() marks it
   const turn = {
+    ...block,
+    nodeType: 1,
+    isConnected: true,
+    hasAttribute: (n) => n === 'data-turn-key',
     dataset: { turnKey: 't' },
     style: {},
     parentElement: { getBoundingClientRect: () => ({ top: 0, bottom: 520, height: 520 }) },
@@ -99,8 +103,8 @@ function fixture() {
       observe() {}
       unobserve() {}
     },
-    MutationObserver: class {
-      observe() {}
+    MutationObserver: function (fn) {
+      this.observe = (target) => target === document && (turnObserver = fn);
     },
     getComputedStyle: () => ({ font: '16px system-ui' }),
   };
@@ -133,13 +137,10 @@ function fixture() {
     event: (name, detail) => {
       for (const fn of events[name] || []) fn({ detail });
     },
+    // ChatGPT mounts the turn again: the cache's observer restores it, before any layout read.
     restore() {
-      const bubble = Object.assign(new Element(), {
-        firstElementChild: { classList: { contains: () => true } },
-        closest: (s) => (s === '.thread-scroll-container' ? sc : {}),
-      });
       restoring = true;
-      void bubble.clientWidth;
+      turnObserver([{ target: {}, addedNodes: [turn], removedNodes: [] }]);
       restoring = false;
     },
   };
@@ -234,7 +235,7 @@ test('S3 warm layouts prepare after write invalidation without fetched source', 
     'Stored invalidation must remain intact',
   );
 });
-test('S5 stored heights install before the first native layout read in the clientWidth hook', async () => {
+test('S5 stored heights install as the turn mounts, before any native layout read', async () => {
   const f = fixture();
   await f.store.setTexts(conv, texts);
   f.store.record('t', record);
@@ -326,11 +327,7 @@ test('S5 resize and font events retire the fingerprint without reading layout in
       undefined,
       event + ' must prevent stale restoration',
     );
-    assert.equal(
-      f.prematureReads,
-      1,
-      'Only the caller native width read is allowed after rejecting a stale record',
-    );
+    assert.equal(f.prematureReads, 0, 'Rejecting a stale record reads no layout');
   }
 });
 test('a nested math or answer box is not proof of ink when its text is clipped away', () => {

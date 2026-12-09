@@ -23,7 +23,7 @@ test('a block that rendered before it was first skipped is not veiled', () => {
 test('a block that rendered once is never veiled again', () => {
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120);
+  f.size(f.block, 34);
   f.timers(); // held as never-rendered, still veiled
   f.cv(f.block, false); // scrolled to
   f.cv(f.block, true); // scrolled past before the flush
@@ -48,7 +48,7 @@ test('a block that stops being skipped is unveiled before anything else its hand
   // whatever bookkeeping follows.
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120);
+  f.size(f.block, 34);
   f.timers(); // held
   f.calls.length = 0;
   f.cv(f.block, false);
@@ -64,10 +64,10 @@ test('a held block whose height leaves its placeholder is unveiled in that size 
   // before paint.
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120); // the placeholder: the watch's first report
+  f.size(f.block, 34); // the placeholder: the watch's first report
   f.timers(); // held
   f.complete();
-  f.size(f.block, 120); // laid out by pre-layout, or the width changed: still skipped
+  f.size(f.block, 34); // laid out by pre-layout, or the width changed: still skipped
   assert.ok(f.veiled(f.block), 'veiled while its height is the placeholder');
   f.size(f.block, 33);
   assert.ok(!f.veiled(f.block), 'unveiled before the state-change event');
@@ -82,7 +82,7 @@ test('a veiled block that leaves the page is let go by the height watch', () => 
   // Another chat opens: its old blocks report 0 px and must not be kept alive.
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120);
+  f.size(f.block, 34);
   assert.ok(f.heightWatched(f.block));
   f.detach(f.block);
   assert.ok(!f.heightWatched(f.block));
@@ -93,13 +93,13 @@ test('a held, veiled block that left the page and came back is unveiled by a lat
   // that comes back still skipped posts no state-change event that would veil (and watch) it again.
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120);
+  f.size(f.block, 34);
   f.timers(); // held
   f.complete();
   f.detach(f.block);
   f.attach(f.block);
   assert.ok(f.veiled(f.block) && f.unrendered(f.block), 'still held and veiled');
-  f.size(f.block, 120); // its placeholder, where it came back
+  f.size(f.block, 34); // its placeholder, where it came back
   assert.ok(f.veiled(f.block), 'still skipped: stays veiled');
   f.size(f.block, 33); // a find renders it
   assert.ok(!f.veiled(f.block), 'unveiled in the size report');
@@ -110,12 +110,12 @@ test('a held, veiled block hidden in the page (0 px) stays watched; shown again,
   // comes back with no state-change event and no insertion.
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120);
+  f.size(f.block, 34);
   f.timers(); // held
   f.complete();
   f.size(f.block, 0); // hidden
   assert.ok(f.heightWatched(f.block), 'still watched while hidden');
-  f.size(f.block, 120); // shown again, still skipped
+  f.size(f.block, 34); // shown again, still skipped
   assert.ok(f.veiled(f.block), 'stays veiled');
   f.size(f.block, 33); // a find renders it
   assert.ok(!f.veiled(f.block), 'unveiled in the size report');
@@ -126,7 +126,7 @@ test('a held, veiled block that comes back keeps its placeholder: back rendered,
   // after coming back is its rendered height, which must not be taken for a placeholder.
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120);
+  f.size(f.block, 34);
   f.timers(); // held
   f.complete();
   f.detach(f.block);
@@ -139,11 +139,11 @@ test('a veiled block not held yet that leaves the page and comes back is unveile
   // Its answer is streaming and its size waits for the flush: no hold mark yet when it comes back.
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120); // queued for the flush
+  f.size(f.block, 34); // queued for the flush
   f.detach(f.block);
   f.attach(f.block);
   assert.ok(f.veiled(f.block) && !f.unrendered(f.block), 'veiled, not held');
-  f.size(f.block, 120); // still skipped where it came back
+  f.size(f.block, 34); // still skipped where it came back
   assert.ok(f.veiled(f.block), 'stays veiled');
   f.size(f.block, 24); // it renders
   assert.ok(!f.veiled(f.block), 'unveiled in the size report');
@@ -166,10 +166,10 @@ test('at completion, veiled blocks that are not held are unveiled; held blocks s
   const f = fixture({ blocks: 3 });
   const [held, queued, unqueued] = f.blocks;
   f.cv(held, true);
-  f.size(held, 120);
+  f.size(held, 34);
   f.timers(); // held as never-rendered
   f.cv(queued, true);
-  f.size(queued, 120); // waits for the next flush
+  f.size(queued, 34); // waits for the next flush
   f.cv(unqueued, true); // no size reported yet: never queued
   f.complete();
   assert.ok(f.veiled(held), 'held: still skipped after completion');
@@ -191,7 +191,7 @@ test('a skipped <hr> is veiled, never held, and unveiled at completion', () => {
   const f = fixture({ blocks: 2 });
   const [held] = f.blocks;
   f.cv(held, true);
-  f.size(held, 120);
+  f.size(held, 34);
   const el = hr(f);
   f.timers(); // the flush: holds the paragraph, never sees the <hr>
   assert.ok(f.veiled(el), 'veiled while streaming');
@@ -218,7 +218,7 @@ test('turning cv off unveils every block; back on, none is veiled from before', 
   const f = fixture({ blocks: 2 });
   const [held, streaming] = f.blocks;
   f.cv(held, true);
-  f.size(held, 120);
+  f.size(held, 34);
   f.timers();
   f.cv(streaming, true);
   f.setting(false);
@@ -236,7 +236,7 @@ test('a held block that comes back into the page while cv is off is not veiled o
   const f = fixture({ blocks: 2 });
   const [held] = f.blocks;
   f.cv(held, true);
-  f.size(held, 120);
+  f.size(held, 34);
   f.timers();
   assert.ok(f.veiled(held) && f.unrendered(held));
   f.detach(held);
@@ -272,6 +272,7 @@ test('a settings change that leaves cv on unveils nothing', () => {
 
 test("the dev build's capture keeps the veil's attribute name, as it does for the other marks", () => {
   const { DATA_ATTRIBUTES } = require('../extension/dev/allowlist.js');
-  for (const mark of ['data-butter-seen', 'data-butter-unrendered', 'data-butter-veil'])
+  const marks = ['data-butter-seen', 'data-butter-unrendered', 'data-butter-veil'];
+  for (const mark of [...marks, 'data-butter-restored'])
     assert.ok(DATA_ATTRIBUTES.includes(mark), mark);
 });
