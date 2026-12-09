@@ -149,9 +149,6 @@ function noticeTab(shared, store, { rail = null, html = {}, prefersDark = false 
         observers.push({ observer: this, target, options });
       }
     },
-    ResizeObserver: class {
-      observe() {}
-    },
     setTimeout: (fn, ms) => {
       const timer = { fn, ms };
       timers.push(timer);
