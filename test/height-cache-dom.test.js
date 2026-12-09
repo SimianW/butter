@@ -1066,7 +1066,7 @@ test('readiness capture reports the actual per-turn rejection and never emits co
   f.context.console = { table() {}, info() {} };
   const capture = () =>
     vm.runInContext(
-      fs.readFileSync(require.resolve('../notes/diagnostics/capture-record-readiness.js'), 'utf8'),
+      fs.readFileSync(require.resolve('../docs/diagnostics/capture-record-readiness.js'), 'utf8'),
       f.context,
     );
   capture();

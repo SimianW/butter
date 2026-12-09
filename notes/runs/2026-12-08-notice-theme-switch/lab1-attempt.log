@@ -1,4 +1,0 @@
-REPORT lab 1; Chromium 157.0.8103.50; send guard on
-HARNESS ERROR (open fixture): locator.waitFor: Timeout 30000ms exceeded.
-SUMMARY notice-theme-switch: 0 FAILs
-PROCESS EXIT 2

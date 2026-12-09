@@ -3,7 +3,7 @@
 The steps for any bug the user reports or a lab run finds. Finish each step's "Done when" before
 starting the next.
 
-When the user attaches `butter-diag` files, read them before step 1; see [Bug files from the dev build](../notes/diagnostics/README.md#bug-files-from-the-dev-build).
+When the user attaches `butter-diag` files, read them before step 1; see [Bug files from the dev build](diagnostics/README.md#bug-files-from-the-dev-build).
 
 ## 1. Control
 

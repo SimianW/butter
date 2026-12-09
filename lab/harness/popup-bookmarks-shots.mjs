@@ -7,7 +7,7 @@
 // tab is faked as a ChatGPT chat, so the master line says "Working in this chat" as in the mockup.
 //
 // Run: npm ci && node lab/harness/popup-bookmarks-shots.mjs
-// OUT=<dir> sets where the PNGs and heights.json go (default notes/runs/2026-11-13-popup-bookmarks).
+// OUT=<dir> sets where the PNGs and heights.json go (default lab/harness/results/popup-bookmarks).
 // Two more states the mockup does not draw are shot too (`extra-*`).
 // MOCKUP=<mockups/popup-bookmarks.html> also compares each English panel's boxes (header, master
 // card, card, rows, second lines, Clear, pills, note, footer; relative to the popup) with the
@@ -22,7 +22,7 @@ import path from 'node:path';
 import { launchButter, repo } from './runner/chromium.mjs';
 import { evidenceShot } from './runner/shot.mjs';
 
-const out = path.resolve(process.env.OUT || path.join(repo, 'notes/runs/2026-11-13-popup-bookmarks'));
+const out = path.resolve(process.env.OUT || path.join(repo, 'lab/harness/results/popup-bookmarks'));
 await fs.mkdir(out, { recursive: true });
 const cleanups = [];
 // The boxes compared with the mockup, in document order, relative to `root`. The mockup's `new`

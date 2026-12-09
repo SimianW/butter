@@ -43,7 +43,7 @@ export default [
       'node_modules/',
       '**/dist/',
       'design/',
-      'notes/',
+      'docs/diagnostics/',
     ],
   },
   {

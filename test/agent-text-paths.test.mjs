@@ -33,17 +33,13 @@ const AGENT_TEXT = [
   'docs/runtime-api.md',
   'design/palette.md',
   'lab/README.md',
-  'notes/runs/README.md',
-  'notes/diagnostics/README.md',
-  'notes/review.md',
+  'docs/diagnostics/README.md',
 ];
 
 // Paths that may be named although they do not exist. Keep it short; each entry says why.
 const ALLOWED_MISSING = new Set([
   // The domain-modeling skill creates the ADR folder with the first ADR (docs/agents/domain.md).
   'docs/adr',
-  // Gitignored on purpose: ChatGPT bundle notes kept only in the main checkout.
-  'notes/bundle-hooks.md',
 ]);
 
 // Tracked files plus untracked ones that are not ignored: what a fresh checkout (CI) has, plus
@@ -273,8 +269,7 @@ test('ROOT_FOLDERS lists every top-level folder, so pointers into one stay check
   );
 });
 
-test('a bare file name is not satisfied by a historical copy under notes/runs/ (fixture)', () => {
-  // before-gif.py exists only in notes/runs/2026-11-24-rail-jump-before/adhoc/.
+test('a bare file name that does not exist fails even if historically archived (fixture)', () => {
   assert.equal(problemsIn('docs/agents/fixture.md', 'Run `before-gif.py`.').length, 1);
   assert.deepEqual(problemsIn('docs/agents/fixture.md', 'See `rail.js`.'), []);
 });

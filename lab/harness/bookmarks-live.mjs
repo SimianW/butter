@@ -16,7 +16,7 @@
 // ones before it left, declares what it needs, and is skipped with the reason when that is missing
 // (`ONLY` with a later scenario alone gives that skip). The output is a FAIL line per failing check,
 // one line per scenario and the cleanup's line; VERBOSE=1 prints every check and the INFO
-// measurements. OUT=<dir> (default notes/runs/<today>-bookmarks-live), LAB_FIXTURE, LAB_ROOT,
+// measurements. OUT=<dir> (default lab/harness/results/<today>-bookmarks-live), LAB_FIXTURE, LAB_ROOT,
 // REPS=3 and TESTED_HEAD (the commit of a copy run on the lab host without its .git) are optional.
 //
 // Output is an allowlist of numbers/booleans and public code labels in `<OUT>/summary.json`. No
@@ -40,7 +40,7 @@ const selected = select(suites[MODE]);
 // The lab library, only once a run starts: --list and an unknown ONLY work without the lab.
 const L = await import(pathToFileURL(path.join(os.homedir(), '.local/share/chatgpt-lab/lib/lab.mjs')).href);
 const record = createRecord({
-  out: process.env.OUT || path.join(repo, `notes/runs/${new Date().toISOString().slice(0, 10)}-bookmarks-live`),
+  out: process.env.OUT || path.join(repo, `lab/harness/results/${new Date().toISOString().slice(0, 10)}-bookmarks-live`),
   mode: MODE,
   testedHead: process.env.TESTED_HEAD || execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim(),
 });

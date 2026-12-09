@@ -24,7 +24,7 @@
 //
 // Run: npm ci && xvfb-run -a node lab/harness/dev-capture-qa.mjs
 // OUT=<dir> overrides where the saved files, toast screenshots and summary go
-// (default notes/runs/2026-11-08-full-snapshot-44/).
+// (default lab/harness/results/full-snapshot-44/).
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -39,7 +39,7 @@ import { evidenceShot } from './runner/shot.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)),
   repo = path.resolve(here, '../..');
-const out = process.env.OUT || path.join(repo, 'notes/runs/2026-11-08-full-snapshot-44');
+const out = process.env.OUT || path.join(repo, 'lab/harness/results/full-snapshot-44');
 const mockup = process.env.BUTTER_DEV_MOCKUP;
 if (!process.env.DISPLAY) throw new Error('needs an X display: xvfb-run -a node ' + process.argv[1]);
 

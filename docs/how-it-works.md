@@ -51,7 +51,7 @@ and the [privacy policy](../PRIVACY.md#what-butter-saves-on-your-computer).
 
 - Holding mounts during a drag moves ChatGPT's first render of the destination area to the
   release, where ChatGPT renders the target turn and its never-rendered neighbours in one task. A
-  [drag-release trace](../notes/runs/2026-11-04-drag-release/report.md) found that typing right
+  [drag-release trace](https://github.com/SimianW/butter/blob/b32cdf2985fe6f09f000fd8942aaa0ad8bc78b38/notes/runs/2026-11-04-drag-release/report.md) found that typing right
   after release could wait about 5 s in a long chat, against about 2 s without the preview; time
   until the destination was readable was about the same, and the drag itself stayed smooth
   (held-frame p95 about 30 ms, against 120–1455 ms). In the separate [benchmark](benchmarks.md),

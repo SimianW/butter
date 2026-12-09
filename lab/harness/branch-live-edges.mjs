@@ -15,7 +15,7 @@
 //
 // Run with the lab lock held and the browser restarted with a snap-readable copy of extension/:
 //   LAB_ID=1 LAB_OWNER=<owner> [LANG_TAG=zh] node lab/harness/branch-live-edges.mjs
-// Output: notes/runs/2026-11-07-ask-in-branch-29/{live-<lang>.json,live-screenshots/} (redacted).
+// Output: OUT=<dir> (default lab/harness/results/ask-in-branch-29/{live-<lang>.json,live-screenshots/}).
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { butterDriver } from './driver/butter.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const out = path.join(repo, 'notes/runs/2026-11-07-ask-in-branch-29');
+const out = process.env.OUT || path.join(repo, 'lab/harness/results/ask-in-branch-29');
 const shots = path.join(out, 'live-screenshots');
 await fs.mkdir(shots, { recursive: true });
 const lab = L.getLab(process.env.LAB_ID || 1);

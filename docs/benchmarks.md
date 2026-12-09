@@ -12,7 +12,7 @@ no-extension control. The cause was the Dil answer-root selector from #24: its `
 `stream/containment.css` made Chromium restyle every block of the streaming answer on each update,
 so a long answer's style work grew with the square of its length. Released alpha.11 still measures about 13 s on the same host today, so the
 table below remains valid for alpha.11 through alpha.13. #94 fixes it: 13.6 s against main's 67.2 s
-in a live replay ([run report](../notes/runs/2026-11-11-replay-blocking/report.md)).
+in a live replay ([run report](https://github.com/SimianW/butter/blob/b32cdf2985fe6f09f000fd8942aaa0ad8bc78b38/notes/runs/2026-11-11-replay-blocking/report.md)).
 
 ### What the results mean
 
@@ -172,7 +172,7 @@ the earlier published benchmark (about 90,000 nodes and 400 px wheel steps). Nat
 especially with overlay scrollbars, can already be responsive. Do not infer a universal speedup,
 a typing improvement, or a directly comparable release-time win from these tables.
 
-The [curated run archive](../notes/runs/2026-11-04-big-benchmark/report.md) includes provenance,
+The [curated run archive](https://github.com/SimianW/butter/blob/b32cdf2985fe6f09f000fd8942aaa0ad8bc78b38/notes/runs/2026-11-04-big-benchmark/report.md) includes provenance,
 per-run numeric results, excluded-attempt notes and the final validator result. Raw captures,
 private audit snapshots, command logs and account screenshots are deliberately not committed.
 

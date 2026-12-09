@@ -74,7 +74,10 @@ new machine. Off this Linux box (Windows or macOS), start Chrome with
   `popup-probes.mjs` attaches to `CDP`, lab 1 by default: set `CDP=http://127.0.0.1:9223` when
   you locked lab 2. Both overwrite the `butter` preference key (probes remove it on success) and
   `lab-restore` does not put it back: snapshot and restore that key, or use a disposable profile.
-  `popup-bookmarks-shots.mjs`: set `OUT`, or it overwrites the committed
-  `notes/runs/2026-11-13-popup-bookmarks/` report.
+  `popup-bookmarks-shots.mjs`: writes under the gitignored harness results folder by default; set
+  `OUT` to write elsewhere.
 
-Raw output stays local; curated reports go in [`notes/runs/`](../notes/runs/README.md).
+Raw output, logs, JSON data and intermediate screenshots stay local (gitignored under the harness
+results folder) and never go into code PRs or `main`. Put lab conclusions directly in the PR body
+(or issue comment), and upload PR recordings or screenshots with `scripts/upload-pr-asset.py` (see
+[docs/agents/recordings.md](../docs/agents/recordings.md)).

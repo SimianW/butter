@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../..');
-const out = process.env.OUT || path.join(repo, 'notes/runs/2026-11-08-dev-live-47');
+const out = process.env.OUT || path.join(repo, 'lab/harness/results/dev-live-47');
 const bin = path.join(L.root(), 'bin');
 const require = createRequire(import.meta.url);
 const recorder = require('../../extension/dev/recorder.js');
