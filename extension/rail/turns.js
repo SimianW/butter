@@ -139,7 +139,11 @@
           { passive: true },
         );
       }
-      mounted.set(el.getAttribute('data-turn-key'), el);
+      // A turn replaced under its key is out of reach of the sweep in reconcile: let it go now.
+      const id = el.getAttribute('data-turn-key'),
+        prev = mounted.get(id);
+      if (prev && prev !== el && !prev.isConnected) drop(prev);
+      mounted.set(id, el);
       if (s === sc) {
         onMount(el);
         ioPos.observe(el);

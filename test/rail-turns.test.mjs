@@ -459,10 +459,12 @@ test("pruning keeps a hidden kept chat's turns and a turn remounted under the sa
   const k = [turn(kept, 'k0', 100), turn(kept, 'k1', 200)];
   for (const el of k) t.ctx.butterNavTurn(el);
   const [pos, band] = t.io();
-  // q0 unmounts and ChatGPT mounts a new element for it; the old one's report comes after.
+  // Off-screen q0 unmounts unreported and a new q0 mounts: the old is let go, a late report kept.
   unmount(els[0]);
   const q0 = turn(s, 'q0', 100);
   t.ctx.butterNavTurn(q0);
+  t.runTimers();
+  assert.ok(!pos.observed.has(els[0]) && !band.observed.has(els[0]), 'the old q0 let go');
   pos.callback([{ target: els[0], ...gone }]);
   assert.equal(t.turns.el('q0'), q0, 'the new q0 stays');
   assert.ok(pos.observed.has(q0) && band.observed.has(q0));
@@ -487,9 +489,8 @@ test('a batch of mounts checks the mounted turns a number of times linear in the
     const { s } = visible(t, 1);
     t.runTimers();
     let reads = 0;
-    const counted = (el) =>
-      Object.defineProperty(el, 'isConnected', { get: () => (reads++, true) });
-    for (let i = 1; i <= n; i++) t.ctx.butterNavTurn(counted(turn(s, `q${i}`, 100 + 100 * i)));
+    const count = (el) => Object.defineProperty(el, 'isConnected', { get: () => (reads++, true) });
+    for (let i = 1; i <= n; i++) t.ctx.butterNavTurn(count(turn(s, `q${i}`, 100 + 100 * i)));
     t.runTimers();
     return reads;
   };
