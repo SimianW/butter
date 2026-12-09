@@ -12,7 +12,8 @@
 // null), and `cancel()`, which stops a rail jump in progress. test/pre-jump.test.mjs drives it directly.
 (() => {
   const COMPOSER_INPUT = '.ProseMirror[contenteditable="true"]';
-  const SEND_BUTTON = '[data-testid="send-button"], #composer-submit-button, button[type="submit"]';
+  // Live: <button type="submit" aria-label="Send">, no id or test id.
+  const SEND_BUTTON = 'button[type="submit"]';
   function ButterPreJump({ scroller, cancel }) {
     const scrollingOff = () => {
       const off = document.documentElement?.getAttribute('data-butter-off')?.split(' ') || [];

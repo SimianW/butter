@@ -12,12 +12,9 @@
     { visible } = R;
   const COMPOSER = '.ProseMirror[contenteditable="true"][role="textbox"]';
   // Live: English "Send", Chinese "发送", no test id; the composer form's submit button.
-  const SEND = [
-    '[data-testid="send-button"]',
-    ...['Send prompt', 'Send', 'Send message', '发送', '发送提示', '发送消息'].map(
-      (name) => `button[aria-label="${name}"]`,
-    ),
-  ].join(', ');
+  const SEND = ['Send prompt', 'Send', 'Send message', '发送', '发送提示', '发送消息']
+    .map((name) => `button[aria-label="${name}"]`)
+    .join(', ');
 
   const label = (el) => (el.getAttribute('aria-label') || el.textContent || '').trim();
   // What ButterBranch.pick needs to know about a button or menu item.
@@ -110,9 +107,10 @@
     pre: (el) => /^pre/.test(getComputedStyle(el).whiteSpace),
   };
 
+  // A reply being written. The Stop button (live: aria-label "Stop", no test id) is not read: its
+  // Chinese label was never checked, and the turn state is enough.
   const streaming = () =>
-    !!(scroller() || document).querySelector('[data-talvt-turn-state="in_progress"]') ||
-    [...document.querySelectorAll('[data-testid="stop-button"]')].some(visible);
+    !!(scroller() || document).querySelector('[data-talvt-turn-state="in_progress"]');
 
   // More actions of one reply: a button of the reply's own turn, outside the reply text, never
   // a button of a later turn (a user turn under this one has none).
