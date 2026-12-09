@@ -299,3 +299,49 @@ test('a timed bookmark older than the loaded questions is still on the earlier d
   const groups = B.resolve([onAnswer(5, 0)], now, view({}, [], false));
   assert.deepEqual(flags(groups), [{ question: B.EARLIER, stale: false, rows: [false] }]);
 });
+
+// The window's first question edited (Fred's review of #227): once questions 5–6 were the loaded
+// window, question 5 was edited, so only the edit (5', asked later than both) and its answer are
+// listed and earlier history is still unloaded. Every bookmark is older than every loaded item.
+const editedFirst = [
+  { msg: h('5'), q: true, at: 5000 },
+  { msg: h('6'), q: false, at: 5005 },
+];
+
+test("the window's first question edited in this tab: its bookmarks are stale under the edit, with or without a time", () => {
+  const five = onAnswer(5, 0),
+    six = onAnswer(6, 1),
+    legacy = mark({ msg: aOf(5), ask: qOf(5), turn: 0, key: 'k-legacy' }); // stored before #66
+  // The session saw question 5 and what followed it (question 6) leave the branch for 5'.
+  const replaced = new Map([qOf(5), aOf(5), qOf(6), aOf(6)].map((id) => [id, h('5')]));
+  const groups = B.resolve([five, six, legacy], editedFirst, {
+    ...view({}, [], false),
+    replaced,
+  });
+  assert.deepEqual(flags(groups), [{ question: 0, stale: true, rows: [true, true, true] }]);
+  assert.deepEqual(
+    groups[0].bookmarks.map((b) => b.key),
+    ['k-legacy', 'k-5', 'k-6'],
+  );
+});
+
+test("after a reload the window's first question can't be told from an earlier one: live on the earlier dots until earlier history loads", () => {
+  // The tab that saw the edit is gone, so nothing is `replaced`. A bookmark on the edited-away
+  // question 5 and one on question 4, just before the window, are both unlisted and older than
+  // every loaded item: both wait on the earlier dots, live.
+  const four = onAnswer(4, 0),
+    five = onAnswer(5, 0);
+  const reloaded = B.resolve([four, five], editedFirst, view({}, [], false));
+  assert.deepEqual(flags(reloaded), [{ question: B.EARLIER, stale: false, rows: [false, false] }]);
+  // Question 4 loads: its bookmark is under it, and question 5's falls within the loaded items,
+  // so it is stale under the question asked after it, the edit.
+  const loaded = B.resolve([four, five], [...turnOf(4), ...editedFirst], view({}, [], false));
+  assert.deepEqual(flags(loaded), [
+    { question: 0, stale: false, rows: [false] },
+    { question: 1, stale: true, rows: [true] },
+  ]);
+  assert.deepEqual(
+    loaded.map((g) => g.bookmarks.map((b) => b.key)),
+    [['k-4'], ['k-5']],
+  );
+});

@@ -61,13 +61,16 @@
   // by question index (0 = the first listed question), each list in answer order: message,
   // paragraph, then range.
   // A bookmark whose message isn't listed stays under the question it was made under, after the
-  // others: its `ask` when that question is listed. Otherwise, while earlier history isn't loaded
-  // (`complete` false), one whose message isn't `shown(msg)` (rendered now) belongs to that earlier
-  // history unless its question's time (`asked`) is known to be within the loaded items (`within`):
-  // it goes in the group `EARLIER` (-1), the rail's earlier-history dots, oldest first.
-  // Else (its question was edited away, or the chat is complete) it goes under the first listed
-  // question asked after its own (the last when none was), or without times under its question's
-  // position at creation (`turn`, clamped to the last question).
+  // others: its `ask` when that question is listed. Else, when the tab saw its question or message
+  // leave the branch for an edit (`replaced`: hashed question or message id -> the hashed id of the
+  // question that took its place; bookmarks/session.js) and that question is listed, it goes under
+  // that question, whatever its time and with or without one. Otherwise, while earlier history
+  // isn't loaded (`complete` false), one whose message isn't `shown(msg)` (rendered now) belongs to
+  // that earlier history unless its question's time (`asked`) is known to be within the loaded
+  // items (`within`): it goes in the group `EARLIER` (-1), the rail's earlier-history dots, oldest
+  // first. Else (its question was edited away, or the chat is complete) it goes under the first
+  // listed question asked after its own (the last when none was), or without times under its
+  // question's position at creation (`turn`, clamped to the last question).
   const EARLIER = -1;
   const known = (x) => Number.isFinite(x);
   // The time of the oldest loaded item, undefined when no item has one.
@@ -84,7 +87,14 @@
     known(x.asked) && known(y.asked)
       ? x.asked - y.asked
       : known(x.asked) - known(y.asked) || x.turn - y.turn;
-  function group(bookmarks, items, { complete = true, shown = () => false } = {}) {
+  // The listed question an edit put in place of the bookmark's question or message, if any.
+  const successor = (b, replaced, asked) =>
+    [b.ask, b.msg].map((id) => replaced.get(id)).find((q) => asked.has(q));
+  function group(
+    bookmarks,
+    items,
+    { complete = true, shown = () => false, replaced = new Map() } = {},
+  ) {
     const where = new Map(),
       asked = new Map(), // a question's hashed id -> its index
       timed = []; // the listed questions with a time: { question, at }, oldest first
@@ -106,6 +116,8 @@
       const w = where.get(b.msg);
       if (w) return { b, question: w.question, rank: w.rank };
       if (asked.has(b.ask)) return { b, question: asked.get(b.ask), rank: Infinity };
+      const next = successor(b, replaced, asked);
+      if (next) return { b, question: asked.get(next), rank: Infinity };
       const earlier = !complete && !shown(b.msg) && !within(b, start);
       return { b, question: earlier ? EARLIER : under(b), rank: Infinity };
     });
@@ -137,9 +149,10 @@
   // matches, when its question is shown with another answer (regenerated), when its question (`ask`)
   // is listed with another answer, or when its message and question have left a complete
   // conversation, or have left the loaded part of an incomplete one (its question's time, `asked`,
-  // is within the loaded items: an edit took them off the branch; #66). Records without `asked`
-  // can't tell that from earlier history. Otherwise (not rendered now) it keeps what `last`
-  // remembers for it, live by default. A bookmark in the earlier, unloaded history (the `EARLIER` group) is live:
+  // is within the loaded items: an edit took them off the branch; #66), or when the tab saw an
+  // edit replace them (`view.replaced`, as for `group`). Records without `asked` and outside
+  // `replaced` can't tell that from earlier history. Otherwise (not rendered now) it keeps what
+  // `last` remembers for it, live by default. A bookmark in the earlier, unloaded history (the `EARLIER` group) is live:
   // nothing can be known about it yet. Returns `group`'s groups with each bookmark copied with its `stale` flag,
   // plus `stale` on a group whose bookmarks are all stale; `last` is updated. Nothing is stored, so
   // a bookmark that resolves again (the original version switched back) is live again.
@@ -154,7 +167,9 @@
     return at >= 0 && at < own.length;
   }
   function resolve(bookmarks, items, view, last = new Map()) {
-    const listed = new Set(items.map((x) => x.msg));
+    const listed = new Set(items.map((x) => x.msg)),
+      replaced = view.replaced ?? new Map(),
+      questions = new Set(items.filter((x) => x.q).map((x) => x.msg));
     const shown = (msg) => !!view.paragraphs(msg),
       start = oldest(items);
     // Questions listed with an answer. An answer that streamed in this tab isn't listed until a
@@ -162,7 +177,7 @@
     const answered = new Set();
     let question = -1;
     for (const x of items) x.q ? question++ : question >= 0 && answered.add(question);
-    return group(bookmarks, items, { complete: view.complete, shown }).map((g) => {
+    return group(bookmarks, items, { complete: view.complete, shown, replaced }).map((g) => {
       if (g.question === EARLIER) {
         const rows = g.bookmarks.map((b) => ({ ...b, stale: false }));
         return { question: EARLIER, bookmarks: rows, stale: false };
@@ -174,7 +189,8 @@
         else if (!listed.has(b.msg)) {
           if (listed.has(b.ask))
             stale = answered.has(g.question) || view.mounted(g.question) ? true : null;
-          else if (view.complete || within(b, start)) stale = true;
+          else if (successor(b, replaced, questions) || view.complete || within(b, start))
+            stale = true;
         } else if (view.mounted(g.question)) stale = true;
         if (stale === null) stale = last.get(b.key) ?? false;
         last.set(b.key, stale);
