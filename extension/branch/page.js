@@ -163,7 +163,8 @@
   // shortcut's press): the page selection as `{ range, quote, identity, target }` when it lies in
   // one reply and is quotable on a page where ChatGPT can branch (ButterBranch.qualifies), else
   // null. target: the turn key of the turn that holds the reply, which the new tab branches from;
-  // a reply in no keyed turn does not qualify.
+  // a reply in no keyed turn does not qualify. answer: the selected answer's message id, or
+  // undefined when it has none yet.
   const elementOf = (node) => (node?.nodeType === 1 ? node : node?.parentElement);
   const selection = () => {
     const s = document.getSelection();
@@ -191,10 +192,11 @@
       // Chrome's own text skips a citation tag's label but puts a line break in its place.
       text =
         touching(FORMULA) || touching(CITATION) ? B.quoteOf(range, quoteDom) || '' : s.toString();
-    const target = start && R.turnKeyOf(start);
+    const target = start && R.turnKeyOf(start),
+      answer = R.answerOf(range.startContainer)?.id;
     if (!B.validTarget(target)) return null;
     if (!B.qualifies({ text, start, end, identity, excluded, page: facts() })) return null;
-    return { range: range.cloneRange(), quote: text.trim(), identity, target };
+    return { range: range.cloneRange(), quote: text.trim(), identity, target, answer };
   };
 
   // Brings the end of turn `turn` (its action row) into view in scroller `box`: the last turn by
@@ -219,6 +221,12 @@
     ButterLeaveGesture.leave(box, top);
     box.scrollTop = top;
   };
+
+  // A turn's visible replies, in order; More actions of the last opens, and it belongs to the turn.
+  const shownReplies = (turn) => R.replies(turn).filter(visible);
+  // A reply's answer id: the answer it is in, or, as in ChatGPT's Dil renderer, the one it holds
+  // (the answer root sits inside the markdown root there).
+  const answerIdOf = (reply) => (R.answerOf(reply) ?? R.answersIn(reply)[0])?.id ?? null;
 
   // The page adapter for run.js. One per run.
   function adapter() {
@@ -256,10 +264,19 @@
         return typeof found === 'string' ? found : 'mounted';
       },
       reachProgress: () => reach?.progress ?? 0,
+      // The answer ids of the target turn's visible replies (none while none can be read); null
+      // while the turn is not mounted.
+      shownAnswers() {
+        const found = step();
+        return typeof found === 'string'
+          ? null
+          : shownReplies(found).map(answerIdOf).filter(Boolean);
+      },
       // More actions of the target reply: once its turn is mounted, brings the turn's end into
       // view and waits until the turn element has stayed the same for 400 ms. Only a button of
-      // that turn, never one of another turn.
-      targetMenu() {
+      // that turn, never one of another turn; with `answer`, only while that answer is one of the
+      // turn's visible replies.
+      targetMenu(answer) {
         const found = step();
         if (typeof found === 'string') return null;
         endInView(scroller(), found);
@@ -269,8 +286,11 @@
           return null;
         }
         if (performance.now() - turnSince < 400) return null;
-        const last = R.replies(found).filter(visible).at(-1);
-        const more = last && moreOf(last);
+        const shown = shownReplies(found),
+          last = shown.at(-1);
+        if (!last || (answer !== undefined && !shown.some((r) => answerIdOf(r) === answer)))
+          return null;
+        const more = moreOf(last);
         return more && found.contains(more) ? more : null;
       },
       isVisible: () => document.visibilityState === 'visible',

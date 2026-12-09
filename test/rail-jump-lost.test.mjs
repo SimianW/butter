@@ -170,10 +170,7 @@ async function unmountDuringMath(backAfter) {
       unmountedAt = t.now();
     }
     if (backAfter != null && unmountedAt != null && t.now() >= unmountedAt + backAfter) {
-      if (!q0.isConnected) {
-        q0.isConnected = true;
-        t.scroller.append(q0);
-      }
+      if (!q0.isConnected) t.remount(q0);
     }
     if (t.now() - clicked >= TYPESET) typeset = true;
     if (arrivedTypeset == null && steps.some((s) => s.step === 'arrived')) arrivedTypeset = typeset;

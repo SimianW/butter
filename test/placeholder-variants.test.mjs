@@ -19,8 +19,8 @@ const drifted = (to) => {
   fs.cpSync(extension, to, { recursive: true });
   const css = path.join(to, 'stream/containment.css');
   const text = fs.readFileSync(css, 'utf8');
-  assert.ok(text.includes('contain-intrinsic-size: auto 120px;'));
-  fs.writeFileSync(css, text.replace('auto 120px;', 'auto 121px;'));
+  assert.ok(text.includes('contain-intrinsic-size: auto 34px;'));
+  fs.writeFileSync(css, text.replace('auto 34px;', 'auto 35px;'));
   return to;
 };
 

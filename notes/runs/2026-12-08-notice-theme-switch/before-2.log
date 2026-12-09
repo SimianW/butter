@@ -1,0 +1,13 @@
+REPORT lab 2; Chromium 157.0.8103.50; send guard on
+REPORT original theme: light; appearance mode: light
+REPORT bookmark saved; notice expanded: true
+REPORT Dark: {"sameHost":true,"shown":true,"hostDark":false,"dataTheme":"dark","appearanceMode":"light","colorScheme":"dark","attributes":["data-theme","data-accent-source","data-appearance-preset"],"flipsMs":[],"sampledMs":1050}
+FAIL notice-dark: the same host: true; ChatGPT data-theme: dark; notice data-dark: false
+REPORT Light: {"sameHost":true,"shown":true,"hostDark":false,"dataTheme":"light","appearanceMode":"light","colorScheme":"light","attributes":["data-theme","data-accent-source","data-appearance-preset"],"flipsMs":[],"sampledMs":1052}
+PASS notice-light
+REPORT bookmark cleanup used notice Undo
+PASS bookmark-removed
+REPORT theme after reload: light; cookie restored: true; localStorage.theme restored: true
+PASS theme-restored
+SUMMARY notice-theme-switch: 1 FAIL
+PROCESS EXIT 1

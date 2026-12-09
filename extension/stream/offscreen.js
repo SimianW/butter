@@ -6,7 +6,7 @@
 // blocks progressively, so late blocks would be skipped before they were ever measured.)
 // Blocks of an answer still streaming are skipped before they are marked (containment.css). ChatGPT
 // does not scroll with the stream, so most of a long answer arrives below the fold and is skipped
-// before it ever renders: its size is then only the 120px placeholder. Such a block is not marked;
+// before it ever renders: its size is then only the 34px placeholder. Such a block is not marked;
 // at the flush it gets data-butter-unrendered instead, which keeps it skipped after the answer
 // completes (containment.css). It is marked once it has rendered, when it comes into view.
 // The attribute must be in place before completion: ChatGPT lays out every block that is no longer

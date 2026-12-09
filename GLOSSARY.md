@@ -444,8 +444,9 @@ _Avoid_: fork, copy
 _Where_: `branch/run.js`
 
 **Job**:
-The one-use, 60-second handoff of quote, question, source conversation and target (the turn key of
-the selected reply's turn, which the branch is made from) from the original tab to the new tab that
+The one-use, 60-second handoff of quote, question, source conversation, target (the turn key of the
+selected reply's turn, which the branch is made from) and, when it has one, the selected answer's
+message id (it must be one of the turn's visible replies), from the original tab to the new tab that
 makes the branch.
 _Avoid_: request, task
 _Where_: `branch/worker.js`, `branch/content.js`

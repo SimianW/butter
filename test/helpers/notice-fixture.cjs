@@ -81,7 +81,18 @@ function element(name) {
 
 // One ChatGPT tab: the notification's host, its card and its click handler, over the shared
 // settings and the worker store; the session shows CONV with its answer rendered.
-function noticeTab(shared, store, { rail = null } = {}) {
+function noticeTab(shared, store, { rail = null, html = {}, prefersDark = false } = {}) {
+  // <html>'s attributes (`html`, name -> value), the computed-style reads and the OS color scheme
+  // the page shows; MutationObservers are recorded and `mutate()` notifies the ones that watch it.
+  const root = element('html'),
+    observers = [],
+    changes = [],
+    style = { reads: 0 };
+  for (const [k, v] of Object.entries(html)) root.setAttribute(k, v);
+  root.classList = {
+    contains: (name) => (root.getAttribute('class') ?? '').split(/\s+/).includes(name),
+  };
+  root.append = () => {};
   const timers = [],
     messages = [], // every store request the tab sent
     published = []; // what the session sent the rail
@@ -112,7 +123,7 @@ function noticeTab(shared, store, { rail = null } = {}) {
     document: {
       readyState: 'complete',
       fonts: { add() {} },
-      documentElement: { classList: { contains: () => false }, append() {} },
+      documentElement: root,
       querySelectorAll: () => [],
       createElement: (type) => {
         if (type === 'chatgpt-butter-bookmark-notice') {
@@ -125,10 +136,18 @@ function noticeTab(shared, store, { rail = null } = {}) {
         return element(type);
       },
     },
-    getComputedStyle: () => ({ colorScheme: 'light' }),
-    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    getComputedStyle: () => (style.reads++, { colorScheme: 'light' }),
+    matchMedia: (query) => ({
+      matches: /prefers-color-scheme:\s*dark/.test(query) && prefersDark,
+      addEventListener: (type, fn) => type === 'change' && changes.push(fn),
+    }),
     MutationObserver: class {
-      observe() {}
+      constructor(callback) {
+        this.callback = callback;
+      }
+      observe(target, options) {
+        observers.push({ observer: this, target, options });
+      }
     },
     ResizeObserver: class {
       observe() {}
@@ -165,6 +184,26 @@ function noticeTab(shared, store, { rail = null } = {}) {
   const tab = {
     host: () => host,
     card,
+    // Attributes change on <html> (name -> value, null removes); observers whose filter covers one
+    // are told, as the browser does.
+    mutate: (attributes) => {
+      for (const [name, value] of Object.entries(attributes))
+        value === null ? root.removeAttribute(name) : root.setAttribute(name, value);
+      for (const { observer, target, options } of observers) {
+        if (target !== root || !options?.attributes) continue;
+        const names = Object.keys(attributes).filter(
+          (n) => !options.attributeFilter || options.attributeFilter.includes(n),
+        );
+        if (names.length)
+          observer.callback(names.map((attributeName) => ({ type: 'attributes', attributeName })));
+      }
+    },
+    // The OS color scheme changes; the card re-checks 50 ms later.
+    scheme: (dark) => {
+      prefersDark = dark;
+      changes.forEach((fn) => fn());
+    },
+    styleReads: () => style.reads,
     shown: () => !!host && host.hidden === false && host.inert === false,
     // What the card shows now.
     view: () => ({

@@ -15,6 +15,9 @@
 // A veiled block not held yet (its answer streaming, its size waiting for the flush) that leaves
 // and comes back must be watched too: re-attached in view, or back below the fold, held by the
 // flush and found after the answer completes.
+// The veil's gain is checked on the held blocks that never rendered: a held block that renders and
+// is skipped again before the flush marks it (blocks shrinking from the placeholder to their
+// content height move others through the view) is never veiled again, by design.
 // What the frame looks like (blank text without the fix) was checked with screenshots of single
 // frames: notes/runs/2026-11-24-veil-acceptance/final/find-frame/report.md.
 // Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
@@ -47,6 +50,7 @@ async function heldChat({ back } = {}) {
     sampler: false,
   });
   await page.addStyleTag({ content: '#answer p { height: auto }' });
+  await page.evaluate(trackRendered);
   await page.evaluate(scrollTo, { selector: '#answer', index: 0 });
   await page.evaluate(stream, { n: 240, perFrame: 6, math: 1 });
   await page.waitForTimeout(1300); // the flush holds the blocks below the fold
@@ -99,10 +103,22 @@ async function heldChat({ back } = {}) {
   return page;
 }
 
-// In the page: the veil's gain. Of the held blocks still skipped (nobody looks at them), how many
-// are not at opacity 0.
+// In the page: records every block that renders (window.rendered).
+function trackRendered() {
+  window.rendered = new WeakSet();
+  document.addEventListener(
+    'contentvisibilityautostatechange',
+    (e) => e.skipped || window.rendered.add(e.target),
+    true,
+  );
+}
+
+// In the page: the veil's gain. Of the held blocks that never rendered and are still skipped
+// (nobody looks at them), how many are not at opacity 0.
 function gain() {
-  const held = [...document.querySelectorAll('#answer [data-butter-unrendered]')];
+  const held = [...document.querySelectorAll('#answer [data-butter-unrendered]')].filter(
+    (b) => !window.rendered.has(b),
+  );
   const skipped = held.filter(
     (b) => !b.firstElementChild.checkVisibility({ contentVisibilityAuto: true }),
   );
@@ -182,7 +198,7 @@ async function drawnUnveiled(page) {
   );
   const g = await page.evaluate(gain);
   assert.ok(g.skipped > 100, `few held, skipped blocks after the act (${g.skipped})`);
-  assert.equal(g.notVeiled, 0, 'held blocks that are still skipped stay veiled');
+  assert.equal(g.notVeiled, 0, 'held blocks that never rendered and are still skipped stay veiled');
 }
 
 for (const { back, busy } of CASES)
@@ -243,6 +259,7 @@ async function streamingChat() {
     sampler: false,
   });
   await page.addStyleTag({ content: '#answer p { height: auto }' });
+  await page.evaluate(trackRendered);
   await page.evaluate(scrollTo, { selector: '#answer', index: 0 });
   await page.evaluate(stream, { n: 240, perFrame: 6, math: 1 });
   await page.waitForTimeout(1300); // the flush holds the first batch
@@ -329,6 +346,7 @@ async function veiledInFirstFrame(how, plain) {
     sampler: false,
   });
   await page.addStyleTag({ content: '#answer p { height: auto }' });
+  await page.evaluate(trackRendered); // the gain check (gain) skips blocks that rendered
   await page.evaluate(scrollTo, { selector: '#answer', index: 0 });
   await page.evaluate(stream, { n: 240, perFrame: 6, math: 1 });
   await page.waitForTimeout(1300); // the flush holds the first batch

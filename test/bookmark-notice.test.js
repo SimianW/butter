@@ -339,3 +339,58 @@ for (const [name, butter] of [
       status.normalize(butter).opts.layout,
     );
   });
+
+// #221: the card takes ChatGPT's theme from <html>'s attributes. ChatGPT's in-place switch changes
+// data-theme but leaves class and data-appearance-mode behind, and a computed style would force a
+// recalc on every mutation.
+const shownTab = async (options) => {
+  const tab = noticeTab(sharedStorage({ lang: 'en' }), workerFixture(), options);
+  await settle();
+  await tab.save(mark());
+  assert.equal(tab.shown(), true);
+  return tab;
+};
+
+test("the notice follows ChatGPT's in-place theme switch", async () => {
+  const tab = await shownTab({
+    html: { class: 'chatgpt-theme', 'data-theme': 'light', 'data-appearance-mode': 'light' },
+  });
+  assert.equal(tab.host().hasAttribute('data-dark'), false);
+  tab.mutate({ 'data-theme': 'dark' }); // data-appearance-mode stays "light", as measured live
+  assert.equal(tab.host().hasAttribute('data-dark'), true, 'dark after the switch to dark');
+  tab.mutate({ 'data-theme': 'light' });
+  assert.equal(tab.host().hasAttribute('data-dark'), false, 'light after the switch back');
+});
+
+test('checking the theme never reads a computed style', async () => {
+  const tab = await shownTab({ html: { class: 'chatgpt-theme', 'data-theme': 'light' } });
+  tab.mutate({ 'data-theme': 'dark' });
+  tab.mutate({ 'data-appearance-mode': 'dark' });
+  tab.mutate({ class: 'chatgpt-theme dark' });
+  tab.mutate({ style: 'color-scheme: dark' });
+  tab.scheme(true);
+  tab.elapse(50);
+  assert.equal(tab.styleReads(), 0, 'no getComputedStyle on mount or on any mutation');
+});
+
+test('the theme falls back from data-theme to the appearance mode, the class and the OS', async () => {
+  const dark = async (options) => (await shownTab(options)).host().hasAttribute('data-dark');
+  assert.equal(
+    await dark({ html: { 'data-theme': 'light', 'data-appearance-mode': 'dark' } }),
+    false,
+  );
+  assert.equal(await dark({ html: { 'data-theme': 'dark', class: 'light' } }), true);
+  assert.equal(
+    await dark({ html: { 'data-theme': 'system', 'data-appearance-mode': 'dark' } }),
+    true,
+  );
+  assert.equal(await dark({ html: { 'data-appearance-mode': 'light', class: 'dark' } }), false);
+  assert.equal(await dark({ html: { class: 'dark' }, prefersDark: false }), true);
+  assert.equal(await dark({ html: { class: 'light' }, prefersDark: true }), false);
+  assert.equal(await dark({ html: {}, prefersDark: true }), true);
+  assert.equal(await dark({ html: {}, prefersDark: false }), false);
+  const tab = await shownTab({ html: {} });
+  tab.scheme(true);
+  tab.elapse(50);
+  assert.equal(tab.host().hasAttribute('data-dark'), true, 'the OS scheme changes');
+});

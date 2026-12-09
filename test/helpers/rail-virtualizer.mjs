@@ -294,6 +294,12 @@ export function setup({
     mounted(fn) {
       onMount.push(fn);
     },
+    // A turn put back in the page by hand: stream/offscreen.js reports it, as it does layout's mounts.
+    remount(el) {
+      el.isConnected = true;
+      scroller.append(el);
+      ctx.butterNavTurn(el);
+    },
     async run(ms) {
       for (const end = now + ms; now < end; ) {
         now += t.frameMs;

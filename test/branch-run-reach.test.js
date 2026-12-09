@@ -8,11 +8,14 @@ const {
   ORIGINAL,
   BRANCH,
   TARGET,
+  ANSWER,
+  job,
   MESSAGE,
   fakePage,
   run,
 } = require('./helpers/branch-run-fake.cjs');
 
+const OTHER = 'cccccccc-1111-4222-8333-444444444444'; // another version's answer id
 const presses = (fake) => fake.calls.filter((c) => c === 'press').length;
 // Nothing pressed, typed or sent.
 const untouched = (fake) => {
@@ -167,6 +170,71 @@ test('a turn unmounted after reaching fails as "reach" at the menu step, not as 
   assert.equal(result.state, 'failed');
   assert.equal(result.cause, 'reach', 'a lost turn is not a missing More actions button');
   assert.deepEqual(fake.s.reaches, [TARGET, TARGET], 'the second attempt reached again');
+  untouched(fake);
+});
+
+test('the target turn showing another version of the selected answer fails as "reach", nothing pressed', async () => {
+  // A regenerated answer: the new tab shows version B of the question whose version A was selected.
+  const fake = fakePage({ shown: () => OTHER });
+  const result = await run(fake);
+  assert.equal(result.state, 'failed');
+  assert.equal(result.cause, 'reach');
+  untouched(fake);
+  assert.ok(!fake.calls.includes('targetMenu'), 'never looked for More actions');
+});
+
+test('the selected answer as the visible reply branches; a job without an answer checks only the turn', async () => {
+  // Other versions may be in the turn; the visible reply, whose menu opens, is the selected one.
+  const shown = fakePage({ shown: () => ANSWER });
+  assert.equal((await run(shown)).state, 'ready');
+  const untargeted = { ...job };
+  delete untargeted.answer;
+  const other = fakePage({ shown: () => OTHER });
+  const result = await run(other, { job: untargeted });
+  assert.equal(result.state, 'ready');
+  assert.deepEqual(other.s.sent, [{ id: BRANCH, text: MESSAGE }]);
+});
+
+test('a turn of two visible answers with the selection in the first branches, sent once', async () => {
+  // A turn can hold more than one assistant message (test/fixtures/page/rules.html turn 5); its
+  // More actions, on the last, belongs to the turn.
+  const fake = fakePage({ shown: () => [ANSWER, OTHER] });
+  const result = await run(fake);
+  assert.equal(result.state, 'ready');
+  assert.deepEqual(fake.s.sent, [{ id: BRANCH, text: MESSAGE }]);
+  assert.equal(fake.s.newChatPresses, 1);
+});
+
+// More actions returned by targetMenu, in order.
+const buttons = (fake) => {
+  const out = [];
+  const menu = fake.page.targetMenu;
+  fake.page.targetMenu = (answer) => {
+    const h = menu(answer);
+    if (h) out.push(h);
+    return h;
+  };
+  return out;
+};
+
+test('a known answer id with no ids readable in the turn fails as "reach", nothing pressed', async () => {
+  const fake = fakePage({ shown: () => null });
+  const given = buttons(fake);
+  const result = await run(fake);
+  assert.equal(result.state, 'failed');
+  assert.equal(result.cause, 'reach', 'not the selected answer as far as the page shows');
+  assert.deepEqual(given, [], 'never a More actions button');
+  untouched(fake);
+});
+
+test('answer ids that show up late as another version fail as "reach", never with a button', async () => {
+  // No id readable when the run first checks, after reaching; another version by the menu step.
+  const fake = fakePage({ shown: (t) => (t < 1500 ? null : OTHER) });
+  const given = buttons(fake);
+  const result = await run(fake);
+  assert.equal(result.state, 'failed');
+  assert.equal(result.cause, 'reach');
+  assert.deepEqual(given, [], 'never a More actions button');
   untouched(fake);
 });
 

@@ -27,6 +27,13 @@ html:not([data-butter-off~='cv']) [data-turn-key] {
   contain-intrinsic-size: auto 1500px;
   overflow-clip-margin: 8px;
 }
+/* An answer block skipped before it ever rendered keeps this placeholder until it comes into view,
+   and it sizes the content box: a display formula (32px of padding) is held at 66px. 34px is near
+   the median real block's content height (26px) with that padding counted, and no surveyed block
+   has a content height of 34px, so the veil's height watch (stream/offscreen.js) still sees a held
+   block's height change when it renders. A fixed value rather than one sized from the answer's
+   rendered blocks, which came out further off and was not repeatable
+   (notes/runs/2026-11-30-placeholder-height/report.md). */
 html:not([data-butter-off~='cv'])
   [data-markdown-text-style='assistant-message']
   > :not([data-dil-source-message-id]):not([data-wide-block]):not([class*='TableFrame-']),
@@ -34,7 +41,7 @@ html:not([data-butter-off~='cv'])
   [data-markdown-text-style='assistant-message']
   [data-butter-dil-root]
   > :not([data-wide-block]):not([class*='TableFrame-']) {
-  contain-intrinsic-size: auto 120px;
+  contain-intrinsic-size: auto 34px;
 }
 html:not([data-butter-off~="cv"]) [data-turn-key][data-butter-seen],
 html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] > [data-butter-seen]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),

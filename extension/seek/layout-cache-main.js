@@ -218,8 +218,8 @@
     return top === Infinity ? r : { top, left, width: right - left, height: bottom - top };
   };
   const boxless = (el) => !!el.getClientRects && el.getClientRects().length === 0;
-  // A block skipped by the streaming rule before it ever rendered is its placeholder size (120px:
-  // a display formula read as 152 px) until stream/offscreen.js marks it data-butter-seen; one held
+  // A block skipped by the streaming rule before it ever rendered is its placeholder size (34px:
+  // a display formula reads as 66 px) until stream/offscreen.js marks it data-butter-seen; one held
   // back (data-butter-unrendered) stays so. A restored one is real only if `sized`, in its layout.
   const placeholder = (b, sized) => {
     if (!skipped.has(b) || b.hasAttribute?.('data-butter-seen')) return false;
