@@ -15,8 +15,8 @@ always tier 2: the working tree's same-code.mjs judges its own change. JavaScrip
 scripts/same-code.mjs (espree tokens and syntax tree), so it needs node and `npm ci`; without them
 the script exits with an error rather than guess. CSS is compared here: comments outside strings
 are dropped and whitespace runs collapse to one space, dropped only next to `{`, `}` and `;`; an
-escape such as `\[` or `\"` stays as written, but CSS holding `url(` in any letter case (also
-spelled with escapes), a hex escape (`\61`, which can eat the space after it), an escaped line
+escape such as `\\[` or `\\"` stays as written, but CSS holding `url(` in any letter case (also
+spelled with escapes), a hex escape (`\\61`, which can eat the space after it), an escaped line
 break or a backslash at its end is never treated as comment-only.
 
 In the manifest, a content_scripts change is tier 1 when it only edits the entries' js and css
