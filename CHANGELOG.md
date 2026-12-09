@@ -16,11 +16,17 @@
   popup now waits for the answer's text before it judges.
 - Fixed a far jump from the question rail sometimes snapping the last part of its slide onto the
   question instead of sliding all the way.
+- Fixed the bookmark notice keeping its old light or dark look after you switched ChatGPT's theme
+  in Settings, until you reloaded the page.
 - Fixed a long answer that finished streaming off screen being more than twice its real height
   until you scrolled through it, which made the scrollbar point far from the text you were
   reading. The page now has about the answer's real height as soon as it finishes.
 - Fixed Remember long-chat layouts never putting a remembered layout back: a long chat you reopen
   gets its saved layouts again, so it no longer lays out every earlier answer in full.
+- Fixed bookmarks in a long chat's earlier, not-yet-loaded history being listed out of order when
+  they were made with different parts of the chat loaded.
+- Fixed bookmarks on a question you then edited showing as live in earlier history when the
+  chat's start wasn't loaded. They now show as changed, under the edited question.
 
 ### Removed
 

@@ -2,7 +2,8 @@
 // owns which account and conversation are in view, the conversation's list (read once from the
 // store, read again after it was unavailable, after bookmarks were off and after a Clear), the raw ids behind hashed ones (kept across
 // unmounts: an answer that streamed in this tab is never in a page GET), the staleness last seen
-// in the tab, the dots that grow in, and the store writes: create, remove and their Undo. It
+// in the tab, the edits seen in the tab (which question replaced which on the shown branch, #66),
+// the dots that grow in, and the store writes: create, remove and their Undo. It
 // publishes `{ revision, groups }` toward the rail, where `revision` is the rail's revision of the
 // items they were resolved against, and hands each save and remove to the notification with its
 // Undo. Nothing is read while bookmarks are off (the rail or Bookmarks switched off, or Butter
@@ -64,6 +65,33 @@
     const fresh = new Set(); // keys of bookmarks just made in this tab: their dot grows in
     let onDots = new Set(); // keys of the bookmarks last sent on the earlier-history dots
     const seen = new Map(); // key -> stale, as last resolved in this tab; never stored (#55)
+    // Edits seen in this tab (#66): conversation -> Map(raw id of a question or message an edit took
+    // off the branch -> raw id of the question that took its place). In memory only, never stored:
+    // after a reload the time rule in bookmarks/model.js is all there is.
+    const replacedBy = new Map();
+    // The rail's items went from `before` to `after` for the same conversation. An edit is what
+    // rail/conversations.js `addSent` makes of one: the items up to the edited question's parent
+    // kept, everything after them gone, and new items after them starting with the edit. A newest
+    // page whose branch replaced questions after a kept prefix counts too: the shown branch moved
+    // off them, whoever made the edit (another tab, or a version switch). Only that shape counts:
+    // an earlier page (nothing kept at the front), a newest page that replaces the window, or a
+    // reconcile (old items after the cut) records nothing.
+    function edited(conv, before, after) {
+      let k = 0;
+      while (k < before.length && k < after.length && before[k].id === after[k].id) k++;
+      if (!k) return;
+      const had = new Set(before.map((x) => x.id)),
+        dropped = before.slice(k),
+        added = after.slice(k);
+      const next = added.find((x) => x.q != null)?.id;
+      if (!next || !dropped.some((x) => x.q != null) || added.some((x) => had.has(x.id))) return;
+      if (!replacedBy.has(conv)) replacedBy.set(conv, new Map());
+      const map = replacedBy.get(conv),
+        gone = new Set(dropped.map((x) => x.id));
+      // Edited again: what pointed at the edit now points at its replacement.
+      for (const [old, to] of map) if (gone.has(to)) map.set(old, next);
+      for (const x of dropped) map.set(x.id, next);
+    }
     // `quiet`: only a re-check of staleness, so the rail hears nothing when nothing changed: the
     // same groups for the same revision, none fresh.
     async function refresh(quiet = false) {
@@ -86,10 +114,12 @@
       // The answers rendered now: a version the list doesn't hold can be on screen.
       const rendered = page.answers(),
         ids = rendered.map((a) => a.id);
-      const [bookmarks, hashes, shown] = await Promise.all([
+      const edits = [...(replacedBy.get(conv) ?? [])];
+      const [bookmarks, hashes, shown, moved] = await Promise.all([
         listOf(owner, conv),
         Promise.all(items.map((x) => digest(x.id))),
         Promise.all(ids.map(digest)),
+        Promise.all(edits.map((pair) => Promise.all(pair.map(digest)))),
       ]);
       if (token !== serial) return;
       // Kept, not rebuilt: an answer that streamed in this tab is never listed, so once ChatGPT
@@ -101,9 +131,10 @@
       const onPage = new Map(shown.map((h, i) => [h, rendered[i]]));
       const groups = B.resolve(
         bookmarks,
-        items.map((x, i) => ({ msg: hashes[i], q: x.q != null })),
+        items.map((x, i) => ({ msg: hashes[i], q: x.q != null, at: x.at })),
         {
           complete,
+          replaced: new Map(moved),
           paragraphs: (msg) => onPage.get(msg)?.paragraphs(),
           // Its turn is mounted with an answer in it: an answer that isn't the bookmarked one replaced it.
           mounted: (q) => page.answered(questions[q].id),
@@ -161,6 +192,8 @@
       const owner = account;
       if (!id || !ask || !conv || !owner || !excerpt) return;
       const questions = view.conv === conv ? view.items.filter((x) => x.q != null) : [];
+      // Its question's time orders it in earlier history (#66); unknown for one sent in this tab.
+      const asked = questions.find((x) => x.id === ask)?.at;
       const [convHash, msg, askHash] = await Promise.all([digest(conv), digest(id), digest(ask)]);
       const bookmark = {
         account: owner,
@@ -178,6 +211,7 @@
         line,
         time: Date.now(),
       };
+      if (Number.isFinite(asked)) bookmark.asked = asked;
       const r = await store('butter-bookmark-create', { bookmark });
       if (!r.bookmark) return;
       const list = await listOf(owner, conv);
@@ -235,13 +269,17 @@
         const next = B.hash(id) ? id : null;
         if (next === account) return false;
         account = next;
+        replacedBy.clear();
         refresh();
         return true;
       },
-      // The rail rendered conversation `conv`'s `items` (raw ids, oldest first) at `revision`.
+      // The rail rendered conversation `conv`'s `items` (raw ids, oldest first, with each message's
+      // time `at` when known) at `revision`.
       // `complete`: they reach back to the conversation's start (no earlier page left to load).
+      // New items for the same conversation in an edit's shape record the edit (`edited`).
       view(conv, items, complete = false, revision = null) {
         if (conv === view.conv && items === view.items && complete === view.complete) return;
+        if (conv && conv === view.conv) edited(conv, view.items, items);
         view = { conv, items, complete, revision };
         refresh();
       },

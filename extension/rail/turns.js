@@ -29,8 +29,19 @@
     const onScreen = new Set(); // mounted turn elements with any part in view
     const mounted = new Map(); // question id -> its turn element while mounted
     const pos = new Map(); // question id -> top of its turn in scroll coordinates, last seen
+    // A turn ChatGPT unmounted (its virtualizer, or the chat's DOM thrown away) is let go, or its
+    // detached subtree stays held for the life of the tab. A new element mounted for the question
+    // since then stays. A hidden kept copy's turns are still connected, so they stay too.
+    const drop = (el) => {
+      const id = el.getAttribute('data-turn-key');
+      if (mounted.get(id) === el) mounted.delete(id);
+      ioPos?.unobserve(el);
+      ioBand?.unobserve(el);
+      onScreen.delete(el);
+    };
     const mountedEl = (id) => {
       const el = mounted.get(id);
+      if (el && !el.isConnected) drop(el);
       return el?.isConnected && sc?.contains(el) ? el : null;
     };
 
@@ -72,7 +83,8 @@
       ioPos = new IntersectionObserver(
         (es) => {
           for (const e of es)
-            if (e.target.isConnected && e.boundingClientRect.height > 0)
+            if (!e.target.isConnected) drop(e.target);
+            else if (e.boundingClientRect.height > 0)
               pos.set(
                 e.target.getAttribute('data-turn-key'),
                 e.boundingClientRect.top - e.rootBounds.top + sc.scrollTop,
@@ -93,7 +105,8 @@
         { root: sc, rootMargin: `-${HEADER + EDGE}px 0px -${COMPOSER + EDGE}px 0px` },
       );
       for (const el of mounted.values())
-        if (el.isConnected && sc.contains(el)) {
+        if (!el.isConnected) drop(el);
+        else if (sc.contains(el)) {
           ioPos.observe(el);
           ioBand.observe(el);
         }
@@ -126,7 +139,11 @@
           { passive: true },
         );
       }
-      mounted.set(el.getAttribute('data-turn-key'), el);
+      // A turn replaced under its key is out of reach of the sweep in reconcile: let it go now.
+      const id = el.getAttribute('data-turn-key'),
+        prev = mounted.get(id);
+      if (prev && prev !== el && !prev.isConnected) drop(prev);
+      mounted.set(id, el);
       if (s === sc) {
         onMount(el);
         ioPos.observe(el);
@@ -165,6 +182,10 @@
     // didn't cover and drops questions that sit between two of them (old branch).
     const reconcile = () => {
       reconcileQueued = false;
+      // The virtualizer unmounts turns as it mounts others: let go of those gone, read or not. Here,
+      // once per batch of mounts rather than on each, and before the return below so a hidden copy
+      // shown or a box not yet measured doesn't keep them.
+      for (const old of mounted.values()) if (!old.isConnected) drop(old);
       if (!sc?.isConnected || !model.box?.width) return; // a hidden copy holds another chat's turns
       const keys = [...sc.querySelectorAll('[data-turn-key]')].map((t) =>
         t.getAttribute('data-turn-key'),
@@ -186,7 +207,11 @@
         b = -1,
         bottom = 0;
       for (const [id, el] of mounted) {
-        if (!el.isConnected || !sc.contains(el)) continue;
+        if (!el.isConnected) {
+          drop(el);
+          continue;
+        }
+        if (!sc.contains(el)) continue;
         const r = el.getBoundingClientRect();
         pos.set(id, r.top - top);
         seen.add(id);
@@ -233,7 +258,8 @@
         onScreen.clear();
         if (ioBand)
           for (const el of mounted.values())
-            if (el.isConnected && sc.contains(el)) {
+            if (!el.isConnected) drop(el);
+            else if (sc.contains(el)) {
               ioBand.unobserve(el);
               ioBand.observe(el);
             }
@@ -269,7 +295,9 @@
       },
       // Calls `fn(el)` for each turn mounted in the visible scroller.
       each(fn) {
-        for (const el of mounted.values()) if (el.isConnected && sc.contains(el)) fn(el);
+        for (const el of mounted.values())
+          if (!el.isConnected) drop(el);
+          else if (sc.contains(el)) fn(el);
       },
     };
   }
