@@ -4,23 +4,73 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review]
 
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
+  # The PR's draft state and body when the run starts, read through the API rather than from the
+  # event: `gh pr edit` then `gh pr ready` can start the `edited` run last with `draft: true` in
+  # its payload, which renamed the latest run and left `pr-body` expected (#101). This job never
+  # checks out the head.
+  pr-state:
+    runs-on: ubuntu-latest
+    outputs:
+      draft: ${{ steps.read.outputs.draft }}
+      body: ${{ steps.read.outputs.body }}
+    steps:
+      - id: read
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_API: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          pr="$(gh api "$PR_API")"
+          draft="$(jq -r '.draft' <<<"$pr")"
+          if [ "$draft" != true ] && [ "$draft" != false ]; then
+            echo "::error title=pr-body::$PR_API has no draft state ($draft)."
+            exit 1
+          fi
+          # All outputs are written at once, after every read worked. A random delimiter keeps any
+          # line of the body from ending the value early.
+          delimiter="BODY_$(openssl rand -hex 16)"
+          outputs="$(mktemp)"
+          {
+            echo "draft=$draft"
+            echo "body<<$delimiter"
+            jq -r '.body // ""' <<<"$pr"
+            echo "$delimiter"
+          } >"$outputs"
+          cat "$outputs" >>"$GITHUB_OUTPUT"
+
   pr-body:
+    needs: pr-state
     # A draft PR has no Verdict item yet, so its run is renamed instead of failing. It is not
     # skipped under the required name: branch protection counts a skipped `pr-body` as passed.
     # With no `pr-body` run on the head, the required check waits until ready_for_review runs it.
-    name: ${{ github.event.pull_request.draft && 'pr-body (draft, runs when ready)' || 'pr-body' }}
+    # Only a read `false` gives the required name, and the job runs even when `pr-state` failed
+    # (a job skipped for a failed need may not block the merge): it then fails under the draft
+    # name, and `pr-body` stays expected.
+    if: ${{ !cancelled() }}
+    name: ${{ needs.pr-state.outputs.draft == 'false' && 'pr-body' || 'pr-body (draft, runs when ready)' }}
     runs-on: ubuntu-latest
     env:
       # The full ref: git resolves a short `origin/main` to a tag of that name first, and a
       # pushed tag must not pick the gate scripts or the base the tier is measured against.
       BASE_REF: refs/remotes/origin/${{ github.event.pull_request.base.ref }}
     steps:
-      - if: github.event.pull_request.draft
-        run: echo "Draft PR; pr-body runs when it is marked ready for review."
+      - if: ${{ needs.pr-state.outputs.draft != 'false' }}
+        env:
+          DRAFT: ${{ needs.pr-state.outputs.draft }}
+        run: |
+          if [ "$DRAFT" != true ]; then
+            echo "::error title=pr-body::pr-state did not read the PR's draft state; rerun the workflow."
+            exit 1
+          fi
+          echo "Draft PR; pr-body runs when it is marked ready for review."
       # The PR head, not the default merge ref: against a moved base the merge ref can hide
       # changes and compute a lower tier than review-tier.py does on the author's branch.
-      - if: ${{ !github.event.pull_request.draft }}
+      - if: ${{ needs.pr-state.outputs.draft == 'false' }}
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -31,7 +81,7 @@ jobs:
       # copy of the gate scripts against the head checkout. The copy lives outside `head`
       # because review-tier.py counts untracked files in the checkout as changes.
       - name: Copy the base branch's gate scripts
-        if: ${{ !github.event.pull_request.draft }}
+        if: ${{ needs.pr-state.outputs.draft == 'false' }}
         shell: bash
         run: |
           mkdir gate
@@ -43,24 +93,25 @@ jobs:
             echo "::notice title=pr-body::This PR changes the review gate ($changed); the base branch's copy judges this PR, and the PR's own version applies after merge."
           fi
       # review-tier.py compares JavaScript through node and espree.
-      - if: ${{ !github.event.pull_request.draft }}
+      - if: ${{ needs.pr-state.outputs.draft == 'false' }}
         uses: actions/setup-node@v4
         with:
           node-version: lts/*
           cache: npm
           cache-dependency-path: gate/package-lock.json
-      - if: ${{ !github.event.pull_request.draft }}
+      - if: ${{ needs.pr-state.outputs.draft == 'false' }}
         uses: actions/setup-python@v5
         with:
           python-version: '3.x'
       # The base branch's lock installs the base's espree into `gate`, and --ignore-scripts keeps
       # package install scripts from running; the head's packages are never installed.
-      - if: ${{ !github.event.pull_request.draft }}
+      - if: ${{ needs.pr-state.outputs.draft == 'false' }}
         working-directory: gate
         run: npm ci --ignore-scripts
+      # The body is the one `pr-state` read, and reaches the script only through env.
       - name: Check the Review section
-        if: ${{ !github.event.pull_request.draft }}
+        if: ${{ needs.pr-state.outputs.draft == 'false' }}
         working-directory: head
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BODY: ${{ needs.pr-state.outputs.body }}
         run: python3 ../gate/scripts/check-pr-body.py "$BASE_REF"

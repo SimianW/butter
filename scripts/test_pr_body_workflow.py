@@ -1,8 +1,10 @@
 """Run with: python3 -m unittest discover -s scripts -p 'test_*.py'.
 
 Runs the `run:` steps of .github/workflows/pr-body.yml, as a non-draft PR would, against a
-throwaway head repository, so the tests judge whatever workflow is in this checkout.
+throwaway head repository, so the tests judge whatever workflow is in this checkout. The
+`pr-state` step runs against a fake `gh`, with the jq and openssl GitHub's runners have.
 """
+import json
 import os
 from pathlib import Path
 import re
@@ -23,8 +25,17 @@ GATE_COPIES = (
     "package-lock.json",
     ".gitignore",
 )
-DRAFT_ONLY = "github.event.pull_request.draft"
-NOT_DRAFT = "${{ !github.event.pull_request.draft }}"
+TYPES = "[opened, edited, synchronize, reopened, ready_for_review]"
+DRAFT_ONLY = "${{ needs.pr-state.outputs.draft != 'false' }}"
+NOT_DRAFT = "${{ needs.pr-state.outputs.draft == 'false' }}"
+STATE_ENV = {"github.token": "t0ken", "github.repository": "o/r", "github.event.pull_request.number": "7"}
+# Stands in for `gh`: answers `gh api` for PR 7 with $FAKE_PR, or fails when it is empty.
+FAKE_GH = f"""#!{sys.executable}
+import os, sys
+if sys.argv[1:] != ["api", "repos/o/r/pulls/7"] or os.environ["GH_TOKEN"] != "t0ken" or not os.environ["FAKE_PR"]:
+    sys.exit("gh: HTTP 502")
+print(os.environ["FAKE_PR"])
+"""
 EXPRESSION = re.compile(r"\$\{\{\s*(.*?)\s*\}\}")
 KEY = re.compile(r"([A-Za-z0-9_.-]+):(?: +(.*))?")
 
@@ -117,9 +128,8 @@ def scalar(text):
     return text
 
 
-def substitute(value, body):
-    """value with the PR's ${{ }} expressions filled in; any other expression fails the test."""
-    known = {"github.event.pull_request.base.ref": "main", "github.event.pull_request.body": body}
+def substitute(value, known):
+    """value with the ${{ }} expressions in known filled in; any other expression fails the test."""
 
     def fill(match):
         if match.group(1) not in known:
@@ -180,8 +190,9 @@ class PrBodyWorkflowTest(unittest.TestCase):
             self.assertIn(guard, (None, NOT_DRAFT), f"the emulation does not know `if: {guard}`")
             if "run" not in step:
                 continue
-            cwd = self.workspace / substitute(step.get("working-directory", ""), body)
-            run = substitute(step["run"], body)
+            known = {"github.event.pull_request.base.ref": "main", "needs.pr-state.outputs.body": body}
+            cwd = self.workspace / substitute(step.get("working-directory", ""), known)
+            run = substitute(step["run"], known)
             if run.startswith("npm ci"):
                 self.assertTrue((cwd / "package-lock.json").exists(), f"`{run}` runs where no lock is")
                 # The tests' PRs touch no JavaScript, so node_modules is only lent when present.
@@ -190,7 +201,7 @@ class PrBodyWorkflowTest(unittest.TestCase):
                 continue
             env = {**os.environ}
             for key, value in {**job_env, **(step.get("env") or {})}.items():
-                env[key] = substitute(value, body)
+                env[key] = substitute(value, known)
             result = subprocess.run(
                 ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", run],
                 cwd=cwd,
@@ -271,6 +282,141 @@ class PrBodyWorkflowTest(unittest.TestCase):
         verdict = f"- **Verdict:** approved at {sha} (diff {diff})"
         code, output = self.run_workflow(f"## Review\n\n- **Tier:** 2\n{verdict}")
         self.assertEqual(code, 0, output)
+
+
+def run_bash(step, env, cwd, pipefail=True):
+    flags = ["-eo", "pipefail"] if pipefail else ["-e"]  # GitHub's `shell: bash`, or a bare run.
+    command = ["bash", "--noprofile", "--norc", *flags, "-c", step["run"]]
+    return subprocess.run(command, cwd=cwd, env={**os.environ, **env}, capture_output=True, text=True)
+
+
+def read_outputs(raw):
+    """$GITHUB_OUTPUT as GitHub reads it: `name=value`, or `name<<delimiter` up to the first line
+    equal to the delimiter."""
+    outputs, lines = {}, raw.decode("utf-8").split("\n")
+    while lines:
+        line = lines.pop(0)
+        if "<<" in line:
+            name, delimiter = line.split("<<", 1)
+            end = lines.index(delimiter)
+            outputs[name], lines = "\n".join(lines[:end]), lines[end + 1 :]
+        elif line:
+            name, value = line.split("=", 1)
+            outputs[name] = value
+    return outputs
+
+
+class PrStateTest(unittest.TestCase):
+    """The pr-state step against a fake `gh api`, and the draft step it feeds."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.dir = Path(temporary.name)
+        (self.dir / "gh").write_text(FAKE_GH, encoding="utf-8")
+        (self.dir / "gh").chmod(0o755)
+        self.jobs = WorkflowYaml.parse(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+
+    def read(self, pr):
+        """(returncode, $GITHUB_OUTPUT bytes) of the pr-state step, with `gh api` answering pr."""
+        [step] = self.jobs["pr-state"]["steps"]
+        self.assertEqual(step["shell"], "bash")
+        out = self.dir / "github-output"
+        out.write_bytes(b"")
+        env = {key: substitute(value, STATE_ENV) for key, value in step["env"].items()}
+        env.update(PATH=f"{self.dir}{os.pathsep}{os.environ['PATH']}", GITHUB_OUTPUT=str(out))
+        env["FAKE_PR"] = "" if pr is None else json.dumps(pr)
+        return run_bash(step, env, self.dir).returncode, out.read_bytes()
+
+    def test_reads_the_current_draft_state(self):
+        for draft in (True, False):
+            with self.subTest(draft=draft):
+                code, raw = self.read({"draft": draft, "body": "b"})
+                self.assertEqual((code, read_outputs(raw)), (0, {"draft": str(draft).lower(), "body": "b"}))
+
+    def test_passes_the_body_through_unchanged(self):
+        # Bytes, not text: universal newlines would hide a lost \r. A body line like a fixed
+        # delimiter, or shell syntax, must neither end the value nor run.
+        marker = self.dir / "ran"
+        for body, expected in (
+            ("## Review\r\n\r\n- **Tier:** 0\r\n", None),
+            (f"$(touch {marker})\n`touch {marker}`\n'\"\\\n${{{{ github.token }}}}\nEOF\nbody<<EOF\ndraft=true\n", None),
+            ("trailing\n\n", None),
+            ("", None),
+            (None, ""),
+        ):
+            with self.subTest(body=body):
+                code, raw = self.read({"draft": False, "body": body})
+                want = body if expected is None else expected
+                self.assertEqual((code, read_outputs(raw)), (0, {"draft": "false", "body": want}))
+        self.assertFalse(marker.exists(), "the body ran as a command")
+
+    def test_a_failed_read_writes_no_outputs(self):
+        # With no outputs the gate is named as a draft and its first step fails, so `pr-body`
+        # stays expected.
+        for pr in (None, {"body": "no draft field"}, {"draft": "no", "body": ""}):
+            with self.subTest(pr=pr):
+                code, raw = self.read(pr)
+                self.assertNotEqual(code, 0)
+                self.assertEqual(raw, b"")
+
+    def test_the_draft_step_passes_only_a_read_draft(self):
+        step = self.jobs["pr-body"]["steps"][0]
+        self.assertEqual(step["env"], {"DRAFT": "${{ needs.pr-state.outputs.draft }}"})
+        for draft, code in (("true", 0), ("", 1), ("null", 1)):
+            with self.subTest(draft=draft):
+                self.assertEqual(run_bash(step, {"DRAFT": draft}, self.dir, pipefail=False).returncode, code)
+
+
+class WorkflowStructureTest(unittest.TestCase):
+    """The expressions GitHub evaluates, pinned as written."""
+
+    def setUp(self):
+        self.text = WORKFLOW.read_text(encoding="utf-8")
+        self.workflow = WorkflowYaml.parse(self.text)
+        self.jobs = self.workflow["jobs"]
+
+    def test_triggers_and_a_read_only_token(self):
+        self.assertEqual(self.workflow["on"], {"pull_request": {"types": TYPES}})
+        self.assertEqual(self.workflow["permissions"], {"contents": "read", "pull-requests": "read"})
+        self.assertTrue(all("permissions" not in job for job in self.jobs.values()))
+
+    def test_draft_state_and_body_come_from_pr_state_not_the_event(self):
+        # #101: an `edited` run created last can carry a stale `draft: true` in its payload.
+        self.assertNotIn("github.event.pull_request.draft", self.text)
+        self.assertNotIn("github.event.pull_request.body", self.text)
+        outputs = {"draft": "${{ steps.read.outputs.draft }}", "body": "${{ steps.read.outputs.body }}"}
+        self.assertEqual(self.jobs["pr-state"]["outputs"], outputs)
+        job = self.jobs["pr-body"]
+        self.assertEqual(job["needs"], "pr-state")
+        [check] = [step for step in job["steps"] if step.get("name") == "Check the Review section"]
+        self.assertEqual(check["env"], {"PR_BODY": "${{ needs.pr-state.outputs.body }}"})
+
+    def test_only_a_read_false_gets_the_required_name(self):
+        # A skipped `pr-body` counts as passed: the job runs after a failed pr-state (it would be
+        # skipped without `if`), and anything but a read `false` keeps the draft name.
+        job = self.jobs["pr-body"]
+        self.assertEqual(job["if"], "${{ !cancelled() }}")
+        name = "${{ needs.pr-state.outputs.draft == 'false' && 'pr-body' || 'pr-body (draft, runs when ready)' }}"
+        self.assertEqual(job["name"], name)
+        self.assertEqual(job["steps"][0]["if"], DRAFT_ONLY)
+        for step in job["steps"][1:]:
+            with self.subTest(step=step.get("name") or step.get("uses") or step.get("run")):
+                self.assertEqual(step["if"], NOT_DRAFT)
+
+    def test_no_script_interpolates_an_expression_and_only_pr_state_has_the_token(self):
+        # Values reach scripts through env; the token never sits beside the head checkout.
+        for job in self.jobs.values():
+            for step in job["steps"]:
+                self.assertNotIn("${{", step.get("run", ""))
+        [read] = self.jobs["pr-state"]["steps"]
+        self.assertNotIn("uses", read)
+        self.assertEqual(read["env"]["GH_TOKEN"], "${{ github.token }}")
+        job = self.jobs["pr-body"]
+        for step in job["steps"]:
+            values = " ".join({**job["env"], **(step.get("env") or {}), **(step.get("with") or {})}.values())
+            self.assertNotIn("token", values)
+            self.assertNotIn("secrets", values)
 
 
 class WorkflowYamlTest(unittest.TestCase):
