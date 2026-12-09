@@ -994,6 +994,33 @@ class ReviewedCommitTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("reach tier 2: extension/stream/x.css (high-risk directory)", result.stdout)
 
+    def test_comment_only_change_to_css_with_non_hex_escapes_after_the_sha_passes(self):
+        self.review_a_stream_file()
+        self.write("extension/stream/x.css", "div.\\[container-type\\:inline-size\\] { color: red; }\n")
+        self.commit("escaped selector after review")
+        self.reviewed = self.rev("HEAD")[:7]
+        self.write(
+            "extension/stream/x.css", "/* Why. */\ndiv.\\[container-type\\:inline-size\\] {\n  color: red;\n}\n"
+        )
+        self.commit("comment after review")
+        result = self.run_check(self.body(self.reviewed, tier=2))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("extension/stream/x.css (comments or formatting only)", result.stdout)
+
+    def test_comment_change_inside_url_in_any_case_after_the_sha_fails(self):
+        for spelling in ("URL", "Url"):
+            with self.subTest(spelling=spelling):
+                self.setUp()
+                self.review_a_stream_file()
+                self.write("extension/stream/x.css", f".a {{ background: {spelling}(x/*1*/y); }}\n")
+                self.commit("url after review")
+                self.reviewed = self.rev("HEAD")[:7]
+                self.write("extension/stream/x.css", f".a {{ background: {spelling}(x/*2*/y); }}\n")
+                self.commit("comment inside url")
+                result = self.run_check(self.body(self.reviewed, tier=2))
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("reach tier 2: extension/stream/x.css (high-risk directory)", result.stdout)
+
     def test_tier_zero_pr_needs_no_verdict_item(self):
         self.git("checkout", "-q", "-b", "docs", "main")
         self.write("docs/guide.md", "Guide\n")

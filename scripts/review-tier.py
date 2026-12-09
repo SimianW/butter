@@ -14,8 +14,10 @@ whitespace is tier 0, wherever it lives, except the review gate's own files (GAT
 always tier 2: the working tree's same-code.mjs judges its own change. JavaScript is compared by
 scripts/same-code.mjs (espree tokens and syntax tree), so it needs node and `npm ci`; without them
 the script exits with an error rather than guess. CSS is compared here: comments outside strings
-are dropped and whitespace runs collapse to one space, dropped only next to `{`, `}` and `;`; CSS
-holding a backslash (an escape) or `url(` in any letter case is never treated as comment-only.
+are dropped and whitespace runs collapse to one space, dropped only next to `{`, `}` and `;`; an
+escape such as `\[` or `\"` stays as written, but CSS holding `url(` in any letter case (also
+spelled with escapes), a hex escape (`\61`, which can eat the space after it), an escaped line
+break or a backslash at its end is never treated as comment-only.
 
 In the manifest, a content_scripts change is tier 1 when it only edits the entries' js and css
 lists (same entries in the same order, every other key unchanged, no file moved between entries);
@@ -97,7 +99,8 @@ def changed_keys(before, after):
 def entry_files(entries):
     """{file: set of entry indexes} over the js and css lists of content_scripts entries, or None
     when an entry or list is malformed or a path is not in plain relative form (`/a.js`,
-    `./a.js`), so a file cannot move between entries under another spelling."""
+    `./a.js`, `a\\b.js`, `../a.js`), so a file cannot move between entries under another
+    spelling."""
     homes = {}
     for index, entry in enumerate(entries):
         if not isinstance(entry, dict):
@@ -107,7 +110,12 @@ def entry_files(entries):
             if not isinstance(files, list) or not all(isinstance(file, str) for file in files):
                 return None
             for file in files:
-                if file.startswith("/") or file != posixpath.normpath(file):
+                if (
+                    file.startswith("/")
+                    or "\\" in file
+                    or file != posixpath.normpath(file)
+                    or ".." in PurePosixPath(file).parts
+                ):
                     return None
                 homes.setdefault(file, set()).add(index)
     return homes
@@ -198,28 +206,49 @@ class ToolError(Exception):
 
 
 CSS_SPACE = " \t\n\r\f"
+CSS_LINE_BREAK = "\n\r\f"
+HEX_DIGITS = "0123456789abcdefABCDEF"
 SPACE, COMMENT = (" ",), ("/**/",)
+
+
+def plain_escape(text, i):
+    """Whether the backslash at text[i] starts an escape that eats nothing after it: one followed
+    by a character that is neither a hex digit nor a line break (`\\[`, `\\:`, `\\"`)."""
+    return i + 1 < len(text) and text[i + 1] not in HEX_DIGITS + CSS_LINE_BREAK
 
 
 def normalize_css(text):
     """CSS text as a tuple of pieces that drops what cannot change its meaning, or None when a
-    string or comment is not closed, when a string holds a line break, or when the text holds a
-    backslash or `url(` in any letter case: an escape can eat the whitespace after it (`\\61 b`),
-    and an unquoted url() keeps `/*` and quotes as written, so such text is never compared.
+    string or comment is not closed, when a string holds an unescaped line break, or when the text
+    holds `url(` in any letter case (after dropping backslashes, so `u\\rl(` counts), a hex escape
+    (`\\61`), an escaped line break or a backslash at its end: an unquoted url() keeps `/*` and
+    quotes as written, and a hex escape can eat the whitespace after it (`\\61 b`), so such text is
+    never compared.
 
-    Strings stay as written. A run of whitespace and comments between two pieces becomes SPACE
-    when it holds whitespace and COMMENT when it holds only comments (CSS reads `.a/**/.b` as
-    `.a.b`, not `.a .b`), and is dropped at the ends and next to `{`, `}` and `;`.
+    Strings and other escapes (`\\[`, `\\"`) stay as written. A run of whitespace and comments
+    between two pieces becomes SPACE when it holds whitespace and COMMENT when it holds only
+    comments (CSS reads `.a/**/.b` as `.a.b`, not `.a .b`), and is dropped at the ends and next to
+    `{`, `}` and `;`.
     """
-    if "\\" in text or "url(" in text.lower():
+    if "url(" in text.replace("\\", "").lower():
         return None
     pieces, i, n = [], 0, len(text)
     while i < n:
         char = text[i]
-        if char in "\"'":
+        if char == "\\":
+            if not plain_escape(text, i):
+                return None
+            pieces.append(text[i : i + 2])
+            i += 2
+        elif char in "\"'":
             end = i + 1
             while end < n and text[end] != char:
-                if text[end] in "\n\r\f":
+                if text[end] == "\\":
+                    if not plain_escape(text, end):
+                        return None
+                    end += 2
+                    continue
+                if text[end] in CSS_LINE_BREAK:
                     return None
                 end += 1
             if end >= n:
