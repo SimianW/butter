@@ -95,7 +95,7 @@ function offscreenFixture({ blocks: count = 1, frames = true, readMs = 1 } = {})
     getAttribute: (n) => (n === 'data-butter-off' && off ? 'cv' : null),
   };
   // The marker's measuring observer, which queues blocks for the flush, is the one it makes last;
-  // the one before it watches veiled blocks' heights.
+  // the first one watches veiled blocks' heights, and the one between held blocks' (anchoring).
   const measuring = () => observers.at(-1);
   const context = {
     document: {
@@ -173,7 +173,7 @@ function offscreenFixture({ blocks: count = 1, frames = true, readMs = 1 } = {})
     get observed() {
       return measuring().targets;
     },
-    heightWatched: (e) => observers.slice(0, -1).some((o) => o.targets.has(e)),
+    heightWatched: (e) => observers[0].targets.has(e),
     calls,
     seen: (e) => e.hasAttribute('data-butter-seen'),
     unrendered: (e) => e.hasAttribute('data-butter-unrendered'),

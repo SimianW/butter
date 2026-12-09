@@ -109,7 +109,11 @@ html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"]
    had `overflow-anchor: none` until 2026-11-16, so the chat had no anchoring before then either.
    The cost measured in the lab: at most one 7.9 px view shift per load, where content above the
    view grew while the user wheeled up (wheel-jump-top cause.md, Q4). With content-visibility off
-   the move does not happen, and the browser's and ChatGPT's anchoring stay as they are. */
+   the move does not happen, and the browser's and ChatGPT's anchoring stay as they are.
+   Held blocks (data-butter-unrendered) above the view that render for the first time change from
+   their placeholder height to their own: hundreds of px over a few blocks, after a scroll write
+   lands among them (#218). stream/offscreen.js keeps the view still for those itself, by moving
+   scrollTop in the frame they render. */
 html:not([data-butter-off~='cv']) .thread-scroll-container > * {
   overflow-anchor: none !important;
 }

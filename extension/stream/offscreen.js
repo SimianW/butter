@@ -20,6 +20,9 @@
 // outside the veil's rules (see watch()).
 // Pre-layout: a held block's first style and layout, and the relayout its math fonts bring, would
 // otherwise wait for whatever first needs them (a find, a jump into the answer); see prelayout().
+// Anchoring: held blocks that render above the view's top change from their placeholder height to
+// their own, which moved the content in view (the chat's scroller has no scroll anchoring); the
+// scroller's scrollTop takes the change up in the frame they render, before paint (see `kept`).
 (() => {
   const off = () =>
     document.documentElement?.getAttribute('data-butter-off')?.split(' ').includes('cv');
@@ -199,8 +202,90 @@
   // Only answer blocks take the attribute; containment.css has no rule for it on turns.
   const hold = (el) => {
     waiting.add(el);
-    if (!el.hasAttribute('data-turn-key')) el.setAttribute('data-butter-unrendered', '');
+    if (el.hasAttribute('data-turn-key')) return;
+    el.setAttribute('data-butter-unrendered', '');
+    if (!drawn.has(el)) kept.observe(el);
   };
+  // Anchoring (#218): a held block has never rendered, so its size is the 120px placeholder, and
+  // the chat's scroller has no scroll anchoring (containment.css). A scrollTop write that lands
+  // among held blocks (a seek, a jump) has the browser render the blocks around the new view a few
+  // frames later, and those above the view's top shrink (or grow) to their real height: with
+  // nothing done the content in view moved by their summed change in one drawn frame (-724px on
+  // ChatGPT, 16 blocks past the target). So a held block is watched for its first real size, and in
+  // the frame it renders (a ResizeObserver reports after layout, before paint; on a scroll, before
+  // the state-change event) the scroller's scrollTop moves by the change of the part of it that was
+  // above the view's top (the scroller's padding edge): all of it for a block that was wholly above,
+  // none for one at or below, and for a block across the edge its share above, so the point of it
+  // at the edge stays there and the first block below it moves by only the rest of its change.
+  // Where a block was is read from where it is, less the change of the blocks reported before it in
+  // the page. Only a block's first real size counts, and only one never rendered before: a block
+  // drawn once keeps its remembered size. Nothing is written with cv off, for a block whose turn
+  // streams (it is laid out as it comes), when the block scrolls in a scroller of its own, while the
+  // reader holds the scrollbar (the thumb is under the pointer: a write would pull it away) or while
+  // a scroll no reader input started is under way: a write stops a smooth scroll dead (the rail's
+  // slide-in, #160). A wheel, a touch or a key (without Ctrl, Alt or Meta) in the last second makes
+  // a scroll the reader's: blocks rendering while the reader wheels up into held blocks keep it
+  // still too, at the cost of a wheel step's animation cut short.
+  const SCROLLER = '.thread-scroll-container',
+    placeholder = new WeakMap(); // a watched block's height while skipped, from its last report
+  let pressed = false, // the reader holds the scrollbar down
+    gliding = false, // a scroll no reader input started is under way (until its scrollend)
+    read = -1e4; // the time of the reader's last scrolling input
+  // The chat's scroller, when it is the block's scroll container: no ancestor between scrolls.
+  const scroller = (el) => {
+    for (let p = el.parentElement; p; p = p.parentElement)
+      if (p.matches(SCROLLER)) return p;
+      else if (
+        /auto|scroll|hidden/.test(getComputedStyle(p).overflowY) &&
+        p.scrollHeight > p.clientHeight
+      )
+        return null;
+    return null;
+  };
+  const kept = new ResizeObserver((entries) => {
+    const moved = [];
+    // One that leaves the page is let go (watch() watches it again if it comes back held); one at
+    // display: none (0 px) waits for its next report.
+    for (const { target: el, contentRect: r } of entries)
+      if (!el.isConnected) kept.unobserve(el);
+      else if (r.height && !renders(el, r.height)) placeholder.set(el, r.height);
+      else if (r.height) {
+        kept.unobserve(el);
+        const was = placeholder.get(el);
+        if (was && r.height !== was) moved.push({ el, change: r.height - was });
+      }
+    if (!moved.length || off() || pressed || gliding) return;
+    moved.sort((a, b) => (a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1)); // in page order
+    const by = new Map(), // scroller -> its compensation
+      shift = new Map(); // scroller -> the change of the blocks before, in this report
+    for (const { el, change } of moved) {
+      const sc = scroller(el);
+      if (!sc) continue;
+      const box = el.getBoundingClientRect(),
+        was = box.height - change,
+        top = box.top - sc.getBoundingClientRect().top - sc.clientTop - (shift.get(sc) ?? 0);
+      shift.set(sc, (shift.get(sc) ?? 0) + change);
+      if (!el.closest(BUSY))
+        by.set(sc, (by.get(sc) ?? 0) + (change * Math.min(Math.max(-top, 0), was)) / was);
+    }
+    for (const [sc, px] of by) if (px) sc.scrollTop += px;
+  });
+  const reader = (e) => e.isTrusted && (read = performance.now());
+  const opts = { capture: true, passive: true },
+    on = (type, fn) => document.addEventListener(type, fn, opts);
+  on('wheel', reader);
+  on('touchmove', reader);
+  on('keydown', (e) => e.ctrlKey || e.altKey || e.metaKey || reader(e));
+  on(
+    'pointerdown',
+    (e) => (pressed = e.isTrusted && e.button === 0 && !!e.target.matches?.(SCROLLER)),
+  );
+  on('pointerup', () => (pressed = false));
+  on('pointercancel', () => (pressed = false));
+  on('scroll', (e) => {
+    if (e.isTrusted && e.target.matches?.(SCROLLER)) gliding = performance.now() - read > 1000;
+  });
+  on('scrollend', (e) => e.target.matches?.(SCROLLER) && (gliding = false));
   const rendered = (el) => {
     skipped.delete(el);
     drawn.add(el);
@@ -248,6 +333,9 @@
     // go when it left: watch it again. One that comes back rendered, in view, is unveiled at its
     // first report there, before the event.
     else if (el.hasAttribute(VEIL)) sized.observe(el);
+    // A held block that comes back is watched for its first real size again (see `kept`).
+    if (waiting.has(el) && !drawn.has(el) && el.hasAttribute('data-butter-unrendered'))
+      kept.observe(el);
     if (!off() && !el.hasAttribute('data-butter-seen')) ro.observe(el);
   };
   const name = (el) => el.hasAttribute(DIL_ROOT) || el.setAttribute(DIL_ROOT, '');
@@ -305,6 +393,7 @@
     if (isOff) {
       stop();
       ro.disconnect();
+      kept.disconnect();
       queue.clear();
       waiting.clear();
       // Every block renders with cv off, so none may be veiled again once it is back on.
