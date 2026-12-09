@@ -9,21 +9,19 @@ import status from '../extension/shared/status.js';
 import pageReader from '../extension/page/reader-main.js';
 import statusCore from '../extension/seek/core-main.js';
 
-// preview-main.js and the factories it calls, in manifest order, after the leave gesture.
+// preview-main.js and the scripts it needs, in manifest order.
 const previewScripts = [
-  'preview-texts-main',
-  'landing-main',
-  'seek-diagnostics-main',
-  'preview-main',
+  'shared/theme-main',
+  'shared/leave-gesture-main',
+  'seek/preview-texts-main',
+  'seek/landing-main',
+  'seek/seek-diagnostics-main',
+  'seek/preview-main',
 ];
 const loadPreview = (ctx) => {
-  vm.runInContext(
-    fs.readFileSync(new URL('../extension/shared/leave-gesture-main.js', import.meta.url), 'utf8'),
-    ctx,
-  );
   for (const name of previewScripts)
     vm.runInContext(
-      fs.readFileSync(new URL(`../extension/seek/${name}.js`, import.meta.url), 'utf8'),
+      fs.readFileSync(new URL(`../extension/${name}.js`, import.meta.url), 'utf8'),
       ctx,
     );
 };
