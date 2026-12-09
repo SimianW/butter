@@ -99,6 +99,7 @@ export default [
         ButterRailTurns: 'readonly', // rail/turns.js
         ButterRailTrip: 'readonly', // rail/trip.js
         ButterRailJump: 'readonly', // rail/jump.js
+        ButterRailReach: 'readonly', // rail/reach.js
         ButterPreJump: 'readonly', // rail/pre-jump.js
         ButterRailStyle: 'readonly', // rail/style.js
         ButterRailCard: 'readonly', // rail/card.js
@@ -106,12 +107,13 @@ export default [
     },
   },
   {
-    // The rail model, the turn tracker, the jump, the rail's style and its card fall back to their
-    // dependencies under node.
+    // The rail model, the turn tracker, the jump, Reach, the rail's style and its card fall back to
+    // their dependencies under node.
     files: [
       'extension/rail/model.js',
       'extension/rail/turns.js',
       'extension/rail/jump.js',
+      'extension/rail/reach.js',
       'extension/rail/style.js',
       'extension/rail/card.js',
     ],
@@ -265,6 +267,7 @@ export default [
       'extension/rail/trip.js',
       'extension/rail/readiness.js',
       'extension/rail/jump.js',
+      'extension/rail/reach.js',
       'extension/rail/pre-jump.js',
       'extension/rail/style.js',
       'extension/rail/card.js',

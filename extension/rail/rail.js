@@ -9,8 +9,8 @@
 // frames run only while the model says something moves, and focus runs. It installs the turn
 // tracker (rail/turns.js: the scroller, its turns and the user's scrolling), the send pre-jump
 // (rail/pre-jump.js), the trip (rail/trip.js: a far jump's look), the jump (rail/jump.js: glide,
-// trip, pin) and the card (rail/card.js: its elements, rows, grace and keys), each holding its own
-// state.
+// trip, pin), Reach (rail/reach.js: a turn into the page, without a jump's show) and the card
+// (rail/card.js: its elements, rows, grace and keys), each holding its own state.
 (() => {
   const model = ButterRailModel();
   const { RAIL_W, EARLIER } = ButterRailModel;
@@ -314,6 +314,8 @@
     // bookmark notification (bookmarks/notice.js) sits 8 px left of it. 0 before a chat is seen.
     WIDTH: RAIL_W,
     inset: () => model.inset(innerWidth),
+    // Reach (rail/reach.js): `reach(key)` starts bringing turn `key` into the page, quietly.
+    reach: (key) => reach(key),
     // `revision`: the revision (`rev`) of the items `groups` were worked out from, or null.
     setMarks(conv, { revision, groups }) {
       if (conv !== model.conv) return;
@@ -481,9 +483,14 @@
     },
     trace,
   });
+  const reach = ButterRailReach(model, turns, {
+    cancel: () => cancelJump('reach'),
+    sync: syncConv,
+  });
   trace('rail', () => ({ model, turns, host: () => host, bars: () => bars }));
   // Stops a jump in progress and shows the chat again at once. `cause`, for the dev build's trace:
-  // the user's input (rail/turns.js `scrolled`), `off`, `send`, `pre-jump`, `conversation` or `seek`.
+  // the user's input (rail/turns.js `scrolled`), `off`, `send`, `pre-jump`, `conversation`, `seek`
+  // or `reach`.
   function cancelJump(cause) {
     endOpening();
     jump.cancel(cause);
