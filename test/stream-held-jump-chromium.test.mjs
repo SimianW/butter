@@ -257,6 +257,14 @@ const BEFORE = {
     await page.waitForTimeout(100);
   },
   ', just after an Enter': (page) => page.keyboard.press('Enter'),
+  // The chat at its top: the wheel scrolls nothing, so no scroll or scrollend follows it.
+  ', just after a wheel up at the chat top': async (page) => {
+    await page.evaluate(() => (document.querySelector('.thread-scroll-container').scrollTop = 0));
+    await page.evaluate(frames, 3);
+    await page.mouse.move(300, 300);
+    await page.mouse.wheel(0, -100);
+    await page.waitForTimeout(100);
+  },
 };
 for (const [after, input] of Object.entries(BEFORE))
   test(`a smooth scroll into held blocks${after}: it is not stopped short`, async () => {
@@ -435,9 +443,6 @@ test('held blocks above the view rendering while the reader holds the scrollbar 
     const t = await page.evaluate(thumb);
     assert.ok(t.bar > 0, 'the scroller shows a scrollbar');
     // The thumb goes down by about 25000 px of scroll, into the held blocks, and stays held there.
-    // The reader wheels, then takes the thumb within the second that makes a scroll theirs.
-    await page.mouse.move(t.x - 200, t.y);
-    await page.mouse.wheel(0, 100);
     await page.mouse.move(t.x, t.y);
     await page.mouse.down();
     await page.mouse.move(t.x, t.y + 25000 / t.perPx, { steps: 4 });

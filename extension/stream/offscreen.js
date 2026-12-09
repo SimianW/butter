@@ -227,23 +227,19 @@
   // before: a block drawn once keeps its remembered size, and a restored one (never held) its
   // recorded size. Nothing is written with cv off, for a block whose turn streams (it is laid out
   // as it comes), when the block scrolls in a scroller of its own, while the reader holds the
-  // scrollbar (the thumb is under the pointer: a write would pull it away) or while a scroll no
-  // reader input started is under way: a write stops a smooth scroll dead (the rail's slide-in,
-  // #160). A scroll (from its first scroll event to its scrollend) is the reader's when a wheel, a
-  // touch or a scrolling key (arrows, Page Up/Down, Home, End, Space; not on a control, a link or
-  // editable text, as Enter or Space on a rail tick) came in the 500ms before it started or while
-  // it runs: blocks rendering while the reader wheels up into held blocks keep it still too, at the
-  // cost of a wheel step's animation cut short. Near the chat's end the browser clamps scrollTop to
-  // the shrunk scroll range itself, which moves the view up before the report: a block's place is
-  // read from before that drop (from the scrollTop of the last scroll event), and the write starts
-  // from there, so the clamp's part is not counted twice.
+  // scrollbar (the thumb is under the pointer: a write would pull it away) or while a scroll is
+  // under way (from its first scroll event to its scrollend), whoever started it: a write stops a
+  // smooth scroll dead (the rail's slide-in, #160). An instant write, as in #218, is not under way
+  // by then: its scroll event and scrollend both come before the frame that renders the blocks. A
+  // reader's animated wheel or key scroll into held blocks is not corrected (a follow-up). Near the
+  // chat's end the browser clamps scrollTop to the shrunk scroll range itself, which moves the view
+  // up before the report: a block's place is read from before that drop (from the scrollTop of the
+  // last scroll event), and the write starts from there, so the clamp's part is not counted twice.
   const SCROLLER = '.thread-scroll-container',
     placeholder = new WeakMap(); // a watched block's height while skipped, from its last report
   const at = new WeakMap(); // scroller -> its scrollTop at its last scroll event
   let pressed = false, // the reader holds the scrollbar down
-    moving = false, // a scroll is under way (until its scrollend)
-    gliding = false, // it is not the reader's
-    read = -1e4; // the time of the reader's last scrolling input, until a scroll ends
+    moving = false; // a scroll is under way (until its scrollend)
   // The chat's scroller, when it is the block's scroll container: no ancestor between scrolls.
   const scroller = (el) => {
     for (let p = el.parentElement; p; p = p.parentElement)
@@ -267,7 +263,7 @@
         const was = placeholder.get(el);
         if (was && r.height !== was) moved.push({ el, change: r.height - was });
       }
-    if (!moved.length || off() || pressed || gliding) return;
+    if (!moved.length || off() || pressed || moving) return;
     moved.sort((a, b) => (a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1)); // in page order
     // scroller -> its edge, the clamp's drop, the change of the blocks before and the compensation
     const per = new Map();
@@ -292,18 +288,8 @@
     }
     for (const [sc, s] of per) if (s.by) sc.scrollTop += s.drop + s.by;
   });
-  const reader = (e) => e.isTrusted && ((read = performance.now()), (gliding = false));
-  const KEYS = /^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/,
-    CONTROL = 'input, textarea, select, button, a[href], summary, [role="button"], [role="link"]';
   const opts = { capture: true, passive: true },
     on = (type, fn) => document.addEventListener(type, fn, opts);
-  on('wheel', reader);
-  on('touchmove', reader);
-  on('keydown', (e) => {
-    const t = e.composedPath()[0]; // inside a shadow root (the rail's), the element itself
-    if (KEYS.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey)
-      if (!t?.isContentEditable && !t?.closest?.(CONTROL)) reader(e);
-  });
   on(
     'pointerdown',
     (e) => (pressed = e.isTrusted && e.button === 0 && !!e.target.matches?.(SCROLLER)),
@@ -313,11 +299,9 @@
   on('scroll', (e) => {
     if (!e.isTrusted || !e.target.matches?.(SCROLLER)) return;
     at.set(e.target, e.target.scrollTop);
-    if (!moving) ((moving = true), (gliding = performance.now() - read > 500));
+    moving = true;
   });
-  on('scrollend', (e) => {
-    if (e.target.matches?.(SCROLLER)) ((moving = gliding = false), (read = -1e4));
-  });
+  on('scrollend', (e) => e.target.matches?.(SCROLLER) && (moving = false));
   const rendered = (el) => {
     skipped.delete(el);
     drawn.add(el);
