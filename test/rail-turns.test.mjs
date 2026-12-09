@@ -433,10 +433,12 @@ test('a turn ChatGPT unmounts is let go: unobserved by both observers and no lon
   unmount(els[0]);
   pos.callback([{ target: els[0], ...gone }]);
   assert.equal(watched(els[0]), false, 'q0 unobserved once reported gone');
-  // q1 leaves while no observer reports it: the next turn to mount sweeps it.
+  // q1 leaves while no observer reports it: the reconcile queued by the next batch of mounts
+  // sweeps it.
   unmount(els[1]);
   t.ctx.butterNavTurn(turn(s, 'q4', 500));
-  assert.equal(watched(els[1]), false, 'q1 unobserved when the next turn mounts');
+  t.runTimers();
+  assert.equal(watched(els[1]), false, 'q1 unobserved after the next batch of mounts');
   // q2 leaves and a reader meets it first.
   unmount(els[2]);
   t.turns.measure(new Set());
@@ -475,4 +477,23 @@ test("pruning keeps a hidden kept chat's turns and a turn remounted under the sa
   assert.deepEqual(ids(t.io()[0].observed), ['k0', 'k1']);
   t.observers.resize(s); // and back
   assert.deepEqual(ids(t.io()[0].observed).sort(), ['q0', 'q1', 'q2', 'q3']);
+});
+
+test('a batch of mounts checks the mounted turns a number of times linear in the batch, not quadratic (#220, PR review)', () => {
+  // Reads of `isConnected` on the batch's turns (all stay mounted), from the first report to the end
+  // of the reconcile the batch queues.
+  const scans = (n) => {
+    const t = setup({ count: n + 1 });
+    const { s } = visible(t, 1);
+    t.runTimers();
+    let reads = 0;
+    const counted = (el) =>
+      Object.defineProperty(el, 'isConnected', { get: () => (reads++, true) });
+    for (let i = 1; i <= n; i++) t.ctx.butterNavTurn(counted(turn(s, `q${i}`, 100 + 100 * i)));
+    t.runTimers();
+    return reads;
+  };
+  const reads = [10, 40].map((n) => [n, scans(n)]);
+  for (const [n, r] of reads)
+    assert.ok(r <= 2 * n, `reads of isConnected per batch size: ${reads.join(' | ')}`);
 });

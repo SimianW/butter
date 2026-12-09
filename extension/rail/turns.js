@@ -139,8 +139,6 @@
           { passive: true },
         );
       }
-      // The virtualizer unmounts turns as it mounts others: let go of those gone, read or not.
-      for (const old of mounted.values()) if (!old.isConnected) drop(old);
       mounted.set(el.getAttribute('data-turn-key'), el);
       if (s === sc) {
         onMount(el);
@@ -180,6 +178,10 @@
     // didn't cover and drops questions that sit between two of them (old branch).
     const reconcile = () => {
       reconcileQueued = false;
+      // The virtualizer unmounts turns as it mounts others: let go of those gone, read or not. Here,
+      // once per batch of mounts rather than on each, and before the return below so a hidden copy
+      // shown or a box not yet measured doesn't keep them.
+      for (const old of mounted.values()) if (!old.isConnected) drop(old);
       if (!sc?.isConnected || !model.box?.width) return; // a hidden copy holds another chat's turns
       const keys = [...sc.querySelectorAll('[data-turn-key]')].map((t) =>
         t.getAttribute('data-turn-key'),
