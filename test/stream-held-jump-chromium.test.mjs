@@ -17,7 +17,8 @@
 // whose width changes every frame makes it report in every frame. A read at the start of a frame
 // (requestAnimationFrame) would not do: it lays out the blocks Chromium has just decided to render,
 // before any observer can answer for them, in a layout that is never drawn.
-// A tall spacer below the chat keeps every scroll position in range, so that no clamp moves it.
+// A tall spacer below the chat keeps every scroll position in range, so that no clamp moves it,
+// except in the test of a landing near the chat's end.
 // The browser shows scrollbars (Playwright hides them by default) for the scrollbar drag.
 // Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
 import { test, before, after } from 'node:test';
@@ -39,7 +40,7 @@ after(() => browser?.close());
 
 // The answer: 400 one-line blocks under the view at the answer's start, held by the flush. With
 // `complete` it then completes; pre-layout runs as on chatgpt.com (FLUSH_MS after completion).
-async function heldAnswer({ complete = true } = {}) {
+async function heldAnswer({ complete = true, spacer = true } = {}) {
   const page = await openChat(browser, `${root}extension/`, {
     turns: 2,
     blocks: 40,
@@ -47,11 +48,12 @@ async function heldAnswer({ complete = true } = {}) {
     sampler: false,
   });
   await page.addStyleTag({ content: '#answer p { height: auto; line-height: 26px }' });
-  await page.evaluate(() => {
-    const spacer = document.createElement('div');
-    spacer.style.height = '60000px';
-    document.querySelector('.thread-scroll-container > div').append(spacer);
-  });
+  if (spacer)
+    await page.evaluate(() => {
+      const spacer = document.createElement('div');
+      spacer.style.height = '60000px';
+      document.querySelector('.thread-scroll-container > div').append(spacer);
+    });
   await page.evaluate(scrollTo, { selector: '#answer', index: 0 });
   await page.evaluate(stream, { n: 400, perFrame: 10 });
   await page.waitForTimeout(1300); // the flush holds the blocks below the fold
@@ -202,6 +204,29 @@ test('a held block that left the page and came back (a Dil remount): it keeps th
   }
 });
 
+test("a held block near the answer's end, no room below to scroll into: the view stays", async () => {
+  // No spacer: the scroll range ends with the chat, so when the blocks above shrink the browser
+  // clamps scrollTop to the new end itself, and that part of their change is already taken up. The
+  // target stays in view (below the top as far as the clamp leaves it), never shown off screen.
+  const page = await heldAnswer({ spacer: false });
+  try {
+    const landed = await page.evaluate(land, { index: 380 });
+    assert.equal(landed.held, true, 'the target is held');
+    const r = await since(page, 1000);
+    const end = await page.evaluate(() => {
+      const sc = document.querySelector('.thread-scroll-container');
+      return sc.scrollHeight - sc.clientHeight - sc.scrollTop;
+    });
+    assert.ok(end < 1, `the view ends at the chat's end (${end} px short)`);
+    assert.ok(
+      r.drawn.every((d) => d.top > -4 && d.top < 700),
+      `the target left the view: ${JSON.stringify(r.drawn.slice(0, 8).map((d) => Math.round(d.top)))}`,
+    );
+  } finally {
+    await page.close();
+  }
+});
+
 test('a held block across the view top as the write lands: the point of it at the top stays there', async () => {
   const page = await heldAnswer();
   try {
@@ -222,17 +247,30 @@ test('a held block across the view top as the write lands: the point of it at th
   }
 });
 
-test('a smooth scroll into held blocks: it is not stopped short', async () => {
-  const page = await heldAnswer();
-  try {
-    const { top } = await page.evaluate(land, { index: 250, smooth: true });
-    const r = await since(page, 1500);
-    const reached = Math.max(...r.scrollTops);
-    assert.ok(reached >= top - 1, `the smooth scroll stopped at ${reached}, short of ${top}`);
-  } finally {
-    await page.close();
-  }
-});
+// A script's smooth scroll right after a reader's input that is not part of it (a rail jump from
+// an Enter on a rail tick, or just after a wheel) is still the script's.
+const BEFORE = {
+  '': async () => {},
+  ', just after a wheel': async (page) => {
+    await page.mouse.move(300, 300);
+    await page.mouse.wheel(0, 100);
+    await page.waitForTimeout(100);
+  },
+  ', just after an Enter': (page) => page.keyboard.press('Enter'),
+};
+for (const [after, input] of Object.entries(BEFORE))
+  test(`a smooth scroll into held blocks${after}: it is not stopped short`, async () => {
+    const page = await heldAnswer();
+    try {
+      await input(page);
+      const { top } = await page.evaluate(land, { index: 250, smooth: true });
+      const r = await since(page, 1500);
+      const reached = Math.max(...r.scrollTops);
+      assert.ok(reached >= top - 1, `the smooth scroll stopped at ${reached}, short of ${top}`);
+    } finally {
+      await page.close();
+    }
+  });
 
 test('held blocks that render only below the view top: no scroll write, the view stays', async () => {
   const page = await heldAnswer();
