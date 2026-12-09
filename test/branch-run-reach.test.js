@@ -195,6 +195,16 @@ test('the selected answer as the visible reply branches; a job without an answer
   assert.deepEqual(other.s.sent, [{ id: BRANCH, text: MESSAGE }]);
 });
 
+test('a turn of two visible answers with the selection in the first branches, sent once', async () => {
+  // A turn can hold more than one assistant message (test/fixtures/page/rules.html turn 5); its
+  // More actions, on the last, belongs to the turn.
+  const fake = fakePage({ shown: () => [ANSWER, OTHER] });
+  const result = await run(fake);
+  assert.equal(result.state, 'ready');
+  assert.deepEqual(fake.s.sent, [{ id: BRANCH, text: MESSAGE }]);
+  assert.equal(fake.s.newChatPresses, 1);
+});
+
 // More actions returned by targetMenu, in order.
 const buttons = (fake) => {
   const out = [];

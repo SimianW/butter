@@ -55,6 +55,7 @@ function fakePage(o = {}) {
       return fn(...args);
     };
   const reached = () => (o.reach ? o.reach(t, s) : 'mounted');
+  const visibleIds = () => [].concat((o.shown ? o.shown(t, s) : ANSWER) ?? []);
   const page = {
     identity: record('identity', () => s.id),
     isLoaded: record('isLoaded', () => t >= (o.loadedAt ?? 0)),
@@ -64,17 +65,16 @@ function fakePage(o = {}) {
     reach: record('reach', (target) => void s.reaches.push(target)),
     reachTarget: record('reachTarget', reached),
     reachProgress: record('reachProgress', () => (o.progress ? o.progress(t, s) : 0)),
-    // The answer id of the target turn's visible reply (`shown(t, s)`; the selected one by
-    // default), or null while the turn is not mounted or the id can't be read.
-    shownAnswer: record('shownAnswer', () =>
-      reached() !== 'mounted' ? null : o.shown ? o.shown(t, s) : ANSWER,
-    ),
-    // More actions of the target turn's visible reply; with `answer`, only when that reply is it.
+    // The answer ids of the target turn's visible replies (`shown(t, s)`: a list, one id, or null
+    // when none can be read; the selected one by default), or null while the turn is not mounted.
+    shownAnswers: record('shownAnswers', () => (reached() !== 'mounted' ? null : visibleIds())),
+    // More actions of the target turn's last visible reply; with `answer`, only when it is among
+    // the turn's visible answers.
     targetMenu: record('targetMenu', (answer) =>
       o.noMore ||
       reached() !== 'mounted' ||
       (!o.earlier && page.isStreaming()) ||
-      (answer !== undefined && (o.shown ? o.shown(t, s) : ANSWER) !== answer)
+      (answer !== undefined && !visibleIds().includes(answer))
         ? null
         : handle('more'),
     ),
