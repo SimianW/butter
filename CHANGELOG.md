@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- Fixed the question rail's card showing the start of a pasted or selected block instead of the
+  question you typed. The card, the bookmark card and the tick's name now show the same text as
+  your message on the page.
 - Fixed the popup saying Smoother streaming is "Unavailable for now" after you opened it while an
   answer was still thinking and had no text yet. Smoother streaming was working all along; the
   popup now waits for the answer's text before it judges.
