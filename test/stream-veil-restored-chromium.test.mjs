@@ -264,7 +264,7 @@ for (const busy of [false, true])
 
 // Its turn unrestored (seek/layout-cache-main.js unrestore(): the turn regenerates into its old
 // elements, or cv goes off), a restored block that never rendered loses its inline size and mark.
-// Had the marker marked it seen, containment.css would keep it skipped at the 120px placeholder,
+// Had the marker marked it seen, containment.css would keep it skipped at the 34px placeholder,
 // which the layout cache would then record as its size; unmarked, it renders at its real height.
 test('a restored turn unrestored: its blocks that never rendered lay out at their real height, not the placeholder', async () => {
   const { page } = await restoredChat();
@@ -285,7 +285,7 @@ test('a restored turn unrestored: its blocks that never rendered lay out at thei
             resolve({
               seen: b.hasAttribute('data-butter-seen'),
               cv: getComputedStyle(b).contentVisibility,
-              placeholder: b.getBoundingClientRect().height === 120,
+              placeholder: b.getBoundingClientRect().height === 34,
             });
           }),
         ),
@@ -325,7 +325,7 @@ test('a restored block that renders after the flush is marked seen', async () =>
 // The turn streams again into its old elements (Regenerate with the block elements reused,
 // notes/runs/2026-11-24-veil-state-paths/read-through.md, case 2b): seek/layout-cache-main.js
 // parks the turn and unrestores it (inline sizes and mark gone), and the streaming rule keeps a
-// restored block that never rendered skipped, now at the 120px placeholder, with no state-change
+// restored block that never rendered skipped, now at the 34px placeholder, with no state-change
 // event. At completion it must stay skipped (held), not be laid out with the rest (review L7).
 test('a restored turn that streams again into its old elements: a block that never rendered stays skipped at completion', async () => {
   const { page } = await restoredChat();
