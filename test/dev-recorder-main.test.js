@@ -8,10 +8,12 @@ const vm = require('node:vm');
 const core = require('../extension/seek/core-main.js');
 const { el, getComputedStyle } = require('./helpers/fake-dom.cjs');
 
-// The page's dev scripts, in manifest order, run in one realm as they do in the page.
-const SCRIPTS = ['allowlist.js', 'recorder.js', 'sources.js', 'recorder-main.js'].map((name) =>
-  fs.readFileSync(path.join(__dirname, '../extension/dev', name), 'utf8'),
-);
+// The page's dev scripts, in manifest order after the page reader they read turns through, run in
+// one realm as they do in the page.
+const SCRIPTS = [
+  'page/reader-main.js',
+  ...['allowlist.js', 'recorder.js', 'sources.js', 'recorder-main.js'].map((n) => `dev/${n}`),
+].map((name) => fs.readFileSync(path.join(__dirname, '../extension', name), 'utf8'));
 const CONV_A = '6a1f0c2e-8b7d-4c3e-9f10-2d4b6a8c0e12',
   CONV_B = 'f0e1d2c3-b4a5-4697-8879-6a5b4c3d2e1f';
 
