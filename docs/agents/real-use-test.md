@@ -35,11 +35,18 @@ frame. Do not report "smooth" from screenshots.
 ## Set-up
 
 1. In the repo on the MacBook, build from a clean copy of the commit: the user's checkout may hold
-   uncommitted changes, which `git checkout` carries over and `package.py` would pack. Run
-   `git fetch`, `dir=$(mktemp -d)` and `git worktree add --detach "$dir" <sha>` with the commit
-   the user was given. Run `python3 scripts/package.py --dev` in that worktree, note
-   `git -C "$dir" rev-parse HEAD`, and unzip the zip it printed (in the worktree's `dist/`) into
-   a new, empty folder. Then `git worktree remove "$dir"`.
+   uncommitted changes, which `git checkout` carries over and `package.py` would pack. Run this as
+   one shell command, with `<sha>` the commit the user was given and `<folder>` a new, empty
+   folder: `$dir` does not carry over to a later command, and `git -C ""` or `cd ""` would
+   silently use the user's checkout.
+
+   ```sh
+   git fetch && dir=$(mktemp -d) && git worktree add --detach "$dir" <sha> &&
+     (cd "$dir" && python3 scripts/package.py --dev) && git -C "$dir" rev-parse HEAD &&
+     unzip -q "$dir"/dist/butter-*.zip -d <folder> && git worktree remove "$dir"
+   ```
+
+   Note the commit it printed.
 2. Open Chrome's **Butter test** profile. If there is none, or ChatGPT is not signed in there,
    stop and ask the user: they make the profile and sign in once. Never type their credentials.
 3. In that profile's `chrome://extensions`, turn on Developer mode if it is off, remove the
