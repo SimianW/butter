@@ -56,9 +56,12 @@ instead (see the [run report](https://github.com/SimianW/butter/blob/b32cdf2985f
 ## Scrolling freezes for a moment
 
 Use [capture-scroll-freeze.js](capture-scroll-freeze.js) on the tab where scrolling freezes or
-flashes, and scroll as usual for its 60 s. For a comparison, reload with Butter's main switch off
-and capture again. It was checked on a synthetic page in headless Chromium, not yet on a live
-ChatGPT page.
+flashes, and scroll as usual for its 60 s. Each capture has a number, printed with its messages
+and kept in the JSON, so captures that overlap stay apart. It prints its JSON on its own Console
+line every time and also copies it to the clipboard as a shortcut; a later capture's copy
+replaces it, so take the JSON from the Console line. For a comparison, reload with Butter's main
+switch off and capture again. It was checked on a synthetic page in headless Chromium, not yet on
+a live ChatGPT page.
 
 ## Bug files from the dev build
 

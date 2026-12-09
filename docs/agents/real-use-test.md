@@ -12,7 +12,9 @@ frame. Do not report "smooth" from screenshots.
 - **Freezes** come from a recording: before each scroll step, paste
   [capture-scroll-freeze.js](../diagnostics/capture-scroll-freeze.js)
   into the DevTools Console and keep its JSON. It records for 60 s; a step that takes longer
-  starts another. In a new profile the Console refuses the first paste until you type
+  starts another. Each capture prints its number when it starts and its JSON on its own Console
+  line when it ends: take each JSON from its Console line (the clipboard holds only the last
+  capture to end). In a new profile the Console refuses the first paste until you type
   `allow pasting`, as its warning says. Also press the bug-file shortcut (Option+Shift+B) right after anything that
   looks wrong.
 - **Flashes and jumps** come from a screen recording of the step (macOS screen recording), which
@@ -32,8 +34,12 @@ frame. Do not report "smooth" from screenshots.
 
 ## Set-up
 
-1. In the repo on the MacBook: `git fetch`, check out the commit the user was given, run
-   `python3 scripts/package.py --dev`, and unzip the result into a new, empty folder.
+1. In the repo on the MacBook, build from a clean copy of the commit: the user's checkout may hold
+   uncommitted changes, which `git checkout` carries over and `package.py` would pack. Run
+   `git fetch`, `dir=$(mktemp -d)` and `git worktree add --detach "$dir" <sha>` with the commit
+   the user was given. Run `python3 scripts/package.py --dev` in that worktree, note
+   `git -C "$dir" rev-parse HEAD`, and unzip the zip it printed (in the worktree's `dist/`) into
+   a new, empty folder. Then `git worktree remove "$dir"`.
 2. Open Chrome's **Butter test** profile. If there is none, or ChatGPT is not signed in there,
    stop and ask the user: they make the profile and sign in once. Never type their credentials.
 3. In that profile's `chrome://extensions`, turn on Developer mode if it is off, remove the
@@ -47,7 +53,7 @@ frame. Do not report "smooth" from screenshots.
    and set the test build's to match; if they say to use the defaults, keep them.
 5. Open ChatGPT in a new tab, and reload any ChatGPT tab that was already open: a tab keeps the
    scripts it loaded with.
-6. Record Chrome's version and the build's `version_name` from the popup.
+6. Record Chrome's version, the build's `version_name` from the popup and the commit from step 1.
 
 ## Steps
 
@@ -66,11 +72,11 @@ after it, and say so in the report.
    at its end, with the rail filled in.
 4. **A streamed answer.** In the test chat, send one message that asks for a long answer with
    formulas. While it streams, scroll up and down and type in the message box. When it finishes,
-   scroll up through the whole answer at once, then again 15 s later. Take two captures and set
-   each one's length first: `window.__butterFreezeSecs = 180` for the one started just before you
-   send (if the answer still streams when it ends, start another), and `= 120` for the one started
-   as the answer finishes, which covers both scrolls. After the step, run
-   `delete window.__butterFreezeSecs`.
+   scroll up through the whole answer at once, then again 15 s later. Take two captures, which can
+   overlap, and note each one's number against what it covered. Set each one's length first:
+   `window.__butterFreezeSecs = 180` for the one started just before you send (if the answer
+   still streams when it ends, start another), and `= 120` for the one started as the answer
+   finishes, which covers both scrolls. After the step, run `delete window.__butterFreezeSecs`.
 5. **This release's changes.** Try each bullet under `## [Unreleased]` in `CHANGELOG.md` once, as
    a reader would meet it.
 6. **Everything else once.** The three shortcuts: bookmark (Option+Shift+M), Ask in branch
