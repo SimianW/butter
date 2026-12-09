@@ -1,6 +1,7 @@
 // ISOLATED world. Only compact geometry and hashes cross into extension storage.
 (() => {
   let enabled = false,
+    period = 0,
     settingsVersion = 0,
     consent = 'pending',
     migrationReady = false,
@@ -12,7 +13,8 @@
   const announce = () => emit({ state: true, enabled });
   // Saved layouts serve only the scrollbar preview (seek): while it is off the page loads and
   // writes none, as with layouts off, but the worker keeps them, to use again when seek is on.
-  const open = (settings) => settings.opts.layout && settings.opts.seek;
+  // The same while Butter is paused (its master switch): `normalize` keeps both options true then.
+  const open = (settings) => settings.enabled && settings.opts.layout && settings.opts.seek;
   const migrate = () => {
     if (!migrationReady || migrated || consent === 'pending') return;
     migrated = true;
@@ -46,7 +48,14 @@
     };
     // A terminated worker closes the port. Re-sending wakes it; all disk operations are atomic
     // and idempotent (puts use stable keys and timestamps). No MAIN-thread await at drag time.
+    // Not once the bridge closed since the request began (even if it reopened): a retry would wake
+    // the worker of a paused Butter, so the request ends as the closed path does.
+    const opened = period;
     for (let attempt = 0; attempt < 3; attempt++) {
+      if (period !== opened) {
+        emit({ id: m.id, records: [] });
+        return;
+      }
       try {
         const result = await chrome.runtime.sendMessage(request);
         if (!result || result.error === 'layout-storage') throw Error('layout-storage');
@@ -61,7 +70,9 @@
     if (changes.butter) {
       settingsVersion++;
       const settings = ButterStatus.normalize(changes.butter.newValue);
-      enabled = open(settings);
+      const next = open(settings);
+      if (next !== enabled) period++;
+      enabled = next;
       consent = settings.layoutConsent;
       announce();
       migrate();

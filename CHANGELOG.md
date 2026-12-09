@@ -27,6 +27,10 @@
   they were made with different parts of the chat loaded.
 - Fixed bookmarks on a question you then edited showing as live in earlier history when the
   chat's start wasn't loaded. They now show as changed, under the edited question.
+- Fixed Remember long-chat layouts still reading your saved layouts on every ChatGPT tab while
+  Butter was paused. Pausing now stops it, keeps your saved layouts, and resuming uses them again.
+- Fixed saved layouts not coming back until you reloaded the chat, when you switched Smoother
+  scrolling off and on, or cleared saved layouts, while a chat was still loading its layouts.
 
 ### Removed
 

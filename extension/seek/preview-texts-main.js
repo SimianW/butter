@@ -55,7 +55,10 @@ globalThis.__butterPreviewTexts = ({ conv, event, finish, seekOutcome, active, p
     if (parent >= 0) data.messages = data.messages.slice(0, parent + 1);
     data.messages.push({ id: m.item.id, role: 'user', text: m.item.q || '' });
   });
-  document.addEventListener('butter-layout-account-ready', () => {
+  // The layout store asks for the open chat's texts again: its account became known, or its setup
+  // was retired by a reopen or a clear. Only what this cache still holds is sent, read when the
+  // microtask runs: an account change or page write in between has emptied it.
+  document.addEventListener('butter-layout-texts-request', () => {
     const c = conv();
     if (conversations.has(c))
       queueMicrotask(() => globalThis.__butterLayoutCache?.setTexts(c, texts(c).byId));
