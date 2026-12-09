@@ -12,9 +12,9 @@ const MESSAGE = '> line one\n> line two\n\nWhy?';
 
 // Reach options: `reach(t, s)` is what a reach step reports at virtual time t ('mounted',
 // 'pending' or 'missing'; 'mounted' by default), `progress(t, s)` the reach's progress count (0),
-// `visible(t)` whether the tab is visible (true), `targetStreaming(t, s)` whether the target's own
-// reply is the one being written (by default: whenever a stream shows, as when the target is the
-// latest reply; `earlier: true` makes it an earlier, finished reply).
+// `visible(t)` whether the tab is visible (true). While a stream shows, the target has no More
+// actions, as when it is the reply being written; `earlier: true` makes it an earlier, finished
+// reply, whose More actions shows meanwhile.
 function fakePage(o = {}) {
   let t = 0;
   const calls = [];
@@ -52,17 +52,15 @@ function fakePage(o = {}) {
     identity: record('identity', () => s.id),
     isLoaded: record('isLoaded', () => t >= (o.loadedAt ?? 0)),
     isStreaming: record('isStreaming', () => t < s.streamingUntil),
-    // Looked up at call time, so a test that replaces isStreaming changes this too.
-    targetStreaming: record('targetStreaming', () =>
-      o.targetStreaming ? o.targetStreaming(t, s) : !o.earlier && page.isStreaming(),
-    ),
     isVisible: record('isVisible', () => (o.visible ? o.visible(t) : true)),
     isRendered: record('isRendered', (id) => (o.rendered ?? true) && id === s.id),
     reach: record('reach', (target) => void s.reaches.push(target)),
     reachTarget: record('reachTarget', reached),
     reachProgress: record('reachProgress', () => (o.progress ? o.progress(t, s) : 0)),
     targetMenu: record('targetMenu', () =>
-      o.noMore || reached() !== 'mounted' || page.targetStreaming() ? null : handle('more'),
+      o.noMore || reached() !== 'mounted' || (!o.earlier && page.isStreaming())
+        ? null
+        : handle('more'),
     ),
     branchItem: record('branchItem', () =>
       s.menu === 1 && !o.noBranchItem ? handle('branch') : null,
@@ -103,15 +101,13 @@ function fakePage(o = {}) {
   return { page, clock, s, calls, at: () => t };
 }
 
-// Runs the job on `fake`; `extra.onState(state, info, run)` sees each state, and `extra.options`
-// go to start() (such as earlierWhileStreaming).
+// Runs the job on `fake`; `extra.onState(state, info, run)` sees each state.
 const run = (fake, extra = {}) => {
   const states = [];
   const r = start({
     job,
     page: fake.page,
     clock: fake.clock,
-    ...extra.options,
     onState: (state, info) => {
       states.push(state);
       extra.onState?.(state, info, r);

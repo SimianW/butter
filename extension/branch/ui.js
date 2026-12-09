@@ -343,7 +343,7 @@ svg { display: block; }
         done?.();
         return true;
       },
-      // The working card while the latest reply is still being written: same card, own heading.
+      // The working card while a reply is still being written: same card, own heading.
       waiting(on) {
         const heading = card?.querySelector('.spinner + span');
         if (heading) heading.textContent = t()[on ? 'waiting' : 'creating'];

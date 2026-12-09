@@ -75,6 +75,16 @@ visibility with that default override disabled.
   reply observed without a reload of its originating tab is needed for this
   check.
 
+## Streaming rule built
+
+The lab could not check a native branch during a live stream under the send
+guard (see "Streaming and turn keys" above), so, as the spec says, the run keeps
+today's rule: it waits while any reply on the page is still being written, the
+selected one or a newer one. The switch for the other rule
+(`EARLIER_WHILE_STREAMING`) was removed, with the adapter's own check of the
+target reply, which the page-wide check already covered. The turn-key check right
+after a stream could not run either; no fallback for a changed turn key was built.
+
 ## Tall turn and early reach failures
 
 The earlier mounted run in r05 opened More actions on the selected 65,722 px

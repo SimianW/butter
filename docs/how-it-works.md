@@ -31,10 +31,8 @@ unmounted is scrolled to by the turn tracker's estimate, and one the tab hasn't 
 earlier pages loaded first, one at a time; the card stays on "Creating branch…" meanwhile. The run
 then opens More actions of that turn only. It fails as "Couldn't find the reply you selected in
 this chat" when the chat holds no such turn and no earlier history is left, or after 20 s of
-visible time with no page arriving, and never falls back to the latest reply. It waits while the
-selected reply is still being written, and for now also while any other reply is: whether ChatGPT
-branches correctly from an earlier reply while a newer one streams is for the live lab to show
-(`EARLIER_WHILE_STREAMING` in `branch/run.js`).
+visible time with no page arriving, and never falls back to the latest reply. As before, it waits
+while any reply on the page is still being written, the selected one or a newer one.
 The new chat shortcut differs from ChatGPT's own Ctrl+Shift+O (Command+Shift+O on a Mac), which
 always opens a new chat on its home page and so leaves a project and Temporary Chat; ChatGPT's
 "New chat in <project>" button and the project link in a project chat's header open the same

@@ -169,7 +169,7 @@ test('a page that already shows the branch (rerun after success) verifies withou
   assert.ok(!fake.calls.includes('press'));
 });
 
-test('waits while the latest reply streams, then branches from the finished reply', async () => {
+test('waits while the target reply streams, then branches from it once finished', async () => {
   const fake = fakePage({ streamingUntil: 5000 });
   let menuAt = null;
   const latest = fake.page.targetMenu;
@@ -203,7 +203,7 @@ function streamingPage(windows, extra = {}) {
   return { ...fake, replies };
 }
 
-test('waits while the latest reply streams, then branches from the finished latest reply', async () => {
+test('waits while the target reply streams, then branches from its finished text', async () => {
   const fake = streamingPage([[0, 5000]]);
   const result = await run(fake);
   assert.equal(result.state, 'ready');

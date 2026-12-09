@@ -19,19 +19,17 @@
 //   mounted, the run is reaching. It fails as `reach` when the page reports the target missing, or
 //   after TIMING.reach of visible time with no progress (a page of earlier history arriving, or the
 //   target mounting). There is no total limit: the chat is finite, and cancel always works.
-// - It branches only from a finished target reply: no stream for TIMING.settle, checked after
-//   reaching and before every menu attempt (a new tab may pick up a running stream late, and a
-//   stream can pause between thinking and writing). While a stream runs, it is waiting-for-reply.
-//   Which stream counts is the waiting rule's switch, EARLIER_WHILE_STREAMING: off, any stream on
-//   the page (the rule before the target); on, only the target's own reply being written, so an
-//   earlier, finished target branches while a newer reply streams.
+// - It branches only while no reply on the page is being written, the target's or a newer one: no
+//   stream for TIMING.settle, checked after reaching and before every menu attempt (a new tab may
+//   pick up a running stream late, and a stream can pause between thinking and writing). While a
+//   stream runs, it is waiting-for-reply.
 // - cancel() stops all further page calls at once.
 (() => {
   const B = globalThis.ButterBranch || require('./logic.js');
   const TIMING = {
     poll: 100,
-    load: 15_000, // original conversation and its latest reply rendered
-    stream: 15 * 60_000, // the target reply (or, with the switch off, any reply) being written
+    load: 15_000, // original conversation and a reply rendered
+    stream: 15 * 60_000, // a reply on the page still being written
     reach: 20_000, // visible time the target's turn may stay unmounted with no progress
     settle: 1_000, // the reply counts as finished once ChatGPT shows no stream for this long
     step: 4_000, // one menu item to appear
@@ -39,20 +37,11 @@
     recheck: 3_000, // last look for a branch before reporting failure
     send: 3_000, // send button enabled after filling
   };
-  // The waiting rule's switch (see the rules above). Off until the live lab shows that ChatGPT makes
-  // a correct branch from an earlier, finished reply while a newer reply streams.
-  const EARLIER_WHILE_STREAMING = false;
   const END = new Set(['ready', 'unsure', 'failed', 'cancelled']);
   class Cancelled extends Error {}
   class Timeout extends Error {}
 
-  function start({
-    job,
-    page: rawPage,
-    clock,
-    onState = () => {},
-    earlierWhileStreaming = EARLIER_WHILE_STREAMING,
-  }) {
+  function start({ job, page: rawPage, clock, onState = () => {} }) {
     let cancelled = false,
       sending = false,
       state = null;
@@ -127,14 +116,12 @@
       }
     }
 
-    // Resolves once the target reply has finished; enters waiting-for-reply while it streams.
-    const writing = () =>
-      earlierWhileStreaming ? page.targetStreaming() : page.isStreaming() || page.targetStreaming();
+    // Resolves once no reply is being written; enters waiting-for-reply while one streams.
     async function finished() {
       let quiet = null;
       try {
         await waitFor(() => {
-          if (writing()) {
+          if (page.isStreaming()) {
             quiet = null;
             if (state !== 'waiting-for-reply') enter('waiting-for-reply');
             return false;
@@ -165,6 +152,9 @@
           // Pressing "Branch in new chat" threw after the press was dispatched: treat as pressed.
           if (!(error instanceof Timeout)) return { pressed: true };
           cause = error.cause;
+          // No More actions because ChatGPT unmounted the target's turn since it was reached: the
+          // turn was lost, not the button. The next attempt reaches it again.
+          if (cause === 'more' && page.reachTarget() !== 'mounted') cause = 'reach';
           page.dismissMenus();
           if (B.isBranch(page.identity(), job.original)) return { pressed: false };
         }
@@ -318,6 +308,6 @@
     };
   }
 
-  globalThis.ButterBranchRun = { start, TIMING, EARLIER_WHILE_STREAMING };
+  globalThis.ButterBranchRun = { start, TIMING };
   if (typeof module !== 'undefined') module.exports = globalThis.ButterBranchRun;
 })();

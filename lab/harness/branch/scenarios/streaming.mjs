@@ -1,7 +1,7 @@
 // ---- Streaming: the button works while the latest reply is written; the new tab waits, with the
 // working card's waiting variant per the mockup, then branches from the selected reply once the
-// stream has finished and sends there. The quote is in the earlier reply, so this is the waiting
-// rule with its switch off (run.js EARLIER_WHILE_STREAMING): any stream on the page holds the branch.
+// stream has finished and sends there. The quote is in the earlier reply: any stream on the page,
+// a newer reply's too, holds the branch (run.js).
 import assert from 'node:assert/strict';
 import { cardGeometry, heading, sentInBranch } from '../driver.mjs';
 

@@ -111,9 +111,8 @@
     pre: (el) => /^pre/.test(getComputedStyle(el).whiteSpace),
   };
 
-  const IN_PROGRESS = '[data-talvt-turn-state="in_progress"]';
   const streaming = () =>
-    !!(scroller() || document).querySelector(IN_PROGRESS) ||
+    !!(scroller() || document).querySelector('[data-talvt-turn-state="in_progress"]') ||
     [...document.querySelectorAll('[data-testid="stop-button"]')].some(visible);
 
   // More actions of one reply: a button of the reply's own turn, outside the reply text, never
@@ -203,13 +202,13 @@
   // middle of the scroller, clear of the composer, with the leave gesture first so ChatGPT stops
   // following the end. Leaves a turn whose end already shows alone.
   const END_CLEAR = 200; // px above the scroller's bottom the composer may cover
+  const lastTurnIn = (box) =>
+    R.turns()
+      .filter((t) => box.contains(t))
+      .at(-1);
   const endInView = (box, turn) => {
     if (!box) return;
-    if (
-      R.turns()
-        .filter((t) => box.contains(t))
-        .at(-1) === turn
-    ) {
+    if (lastTurnIn(box) === turn) {
       box.scrollTop = box.scrollHeight;
       return;
     }
@@ -223,8 +222,7 @@
 
   // The page adapter for run.js. One per run.
   function adapter() {
-    let key = null,
-      reach = null, // the reach in progress (ButterRail.reach): { step(), progress }
+    let reach = null, // the reach in progress (ButterRail.reach): { step(), progress }
       turn = null, // the target's turn element as last seen, and since when
       turnSince = 0;
     // One step of the reach: the target's mounted turn element, 'pending' or 'missing'.
@@ -250,7 +248,6 @@
       // quietly; `reachTarget()` advances it one step: 'mounted', 'pending' or 'missing' (not in
       // the chat, with no earlier history left); `reachProgress()` counts what moved it on.
       reach(target) {
-        key = target;
         reach = ButterRail.reach(target);
         turn = null;
       },
@@ -275,21 +272,6 @@
         const last = R.replies(found).filter(visible).at(-1);
         const more = last && moreOf(last);
         return more && found.contains(more) ? more : null;
-      },
-      // The target's reply is the one still being written: its own turn is marked in progress,
-      // or it is the last turn and ChatGPT shows a stream. While it is not mounted, any stream
-      // counts.
-      targetStreaming() {
-        const box = scroller(),
-          el = R.turnByKey(key);
-        if (!el || (box && !box.contains(el))) return streaming();
-        if (el.closest(IN_PROGRESS) || el.querySelector(IN_PROGRESS)) return true;
-        return (
-          streaming() &&
-          R.turns()
-            .filter((t) => !box || box.contains(t))
-            .at(-1) === el
-        );
       },
       isVisible: () => document.visibilityState === 'visible',
       branchItem: () => B.pick(menuItems().map(describe), 'branch')?.el || null,
