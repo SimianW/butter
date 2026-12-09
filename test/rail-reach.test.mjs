@@ -285,6 +285,24 @@ test("a scroller the tracker hasn't seen (a hidden tab): the turn is read from t
   assert.equal(chat.reach('q9').step(), chat.els[9]);
 });
 
+test("the tracker's scroller hidden before it attaches the visible one: never the hidden copy's turn", () => {
+  const nav = boot();
+  nav.scroller.offsetWidth = 0; // the tracked chat became a hidden copy; its observer hasn't run
+  const visible = new FakeElement('main'),
+    shown = new FakeElement('article');
+  Object.assign(visible, { className: 'thread-scroll-container', offsetWidth: 1000, scrollTop: 0 });
+  shown.setAttribute('data-turn-key', 'q2');
+  visible.append(shown);
+  nav.document.append(visible);
+  assert.equal(nav.reach('q2').step(), shown, "the visible copy's turn");
+  // Known but not mounted in the visible scroller: the tracker's estimate is measured in the hidden
+  // one, so the step waits rather than scrolling to it.
+  const at = nav.scroller.scrollTop;
+  assert.equal(nav.reach('q3').step(), 'pending');
+  assert.equal(visible.scrollTop, 0, 'the visible scroller stays');
+  assert.equal(nav.scroller.scrollTop, at, 'and so does the hidden one');
+});
+
 test('starting a reach cancels a jump in progress, and the reach is quiet', () => {
   const nav = boot({ count: 40, nested: true });
   nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[35] }); // far: a trip

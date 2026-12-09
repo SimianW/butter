@@ -31,11 +31,13 @@
   const COMMIT_MS = 2000; // the longest wait for an arrived page's first question to mount
   function ButterRailReach(model, turns, { cancel, sync }) {
     const gesture = globalThis.ButterLeaveGesture || require('../shared/leave-gesture.js');
-    // The visible chat's scroller: the turn tracker's, else, in a tab it has not laid out yet,
-    // the page's one that has a size (ChatGPT keeps chats opened earlier as hidden copies).
+    // The visible chat's scroller: the turn tracker's while it is shown, else (a tab the tracker has
+    // not laid out yet, or its scroller just became a hidden copy and its observer has not attached
+    // the shown one) the page's one that has a size (ChatGPT keeps chats opened earlier as hidden copies).
+    const shown = (s) => s?.isConnected && s.offsetWidth > 0;
     const scroller = () =>
-      turns.scroller ??
-      [...document.querySelectorAll('.thread-scroll-container')].find((s) => s.offsetWidth > 0) ??
+      (shown(turns.scroller) ? turns.scroller : null) ??
+      [...document.querySelectorAll('.thread-scroll-container')].find(shown) ??
       null;
     // Turn `key`'s element in scroller `sc`, read from the page (null: not mounted there).
     const mounted = (sc, key) =>
@@ -95,8 +97,9 @@
         if (!model.items.length) return 'pending';
         if (model.items.some((x) => x.id === key && x.q != null)) {
           // Indexes follow the questions as of the last render, which a hidden tab may not have had.
+          // The estimate is measured in the tracker's scroller: wait until that is the visible one.
           const i = model.index(key);
-          if (i == null || !turns.scroller) return 'pending';
+          if (i == null || sc !== turns.scroller) return 'pending';
           if (aim && now() - aim.at < MOUNT_MS) return 'pending';
           if (aim) turns.retarget(i, seen);
           else turns.measure(seen);
