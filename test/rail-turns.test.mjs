@@ -409,3 +409,92 @@ test('a scroller shown with no new turn reported queues one reconcile of its own
   t.runTimers();
   assert.deepEqual(own(t.model.reconciled.at(-1)[0]), ['k0']);
 });
+
+// ChatGPT unmounts a turn (its virtualizer, or the chat's DOM thrown away): it leaves its scroller
+// and the page.
+const unmount = (el) => {
+  el.remove();
+  el.isConnected = false;
+};
+// The same element put back without being reported, to see whether the tracker still holds it.
+const putBack = (s, el) => {
+  s.append(el);
+  el.isConnected = true;
+};
+const gone = { boundingClientRect: { top: 0, height: 0 }, rootBounds: { top: 0 } };
+
+test('a turn ChatGPT unmounts is let go: unobserved by both observers and no longer held (#220)', () => {
+  const t = setup();
+  const { s, els } = visible(t, 4);
+  const [pos, band] = t.io();
+  const watched = (el) => pos.observed.has(el) || band.observed.has(el);
+  band.callback([{ target: els[0], isIntersecting: true }]); // q0 lit
+  // q0 leaves the top as the window slides down: its position observer reports it.
+  unmount(els[0]);
+  pos.callback([{ target: els[0], ...gone }]);
+  assert.equal(watched(els[0]), false, 'q0 unobserved once reported gone');
+  // q1 leaves while no observer reports it: the reconcile queued by the next batch of mounts
+  // sweeps it.
+  unmount(els[1]);
+  t.ctx.butterNavTurn(turn(s, 'q4', 500));
+  t.runTimers();
+  assert.equal(watched(els[1]), false, 'q1 unobserved after the next batch of mounts');
+  // q2 leaves and a reader meets it first.
+  unmount(els[2]);
+  t.turns.measure(new Set());
+  assert.equal(watched(els[2]), false, 'q2 unobserved by the reader that met it');
+  // None of them is held any longer.
+  for (const el of els.slice(0, 3)) putBack(s, el);
+  for (const id of ['q0', 'q1', 'q2']) assert.equal(t.turns.el(id), null, `${id} not held`);
+  const each = [];
+  t.turns.each((el) => each.push(el.getAttribute('data-turn-key')));
+  assert.deepEqual(each, ['q3', 'q4']);
+  assert.deepEqual(own(t.turns.onScreen()), [], 'q0 no longer lit');
+});
+
+test("pruning keeps a hidden kept chat's turns and a turn remounted under the same key (#220)", () => {
+  const t = setup();
+  const { s, els } = visible(t);
+  const kept = scroller();
+  const k = [turn(kept, 'k0', 100), turn(kept, 'k1', 200)];
+  for (const el of k) t.ctx.butterNavTurn(el);
+  const [pos, band] = t.io();
+  // Off-screen q0 unmounts unreported and a new q0 mounts: the old is let go, a late report kept.
+  unmount(els[0]);
+  const q0 = turn(s, 'q0', 100);
+  t.ctx.butterNavTurn(q0);
+  t.runTimers();
+  assert.ok(!pos.observed.has(els[0]) && !band.observed.has(els[0]), 'the old q0 let go');
+  pos.callback([{ target: els[0], ...gone }]);
+  assert.equal(t.turns.el('q0'), q0, 'the new q0 stays');
+  assert.ok(pos.observed.has(q0) && band.observed.has(q0));
+  // Every reader meets the hidden copy's turns, connected but not in the visible scroller.
+  t.turns.el('k0');
+  t.turns.measure(new Set());
+  t.turns.reband();
+  t.turns.each(() => {});
+  t.ctx.butterNavTurn(turn(s, 'q3', 400));
+  t.observers.resize(kept); // shown again: its turns are still known
+  assert.equal(t.turns.el('k1'), k[1]);
+  assert.deepEqual(ids(t.io()[0].observed), ['k0', 'k1']);
+  t.observers.resize(s); // and back
+  assert.deepEqual(ids(t.io()[0].observed).sort(), ['q0', 'q1', 'q2', 'q3']);
+});
+
+test('a batch of mounts checks the mounted turns a number of times linear in the batch, not quadratic (#220, PR review)', () => {
+  // Reads of `isConnected` on the batch's turns (all stay mounted), from the first report to the end
+  // of the reconcile the batch queues.
+  const scans = (n) => {
+    const t = setup({ count: n + 1 });
+    const { s } = visible(t, 1);
+    t.runTimers();
+    let reads = 0;
+    const count = (el) => Object.defineProperty(el, 'isConnected', { get: () => (reads++, true) });
+    for (let i = 1; i <= n; i++) t.ctx.butterNavTurn(count(turn(s, `q${i}`, 100 + 100 * i)));
+    t.runTimers();
+    return reads;
+  };
+  const reads = [10, 40].map((n) => [n, scans(n)]);
+  for (const [n, r] of reads)
+    assert.ok(r <= 2 * n, `reads of isConnected per batch size: ${reads.join(' | ')}`);
+});
