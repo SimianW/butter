@@ -1,4 +1,6 @@
-// Isolated world. Ask in branch: ChatGPT DOM lookups, and the page adapter that run.js drives.
+// Isolated world. Ask in branch: ChatGPT DOM lookups, and the page adapter that run.js drives. The
+// adapter aims at the job's target, the turn of the selected reply: it reaches that turn through the
+// rail's Reach (ButterRail.reach, rail/reach.js) and opens More actions of that turn only.
 // Selectors were checked on the live page on 2026-11-07 (notes/runs/2026-11-07-ask-in-branch-27
 // and -29). Menus are matched by ButterBranch.pick: structure (roles, icons) first, then English or
 // Simplified Chinese labels. The "Branch in new chat" item has no test id or icon, so it is
@@ -158,8 +160,11 @@
   };
 
   // The Ask in branch cell's rule, read at the moment it is asked (the cell's wants(), or the
-  // shortcut's press): the page selection as `{ range, quote, identity }` when it lies in one reply
-  // and is quotable on a page where ChatGPT can branch (ButterBranch.qualifies), else null.
+  // shortcut's press): the page selection as `{ range, quote, identity, target }` when it lies in
+  // one reply and is quotable on a page where ChatGPT can branch (ButterBranch.qualifies), else
+  // null. target: the turn key of the turn that holds the reply, which the new tab branches from;
+  // a reply in no keyed turn does not qualify. answer: the selected answer's message id, or
+  // undefined when it has none yet.
   const elementOf = (node) => (node?.nodeType === 1 ? node : node?.parentElement);
   const selection = () => {
     const s = document.getSelection();
@@ -187,14 +192,49 @@
       // Chrome's own text skips a citation tag's label but puts a line break in its place.
       text =
         touching(FORMULA) || touching(CITATION) ? B.quoteOf(range, quoteDom) || '' : s.toString();
+    const target = start && R.turnKeyOf(start),
+      answer = R.answerOf(range.startContainer)?.id;
+    if (!B.validTarget(target)) return null;
     if (!B.qualifies({ text, start, end, identity, excluded, page: facts() })) return null;
-    return { range: range.cloneRange(), quote: text.trim(), identity };
+    return { range: range.cloneRange(), quote: text.trim(), identity, target, answer };
   };
+
+  // Brings the end of turn `turn` (its action row) into view in scroller `box`: the last turn by
+  // scrolling to the chat's end, as before the target; an earlier one by putting its end in the
+  // middle of the scroller, clear of the composer, with the leave gesture first so ChatGPT stops
+  // following the end. Leaves a turn whose end already shows alone.
+  const END_CLEAR = 200; // px above the scroller's bottom the composer may cover
+  const lastTurnIn = (box) =>
+    R.turns()
+      .filter((t) => box.contains(t))
+      .at(-1);
+  const endInView = (box, turn) => {
+    if (!box) return;
+    if (lastTurnIn(box) === turn) {
+      box.scrollTop = box.scrollHeight;
+      return;
+    }
+    const b = box.getBoundingClientRect(),
+      end = turn.getBoundingClientRect().bottom;
+    if (end >= b.top + 40 && end <= b.bottom - END_CLEAR) return;
+    const top = Math.max(0, box.scrollTop + end - (b.top + box.clientHeight / 2));
+    ButterLeaveGesture.leave(box, top);
+    box.scrollTop = top;
+  };
+
+  // A turn's visible replies, in order; More actions of the last opens, and it belongs to the turn.
+  const shownReplies = (turn) => R.replies(turn).filter(visible);
+  // A reply's answer id: the answer it is in, or, as in ChatGPT's Dil renderer, the one it holds
+  // (the answer root sits inside the markdown root there).
+  const answerIdOf = (reply) => (R.answerOf(reply) ?? R.answersIn(reply)[0])?.id ?? null;
 
   // The page adapter for run.js. One per run.
   function adapter() {
-    let latest = null,
-      latestSince = 0;
+    let reach = null, // the reach in progress (ButterRail.reach): { step(), progress }
+      turn = null, // the target's turn element as last seen, and since when
+      turnSince = 0;
+    // One step of the reach: the target's mounted turn element, 'pending' or 'missing'.
+    const step = () => reach?.step() ?? 'pending';
     const menuItems = () => [...document.querySelectorAll('[role="menuitem"]')].filter(visible);
     const conversationOf = (el) =>
       el.closest('[data-chatgpt-selection-conversation-id]')?.dataset
@@ -212,22 +252,48 @@
         const owners = replies.map(conversationOf).filter(Boolean);
         return !owners.length || owners.includes(id);
       },
-      // More actions of the latest reply. Scrolls this tab to the end so the latest turn is
-      // mounted, and waits until the last reply has stayed the same for 400 ms.
-      latestReplyMenu() {
-        const box = scroller();
-        if (box) box.scrollTop = box.scrollHeight;
-        const replies = R.replies(box || document).filter(visible);
-        const last = replies.at(-1);
-        if (!last) return null;
-        if (last !== latest) {
-          latest = last;
-          latestSince = performance.now();
+      // Reach (rail/reach.js): `reach(target)` starts bringing the target's turn into the page,
+      // quietly; `reachTarget()` advances it one step: 'mounted', 'pending' or 'missing' (not in
+      // the chat, with no earlier history left); `reachProgress()` counts what moved it on.
+      reach(target) {
+        reach = ButterRail.reach(target);
+        turn = null;
+      },
+      reachTarget() {
+        const found = step();
+        return typeof found === 'string' ? found : 'mounted';
+      },
+      reachProgress: () => reach?.progress ?? 0,
+      // The answer ids of the target turn's visible replies (none while none can be read); null
+      // while the turn is not mounted.
+      shownAnswers() {
+        const found = step();
+        return typeof found === 'string'
+          ? null
+          : shownReplies(found).map(answerIdOf).filter(Boolean);
+      },
+      // More actions of the target reply: once its turn is mounted, brings the turn's end into
+      // view and waits until the turn element has stayed the same for 400 ms. Only a button of
+      // that turn, never one of another turn; with `answer`, only while that answer is one of the
+      // turn's visible replies.
+      targetMenu(answer) {
+        const found = step();
+        if (typeof found === 'string') return null;
+        endInView(scroller(), found);
+        if (found !== turn) {
+          turn = found;
+          turnSince = performance.now();
           return null;
         }
-        if (performance.now() - latestSince < 400) return null;
-        return moreOf(last);
+        if (performance.now() - turnSince < 400) return null;
+        const shown = shownReplies(found),
+          last = shown.at(-1);
+        if (!last || (answer !== undefined && !shown.some((r) => answerIdOf(r) === answer)))
+          return null;
+        const more = moreOf(last);
+        return more && found.contains(more) ? more : null;
       },
+      isVisible: () => document.visibilityState === 'visible',
       branchItem: () => B.pick(menuItems().map(describe), 'branch')?.el || null,
       newChatItem: () => B.pick(menuItems().map(describe), 'newchat')?.el || null,
       press(el) {

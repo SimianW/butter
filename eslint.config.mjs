@@ -14,7 +14,6 @@ export const maxLinesCaps = {
   'extension/seek/preview-main.js': 1143,
   'lab/harness/dev-capture-qa.mjs': 799,
   'lab/harness/popup-qa.mjs': 510,
-  'test/branch-run.test.js': 509,
   'test/dev-sources.test.js': 517,
   'test/height-cache-dom.test.js': 1303,
   'test/layout-storage.test.js': 530,
@@ -146,8 +145,12 @@ export default [
     languageOptions: { globals: { ButterPill: 'readonly' } }, // defined in selection/pill.js
   },
   {
-    files: ['extension/branch/content.js'],
+    files: ['extension/branch/content.js', 'extension/branch/page.js'],
     languageOptions: { globals: { ButterLeaveGesture: 'readonly' } }, // shared/leave-gesture.js
+  },
+  {
+    files: ['extension/branch/page.js'],
+    languageOptions: { globals: { ButterRail: 'readonly' } }, // rail/rail.js: its reach
   },
   {
     files: ['extension/bookmarks/content.js', 'extension/branch/*.js'],

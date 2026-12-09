@@ -1,8 +1,10 @@
 // Ask in branch: the run in the new tab, as a state machine over an injected page adapter.
 // No browser APIs here; extension/branch/page.js is the real adapter, tests use a fake page.
 //
-// States: loading → waiting-for-reply → branching → verifying → sending → ready,
-// plus the end states unsure (filled, not sent), failed and cancelled.
+// States: loading → reaching → waiting-for-reply → branching → verifying → sending → ready,
+// plus the end states unsure (filled, not sent), failed and cancelled. reaching and
+// waiting-for-reply are entered only when needed: a target already mounted and finished goes
+// from loading to branching.
 //
 // Rules:
 // - Success is decided by identity: the tab shows a readable conversation other than the
@@ -12,16 +14,27 @@
 // - It sends only from a verified branch. Any doubt ends in unsure: filled, not sent.
 // - It never types into or sends in the original conversation.
 // - "Branch in new chat" is pressed at most once per run, so a slow branch is never made twice.
-// - It branches only from a finished latest reply: no stream for TIMING.settle, checked after
-//   loading and before every menu attempt (a new tab may pick up a running stream late, and a
-//   stream can pause between thinking and writing). While a stream runs, it is waiting-for-reply.
+// - It branches from the job's target, the turn that holds the selected reply, and from no other.
+//   With the job's answer id, only from that answer: it must be one of the turn's visible replies
+//   (a turn can hold more than one; its More actions is on the last). Another version (a
+//   regenerated answer), shown or with the selected one hidden, or visible replies whose ids
+//   can't be read, fail as `reach`, with nothing pressed.
+//   Each menu attempt first reaches it (rail/reach.js through the page): while the turn is not
+//   mounted, the run is reaching. It fails as `reach` when the page reports the target missing, or
+//   after TIMING.reach of visible time with no progress (a page of earlier history arriving, or the
+//   target mounting). There is no total limit: the chat is finite, and cancel always works.
+// - It branches only while no reply on the page is being written, the target's or a newer one: no
+//   stream for TIMING.settle, checked after reaching and before every menu attempt (a new tab may
+//   pick up a running stream late, and a stream can pause between thinking and writing). While a
+//   stream runs, it is waiting-for-reply.
 // - cancel() stops all further page calls at once.
 (() => {
   const B = globalThis.ButterBranch || require('./logic.js');
   const TIMING = {
     poll: 100,
-    load: 15_000, // original conversation and its latest reply rendered
-    stream: 15 * 60_000, // latest reply still being written
+    load: 15_000, // original conversation and a reply rendered
+    stream: 15 * 60_000, // a reply on the page still being written
+    reach: 20_000, // visible time the target's turn may stay unmounted with no progress
     settle: 1_000, // the reply counts as finished once ChatGPT shows no stream for this long
     step: 4_000, // one menu item to appear
     verify: 15_000, // route change and render after "Branch in new chat"
@@ -81,7 +94,33 @@
       }
     };
 
-    // Resolves once the latest reply has finished; enters waiting-for-reply while it streams.
+    // Brings the target's turn into the page; enters reaching while it is not mounted. Returns
+    // whether it did: false once the page reports it missing, or after TIMING.reach of visible
+    // time with no progress.
+    async function reached() {
+      page.reach(job.target);
+      let progress = page.reachProgress(),
+        idle = 0,
+        last = clock.now();
+      for (;;) {
+        const step = page.reachTarget();
+        if (step === 'mounted') return true;
+        if (step === 'missing') return false;
+        if (state !== 'reaching') enter('reaching');
+        await sleep(TIMING.poll);
+        const now = clock.now();
+        if (page.isVisible()) idle += now - last;
+        last = now;
+        const next = page.reachProgress();
+        if (next !== progress) {
+          progress = next;
+          idle = 0;
+        }
+        if (idle >= TIMING.reach) return false;
+      }
+    }
+
+    // Resolves once no reply is being written; enters waiting-for-reply while one streams.
     async function finished() {
       let quiet = null;
       try {
@@ -104,9 +143,17 @@
     async function branch() {
       let cause = null;
       for (let attempt = 0; attempt < 2; attempt++) {
+        // Each attempt reaches again: the turn may have been unmounted since.
+        if (!(await reached())) return { pressed: false, cause: 'reach' };
         await finished();
+        // The turn's visible replies are another version of the selected one (a regenerated
+        // answer): not the selected reply, and no later attempt makes it one. The menu lookup below
+        // goes on only for the selected answer, so replies whose ids can't be read yet are waited
+        // for there.
+        const shown = job.answer ? page.shownAnswers() : null;
+        if (shown?.length && !shown.includes(job.answer)) return { pressed: false, cause: 'reach' };
         try {
-          await step('more', () => page.latestReplyMenu());
+          await step('more', () => page.targetMenu(job.answer));
           await step('branch', () => page.branchItem());
           await step('newchat', () => page.newChatItem());
           return { pressed: true };
@@ -115,6 +162,15 @@
           // Pressing "Branch in new chat" threw after the press was dispatched: treat as pressed.
           if (!(error instanceof Timeout)) return { pressed: true };
           cause = error.cause;
+          // No More actions because ChatGPT unmounted the target's turn since it was reached, or its
+          // visible replies don't include the selected answer: the reply was lost, not the button.
+          // The next attempt reaches it again.
+          if (
+            cause === 'more' &&
+            (page.reachTarget() !== 'mounted' ||
+              (job.answer && !page.shownAnswers()?.includes(job.answer)))
+          )
+            cause = 'reach';
           page.dismissMenus();
           if (B.isBranch(page.identity(), job.original)) return { pressed: false };
         }

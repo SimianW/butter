@@ -206,6 +206,13 @@ ChatGPT renders the target, and the chat slides in and stops on it.
 _Avoid_: animation, flight
 _Where_: `rail/trip.js`, `rail/jump.js`
 
+**Reach**:
+Bringing a turn into the page (mounted) without a jump's show: no trip, no pin, no lit tick, no
+flash; earlier pages are loaded first when the turn hasn't been fetched. Ask in branch's run reaches
+the selected reply's turn.
+_Avoid_: jump (which shows the turn)
+_Where_: `rail/reach.js`, `branch/page.js`
+
 **Journey**:
 A far jump's bookkeeping behind the trip: its deadline and readiness, carried over when a new click
 takes the trip over.
@@ -437,14 +444,16 @@ _Avoid_: fork, copy
 _Where_: `branch/run.js`
 
 **Job**:
-The one-use, 60-second handoff of quote, question and source conversation from the original tab to
-the new tab that makes the branch.
+The one-use, 60-second handoff of quote, question, source conversation, target (the turn key of the
+selected reply's turn, which the branch is made from) and, when it has one, the selected answer's
+message id (it must be one of the turn's visible replies), from the original tab to the new tab that
+makes the branch.
 _Avoid_: request, task
 _Where_: `branch/worker.js`, `branch/content.js`
 
 **Run**:
-The new tab's work from loading to ready: making the branch, verifying it, then sending the quote and
-question.
+The new tab's work from loading to ready: reaching the target's turn, making the branch from it,
+verifying it, then sending the quote and question.
 _Where_: `branch/run.js`
 
 **Unsure line**:

@@ -10,8 +10,8 @@
 // on the live page of 2026-11-07: a full-width data-markdown-copy="exclude" box, 12/16 px centred
 // text and 8 px padding below it, outside the composer's own subtree.
 // Query parameters select ChatGPT variants (theme, lang=zh, stream=<ms>, work, side, nobranch,
-// nodisclaimer, fail=<type>, …); each is described where fixtureHtml reads it. The harness serves a
-// scenario's `scene` parameters with every page.
+// nodisclaimer, fail=<type>, absent=<turn key>, regen, …); each is described where fixtureHtml
+// reads it. The harness serves a scenario's `scene` parameters with every page.
 export const ORIGINAL = '6ae40607-3240-83ea-8f5b-c8c6b15f1e78';
 export const BRANCH = 'local-chatgpt:0f9e2c4a-1b2c-4d3e-8f4a-5b6c7d8e9f00';
 export const QUOTE = 'RAG (Retrieval-Augmented Generation) than traditional model training';
@@ -75,6 +75,20 @@ const LABELS = {
   },
 };
 
+// The conversation as ChatGPT's API reports it (/backend-api/conversation/<id>), for history/
+// conversation-main.js: one question per turn on the page, absent included only when not left out,
+// and no earlier history.
+export function conversationJson(url) {
+  const absent = url.searchParams.get('absent') || '';
+  const user = (id, text) => ({ id, author: { role: 'user' }, content: { content_type: 'text', parts: [text] } });
+  const messages = [
+    user('t-user', 'What does “Corpus Hub” mean on this page?'),
+    user('t-earlier', 'Is it training data?'),
+    user('t-latest', 'And retrieval?'),
+  ].filter((m) => m.id !== absent);
+  return JSON.stringify({ messages, page_info: { has_previous_page: false } });
+}
+
 export function fixtureHtml(url) {
   const q = url.searchParams;
   const dark = q.get('theme') === 'dark';
@@ -101,12 +115,23 @@ export function fixtureHtml(url) {
   // Failure types: no More actions button, no "Branch conversation" item, no "Branch in new chat"
   // item, a "Branch in new chat" that leaves the route alone, a composer that never shows.
   const fail = q.get('fail') || '';
+  // A turn key the page leaves out, as a chat that no longer holds the selected reply. With it the
+  // page also fetches its conversation (conversationJson), so Butter's rail knows every question and
+  // that no earlier history remains: a reach for the absent turn reports it missing.
+  const absent = q.get('absent') || '';
+  // The earlier turn shows another version of its answer (a regenerated one), with its own id;
+  // regen=hidden keeps the selected version in the turn too, hidden before the shown one.
+  const regen = q.has('regen');
+  const turn = (key, html) => (key === absent ? '' : html);
   const conv = decodeURIComponent(/\/c\/([^/?#]+)/.exec(url.pathname)?.[1] || '');
   const isBranch = conv !== ORIGINAL;
   const title = isBranch ? 'Branch · Explain Corpus Meaning' : 'Explain Corpus Meaning';
   const more = noBranch
     ? ''
     : `<button aria-label="${L.more}" class="more"${fail === 'more' ? ' style="display:none"' : ''}><svg width="16" height="16"><use href="#codex-icon-ellipsis-horizontal-light-16"></use></svg></button>`;
+  const hiddenVersion = regen && q.get('regen') === 'hidden'
+    ? `<div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="m-earlier" hidden><div class="a" data-markdown-text-style="assistant-message"><p>An earlier version of this answer.</p></div><div class="acts">${more}</div></div>`
+    : '';
   return `<!doctype html><html lang="en" data-theme="${dark ? 'dark' : 'light'}" style="color-scheme:${dark ? 'dark' : 'light'}"><head><meta charset="utf-8"><title>${title}</title><style>
 :root{--bg:#fff;--fg:#0d0d0d;--fg2:#5d5d5d;--fg3:#8f8f8f;--bubble:#f4f4f4;--hair:rgb(0 0 0 / .1);--pop:#fff;
  --chip:#2f2f2f;--chip-fg:#f2f2f2;--sel:rgb(0 102 255 / .22)}
@@ -156,7 +181,7 @@ header .t{font-size:15px;color:var(--fg2)}
 <header><span>ChatGPT</span><span class="t">${title}</span></header>
 <div class="thread-scroll-container"><div class="col" style="padding-top:${pad}px">
  <div data-turn-key="t-user"><div class="u" data-message-author-role="user">What does “Corpus Hub” mean on this page?</div></div>
- <div data-turn-key="t-earlier" data-talvt-turn-state="complete"><div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="m-earlier">
+ ${turn('t-earlier', `<div data-turn-key="t-earlier" data-talvt-turn-state="complete">${hiddenVersion}<div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="${regen ? 'm-earlier-2' : 'm-earlier'}">
   <div class="a" data-markdown-text-style="assistant-message">
    <p>A corpus can be used for training, but it can also simply be searched when an AI needs information.</p>
    <p id="para">This is closer to <span id="quote">${QUOTE}</span>, although the page alone doesn't establish the exact architecture.</p>${
@@ -176,7 +201,7 @@ header .t{font-size:15px;color:var(--fg2)}
    }
   </div>
   <div class="acts"><span></span><span></span><span></span>${more}</div>
- </div></div>
+ </div></div>`)}
  <div data-turn-key="t-latest" data-talvt-turn-state="${stream ? 'in_progress' : 'complete'}"><div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="m-latest">
   <div class="a" data-markdown-text-style="assistant-message"><p id="latest">${stream ? 'Retrieval' : LATEST}</p></div>
   <div class="acts"${stream ? ' hidden' : ''}><span></span><span></span><span></span>${more}</div>
@@ -189,7 +214,7 @@ ${disclaimer ? `<div class="disclaimer" data-markdown-copy="exclude"><div data-m
 <div class="native" hidden><div><button type="button">${L.ask}</button>${side ? `<button type="button">${L.side}</button>` : ''}</div></div>
 <script>
 const ORIGINAL = ${JSON.stringify(ORIGINAL)}, BRANCH = ${JSON.stringify(BRANCH)};
-window.fixture = { sent: [], branchedFrom: [], branchedText: [], workClicks: 0, nativeShift: 0, morePresses: 0,
+window.fixture = { sent: [], branchedFrom: [], branchedText: [], branchedAt: [], moreTurns: [], workClicks: 0, nativeShift: 0, morePresses: 0,
   noBranch: ${JSON.stringify(fail === 'branch')}, noNewChat: ${JSON.stringify(fail === 'newchat')},
   sameRoute: ${JSON.stringify(fail === 'identity')} };
 const editor = document.querySelector('.ProseMirror'), send = document.querySelector('.send');
@@ -216,6 +241,7 @@ if (${stream}) {
     document.querySelector('.stop').hidden = true;
     send.hidden = false;
     fixture.streamEnded = true;
+    fixture.streamEndedAt = performance.now();
   }, ${stream});
   send.hidden = true;
 }
@@ -253,6 +279,8 @@ send.addEventListener('click', () => {
   }
   setTimeout(() => { editor.textContent = ''; sync(); }, ${hold});
 });
+// ChatGPT fetching the conversation (with absent): the response the harness answers it with.
+if (${JSON.stringify(absent)}) fetch('/backend-api/conversation/' + ${JSON.stringify(conv)} + '?absent=' + ${JSON.stringify(encodeURIComponent(absent))});
 // Native "Ask ChatGPT": mounts a moment after selectionchange, below the selection.
 const native = document.querySelector('.native');
 let nativeTimer;
@@ -284,7 +312,7 @@ const menu = (items, x, y) => {
 const closeMenus = () => document.querySelectorAll('[role=menu]').forEach((m) => m.remove());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
 for (const more of document.querySelectorAll('.more'))
-  more.addEventListener('pointerdown', () => (fixture.morePresses++, setTimeout(() => {
+  more.addEventListener('pointerdown', () => (fixture.morePresses++, fixture.moreTurns.push(more.closest('[data-turn-key]').dataset.turnKey), setTimeout(() => {
     const id = more.closest('[data-chatgpt-selection-message-id]').dataset.chatgptSelectionMessageId;
     const r = more.getBoundingClientRect();
     menu([
@@ -295,6 +323,7 @@ for (const more of document.querySelectorAll('.more'))
           { label: ${JSON.stringify(L.work)}, on: () => fixture.workClicks++ },
           ...(fixture.noNewChat ? [] : [{ label: ${JSON.stringify(L.newChat)}, on: () => {
             fixture.branchedFrom.push(id);
+            fixture.branchedAt.push(performance.now());
             fixture.branchedText.push(more.closest('[data-turn-key]').querySelector('[data-markdown-text-style]').innerText);
             closeMenus();
             if (!fixture.sameRoute) setTimeout(() => {

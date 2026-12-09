@@ -78,10 +78,11 @@ information, and is cleared when that feature works again or when you quit Chrom
 
 **4. Ask in branch handoff,** in Chrome's session storage (`chrome.storage.session`), which is kept
 in memory and never written to disk. When you ask in a branch, Butter opens a new tab and passes it,
-through the extension, the text you selected, your question and the original chat's conversation
-id. The new tab takes this once and it is deleted at that moment. If the new tab
-doesn't take it, it expires after one minute and is deleted the next time the extension runs; it is
-also gone when you quit Chrome. Nothing else about the branch is stored.
+through the extension, the text you selected, your question, the original chat's conversation id and
+the ids of the reply you selected (ChatGPT's id for its question, and for the answer when it has
+one). The new tab takes this once and it is deleted at that moment. If the new tab doesn't take it,
+it expires after one minute and is deleted the next time the extension runs; it is also gone when
+you quit Chrome. Nothing else about the branch is stored.
 
 **5. Bookmarks,** only when you make one, in the same extension database (IndexedDB) but kept
 apart from saved layouts. For each bookmark, Butter saves:
@@ -113,12 +114,12 @@ database once, without reading it.
 ## Ask in branch
 
 When you select text in a ChatGPT reply and choose **Ask in branch**, Butter opens a new tab of the
-same chat and, in that tab only, uses ChatGPT's own "Branch in new chat" menu to make a copy of the
-conversation. Once it has checked that the tab really shows a different conversation, it types a
-quote of your selection and your question into ChatGPT's composer there and presses ChatGPT's send
-button. If it can't be sure the tab is a new branch, it fills the text in without sending. Butter
-never types into or sends in your original chat. ChatGPT handles the branch and the message as if
-you had done these steps yourself.
+same chat and, in that tab only, uses ChatGPT's own "Branch in new chat" menu on the reply you
+selected to make a copy of the conversation up to that reply. Once it has checked that the tab
+really shows a different conversation, it types a quote of your selection and your question into
+ChatGPT's composer there and presses ChatGPT's send button. If it can't be sure the tab is a new
+branch, it fills the text in without sending. Butter never types into or sends in your original
+chat. ChatGPT handles the branch and the message as if you had done these steps yourself.
 
 Turning Butter off in its popup also turns Ask in branch off; then the button doesn't appear.
 

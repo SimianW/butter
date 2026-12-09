@@ -164,7 +164,8 @@ export const destState = (dest) =>
   }));
 // The failure card's cause sentence per fixture failure type.
 export const CAUSES = {
-  more: 'Couldn’t find the latest reply’s “More actions” button. Nothing was sent.',
+  more: 'Couldn’t find the selected reply’s “More actions” button. Nothing was sent.',
+  reach: 'Couldn’t find the reply you selected in this chat. Nothing was sent.',
   branch: 'Couldn’t find ChatGPT’s “Branch conversation” menu. Nothing was sent.',
   newchat: 'Couldn’t find ChatGPT’s “Branch in new chat” menu. Nothing was sent.',
   identity: 'The tab didn’t move to a new chat. Nothing was sent.',

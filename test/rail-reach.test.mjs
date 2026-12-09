@@ -84,6 +84,7 @@ function setup({ total = 10, loaded = 0, gap = 1000, at = 'bottom', tracked = tr
 
   const question = (i) => ({ id: `q${i}`, q: `Question ${i}` });
   const model = {
+    conv: 'conv-a', // the conversation open, as the rail's sync() sets it
     items: Array.from({ length: total - first }, (_, k) => question(first + k)),
     hasPrev: first > 0,
     get qs() {
@@ -226,6 +227,24 @@ test('an unknown question with earlier history: one page at a time, each committ
   assert.equal(result, chat.els[3]);
   assert.equal(chat.requests(), 4, 'q10 back to q2: four pages of two');
   assert.equal(r.progress, 5, 'four pages and the mount');
+});
+
+test('a reach paging one conversation, after a switch to another: missing, and nothing scrolled', () => {
+  const chat = setup({ total: 20, loaded: 10 });
+  const r = chat.reach('q3');
+  assert.equal(r.step(), 'pending');
+  assert.equal(chat.scroller.scrollTop, PAGE_AT + 32, 'a page in flight: out of the band');
+  chat.model.conv = 'conv-b'; // the user opens another chat; its scroller is the visible one now
+  const writes = chat.writes.length;
+  chat.advance(50); // when the page would go back into the band at the top
+  assert.equal(r.step(), 'missing');
+  assert.equal(chat.scroller.scrollTop, PAGE_AT + 32, "the other chat's scroller is left alone");
+  assert.equal(chat.writes.length, writes);
+  assert.equal(chat.requests(), 0, "the other chat's history isn't asked for");
+  chat.model.conv = 'conv-a';
+  chat.advance(100);
+  assert.equal(r.step(), 'missing', 'and stays missing');
+  assert.equal(chat.writes.length, writes);
 });
 
 test("a page that doesn't come: after 10 s the step leaves and re-enters the paging band", () => {

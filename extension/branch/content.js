@@ -155,7 +155,13 @@
   // Runs inside the Enter/click gesture: window.open must stay synchronous here.
   const submit = (current, question) => {
     const id = crypto.randomUUID();
-    const job = { original: current.identity, quote: current.quote, question };
+    const job = {
+      original: current.identity,
+      quote: current.quote,
+      question,
+      target: current.target,
+      ...(current.answer && { answer: current.answer }),
+    };
     ui.question.reason(null);
     const put = send({ type: 'butter-branch-put', id, job });
     const url = new URL(location.href);
@@ -416,8 +422,9 @@
       page: P.adapter(),
       clock,
       onState(state, info) {
-        if (state === 'waiting-for-reply' || state === 'branching') {
-          // The same working card, so ×, Cancel and Esc cancel here too.
+        if (state === 'waiting-for-reply' || state === 'branching' || state === 'reaching') {
+          // The same working card, so ×, Cancel and Esc cancel here too. Reaching the selected
+          // reply keeps "Creating branch…".
           const waiting = state === 'waiting-for-reply';
           u.overlay.waiting(waiting);
           tabTitle.set(u.strings()[waiting ? 'waiting' : 'creating']);

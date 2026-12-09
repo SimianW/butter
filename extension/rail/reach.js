@@ -15,7 +15,9 @@
 // items): whether history remains is not known then. `progress` counts what moved the reach on: a
 // page of earlier history arriving (the oldest loaded item changing, or earlier history running
 // out) and the target mounting (each time a step finds it after one that did not). A caller resets
-// its no-progress timer when it changes. Starting a reach cancels a jump in progress.
+// its no-progress timer when it changes. Starting a reach cancels a jump in progress. A reach
+// belongs to the conversation open when it started: once a step finds another one open, it returns
+// `'missing'` from then on, before it touches any scroller.
 // The jump (rail/jump.js) has the long forms of the paging and mount-by-estimate loops repeated here.
 // rail/rail.js builds it with `model`, the rail presentation model (rail/model.js), and `turns`, the
 // turn tracker (rail/turns.js), both of which run with the rail switched off or not showing, and:
@@ -46,7 +48,10 @@
       ) ?? null;
     return (key) => {
       cancel();
+      sync();
+      const conv = model.conv;
       let progress = 0,
+        left = false, // another conversation was found open: missing from then on
         shown = false,
         oldest = model.items[0]?.id,
         more = model.hasPrev,
@@ -80,6 +85,10 @@
       };
       const step = () => {
         sync();
+        if (left || model.conv !== conv) {
+          left = true;
+          return 'missing';
+        }
         const sc = scroller();
         if (model.items[0]?.id !== oldest || (more && !model.hasPrev)) progress++;
         oldest = model.items[0]?.id;
