@@ -23,10 +23,14 @@
   const key = (b) => JSON.stringify([b.account, b.conv, b.msg, b.para, b.start, b.end]);
   // The stored record, rebuilt from an allowlist: hashed ids, positions, the excerpt and its time.
   // Anything else (page text beyond the excerpt, raw ids, urls) never reaches the store. `ask`, the
-  // hashed id of the question the bookmark was made under, and `line`, the length of the excerpt's
-  // first rendered line, are optional: older records lack them.
+  // hashed id of the question the bookmark was made under, `asked`, that question's time
+  // (ChatGPT's `create_time`, seconds since the epoch; #66), and `line`, the length of the
+  // excerpt's first rendered line, are optional: older records lack them, and `asked` is unknown
+  // for a question sent in the tab. `turn` is that question's index among the questions loaded
+  // then, so it counts from wherever the loaded history started: only a fallback for ordering.
   const hash = (s) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
   const int = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
+  const stamp = (x) => Number.isFinite(x) && x >= 0;
   function clean(b) {
     if (
       !b ||
@@ -39,49 +43,90 @@
       typeof b.excerpt !== 'string' ||
       !b.excerpt ||
       [...b.excerpt].length > CHARS ||
-      !Number.isFinite(b.time) ||
-      b.time < 0 ||
+      !stamp(b.time) ||
       (b.ask !== undefined && !hash(b.ask)) ||
+      (b.asked !== undefined && !stamp(b.asked)) ||
       (b.line !== undefined && !(int(b.line, CHARS) && b.line > 0))
     )
       return null;
     const { account, conv, msg, turn, para, start, end, excerpt, time } = b;
     const out = { account, conv, msg, turn, para, start, end, excerpt, time };
     if (b.ask !== undefined) out.ask = b.ask;
+    if (b.asked !== undefined) out.asked = b.asked;
     if (b.line !== undefined) out.line = b.line;
     return out;
   }
   // `items` is the conversation as loaded, oldest first: `{ msg: hashed message id, q: is a
-  // question }`. Returns `[{ question, bookmarks }]` by question index (0 = the first listed
-  // question), each list in answer order: message, paragraph, then range.
+  // question, at: its time in seconds, absent when unknown }`. Returns `[{ question, bookmarks }]`
+  // by question index (0 = the first listed question), each list in answer order: message,
+  // paragraph, then range.
   // A bookmark whose message isn't listed stays under the question it was made under, after the
-  // others: its `ask` when that question is listed. Otherwise, while earlier history isn't loaded
-  // (`complete` false), one whose message isn't `shown(msg)` (rendered now) belongs to that earlier
-  // history: it goes in the group `EARLIER` (-1), the rail's earlier-history dots, oldest first.
-  // Else it goes under its question's position at creation (`turn`, clamped to the last question).
+  // others: its `ask` when that question is listed. Else, when the tab saw its question or message
+  // leave the branch for an edit (`replaced`: hashed question or message id -> the hashed id of the
+  // question that took its place; bookmarks/session.js) and that question is listed, it goes under
+  // that question, whatever its time and with or without one. Otherwise, while earlier history
+  // isn't loaded (`complete` false), one whose message isn't `shown(msg)` (rendered now) belongs to
+  // that earlier history unless its question's time (`asked`) is known to be within the loaded
+  // items (`within`): it goes in the group `EARLIER` (-1), the rail's earlier-history dots, oldest
+  // first. Else (its question was edited away, or the chat is complete) it goes under the first
+  // listed question asked after its own (the last when none was), or without times under its
+  // question's position at creation (`turn`, clamped to the last question).
   const EARLIER = -1;
-  function group(bookmarks, items, { complete = true, shown = () => false } = {}) {
+  const known = (x) => Number.isFinite(x);
+  // The time of the oldest loaded item, undefined when no item has one.
+  function oldest(items) {
+    const times = items.map((x) => x.at).filter(known);
+    return times.length ? Math.min(...times) : undefined;
+  }
+  // The bookmark's question was asked at or after the oldest loaded item: not in earlier history.
+  const within = (b, start) => known(b.asked) && known(start) && b.asked >= start;
+  // Unlisted bookmarks under one question or on the earlier dots, oldest question first: by `asked`
+  // when both have it. Records without it (made before #66, or under a question sent in the tab)
+  // come before timed ones, among themselves by `turn`: a total order whatever the store returns.
+  const older = (x, y) =>
+    known(x.asked) && known(y.asked)
+      ? x.asked - y.asked
+      : known(x.asked) - known(y.asked) || x.turn - y.turn;
+  // The listed question an edit put in place of the bookmark's question or message, if any.
+  const successor = (b, replaced, asked) =>
+    [b.ask, b.msg].map((id) => replaced.get(id)).find((q) => asked.has(q));
+  function group(
+    bookmarks,
+    items,
+    { complete = true, shown = () => false, replaced = new Map() } = {},
+  ) {
     const where = new Map(),
-      asked = new Map(); // a question's hashed id -> its index
+      asked = new Map(), // a question's hashed id -> its index
+      timed = []; // the listed questions with a time: { question, at }, oldest first
     let question = -1;
     items.forEach((x, i) => {
-      if (x.q) asked.set(x.msg, ++question);
-      else if (question >= 0) where.set(x.msg, { question, rank: i });
+      if (x.q) {
+        asked.set(x.msg, ++question);
+        if (known(x.at)) timed.push({ question, at: x.at });
+      } else if (question >= 0) where.set(x.msg, { question, rank: i });
     });
     const last = question;
     if (last < 0) return [];
+    const start = oldest(items);
+    const under = (b) =>
+      known(b.asked) && timed.length
+        ? (timed.find((t) => t.at > b.asked)?.question ?? last)
+        : Math.min(b.turn, last);
     const placed = bookmarks.map((b) => {
       const w = where.get(b.msg);
       if (w) return { b, question: w.question, rank: w.rank };
       if (asked.has(b.ask)) return { b, question: asked.get(b.ask), rank: Infinity };
-      const earlier = !complete && !shown(b.msg);
-      return { b, question: earlier ? EARLIER : Math.min(b.turn, last), rank: Infinity };
+      const next = successor(b, replaced, asked);
+      if (next) return { b, question: asked.get(next), rank: Infinity };
+      const earlier = !complete && !shown(b.msg) && !within(b, start);
+      return { b, question: earlier ? EARLIER : under(b), rank: Infinity };
     });
+    // Bookmarks on one listed message (the same rank) need no question order: answer order.
     placed.sort(
       (x, y) =>
         x.question - y.question ||
         x.rank - y.rank ||
-        x.b.turn - y.b.turn ||
+        (x.rank === Infinity ? older(x.b, y.b) : 0) ||
         x.b.para - y.b.para ||
         x.b.start - y.b.start ||
         x.b.end - y.b.end ||
@@ -103,8 +148,11 @@
   // check the first `HEAD`). It is stale when the paragraph or its text no longer
   // matches, when its question is shown with another answer (regenerated), when its question (`ask`)
   // is listed with another answer, or when its message and question have left a complete
-  // conversation. Otherwise (not rendered now) it keeps what `last` remembers for
-  // it, live by default. A bookmark in the earlier, unloaded history (the `EARLIER` group) is live:
+  // conversation, or have left the loaded part of an incomplete one (its question's time, `asked`,
+  // is within the loaded items: an edit took them off the branch; #66), or when the tab saw an
+  // edit replace them (`view.replaced`, as for `group`). Records without `asked` and outside
+  // `replaced` can't tell that from earlier history. Otherwise (not rendered now) it keeps what
+  // `last` remembers for it, live by default. A bookmark in the earlier, unloaded history (the `EARLIER` group) is live:
   // nothing can be known about it yet. Returns `group`'s groups with each bookmark copied with its `stale` flag,
   // plus `stale` on a group whose bookmarks are all stale; `last` is updated. Nothing is stored, so
   // a bookmark that resolves again (the original version switched back) is live again.
@@ -119,14 +167,17 @@
     return at >= 0 && at < own.length;
   }
   function resolve(bookmarks, items, view, last = new Map()) {
-    const listed = new Set(items.map((x) => x.msg));
-    const shown = (msg) => !!view.paragraphs(msg);
+    const listed = new Set(items.map((x) => x.msg)),
+      replaced = view.replaced ?? new Map(),
+      questions = new Set(items.filter((x) => x.q).map((x) => x.msg));
+    const shown = (msg) => !!view.paragraphs(msg),
+      start = oldest(items);
     // Questions listed with an answer. An answer that streamed in this tab isn't listed until a
     // reload, so a listed question without one says nothing about the bookmark.
     const answered = new Set();
     let question = -1;
     for (const x of items) x.q ? question++ : question >= 0 && answered.add(question);
-    return group(bookmarks, items, { complete: view.complete, shown }).map((g) => {
+    return group(bookmarks, items, { complete: view.complete, shown, replaced }).map((g) => {
       if (g.question === EARLIER) {
         const rows = g.bookmarks.map((b) => ({ ...b, stale: false }));
         return { question: EARLIER, bookmarks: rows, stale: false };
@@ -138,7 +189,8 @@
         else if (!listed.has(b.msg)) {
           if (listed.has(b.ask))
             stale = answered.has(g.question) || view.mounted(g.question) ? true : null;
-          else if (view.complete) stale = true;
+          else if (successor(b, replaced, questions) || view.complete || within(b, start))
+            stale = true;
         } else if (view.mounted(g.question)) stale = true;
         if (stale === null) stale = last.get(b.key) ?? false;
         last.set(b.key, stale);

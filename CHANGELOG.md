@@ -16,6 +16,10 @@
   reading. The page now has about the answer's real height as soon as it finishes.
 - Fixed Remember long-chat layouts never putting a remembered layout back: a long chat you reopen
   gets its saved layouts again, so it no longer lays out every earlier answer in full.
+- Fixed bookmarks in a long chat's earlier, not-yet-loaded history being listed out of order when
+  they were made with different parts of the chat loaded.
+- Fixed bookmarks on a question you then edited showing as live in earlier history when the
+  chat's start wasn't loaded. They now show as changed, under the edited question.
 
 ### Removed
 

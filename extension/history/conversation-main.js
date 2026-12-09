@@ -111,7 +111,8 @@
     });
 
   // `q` is set only for questions the user sees in the thread; other messages keep their place so
-  // an edit's parent can be found.
+  // an edit's parent can be found. `at` is the message's `create_time` (seconds since the epoch)
+  // when ChatGPT gives one: bookmarks order earlier history by it (#66).
   const item = (m) => {
     const c = m?.content;
     let q = null;
@@ -126,7 +127,7 @@
           .join('\n')
           .trim() || (c.parts?.length ? '[image]' : null);
     }
-    return { id: m.id, q };
+    return Number.isFinite(m.create_time) ? { id: m.id, q, at: m.create_time } : { id: m.id, q };
   };
 
   const parsed = new Set();
