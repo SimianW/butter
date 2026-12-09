@@ -16,7 +16,7 @@ import { storeOps } from './bookmarks-live/store.mjs';
 import { butterDriver } from './driver/butter.mjs';
 
 const env = process.env;
-const HOST = 'chatgpt-butter-bookmark-notice[data-top]';
+const HOST = 'chatgpt-butter-bookmark-notice';
 const COOKIE = 'codex_appearance_theme';
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const report = (message) => console.log(`REPORT ${message}`);

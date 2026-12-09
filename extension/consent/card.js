@@ -4,7 +4,7 @@
 // The card sits top right (#77, #161): 12 px below ChatGPT's 52 px header and 8 px left of the rail; it
 // slides 16 px in from the right while it fades in, and under reduced motion only fades.
 (() => {
-  // The rail uses z-index 20: keep its ticks and hover card above these non-modal prompts.
+  // The rail uses z-index 20: keep its ticks and hover card above this non-modal notification.
   const CSS = `
 
 :host { all: initial; position: fixed; top: 64px; right: var(--note-right, 60px); width: 300px; z-index: 19; color-scheme: light; --body: 'ButterConsentNunito', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; }
