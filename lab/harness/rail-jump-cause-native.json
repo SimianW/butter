@@ -1,0 +1,61 @@
+{
+ "note": "Extracted from commit b32cdf29 (notes/runs/2026-11-16-rail-jump-live/cause-native.json): only the failed or detoured jumps and the fields rail-jump-live.mjs reads.",
+ "jumps": [
+  {
+   "case": "math12",
+   "from": "bottom",
+   "to": 0,
+   "phase": "reload",
+   "start": 267808,
+   "failed": true,
+   "failureReason": "alignment",
+   "detour": true,
+   "losses": [],
+   "excursions": [
+    {
+     "t": 971,
+     "y": 82
+    }
+   ],
+   "frames": [
+    {
+     "targetIndex": 2
+    }
+   ]
+  },
+  {
+   "case": "math12",
+   "from": "bottom",
+   "to": 10,
+   "phase": "settled",
+   "start": 347306,
+   "failed": true,
+   "failureReason": "alignment",
+   "detour": false,
+   "losses": [],
+   "excursions": [],
+   "frames": [
+    {
+     "targetIndex": 10
+    }
+   ]
+  },
+  {
+   "case": "math12",
+   "from": "previous",
+   "to": 1,
+   "phase": "settled",
+   "start": 20,
+   "failed": true,
+   "failureReason": "alignment",
+   "detour": false,
+   "losses": [],
+   "excursions": [],
+   "frames": [
+    {
+     "targetIndex": 1
+    }
+   ]
+  }
+ ]
+}

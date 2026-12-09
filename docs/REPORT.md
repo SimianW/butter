@@ -294,7 +294,7 @@ Chrome 应用商店上约 4 万用户、评分 4.5，闭源（All Rights Reserve
 
 ## 5. 风险
 
-完整的风险审查在 [`notes/review.md`](../notes/review.md)。概括：
+完整的风险审查在 [`notes/review.md`](https://github.com/SimianW/butter/blob/b32cdf2985fe6f09f000fd8942aaa0ad8bc78b38/notes/review.md)（历史归档）。概括：
 
 **扩展不自己发网络请求，不改消息，不存数据，不碰账号。**（0.1.0-alpha.1 的历史记录条会读取 ChatGPT 自己下载的对话数据来列出问题，见[第 7 节](#7-010-alpha1历史记录条)。0.1.0-alpha.3 起，ChatGPT 加载更早消息的请求从每次 10 轮改为每次 2 轮，以缩短打字被卡住的时间；`shared/config-main.js` 里的 `olderPageTurns` 设为 0 即恢复原样。） 最坏的情况是显示上的小问题，或者 ChatGPT 改版后扩展悄悄失效。关掉扩展、刷新页面就完全恢复原样。
 

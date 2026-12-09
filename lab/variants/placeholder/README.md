@@ -17,7 +17,7 @@ only with `--px`; the patches are rebased onto that rule.
   content height is within 0.5 px of it is not unveiled by the watch and waits for the state-change
   event (32 and 32.5 px match about 2% of real blocks). See the collision table of
   `harness/placeholder-sim.mjs` and
-  [stage 1](../../../notes/runs/2026-11-30-placeholder-height/stage-1-survey/sim2-summary.md).
+  [stage 1](https://github.com/SimianW/butter/blob/b32cdf2985fe6f09f000fd8942aaa0ad8bc78b38/notes/runs/2026-11-30-placeholder-height/stage-1-survey/sim2-summary.md).
   Stage 3 ran this patch at 42.5 px (`--px 42.5`), the first estimate.
 - `adaptive.patch`: `containment.css` reads the placeholder from `var(--butter-ph, 120px)`.
   `offscreen.js` sets `--butter-ph` on an answer root (the block's parent) the first time one of

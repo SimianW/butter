@@ -4,7 +4,7 @@
 //   node lab/harness/branch-live.mjs
 // For state, page-call and poll timings, add the probe with branch/trace-live.mjs to the lab copy.
 // Only the native new_branch POST can pass the send guard. Omit BRANCH_PATH for the blocked control.
-// PASS/FAIL lines contain no chat text or IDs. Curate results in notes/runs/2026-12-08-ask-in-branch-125/.
+// PASS/FAIL lines contain no chat text or IDs. Put conclusions in the PR body.
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';

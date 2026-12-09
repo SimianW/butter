@@ -27,7 +27,7 @@
 //   lab-restore --lab $LAB --owner <owner>; lab-lock release --lab $LAB --owner <owner>
 //
 // Output: PASS/FAIL/REPORT lines (URL shapes with ids masked, lengths and flags; never page text);
-// exit 1 on FAIL (a key that cannot be confirmed too), 2 on a setup error. The report goes to notes/runs/<date>-new-chat-shortcut/.
+// exit 1 on FAIL (a key that cannot be confirmed too), 2 on a setup error. Conclusions go in the PR body; local output goes to lab/harness/results/.
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

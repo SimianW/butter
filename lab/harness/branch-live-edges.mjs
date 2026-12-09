@@ -16,7 +16,7 @@
 // Run with the lab lock held and the browser restarted with a snap-readable copy of extension/:
 //   LAB_ID=1 LAB_OWNER=<owner> [LANG_TAG=zh] node lab/harness/branch-live-edges.mjs
 // STREAM_ONLY=1 runs just the marker control. OUT_DIR sets the private output directory.
-// Curate results in notes/runs/2026-12-08-ask-in-branch-125/.
+// Put conclusions in the PR body.
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';

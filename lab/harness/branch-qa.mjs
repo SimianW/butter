@@ -20,7 +20,7 @@
 // The output is a FAIL line per failing check and one line per scenario; VERBOSE=1 prints every
 // check and the INFO measurements. Every result goes to `<SHOTS>/summary.json`.
 // SHOTS=<dir> sets the screenshot directory (default /tmp/butter-branch-qa); set
-// SHOTS=notes/runs/2026-11-07-ask-in-branch-29/screenshots to refresh that run's committed shots.
+// Output goes to lab/harness/results/ for local runs; put conclusions in the PR body, not committed shots.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { launchBranch } from './branch/harness.mjs';

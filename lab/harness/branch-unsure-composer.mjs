@@ -7,7 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const out = path.join(repo, 'notes/runs/2026-11-08-branch-unsure/data');
+const out = process.env.OUT || path.join(repo, 'lab/harness/results/branch-unsure/data');
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({
   headless: true,

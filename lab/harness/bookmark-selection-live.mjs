@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const out = process.env.OUT || path.join(repo, 'notes/runs/2026-11-10-bookmark-selection-77-live');
+const out = process.env.OUT || path.join(repo, 'lab/harness/results/bookmark-selection-77-live');
 const lab = L.getLab(process.env.LAB_ID || 1);
 assert.equal(
   (await fs.readFile(`${lab.lockPath}/owner`, 'utf8')).split('\n')[0],

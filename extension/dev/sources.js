@@ -1,5 +1,5 @@
 // Dev build only. The bug file's `turns` and `usage`: what the four DevTools snippets in
-// notes/diagnostics/ report (preview record, record readiness, pending math; the press decision
+// docs/diagnostics/ report (preview record, record readiness, pending math; the press decision
 // is read separately), from the page in the MAIN world. collect() copies Butter's memory state
 // first (cache records, recorder status, counters) and returns the DOM reads as functions, so
 // the recorder runs them afterwards, one by one: a failing part becomes {unavailable}. Like the

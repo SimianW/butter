@@ -1,4 +1,4 @@
-// The scroll-freeze Console snippet (notes/diagnostics/capture-scroll-freeze.js), run as the
+// The scroll-freeze Console snippet (docs/diagnostics/capture-scroll-freeze.js), run as the
 // Console runs it over a fake page: the Console's copy() is gone after the first await, the page's
 // address and Butter's layout-cache dump must not be read, and a jump after a pause is recorded.
 const test = require('node:test');
@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const code = fs.readFileSync(
-  require.resolve('../notes/diagnostics/capture-scroll-freeze.js'),
+  require.resolve('../docs/diagnostics/capture-scroll-freeze.js'),
   'utf8',
 );
 

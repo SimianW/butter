@@ -21,7 +21,7 @@ import { execFileSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = path.resolve(
-  process.env.OUT || path.join(root, 'notes/runs/2026-11-13-rail-tick-thin'),
+  process.env.OUT || path.join(root, 'lab/harness/results/rail-tick-thin'),
 );
 const scales = (process.env.SCALES || '1,0.9,1.1,1.25,1.5,1.75').split(',').map(Number);
 const methods = (process.env.METHODS || 'device,zoom').split(',');
