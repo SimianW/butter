@@ -327,7 +327,7 @@
   // them are not (the mockup's section 5). A code block or a table (#74) gets one box over the
   // whole block instead, 3 px beyond it with the block's own corners, fading in instead of sweeping.
   const W = ButterWash;
-  const COMPOSER = '#thread-bottom-container, form:has(.ProseMirror[contenteditable="true"])';
+  const COMPOSER = 'form:has(.ProseMirror[contenteditable="true"])';
   const WASH_CSS = `
     :host { all: initial; position: fixed; inset: 0; z-index: 19; display: block; pointer-events: none; mix-blend-mode: multiply; }
     :host([data-dark]) { mix-blend-mode: lighten; }

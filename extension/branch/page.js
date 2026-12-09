@@ -10,8 +10,7 @@
     // Replies, turns and ChatGPT's "Ask ChatGPT" selection button: page/reader.js.
     R = ButterPageReader,
     { visible } = R;
-  const COMPOSER =
-    '#prompt-textarea[contenteditable="true"], .ProseMirror[contenteditable="true"][role="textbox"]';
+  const COMPOSER = '.ProseMirror[contenteditable="true"][role="textbox"]';
   // Live: English "Send", Chinese "发送", no test id; the composer form's submit button.
   const SEND = [
     '[data-testid="send-button"]',

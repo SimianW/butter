@@ -269,10 +269,12 @@ export function createFixture({ live }) {
   [data-markdown-text-style] h3 { margin:18px 0 8px; font-size:16px; font-weight:600 }
   [data-markdown-text-style] pre { margin:0 0 14px; background:#f9f9f9; border:1px solid rgb(0 0 0 / .08); border-radius:10px; padding:10px 12px; font:12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space:pre-wrap }
   .dark [data-markdown-text-style] pre { background:#171717; border-color:rgb(255 255 255 / .08) }
-  #thread-bottom-container { position:fixed; left:60px; right:108px; bottom:12px; height:44px; box-sizing:border-box; border-radius:22px; background:#f4f4f4; color:#5d5d5d; display:flex; align-items:center; padding:0 18px; font-size:14px; z-index:3 }
-  .dark #thread-bottom-container { background:#303030; color:#b4b4b4 }
+  form.composer { position:fixed; left:60px; right:108px; bottom:12px; height:44px; margin:0; box-sizing:border-box; border-radius:22px; background:#f4f4f4; color:#5d5d5d; display:flex; align-items:center; padding:0 18px; font-size:14px; z-index:3 }
+  .dark form.composer { background:#303030; color:#b4b4b4 }
+  form.composer .ProseMirror { flex:1; outline:none }
+  form.composer .ProseMirror:empty::before { content:'Ask anything' }
   </style></head><body><header>ChatGPT<span>5 ▾</span></header><div class="thread-scroll-container"><div class="content">${Array.from({ length: TURNS }, (_, i) => turn(i)).join('')}</div></div>` +
-      `<div class="fade"></div><div class="below"></div><div id="thread-bottom-container">Ask anything</div><script>fetch('/backend-api/me'); fetch('/backend-api/conversation/${CONV}');</script></body></html>`;
+      `<div class="fade"></div><div class="below"></div><form class="composer"><div class="ProseMirror" contenteditable="true" role="textbox"></div></form><script>fetch('/backend-api/me'); fetch('/backend-api/conversation/${CONV}');</script></body></html>`;
   };
   return { page$, reset, serve, QUESTION, answerId, messages, answerAttrs, userOf, turnHtml, served: () => (page$.scene ? mockHtml() : html()) };
 }
