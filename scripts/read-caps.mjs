@@ -6,8 +6,9 @@
 // the caps cannot be read unambiguously: there must be one `export const maxLinesCaps = { ... }`
 // whose every property is a quoted path, given once, with a non-negative integer literal as its
 // value, and every other use of the name must be `Object.entries(maxLinesCaps)`, so no assignment,
-// spread or alias can change a cap where this script does not look. Comments are not code, so a
-// literal inside one is never read. scripts/check-pr-body.py runs this; exits 2 with a message
+// spread or alias can change a cap where this script does not look. The source may not use
+// `eval`, `import()` or import a local file (only packages), which could reach the caps under a
+// computed name. Comments are not code, so a literal inside one is never read. scripts/check-pr-body.py runs this; exits 2 with a message
 // when espree is missing.
 import { readFileSync } from 'node:fs';
 
@@ -31,7 +32,16 @@ function readCaps(source) {
   const lines = source.split(/\r?\n/);
   const declarations = [];
   const uses = [];
+  let opaque = null; // a construct that can reach the caps under a computed name
   (function walk(node, parent) {
+    const local = typeof node.source?.value === 'string' && !/^[\w@]/.test(node.source.value);
+    if (
+      (node.type === 'Identifier' && node.name === 'eval') ||
+      node.type === 'ImportExpression' ||
+      local
+    ) {
+      opaque ??= node;
+    }
     if (node.type === 'Identifier' && node.name === NAME) {
       const declared = parent.type === 'VariableDeclarator' && parent.id === node;
       (declared ? declarations : uses).push({ node, parent });
@@ -44,6 +54,9 @@ function readCaps(source) {
     }
   })(ast, null);
 
+  if (opaque) {
+    return { error: `line ${opaque.loc.start.line} uses eval, import() or a local import` };
+  }
   const exported = ast.body.filter(
     (statement) =>
       statement.type === 'ExportNamedDeclaration' &&

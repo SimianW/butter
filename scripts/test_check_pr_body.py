@@ -313,6 +313,17 @@ class ParseCapsTest(unittest.TestCase):
         failures, _ = check_caps(tier(1), {"extension/bookmarks/content.js": 552}, after)
         self.assertEqual(len(failures), 1)
 
+    def test_eval_and_self_import_fail(self):
+        # #154 review L1: a computed name reaches the object without the identifier.
+        literal = "export const maxLinesCaps = { 'a.js': 510 };\n"
+        for code in [
+            "eval('maxLines' + 'Caps')['a.js'] = 553;",
+            "import * as self from './eslint.config.mjs';\nself['maxLines' + 'Caps']['a.js'] = 553;",
+            "import('./eslint.config.mjs').then((m) => { m['maxLines' + 'Caps']['a.js'] = 553; });",
+        ]:
+            with self.subTest(code=code), self.assertRaises(check_pr_body.CapsError):
+                parse_caps(f"{literal}{code}\n")
+
     def test_missing_block_fails(self):
         with self.assertRaises(check_pr_body.CapsError):
             parse_caps("const maxLinesCaps = makeCaps();\n")
@@ -372,6 +383,10 @@ class HiddenTextTest(unittest.TestCase):
     def test_items_after_raw_html_with_an_unclosed_comment_do_not_count(self):
         # The HTML block ends on its line, but its `<!--` hides the rest of the page on GitHub.
         self.assert_hidden(f"<!-- a --> x <!--\n{self.ITEMS}\n")
+
+    def test_items_inside_an_unclosed_attribute_value_do_not_count(self):
+        # #154 review L2: GitHub renders the list as escaped text inside the title attribute.
+        self.assert_hidden(f'## Review\n\n<div title="\n\n{self.ITEMS}\n\n<div title="end">Notes</div>\n')
 
     def test_real_items_win_over_example_items_in_a_fence(self):
         body = f"```markdown\n{tier(0)}\n- **Verdict:** approved at `1111111` (diff `{DIFF}`)\n```\n\n{tier(2)}\n{REVIEWED}\n"

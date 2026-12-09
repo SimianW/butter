@@ -7,9 +7,9 @@
 // from the marker on, with any `<!-- ... -->` closed on that line removed and the ends trimmed.
 // So an item counts only where it renders as a list item: never in a fenced or indented code
 // block, an HTML block (such as a comment that opens a line), or a paragraph's continuation lines.
-// Two rules follow GitHub past the parse, failing closed: raw HTML that still holds a `<!--` once
-// its closed comments are dropped hides every later item (GitHub's sanitizer reads the rest of the
-// page as that comment), and a `<!--` that renders as text (it opens after other text and does
+// Two rules follow GitHub past the parse, failing closed: raw HTML that, once its closed comments
+// are dropped, still holds a `<!--` or ends inside a tag or a quoted attribute value hides every
+// later item (GitHub's sanitizer reads the rest of the page as part of it), and a `<!--` that renders as text (it opens after other text and does
 // not close inline) hides every item from its block to the next line holding `-->`, as the source
 // reads it, although GitHub shows them. scripts/check-pr-body.py runs this; exits 2 with a message
 // when commonmark is missing.
@@ -24,6 +24,23 @@ try {
 }
 
 const COMMENT = /<!--(?:>|->|[\s\S]*?-->)/g;
+
+// Whether raw HTML, its closed comments dropped, ends inside a tag or a quoted attribute value, or
+// holds a `<!--`: on GitHub the rest of the page then becomes part of it.
+function leftOpen(html) {
+  html = html.replace(COMMENT, '');
+  let state = ''; // '' outside a tag, '<' inside one, or the quote of an attribute value
+  for (let i = 0; i < html.length; i++) {
+    const char = html[i];
+    if (state === '') {
+      if (char === '<' && /[A-Za-z/!?]/.test(html[i + 1] ?? '')) state = '<';
+    } else if (state === '<') {
+      if (char === '"' || char === "'") state = char;
+      else if (char === '>') state = '';
+    } else if (char === state) state = '<';
+  }
+  return state !== '' || html.includes('<!--');
+}
 
 // The start line of a node's block: its own, or its nearest block ancestor's for an inline.
 function startLine(node) {
@@ -45,7 +62,7 @@ function listItems(source) {
       const [line, column] = node.sourcepos[0];
       if (first.sourcepos[0][0] === line) items.push({ line, column });
     }
-    if (/^html_/.test(node.type) && node.literal.replace(COMMENT, '').includes('<!--')) {
+    if (/^html_/.test(node.type) && leftOpen(node.literal)) {
       hidden.push([startLine(node), Infinity]);
     }
     if (!node.sourcepos) {
