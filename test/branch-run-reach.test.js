@@ -4,7 +4,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TIMING, EARLIER_WHILE_STREAMING } = require('../extension/branch/run.js');
 const { confirmedFailure } = require('../extension/branch/logic.js');
-const { BRANCH, TARGET, MESSAGE, fakePage, run } = require('./helpers/branch-run-fake.cjs');
+const {
+  ORIGINAL,
+  BRANCH,
+  TARGET,
+  MESSAGE,
+  fakePage,
+  run,
+} = require('./helpers/branch-run-fake.cjs');
 
 const presses = (fake) => fake.calls.filter((c) => c === 'press').length;
 // Nothing pressed, typed or sent.
@@ -201,4 +208,27 @@ test('the target’s own turn marked in progress is waited for, though no stream
     assert.ok(result.states.includes('waiting-for-reply'));
     assert.ok(menu.at >= 4000 + TIMING.settle);
   }
+});
+
+test('the tab landing on a branch while a reach is polled ends ready, never a second branch', async () => {
+  // Reach returns 'missing' once another conversation is open (rail/reach.js), so a branch landing
+  // during the second attempt's reach (ChatGPT acting late on the first attempt's menu) ends the
+  // reach, and the run's re-check finds the branch, instead of pressing menus in the branch.
+  const fake = fakePage({
+    noNewChat: true,
+    reach: (t, s) => {
+      if (s.id !== ORIGINAL) return 'missing';
+      return s.reaches.length > 1 ? 'pending' : 'mounted';
+    },
+    tick: (t, s) => {
+      if (s.reaches.length > 1 && s.id === ORIGINAL && t >= s.secondAt + 1000) s.id = BRANCH;
+      if (s.reaches.length > 1) s.secondAt ??= t;
+    },
+  });
+  const result = await run(fake);
+  assert.equal(result.state, 'ready');
+  assert.deepEqual(fake.s.reaches, [TARGET, TARGET]);
+  assert.equal(fake.s.newChatPresses, undefined, '"Branch in new chat" never pressed by Butter');
+  assert.equal(presses(fake), 2, 'More actions and Branch conversation of the first attempt only');
+  assert.deepEqual(fake.s.sent, [{ id: BRANCH, text: MESSAGE }]);
 });
