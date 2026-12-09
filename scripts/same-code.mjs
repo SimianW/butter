@@ -42,8 +42,9 @@ function shape(code, sourceType) {
 }
 
 // The first line when code starts with a shebang (`#!`), which espree reads as a comment, else ''.
+// It ends at `\n` only, as the kernel reads it: a `\r` before it is part of the interpreter's name.
 function shebang(code) {
-  return code.startsWith('#!') ? code.split(/[\r\n\u2028\u2029]/, 1)[0] : '';
+  return code.startsWith('#!') ? code.split('\n', 1)[0] : '';
 }
 
 function sameCode(before, after) {

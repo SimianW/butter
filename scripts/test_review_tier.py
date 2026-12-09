@@ -766,7 +766,15 @@ class ContentScriptsTests(unittest.TestCase):
         def dotted(entries):
             entries[1]["js"].append("./shared/status.js")
 
-        for name, change in (("absolute", absolute), ("dotted", dotted)):
+        def backslash(entries):
+            entries[0]["js"].remove("seek/seek-meta.js")
+            entries[1]["js"].append("seek\\seek-meta.js")
+
+        def parent(entries):
+            entries[1]["js"].append("../extension/shared/status.js")
+
+        spellings = (("absolute", absolute), ("dotted", dotted), ("backslash", backslash), ("parent", parent))
+        for name, change in spellings:
             with self.subTest(spelling=name):
                 self.assertEqual(self.tier(change)[0], 2)
 
@@ -915,6 +923,14 @@ class FormatOnlyTests(unittest.TestCase):
             "#!/usr/bin/env -S node --x\nexport const a = 1;\n",
             1,
         )
+        # The kernel ends the `#!` line at `\n` only: with CRLF it runs `node\r`, which fails.
+        self.setUp()
+        self.assert_path_tier(
+            "scripts/tool.mjs",
+            "#!/usr/bin/env node\nexport const a = 1;\n",
+            "#!/usr/bin/env node\r\nexport const a = 1;\n",
+            1,
+        )
         self.setUp()
         self.assert_format_only(
             "scripts/tool.mjs",
@@ -934,6 +950,37 @@ class FormatOnlyTests(unittest.TestCase):
             ".a/* x */.b { color: red; }\n",
             ".a/* y, longer */.b {\n  /* Why. */\n  color: red;\n}\n",
         )
+
+    def test_comment_only_css_with_non_hex_escapes_is_tier_0(self):
+        # A non-hex escape (`\[`, `\:`) stands for its character and eats no whitespace after it.
+        self.assert_format_only(
+            "extension/stream/containment.css",
+            "div.\\[container-type\\:inline-size\\] .b { content: \"a\\\"b\"; }\n",
+            "/* Why. */\ndiv.\\[container-type\\:inline-size\\]  .b {\n  content: \"a\\\"b\";\n}\n",
+        )
+
+    def test_comment_only_edit_to_containment_css_is_tier_0(self):
+        # #98: containment.css holds `div.\[container-type\:inline-size\]`.
+        text = (ROOT / "extension/stream/containment.css").read_text(encoding="utf-8")
+        self.assertIn("\\[container-type\\:inline-size\\]", text)
+        self.assert_format_only(
+            "extension/stream/containment.css", text, "/* A new note. */\n" + text + "/* End. */\n"
+        )
+
+    def test_comment_only_css_with_whitespace_changing_escapes_is_the_path_tier(self):
+        # A hex escape eats one whitespace after it, an escaped line break continues a string,
+        # and a trailing backslash is cut off: such text is never compared.
+        cases = [
+            ".\\61 b { color: red; }\n",
+            ".a { content: 'x\\61 y'; }\n",
+            ".a { content: 'x\\\ny'; }\n",
+            ".a\\\n{ color: red; }\n",
+            ".a { color: red; }\n\\",
+        ]
+        for text in cases:
+            with self.subTest(text=text):
+                self.setUp()
+                self.assert_path_tier("extension/stream/containment.css", text, "/* c */\n" + text, 2)
 
     def test_css_changes_that_matter_are_the_path_tier(self):
         cases = [
@@ -955,6 +1002,15 @@ class FormatOnlyTests(unittest.TestCase):
                 'a{--u:my-url(c ")");content:"x y"}/*"*/\n',
             ),
             (".a { background: url(x/*1*/y); }\n", ".a { background: url(x/*2*/y); }\n"),
+            # url( in any letter case, or spelled with non-hex escapes, is a url token too.
+            (".a { background: URL(x/*1*/y); }\n", ".a { background: URL(x/*2*/y); }\n"),
+            (".a { background: Url(x/*1*/y); }\n", ".a { background: Url(x/*2*/y); }\n"),
+            (".a { background: u\\rl(x/*1*/y); }\n", ".a { background: u\\rl(x/*2*/y); }\n"),
+            # An escaped quote does not end the string: read as its end, the `"` after `y` would
+            # open a string and the whitespace change inside "x\"  y" would collapse.
+            ('a{content:"x\\"  y"}/*"*/\n', 'a{content:"x\\" y"}/*"*/\n'),
+            # An escaped `/` does not start a comment, so `\/*1*/` is not dropped.
+            (".a\\/*1*/b { color: red; }\n", ".a\\/*2*/b { color: red; }\n"),
             # A string ends at a line break, so the `"` after it opens "p  q"; read past the
             # break, that quote would close the string and the whitespace change would collapse.
             ('a{b:"x\n;content:"p  q";}/*"*/\n', 'a{b:"x\n;content:"p q";}/*"*/\n'),
