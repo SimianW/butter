@@ -52,12 +52,22 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--butter-deep); o
       showing = false,
       language,
       composerObserver;
-    const dark = () =>
+    // ChatGPT's theme, read from <html>'s attributes only, so no mutation forces a style recalc
+    // (#221). data-theme comes first: ChatGPT's in-place switch changes it while
+    // data-appearance-mode keeps its old value until a reload.
+    const dark = () => {
+      const root = document.documentElement;
+      const named = [
+        root.getAttribute('data-theme'),
+        root.getAttribute('data-appearance-mode'),
+        root.classList.contains('dark') ? 'dark' : root.classList.contains('light') ? 'light' : '',
+      ].find((v) => v === 'dark' || v === 'light');
       host?.toggleAttribute(
         'data-dark',
-        document.documentElement.classList.contains('dark') ||
-          /dark/.test(getComputedStyle(document.documentElement).colorScheme),
+        (named ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) ===
+          'dark',
       );
+    };
     const position = () => {
       if (!host || host.hidden) return;
       if (top) {
@@ -121,7 +131,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--butter-deep); o
       document.documentElement.append(host);
       new MutationObserver(dark).observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ['class', 'style'],
+        attributeFilter: ['class', 'data-theme', 'data-appearance-mode'],
       });
       if (!top) {
         composerObserver = new ResizeObserver(position);

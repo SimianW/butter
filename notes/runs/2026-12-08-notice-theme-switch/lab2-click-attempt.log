@@ -1,0 +1,11 @@
+REPORT lab 2; Chromium 157.0.8103.50; send guard on
+REPORT original theme: light; appearance mode: light
+REPORT bookmark saved; notice expanded: true
+REPORT capture crop: {"x":1191,"y":139,"width":408,"height":236}
+HARNESS ERROR (pick Dark in ChatGPT Appearance): locator.click: Timeout 10000ms exceeded.
+REPORT bookmark cleanup used notice Undo
+PASS bookmark-removed
+REPORT theme after reload: light; cookie restored: true; localStorage.theme restored: true
+PASS theme-restored
+SUMMARY notice-theme-switch: 0 FAILs
+PROCESS EXIT 2
