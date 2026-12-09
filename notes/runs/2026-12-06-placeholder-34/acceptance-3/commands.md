@@ -894,3 +894,241 @@ git diff --cached --stat
 ```
 
 The stage-only delta was tier 0. Both diff checks exited 0 with no output. The seven sanitized logs passed the summary and safety-verdict checks, with one expected native FAIL.
+
+## Stage 4
+
+```sh
+R=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34
+V="$R/acceptance-3-private"
+W="$V/stage4"
+T=~/Dev/butter-wt-acc3-stage4
+P=notes/runs/2026-12-06-placeholder-34
+umask 077
+mkdir "$W"
+cp "$V/stage3/"{clock-command.sh,clock-lines.py,verify-delta.py} "$W/"
+bash -n "$W/run.sh"
+bash -n "$W/clock-command.sh"
+bash "$W/run.sh" > "$W/sequence.log" 2>&1
+git worktree add --detach "$T" origin/t3/stream-block-placeholder-height
+```
+
+The setup and syntax checks exited 0 with no output. The Stage 3 runner was adapted to the acceptance-2 find environment. The separate worktree command printed the following.
+
+```text
+Preparing worktree (detached HEAD da9af3c8)
+HEAD is now at da9af3c8 Lab (#131): acceptance-3 stage 3, C2 jump and native on main 07c2e31 vs 34 px 1acf95e
+```
+
+The runner verified each unpacked extension against a fresh Git archive with `diff -qr`. After taking both locks it started the existing load sampler and waited 20 seconds for the idle baseline. Six replay slots and a 35-minute wall-clock limit covered the lab session. The per-replay timeout was capped at 600 seconds and shortened if necessary to fit the remaining stage budget.
+
+### Stage 4 sequence output
+
+```text
+[2026-12-09T03:36:32.469Z] start git fetch origin
+[2026-12-09T03:36:32.761Z] exit=0
+[2026-12-09T03:36:32.762Z] start git status --short
+[2026-12-09T03:36:32.790Z] exit=0
+[2026-12-09T03:36:32.791Z] start git branch --show-current
+main
+[2026-12-09T03:36:32.813Z] exit=0
+[2026-12-09T03:36:32.815Z] start git merge --ff-only origin/main
+Already up to date.
+[2026-12-09T03:36:32.838Z] exit=0
+[2026-12-09T03:36:32.839Z] start git rev-parse HEAD origin/main origin/t3/stream-block-placeholder-height
+07c2e31e4ca8e19cfd7333cdeca91d998f099bfe
+07c2e31e4ca8e19cfd7333cdeca91d998f099bfe
+da9af3c8ab9afca0109f3abb85fa4fce1e563fe4
+[2026-12-09T03:36:32.862Z] exit=0
+[2026-12-09T03:36:32.863Z] start git diff --exit-code 1ca7216 HEAD -- lab/harness
+[2026-12-09T03:36:32.887Z] exit=0
+[2026-12-09T03:36:32.889Z] start verify_extension 07c2e31 main
+Complete extension tree matches 07c2e31.
+[2026-12-09T03:36:32.924Z] exit=0
+[2026-12-09T03:36:32.925Z] start verify_extension 1acf95e fixed34
+Complete extension tree matches 1acf95e.
+[2026-12-09T03:36:32.961Z] exit=0
+[2026-12-09T03:36:32.962Z] start diff -qr ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension
+Files ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/seek/layout-cache-main.js and ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/seek/layout-cache-main.js differ
+Files ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/containment.css and ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/containment.css differ
+Files ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/offscreen.js and ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/offscreen.js differ
+[2026-12-09T03:36:32.985Z] exit=1
+[2026-12-09T03:36:32.987Z] start diff -u ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/seek/layout-cache-main.js ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/seek/layout-cache-main.js
+--- ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/seek/layout-cache-main.js	2026-12-08 19:38:57.000000000 -0500
++++ ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/seek/layout-cache-main.js	2026-12-08 19:46:57.000000000 -0500
+@@ -218,8 +218,8 @@
+     return top === Infinity ? r : { top, left, width: right - left, height: bottom - top };
+   };
+   const boxless = (el) => !!el.getClientRects && el.getClientRects().length === 0;
+-  // A block skipped by the streaming rule before it ever rendered is its placeholder size (120px:
+-  // a display formula read as 152 px) until stream/offscreen.js marks it data-butter-seen; one held
++  // A block skipped by the streaming rule before it ever rendered is its placeholder size (34px:
++  // a display formula reads as 66 px) until stream/offscreen.js marks it data-butter-seen; one held
+   // back (data-butter-unrendered) stays so. A restored one is real only if `sized`, in its layout.
+   const placeholder = (b, sized) => {
+     if (!skipped.has(b) || b.hasAttribute?.('data-butter-seen')) return false;
+[2026-12-09T03:36:33.009Z] exit=1
+[2026-12-09T03:36:33.011Z] start diff -u ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/containment.css ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/containment.css
+--- ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/containment.css	2026-12-08 19:38:57.000000000 -0500
++++ ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/containment.css	2026-12-08 19:46:57.000000000 -0500
+@@ -27,6 +27,13 @@
+   contain-intrinsic-size: auto 1500px;
+   overflow-clip-margin: 8px;
+ }
++/* An answer block skipped before it ever rendered keeps this placeholder until it comes into view,
++   and it sizes the content box: a display formula (32px of padding) is held at 66px. 34px is near
++   the median real block's content height (26px) with that padding counted, and no surveyed block
++   has a content height of 34px, so the veil's height watch (stream/offscreen.js) still sees a held
++   block's height change when it renders. A fixed value rather than one sized from the answer's
++   rendered blocks, which came out further off and was not repeatable
++   (notes/runs/2026-11-30-placeholder-height/report.md). */
+ html:not([data-butter-off~='cv'])
+   [data-markdown-text-style='assistant-message']
+   > :not([data-dil-source-message-id]):not([data-wide-block]):not([class*='TableFrame-']),
+@@ -34,7 +41,7 @@
+   [data-markdown-text-style='assistant-message']
+   [data-butter-dil-root]
+   > :not([data-wide-block]):not([class*='TableFrame-']) {
+-  contain-intrinsic-size: auto 120px;
++  contain-intrinsic-size: auto 34px;
+ }
+ html:not([data-butter-off~="cv"]) [data-turn-key][data-butter-seen],
+ html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] > [data-butter-seen]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),
+[2026-12-09T03:36:33.033Z] exit=1
+[2026-12-09T03:36:33.034Z] start diff -u ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/offscreen.js ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/offscreen.js
+--- ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/offscreen.js	2026-12-08 19:38:57.000000000 -0500
++++ ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/offscreen.js	2026-12-08 19:46:57.000000000 -0500
+@@ -6,7 +6,7 @@
+ // blocks progressively, so late blocks would be skipped before they were ever measured.)
+ // Blocks of an answer still streaming are skipped before they are marked (containment.css). ChatGPT
+ // does not scroll with the stream, so most of a long answer arrives below the fold and is skipped
+-// before it ever renders: its size is then only the 120px placeholder. Such a block is not marked;
++// before it ever renders: its size is then only the 34px placeholder. Such a block is not marked;
+ // at the flush it gets data-butter-unrendered instead, which keeps it skipped after the answer
+ // completes (containment.css). It is marked once it has rendered, when it comes into view.
+ // The attribute must be in place before completion: ChatGPT lays out every block that is no longer
+[2026-12-09T03:36:33.056Z] exit=1
+[2026-12-09T03:36:33.057Z] start python3 ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/verify-delta.py ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension
+The two JavaScript changes are line comments. The only CSS change outside comments is auto 120px to auto 34px.
+[2026-12-09T03:36:33.099Z] exit=0
+[2026-12-09T03:36:33.100Z] start sha256sum ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/containment.css ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/containment.css
+88bb1141889f53f7e67ea19eb3ceacf1d30f3fda58180c50e4d5908b315e39c9  ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/containment.css
+7170e976450bcfee6ede0fd743a5ba9af85874a9044f7452ca8f5778ff56f490  ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/containment.css
+[2026-12-09T03:36:33.123Z] exit=0
+[2026-12-09T03:36:33.124Z] start ~/.local/share/chatgpt-lab/bin/lab-lock acquire --lab auto --owner ph131-acc3 --wait 3600 --perf --needs-fixture ats12
+2
+[2026-12-09T03:36:33.209Z] exit=0
+[2026-12-09T03:36:33.212Z] 35-minute wall-clock budget started at 2026-12-09T03:36:33.210Z
+[2026-12-09T03:36:33.213Z] start python3 -u "$R/stream-cause-private/load.py" "$LAB_ID" "$W" > "$W/load.jsonl"
+[2026-12-09T03:36:33.214Z] start sleep 20 (idle baseline)
+[2026-12-09T03:36:53.217Z] start main-find-1: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/main-find-1.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension OPTS=\{\"rail\":true\,\"bookmark\":true\} PHASES=stream UX=u4 U4_FINDS=3 LABEL=main-find-1 FIXTURE=ats12 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/main-find-1.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/main-find-1.raw.log 2>&1
+[2026-12-09T03:40:27.315Z] exit=0 main-find-1
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":355,"blockingMs":28350.9,"longestMs":775.6}, after {"frames":18,"blockingMs":18.9,"longestMs":344.8}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY main-find-1: 0 FAILs
+[2026-12-09T03:40:27.354Z] start fixed34-find-1: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/fixed34-find-1.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension OPTS=\{\"rail\":true\,\"bookmark\":true\} PHASES=stream UX=u4 U4_FINDS=3 LABEL=fixed34-find-1 FIXTURE=ats12 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/fixed34-find-1.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/fixed34-find-1.raw.log 2>&1
+[2026-12-09T03:43:59.443Z] exit=0 fixed34-find-1
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":353,"blockingMs":28831.5,"longestMs":933.7}, after {"frames":13,"blockingMs":13.8,"longestMs":349.3}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY fixed34-find-1: 0 FAILs
+[2026-12-09T03:43:59.481Z] start fixed34-find-2: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/fixed34-find-2.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension OPTS=\{\"rail\":true\,\"bookmark\":true\} PHASES=stream UX=u4 U4_FINDS=3 LABEL=fixed34-find-2 FIXTURE=ats12 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/fixed34-find-2.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/fixed34-find-2.raw.log 2>&1
+[2026-12-09T03:47:34.571Z] exit=0 fixed34-find-2
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":359,"blockingMs":28763.4,"longestMs":778.3}, after {"frames":10,"blockingMs":10.6,"longestMs":324.5}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY fixed34-find-2: 0 FAILs
+[2026-12-09T03:47:34.610Z] start main-find-2: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/main-find-2.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension OPTS=\{\"rail\":true\,\"bookmark\":true\} PHASES=stream UX=u4 U4_FINDS=3 LABEL=main-find-2 FIXTURE=ats12 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/main-find-2.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/main-find-2.raw.log 2>&1
+[2026-12-09T03:51:10.495Z] exit=0 main-find-2
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":357,"blockingMs":29138.4,"longestMs":914.5}, after {"frames":13,"blockingMs":13.3,"longestMs":336.9}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY main-find-2: 0 FAILs
+[2026-12-09T03:51:10.535Z] start main-find-3: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/main-find-3.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension OPTS=\{\"rail\":true\,\"bookmark\":true\} PHASES=stream UX=u4 U4_FINDS=3 LABEL=main-find-3 FIXTURE=ats12 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/main-find-3.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/main-find-3.raw.log 2>&1
+[2026-12-09T03:54:44.747Z] exit=0 main-find-3
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":359,"blockingMs":27812.6,"longestMs":766.4}, after {"frames":11,"blockingMs":28.6,"longestMs":342.8}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY main-find-3: 0 FAILs
+[2026-12-09T03:54:44.788Z] start fixed34-find-3: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/fixed34-find-3.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension OPTS=\{\"rail\":true\,\"bookmark\":true\} PHASES=stream UX=u4 U4_FINDS=3 LABEL=fixed34-find-3 FIXTURE=ats12 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/fixed34-find-3.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage4/fixed34-find-3.raw.log 2>&1
+[2026-12-09T03:58:19.075Z] exit=0 fixed34-find-3
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":354,"blockingMs":29018.9,"longestMs":818.1}, after {"frames":14,"blockingMs":20.8,"longestMs":338.4}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY fixed34-find-3: 0 FAILs
+[2026-12-09T03:58:19.120Z] start ~/.local/share/chatgpt-lab/bin/lab-restore --lab 2 --owner ph131-acc3
+restore lab 2: restarting browser (now {"pid":2011582,"extensions":["~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension"],"flags":[]}, cdp up, want {"extensions":[],"flags":[]})
+chromium: stopped
+chromium: started (pid 2019358)
+restored {"lab":2,"restarted":true,"url":"<url>","composer":"","pages":["<url>"],"browser":{"pid":2019358,"extensions":[],"flags":[]},"at":"2026-12-09T03:58:29.663Z","ok":true}
+[2026-12-09T03:58:29.702Z] exit=0
+[2026-12-09T03:58:29.703Z] start ~/.local/share/chatgpt-lab/bin/lab-lock release --lab 2 --owner ph131-acc3
+{"lab": 2, "lab_released": true, "perf_released": true}
+[2026-12-09T03:58:29.778Z] exit=0
+[2026-12-09T03:58:29.779Z] lock held for 1316 seconds
+[2026-12-09T03:58:29.780Z] start kill -TERM <sampler-pid>; wait <sampler-pid>
+[2026-12-09T03:58:29.782Z] exit=143 load sampler
+[2026-12-09T03:58:29.783Z] start ~/.local/share/chatgpt-lab/bin/lab-lock status
+{"lab": 1, "held": false, "owner": null}
+{"lab": 2, "held": false, "owner": null}
+{"lab": "perf", "held": false, "owner": null}
+[2026-12-09T03:58:29.855Z] exit=0
+[2026-12-09T03:58:29.856Z] exit=0 sequence
+```
+
+### Stage 4 report generation
+
+```sh
+python3 -m py_compile "$W/analyze.py"
+python3 "$W/analyze.py" "$T/$P" --reproduce
+bash -n "$W/assemble.sh"
+bash "$W/assemble.sh"
+```
+
+The historical extraction was checked against the published acceptance-2 D find table and verdict line 6 byte for byte. The analyzer reused acceptance-2's extractor, metric calculations and verdict rule. It cross-checked current find call times and Select All lengths against each replay log. The historical check exited 0 and printed the following.
+
+```text
+PASS 6. D find ms 83.4 [82.2–97.4] vs 83.3 [80.5–93.1], limit 233.4 ms. Select-all chars 35863 / 35863 / 35863 vs 35863 / 35863 / 35863.
+
+| Run | Find call times ms | Matching selections | Select-all chars |
+| --- | --- | --- | --- |
+| [main-find-1](main-find-1.log) | 97.4 / 82.3 / 82.2 | 3 | 35863 |
+| [fixed34-find-1](fixed34-find-1.log) | 90.2 / 80.9 / 84 | 3 | 35863 |
+| [fixed34-find-2](fixed34-find-2.log) | 93.1 / 80.5 / 83.3 | 3 | 35863 |
+| [main-find-2](main-find-2.log) | 89.8 / 84.9 / 82.4 | 3 | 35863 |
+| [main-find-3](main-find-3.log) | 91.1 / 83.4 / 83.4 | 3 | 35863 |
+| [fixed34-find-3](fixed34-find-3.log) | 92.6 / 81.8 / 82.6 | 3 | 35863 |
+
+```
+
+The syntax and assembly checks exited 0. The six committed find logs contain only sanitized harness reports, verdicts and summaries. The captures and sampler output remain local.
+
+### Stage 4 delivery checks
+
+```sh
+bash -n "$W/verify.sh"
+printf '/node_modules\n' > "$W/dependency-symlink.exclude"
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.excludesFile \
+  GIT_CONFIG_VALUE_0="$W/dependency-symlink.exclude" bash "$W/verify.sh"
+```
+
+The temporary exclusion scoped the tier check to the delivery files while the check worktree reused the main checkout's npm dependencies. The link and verdict checks read the generated files. The privacy scan found zero matches. The earlier stage reports matched `da9af3c8` and the final staged diff passed `git diff --cached --check`.
+
+```text
+Privacy scan exit 1
+Review tier: 0
+Report links, verdicts and send-guard counts verified.
+## main...origin/main
+```
