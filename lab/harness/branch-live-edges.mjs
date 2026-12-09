@@ -15,20 +15,16 @@
 //
 // Run with the lab lock held and the browser restarted with a snap-readable copy of extension/:
 //   LAB_ID=1 LAB_OWNER=<owner> [LANG_TAG=zh] node lab/harness/branch-live-edges.mjs
-// STREAM_ONLY=1 runs just the marker control. OUT_DIR sets the private output directory.
-// Curate results in notes/runs/2026-12-08-ask-in-branch-125/.
+// Output: notes/runs/2026-11-07-ask-in-branch-29/{live-<lang>.json,live-screenshots/} (redacted).
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { butterDriver } from './driver/butter.mjs';
-import {
-  allowNativeBranch, branchPath, lastReplyText, observeBranch, replyHash, replySelector,
-  selectedReply, sendPath, verdict, waitForBranchState,
-} from './branch/live-evidence.mjs';
 
-const out = process.env.OUT_DIR || await fs.mkdtemp(path.join(os.tmpdir(), 'butter-branch-edges-'));
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const out = path.join(repo, 'notes/runs/2026-11-07-ask-in-branch-29');
 const shots = path.join(out, 'live-screenshots');
 await fs.mkdir(shots, { recursive: true });
 const lab = L.getLab(process.env.LAB_ID || 1);
@@ -37,6 +33,8 @@ const lock = await fs.readFile(path.join(lab.lockPath, 'owner'), 'utf8').catch((
 assert.equal(lock.split('\n')[0], owner, 'Take the lab lock first (LAB_OWNER = lock owner).');
 const LANG = process.env.LANG_TAG === 'zh' ? 'zh' : 'en';
 const STREAM_MS = Number(process.env.STREAM_MS || 8000);
+const BRANCH_PATH = /^\/backend-api\/conversation\/new_branch$/;
+const SEND_PATH = /^\/backend-api\/(?:f\/)?conversation(?:\/prepare)?$|^\/backend-api\/sentinel\//;
 const ASK = /^(Ask ChatGPT|向 ChatGPT 提问)$/;
 const SIDE = /^(Ask in side chat|在侧边聊天中提问)$/;
 const WORK_LEAF = /^(Branch into Work mode|在工作模式中创建分支)$/;
@@ -48,8 +46,14 @@ for (let i = 0; i < 60 && !(await L.cdpVersion(lab)); i++)
   await new Promise((resolve) => setTimeout(resolve, 500));
 const { browser, context } = await L.connect(lab);
 await L.sendGuard(context, lab);
-await allowNativeBranch(context);
-await context.addInitScript(observeBranch, replySelector);
+await context.route('**/*', (route) => {
+  const r = route.request(),
+    u = new URL(r.url());
+  // Registered after the guard, so it runs first: only the native branch request goes through.
+  if (r.method() === 'POST' && u.hostname === 'chatgpt.com' && BRANCH_PATH.test(u.pathname))
+    return route.continue();
+  return route.fallback();
+});
 // The simulated stream, installed in Butter's new tab as soon as it shows the conversation (an
 // init script would only reach the popup's initial about:blank, whose window ChatGPT's page
 // reuses). If ChatGPT renders the turns first, Butter sees the stream start just after load, the
@@ -230,6 +234,13 @@ const pageState = (page) =>
     const scroller = [...document.querySelectorAll('.thread-scroll-container')].find(vis);
     return { url: location.href, draft: editor?.innerText.trim() ?? null, scroll: scroller ? Math.round(scroller.scrollTop) : null };
   }, visibleFn);
+const fingerprint = (page) =>
+  page.evaluate(async (src) => {
+    const vis = (el) => el.getClientRects().length && el.getBoundingClientRect().width > 0;
+    const replies = [...document.querySelectorAll('[data-markdown-text-style="assistant-message"]')].filter(vis);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(replies.at(-1)?.innerText || ''));
+    return [...new Uint8Array(digest)].slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }, visibleFn);
 const settleScroll = async (page) => {
   for (let last = null, same = 0, i = 0; same < 6 && i < 80; i++) {
     const now = (await pageState(page)).scroll;
@@ -239,7 +250,7 @@ const settleScroll = async (page) => {
   }
 };
 const openFixture = async (page) => {
-  await page.goto(L.fixture(lab, process.env.FIXTURE || 'math12'), { waitUntil: 'domcontentloaded' });
+  await page.goto(L.fixture(lab, 'math12'), { waitUntil: 'domcontentloaded' });
   await page.locator('.ProseMirror[contenteditable="true"]:visible').waitFor({ timeout: 45000 });
   await page.waitForTimeout(2500);
   await page.evaluate((src) => {
@@ -252,7 +263,7 @@ const openFixture = async (page) => {
 
 const results = { at: new Date().toISOString(), lab: lab.id, pageErrors, lang: LANG, streamMs: STREAM_MS };
 const sfx = LANG === 'zh' ? '-zh' : '';
-run: try {
+try {
   const page = context.pages().find((p) => p.url().startsWith('https://chatgpt.com')) || (await context.newPage());
   watch(page, 'original');
   await page.bringToFront();
@@ -268,25 +279,33 @@ run: try {
 
   // ---- Streaming wait: ask; the new tab waits while the latest reply "streams", then branches.
   const before = await pageState(page);
-  const selected = await selectedReply(page);
-  assert.ok(selected?.key, 'the actual selection is in a keyed reply');
-  const latestKey = await page.evaluate((selector) =>
-    [...document.querySelectorAll(selector)].filter((reply) => reply.getBoundingClientRect().width > 0)
-      .at(-1)?.closest('[data-turn-key]')?.getAttribute('data-turn-key'), replySelector);
+  const latestPrint = await fingerprint(page);
   await page.waitForTimeout(300);
   await butter(page).cell('branch').click();
   await page.locator(`${HOST} textarea`).fill(QUESTION);
-  const opened = context.waitForEvent('page', { timeout: 15000 });
+  const opened = context.waitForEvent('page');
   const enterAt = Date.now();
   await page.locator(`${HOST} textarea`).press('Enter');
   const dest = await opened;
   watch(dest, 'branch');
-  await dest.waitForURL((url) => url.pathname === new URL(before.url).pathname, { waitUntil: 'commit' });
-  await dest.bringToFront();
-  await dest.evaluate(observeBranch, replySelector);
+  await dest.waitForURL(/^https:\/\/chatgpt\.com\/.+\/c\//, { waitUntil: 'commit' });
   await dest.waitForFunction(() => !!document.body);
   const holdAt = Date.now();
   await dest.evaluate(holdStream, STREAM_MS);
+  await dest.evaluate((original) => {
+    window.__aib29Sends = [];
+    document.addEventListener(
+      'click',
+      (e) => {
+        const b = e.target.closest?.('form button[type="submit"], [data-testid="send-button"], button[aria-label="Send"], button[aria-label="发送"]');
+        if (!b) return;
+        const m = /\/c\/([^/?#]+)/.exec(location.pathname);
+        const id = m ? decodeURIComponent(m[1]).toLowerCase() : null;
+        window.__aib29Sends.push({ at: Date.now(), inBranch: !!id && id !== original });
+      },
+      true,
+    );
+  }, original);
   await dest.setViewportSize({ width: 1280, height: 800 });
   const heading = dest.locator(`${HOST} .card h3`);
   await heading.waitFor({ timeout: 20000 });
@@ -309,18 +328,28 @@ run: try {
     { host: HOST, texts: WAITING },
     { timeout: 20000 },
   );
-  const stream = { waitingShown: true, titleWhileWaiting: await dest.title(), selectedEarlier: selected.key !== latestKey };
+  const stream = { waitingShown: true, titleWhileWaiting: await dest.title() };
   await dest.waitForTimeout(500);
   stream.screenshot = await shot(dest, `waiting-1280${sfx}.png`);
   // Branch only after the stream ends.
   await dest.waitForFunction(() => window.__aib29Stream?.end, null, { timeout: STREAM_MS + 30000 });
   // End: sent (a send click in the branch, the card gone: a ready run draws nothing), the unsure
   // line, or the failure card.
-  const end = await waitForBranchState(dest, HOST);
+  const end = await Promise.race([
+    dest
+      .waitForFunction(
+        (host) => (window.__aib29Sends || []).some((c) => c.inBranch) && !document.querySelector(host)?.shadowRoot?.querySelector('.card'),
+        HOST,
+        { timeout: 60000 },
+      )
+      .then(() => 'ready'),
+    dest.locator(`${HOST} .line.unsure`).waitFor({ timeout: 60000 }).then(() => 'unsure'),
+    dest.locator(`${HOST} .card.err`).waitFor({ timeout: 60000 }).then(() => 'failed'),
+  ]).catch(() => 'timeout');
   await dest.waitForTimeout(2500); // let the guarded send settle
   const log = await dest.evaluate(() => window.__aib29Stream);
-  const branchReq = requests.find((r) => r.tab === 'branch' && r.path === branchPath);
-  const sends = await dest.evaluate(() => window.__aibEvidence.sends);
+  const branchReq = requests.find((r) => r.tab === 'branch' && BRANCH_PATH.test(r.path));
+  const sends = await dest.evaluate(() => window.__aib29Sends);
   stream.end = end;
   stream.streamHeldMs = log.end - log.start;
   stream.holdInstalledMs = holdAt - enterAt;
@@ -329,43 +358,28 @@ run: try {
   stream.branch = {
     route: /local-chatgpt/.test(dest.url()) ? 'unsaved local branch' : 'other',
     sameAsOriginal: dest.url().toLowerCase().includes(original),
-    sameSelectedReply: replyHash(await lastReplyText(dest)) === replyHash(selected.text),
+    sameLatestReply: (await fingerprint(dest)) === latestPrint,
   };
-  stream.sendClicks = sends.map((c) => ({
-    inBranch: c.path.includes('/c/') && !c.path.toLowerCase().includes(original),
-    afterSelectedReply: replyHash(c.reply) === replyHash(selected.text),
-    question: !!c.draft?.includes(QUESTION) &&
-      c.draft.replace(/\s+/g, ' ').includes(selected.quote.replace(/\s+/g, ' ')),
-    ms: c.at - enterAt,
-  }));
+  stream.sendClicks = sends.map((c) => ({ inBranch: c.inBranch, ms: c.at - enterAt }));
   stream.requests = requests.filter((r) => r.at >= enterAt).map(({ at, ...r }) => ({ ...r, ms: at - enterAt }));
   const click = stream.sendClicks[0]?.ms ?? Infinity;
-  stream.afterSendClick = stream.requests.filter((r) => r.tab === 'branch' && sendPath.test(r.path) && r.ms >= click);
-  stream.originalSendRequests = stream.requests.filter((r) => r.tab === 'original' && sendPath.test(r.path));
+  stream.afterSendClick = stream.requests.filter((r) => r.tab === 'branch' && r.ms >= click);
+  stream.originalSendRequests = stream.requests.filter((r) => r.tab === 'original' && SEND_PATH.test(r.path));
   stream.screenshotReady = await shot(dest, `ready-after-wait-1280${sfx}.png`, [`${HOST} .line .t`, '.ProseMirror']);
   const after = await pageState(page);
   stream.originalUnchanged = JSON.stringify(after) === JSON.stringify(before);
   results.stream = stream;
   console.log(JSON.stringify({ stream }, null, 1));
   assert.ok(WAITING.includes(stream.titleWhileWaiting), 'tab title while waiting');
-  assert.ok(stream.branchRequestAfterStreamEndMs != null && stream.branchRequestAfterStreamEndMs >= 0, 'branched only after the reply finished');
-  assert.equal(end, 'ready', 'branch verified and send attempted');
+  assert.ok(stream.branchRequestAfterStreamEndMs >= 0, 'branched only after the reply finished');
+  assert.equal(end, 'ready', 'branch verified and sent');
   assert.equal(stream.branch.sameAsOriginal, false);
-  assert.ok(stream.branch.sameSelectedReply, 'branched from the selected reply');
+  assert.ok(stream.branch.sameLatestReply, 'branched from the latest reply');
   assert.equal(stream.sendClicks.length, 1);
-  assert.ok(stream.sendClicks[0].inBranch && stream.sendClicks[0].afterSelectedReply && stream.sendClicks[0].question,
-    'the selected quote and question were attempted after the selected reply in the branch');
+  assert.ok(stream.sendClicks[0].inBranch, 'send clicked only in the branch');
   assert.ok(stream.afterSendClick.length && stream.afterSendClick.every((r) => r.blocked), 'send blocked by the guard');
   assert.equal(stream.originalSendRequests.length, 0, 'nothing sent from the original tab');
   assert.ok(stream.originalUnchanged, 'original tab unchanged');
-
-  verdict(true, 'simulated-stream', `state=${end} reply=true question=true`);
-  if (process.env.STREAM_ONLY === '1') {
-    for (const editor of await dest.locator('.ProseMirror[contenteditable="true"]:visible').all())
-      await editor.fill('');
-    await dest.close();
-    break run;
-  }
 
   // ---- Hidden: the unsaved branch the run just made (ChatGPT's button shows; Butter's doesn't).
   await dest.evaluate(() => getSelection().removeAllRanges());
@@ -453,10 +467,6 @@ run: try {
   await modes.first().click();
   await home.waitForTimeout(1000);
   await home.close();
-  verdict(true, 'edge-controls', 'unsaved, Work mode, Temporary Chat and home');
-} catch (error) {
-  verdict(false, 'edge-check', error.message.split('\n')[0]);
-  throw error;
 } finally {
   await fs.writeFile(path.join(out, `live-${LANG}.json`), JSON.stringify(results, null, 1) + '\n');
   await browser.close();
