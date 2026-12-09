@@ -15,8 +15,9 @@
 // - It never types into or sends in the original conversation.
 // - "Branch in new chat" is pressed at most once per run, so a slow branch is never made twice.
 // - It branches from the job's target, the turn that holds the selected reply, and from no other.
-//   With the job's answer id, only while that turn shows the selected answer: another version of
-//   it (a regenerated answer) fails as `reach`, with nothing pressed.
+//   With the job's answer id, only from that answer: the turn's visible reply, whose More actions
+//   opens, must be it. Another version (a regenerated answer), shown or with the selected one
+//   hidden, or a visible reply whose id can't be read, fails as `reach`, with nothing pressed.
 //   Each menu attempt first reaches it (rail/reach.js through the page): while the turn is not
 //   mounted, the run is reaching. It fails as `reach` when the page reports the target missing, or
 //   after TIMING.reach of visible time with no progress (a page of earlier history arriving, or the
@@ -138,24 +139,19 @@
       if (state !== 'branching') enter('branching');
     }
 
-    // The target's turn is mounted and shows answers, none of them the selected one (job.answer).
-    // A job without an answer id checks the turn only.
-    const otherVersion = () => {
-      const ids = job.answer ? page.targetAnswers() : null;
-      return !!ids?.length && !ids.includes(job.answer);
-    };
-
     async function branch() {
       let cause = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         // Each attempt reaches again: the turn may have been unmounted since.
         if (!(await reached())) return { pressed: false, cause: 'reach' };
         await finished();
-        // The turn shows another version of the selected reply (a regenerated answer): not the
-        // selected reply, and no later attempt makes it one.
-        if (otherVersion()) return { pressed: false, cause: 'reach' };
+        // The turn's visible reply is another version of the selected one (a regenerated answer):
+        // not the selected reply, and no later attempt makes it one. The menu lookup below goes on
+        // only for the selected answer, so a reply whose id can't be read yet is waited for there.
+        const shown = job.answer && page.shownAnswer();
+        if (shown && shown !== job.answer) return { pressed: false, cause: 'reach' };
         try {
-          await step('more', () => (otherVersion() ? null : page.targetMenu()));
+          await step('more', () => page.targetMenu(job.answer));
           await step('branch', () => page.branchItem());
           await step('newchat', () => page.newChatItem());
           return { pressed: true };
@@ -164,9 +160,13 @@
           // Pressing "Branch in new chat" threw after the press was dispatched: treat as pressed.
           if (!(error instanceof Timeout)) return { pressed: true };
           cause = error.cause;
-          // No More actions because ChatGPT unmounted the target's turn since it was reached: the
-          // turn was lost, not the button. The next attempt reaches it again.
-          if (cause === 'more' && (otherVersion() || page.reachTarget() !== 'mounted'))
+          // No More actions because ChatGPT unmounted the target's turn since it was reached, or its
+          // visible reply isn't the selected answer: the reply was lost, not the button. The next
+          // attempt reaches it again.
+          if (
+            cause === 'more' &&
+            (page.reachTarget() !== 'mounted' || (job.answer && page.shownAnswer() !== job.answer))
+          )
             cause = 'reach';
           page.dismissMenus();
           if (B.isBranch(page.identity(), job.original)) return { pressed: false };

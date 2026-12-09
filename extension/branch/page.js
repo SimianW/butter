@@ -222,6 +222,12 @@
     box.scrollTop = top;
   };
 
+  // A turn's visible reply, whose More actions opens: its last.
+  const shownReply = (turn) => R.replies(turn).filter(visible).at(-1) ?? null;
+  // A reply's answer id: the answer it is in, or, as in ChatGPT's Dil renderer, the one it holds
+  // (the answer root sits inside the markdown root there).
+  const answerIdOf = (reply) => (R.answerOf(reply) ?? R.answersIn(reply)[0])?.id ?? null;
+
   // The page adapter for run.js. One per run.
   function adapter() {
     let reach = null, // the reach in progress (ButterRail.reach): { step(), progress }
@@ -258,15 +264,18 @@
         return typeof found === 'string' ? found : 'mounted';
       },
       reachProgress: () => reach?.progress ?? 0,
-      // The message ids of the answers in the target's turn, or null while it is not mounted.
-      targetAnswers() {
+      // The answer id of the target turn's visible reply, whose More actions opens; null while the
+      // turn is not mounted or the id can't be read.
+      shownAnswer() {
         const found = step();
-        return typeof found === 'string' ? null : R.answersIn(found).map((a) => a.id);
+        const last = typeof found === 'string' ? null : shownReply(found);
+        return (last && answerIdOf(last)) || null;
       },
       // More actions of the target reply: once its turn is mounted, brings the turn's end into
       // view and waits until the turn element has stayed the same for 400 ms. Only a button of
-      // that turn, never one of another turn.
-      targetMenu() {
+      // that turn, never one of another turn; with `answer`, only while the turn's visible reply
+      // is that answer.
+      targetMenu(answer) {
         const found = step();
         if (typeof found === 'string') return null;
         endInView(scroller(), found);
@@ -276,8 +285,9 @@
           return null;
         }
         if (performance.now() - turnSince < 400) return null;
-        const last = R.replies(found).filter(visible).at(-1);
-        const more = last && moreOf(last);
+        const last = shownReply(found);
+        if (!last || (answer !== undefined && answerIdOf(last) !== answer)) return null;
+        const more = moreOf(last);
         return more && found.contains(more) ? more : null;
       },
       isVisible: () => document.visibilityState === 'visible',

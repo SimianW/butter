@@ -119,7 +119,8 @@ export function fixtureHtml(url) {
   // page also fetches its conversation (conversationJson), so Butter's rail knows every question and
   // that no earlier history remains: a reach for the absent turn reports it missing.
   const absent = q.get('absent') || '';
-  // The earlier turn shows another version of its answer (a regenerated one), with its own id.
+  // The earlier turn shows another version of its answer (a regenerated one), with its own id;
+  // regen=hidden keeps the selected version in the turn too, hidden before the shown one.
   const regen = q.has('regen');
   const turn = (key, html) => (key === absent ? '' : html);
   const conv = decodeURIComponent(/\/c\/([^/?#]+)/.exec(url.pathname)?.[1] || '');
@@ -128,6 +129,9 @@ export function fixtureHtml(url) {
   const more = noBranch
     ? ''
     : `<button aria-label="${L.more}" class="more"${fail === 'more' ? ' style="display:none"' : ''}><svg width="16" height="16"><use href="#codex-icon-ellipsis-horizontal-light-16"></use></svg></button>`;
+  const hiddenVersion = regen && q.get('regen') === 'hidden'
+    ? `<div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="m-earlier" hidden><div class="a" data-markdown-text-style="assistant-message"><p>An earlier version of this answer.</p></div><div class="acts">${more}</div></div>`
+    : '';
   return `<!doctype html><html lang="en" data-theme="${dark ? 'dark' : 'light'}" style="color-scheme:${dark ? 'dark' : 'light'}"><head><meta charset="utf-8"><title>${title}</title><style>
 :root{--bg:#fff;--fg:#0d0d0d;--fg2:#5d5d5d;--fg3:#8f8f8f;--bubble:#f4f4f4;--hair:rgb(0 0 0 / .1);--pop:#fff;
  --chip:#2f2f2f;--chip-fg:#f2f2f2;--sel:rgb(0 102 255 / .22)}
@@ -177,7 +181,7 @@ header .t{font-size:15px;color:var(--fg2)}
 <header><span>ChatGPT</span><span class="t">${title}</span></header>
 <div class="thread-scroll-container"><div class="col" style="padding-top:${pad}px">
  <div data-turn-key="t-user"><div class="u" data-message-author-role="user">What does “Corpus Hub” mean on this page?</div></div>
- ${turn('t-earlier', `<div data-turn-key="t-earlier" data-talvt-turn-state="complete"><div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="${regen ? 'm-earlier-2' : 'm-earlier'}">
+ ${turn('t-earlier', `<div data-turn-key="t-earlier" data-talvt-turn-state="complete">${hiddenVersion}<div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="${regen ? 'm-earlier-2' : 'm-earlier'}">
   <div class="a" data-markdown-text-style="assistant-message">
    <p>A corpus can be used for training, but it can also simply be searched when an AI needs information.</p>
    <p id="para">This is closer to <span id="quote">${QUOTE}</span>, although the page alone doesn't establish the exact architecture.</p>${

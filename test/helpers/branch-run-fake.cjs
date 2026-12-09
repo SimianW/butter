@@ -64,13 +64,17 @@ function fakePage(o = {}) {
     reach: record('reach', (target) => void s.reaches.push(target)),
     reachTarget: record('reachTarget', reached),
     reachProgress: record('reachProgress', () => (o.progress ? o.progress(t, s) : 0)),
-    // The answers' message ids in the target's turn (`answers(t, s)`; the selected one by
-    // default), or null while the turn is not mounted.
-    targetAnswers: record('targetAnswers', () =>
-      reached() !== 'mounted' ? null : o.answers ? o.answers(t, s) : [ANSWER],
+    // The answer id of the target turn's visible reply (`shown(t, s)`; the selected one by
+    // default), or null while the turn is not mounted or the id can't be read.
+    shownAnswer: record('shownAnswer', () =>
+      reached() !== 'mounted' ? null : o.shown ? o.shown(t, s) : ANSWER,
     ),
-    targetMenu: record('targetMenu', () =>
-      o.noMore || reached() !== 'mounted' || (!o.earlier && page.isStreaming())
+    // More actions of the target turn's visible reply; with `answer`, only when that reply is it.
+    targetMenu: record('targetMenu', (answer) =>
+      o.noMore ||
+      reached() !== 'mounted' ||
+      (!o.earlier && page.isStreaming()) ||
+      (answer !== undefined && (o.shown ? o.shown(t, s) : ANSWER) !== answer)
         ? null
         : handle('more'),
     ),
