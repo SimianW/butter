@@ -1,10 +1,11 @@
 // The guarded Ask in branch live harness (lab/harness/branch/live-evidence.mjs), with a fake browser
 // context: no browser. Before the harness disconnects from CDP, closeRunTabs clears and closes the
 // run's tabs in two passes 2 s apart, so a failed run leaves no tab that can click Send unguarded.
+// finishRun does that cleanup, then disconnects, then writes the report, even when a step throws.
 // draftHasQuote matches a quote that spans several Markdown `> ` lines of the draft.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeRunTabs, draftHasQuote } from '../lab/harness/branch/live-evidence.mjs';
+import { closeRunTabs, draftHasQuote, finishRun } from '../lab/harness/branch/live-evidence.mjs';
 
 const editorSelector = '.ProseMirror[contenteditable="true"]:visible';
 
@@ -112,6 +113,59 @@ test('a page that cannot be read or closed does not stop the cleanup', async (t)
   page('branch', 'https://chatgpt.com/c/branch');
   await closeWithClock(t, context, new Set(), []);
   assert.deepEqual(log, ['fill branch ""', 'close branch']);
+});
+
+// Run finishRun with mocked timers, as closeWithClock does; resolve to its error, or null.
+async function finishWithClock(t, run) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const done = finishRun(run).then(
+    () => null,
+    (error) => error,
+  );
+  await flush();
+  t.mock.timers.tick(2000);
+  return done;
+}
+
+test('a failed report write still clears and closes the tabs and disconnects, first', async (t) => {
+  const { log, page, context } = fakeContext();
+  const existing = new Set([page('original', 'https://chatgpt.com/c/original')]);
+  const dest = page('branch', 'https://chatgpt.com/c/branch');
+  const browser = { close: async () => log.push('disconnect') };
+  const write = async () => {
+    log.push('write');
+    throw Error('EACCES: permission denied');
+  };
+  const error = await finishWithClock(t, { context, existing, tabs: [dest], browser, write });
+  assert.deepEqual(log, ['fill branch ""', 'close branch', 'disconnect', 'write']);
+  assert.equal(error?.message, 'EACCES: permission denied', 'the write error still surfaces');
+});
+
+test('a cleanup that throws still disconnects and writes the report', async (t) => {
+  const { log, context } = fakeContext();
+  context.pages = () => {
+    throw Error('Browser has been closed');
+  };
+  const browser = { close: async () => log.push('disconnect') };
+  const write = async () => log.push('write');
+  const error = await finishWithClock(t, { context, existing: new Set(), browser, write });
+  assert.deepEqual(log, ['disconnect', 'write']);
+  assert.equal(error?.message, 'Browser has been closed');
+});
+
+test('when cleanup and the write both fail, both errors surface', async (t) => {
+  const { context } = fakeContext();
+  context.pages = () => {
+    throw Error('Browser has been closed');
+  };
+  const browser = { close: async () => {} };
+  const write = () => Promise.reject(Error('ENOSPC: no space left on device'));
+  const error = await finishWithClock(t, { context, existing: new Set(), browser, write });
+  assert.ok(error instanceof AggregateError);
+  assert.deepEqual(
+    error.errors.map((e) => e.message),
+    ['Browser has been closed', 'ENOSPC: no space left on device'],
+  );
 });
 
 test('draftHasQuote matches a quote across Markdown `> ` lines', () => {

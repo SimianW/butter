@@ -24,7 +24,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { butterDriver } from './driver/butter.mjs';
 import {
-  allowNativeBranch, branchPath, closeRunTabs, draftHasQuote, lastReplyText, observeBranch,
+  allowNativeBranch, branchPath, draftHasQuote, finishRun, lastReplyText, observeBranch,
   replyHash, replySelector, selectedReply, sendPath, verdict, waitForBranchState,
 } from './branch/live-evidence.mjs';
 
@@ -48,7 +48,7 @@ for (let i = 0; i < 60 && !(await L.cdpVersion(lab)); i++)
   await new Promise((resolve) => setTimeout(resolve, 500));
 const { browser, context } = await L.connect(lab);
 const existing = new Set(context.pages());
-// Closed before disconnecting, even when a step throws (see closeRunTabs).
+// Closed before disconnecting, even when a step throws (see finishRun).
 let dest, home;
 await L.sendGuard(context, lab);
 await allowNativeBranch(context);
@@ -460,11 +460,9 @@ run: try {
   verdict(false, 'edge-check', error.message.split('\n')[0]);
   throw error;
 } finally {
-  await fs.writeFile(path.join(out, `live-${LANG}.json`), JSON.stringify(results, null, 1) + '\n');
-  try {
-    await closeRunTabs(context, existing, [dest, home]);
-  } finally {
-    await browser.close();
-  }
+  await finishRun({
+    context, existing, tabs: [dest, home], browser,
+    write: () => fs.writeFile(path.join(out, `live-${LANG}.json`), JSON.stringify(results, null, 1) + '\n'),
+  });
 }
 console.log(JSON.stringify({ ...results, stream: undefined }, null, 1));

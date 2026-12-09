@@ -51,6 +51,19 @@ export async function closeRunTabs(context, existing, tabs = []) {
   }
 }
 
+// End a live run: clear and close the run's tabs, disconnect from CDP, then write the report.
+// Each step runs even when an earlier one throws, so a failed report write never leaves a tab open
+// without the send guard. The error is rethrown after the last step (an AggregateError if several).
+export async function finishRun({ context, existing, tabs, browser, write }) {
+  const errors = [];
+  for (const step of [() => closeRunTabs(context, existing, tabs), () => browser.close(), write])
+    await Promise.resolve()
+      .then(step)
+      .catch((error) => errors.push(error));
+  if (errors.length > 1) throw new AggregateError(errors, 'The live run did not finish cleanly');
+  if (errors.length) throw errors[0];
+}
+
 export const replyHash = (text) =>
   text && createHash('sha256').update(text.replace(/\s+/g, ' ').trim()).digest('hex');
 
