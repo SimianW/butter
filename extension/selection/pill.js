@@ -82,14 +82,7 @@ svg { display: block; width: 16px; height: 16px; }
       [feature].flat().some((f) => offList.includes(f))
     );
   };
-  const isDark = () => {
-    const html = document.documentElement;
-    const mode = html.getAttribute('data-appearance-mode') || html.getAttribute('data-theme');
-    if (mode === 'dark' || mode === 'light') return mode === 'dark';
-    if (html.classList?.contains('dark') || html.classList?.contains('light'))
-      return html.classList.contains('dark');
-    return matchMedia('(prefers-color-scheme: dark)').matches;
-  };
+  const isDark = ButterTheme.dark;
 
   const mount = () => {
     if (host) return;

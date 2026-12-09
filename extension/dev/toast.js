@@ -1,6 +1,6 @@
 // Dev build only. Isolated world: after dev/worker.js has written a bug file, it tells this tab,
 // and a toast reads "Bug 4 saved / last 30 s · round 2" bottom-right for about 2 s. Styled like
-// the layout consent card (consent/card.js): its tokens, its dark check and Butter's
+// Butter's cards (consent/card.js): their tokens, the page's theme (shared/theme.js) and Butter's
 // language. It takes no pointer events and nothing in it can take focus, so a held scrollbar
 // drag carries on. A save while it shows replaces its text and restarts the 2 s.
 (() => {
@@ -25,14 +25,10 @@ b { display: block; font-size: 13px; font-weight: 700; }
 span { color: var(--ink-2); }
 </style>`;
   let host, shadow, timer, font;
-  // The consent card's check: ChatGPT marks its dark theme on <html>.
-  const dark = () =>
-    document.documentElement.classList.contains('dark') ||
-    /dark/.test(getComputedStyle(document.documentElement).colorScheme);
 
   function show(bug, round, lang) {
     if (!font) {
-      // Chromium does not register @font-face inside a shadow stylesheet (see the consent card).
+      // Chromium does not register @font-face inside a shadow stylesheet (see consent/card.js).
       font = new FontFace(
         'ButterDevToastNunito',
         `url("${chrome.runtime.getURL('popup/fonts/nunito-latin.woff2')}")`,
@@ -48,7 +44,7 @@ span { color: var(--ink-2); }
       shadow = host.attachShadow({ mode: 'open' });
       document.documentElement.append(host);
     }
-    host.toggleAttribute('data-dark', dark());
+    host.toggleAttribute('data-dark', ButterTheme.dark());
     const [title, detail] = T[lang](bug, round);
     shadow.innerHTML = `${style}<div class="toast" role="status" lang="${lang === 'zh' ? 'zh-CN' : 'en'}">${icon}<div><b>${title}</b><span>${detail}</span></div></div>`;
     clearTimeout(timer);

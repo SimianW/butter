@@ -154,13 +154,7 @@ svg { display: block; }
 :host([data-still]) .spinner { animation: none; }
 `;
   const html = document.documentElement;
-  const isDark = () => {
-    const mode = html.getAttribute('data-appearance-mode') || html.getAttribute('data-theme');
-    if (mode === 'dark' || mode === 'light') return mode === 'dark';
-    if (html.classList.contains('dark') || html.classList.contains('light'))
-      return html.classList.contains('dark');
-    return matchMedia('(prefers-color-scheme: dark)').matches;
-  };
+  const isDark = ButterTheme.dark;
   const lang = () => (html.getAttribute('data-butter-lang') === 'zh' ? 'zh' : 'en');
 
   function create() {
@@ -176,7 +170,7 @@ svg { display: block; }
     };
     new MutationObserver(theme).observe(html, {
       attributes: true,
-      attributeFilter: ['class', 'data-theme', 'data-appearance-mode', 'data-reduced-motion'],
+      attributeFilter: [...ButterTheme.ATTRIBUTES, 'data-reduced-motion'],
     });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
     theme();

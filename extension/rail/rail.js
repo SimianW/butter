@@ -167,20 +167,15 @@
     [rail, more, tickBox, markBox] = ['.rail', '.more', '.ticks', '.marks'].map($);
     trip = ButterRailTrip({ warp: $('.warp'), streak: $('.streak'), scroller: sc });
     document.body.append(host);
-    const dark = () =>
-      host.toggleAttribute(
-        'data-dark',
-        document.documentElement.classList.contains('dark') ||
-          /dark/.test(getComputedStyle(document.documentElement).colorScheme),
-      );
+    const dark = () => host.toggleAttribute('data-dark', ButterTheme.dark());
     dark();
-    // Re-checked when what can carry the theme changes: `class` (a `dark` class), `style` (an
-    // inline color-scheme), `data-theme` (what ChatGPT's settings change on a switch without a
-    // reload, 2026-11-18; its class stays) and `data-appearance-mode` (ChatGPT's mode attribute,
-    // which branch/ui.js reads too; it did not change in that switch).
+    // Re-checked when what can carry the theme changes (shared/theme.js: `class`, `data-theme`,
+    // which ChatGPT's settings change on a switch without a reload, 2026-11-18, and
+    // `data-appearance-mode`). Not `style`, and no computed style: reading one on every change of
+    // <html> forced a style recalc of the whole page while a long chat unloaded (#201).
     new MutationObserver(dark).observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['class', 'style', 'data-theme', 'data-appearance-mode'],
+      attributeFilter: ButterTheme.ATTRIBUTES,
     });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () =>
       setTimeout(dark, 50),

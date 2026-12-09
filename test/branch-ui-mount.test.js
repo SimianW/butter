@@ -7,7 +7,8 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 
-const source = fs.readFileSync(require.resolve('../extension/branch/ui.js'), 'utf8');
+const read = (file) => fs.readFileSync(require.resolve(`../extension/${file}`), 'utf8');
+const source = read('branch/ui.js');
 
 // Enough of a node for ui.js: tree links, attributes, styles, listeners, and a querySelector that
 // hands back one stand-in node per selector.
@@ -56,7 +57,8 @@ function node(tag) {
 }
 
 function page({ body = true } = {}) {
-  const html = node('html');
+  const html = node('html'),
+    observers = [];
   const document = {
     documentElement: html,
     body: null,
@@ -69,14 +71,22 @@ function page({ body = true } = {}) {
   const ctx = {
     document,
     MutationObserver: class {
+      constructor(callback) {
+        observers.push(callback);
+      }
       observe() {}
+    },
+    getComputedStyle() {
+      throw Error('a theme check must not force a style recalc');
     },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     innerHeight: 800,
     innerWidth: 1200,
     setTimeout,
   };
-  vm.runInNewContext(source, ctx);
+  vm.createContext(ctx);
+  vm.runInContext(read('shared/theme.js'), ctx);
+  vm.runInContext(source, ctx);
   const ui = ctx.ButterBranchUI.create();
   const open = () =>
     ui.question.open({
@@ -86,7 +96,7 @@ function page({ body = true } = {}) {
       onInput() {},
       onClose() {},
     });
-  return { document, ui, open };
+  return { document, ui, open, html, observers };
 }
 
 test('the question box opens in a host inside <body>', () => {
@@ -122,4 +132,18 @@ test('before <body> exists the host goes on <html>, then moves into <body>', () 
   document.documentElement.append(document.body);
   open();
   assert.equal(ui.host.parentNode, document.body);
+});
+
+// #225: ChatGPT's in-place theme switch changes data-theme while data-appearance-mode keeps its
+// old value until a reload, so data-theme decides.
+test('the host follows data-theme while data-appearance-mode keeps its old value', () => {
+  const { ui, html, observers } = page();
+  html.setAttribute('data-appearance-mode', 'light');
+  assert.equal(ui.host.hasAttribute('data-dark'), false);
+  html.setAttribute('data-theme', 'dark');
+  observers.forEach((fn) => fn([]));
+  assert.equal(ui.host.hasAttribute('data-dark'), true, 'dark after the switch to dark');
+  html.setAttribute('data-theme', 'light');
+  observers.forEach((fn) => fn([]));
+  assert.equal(ui.host.hasAttribute('data-dark'), false, 'light after the switch back');
 });

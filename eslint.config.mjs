@@ -9,7 +9,7 @@ export const maxLines = 500;
 // scripts/check-pr-body.py reads; keep this literal to `'path': N,` entries, used elsewhere only as
 // `Object.entries(maxLinesCaps)`, so that script can.
 export const maxLinesCaps = {
-  'extension/bookmarks/content.js': 551,
+  'extension/bookmarks/content.js': 549,
   'extension/seek/core-main.js': 570,
   'extension/seek/layout-cache-main.js': 798,
   'extension/seek/preview-main.js': 1143,
@@ -86,6 +86,17 @@ export default [
       'extension/storage/layout-worker.js',
     ],
     languageOptions: { globals: { ButterStatus: 'readonly' } }, // defined in shared/status.js
+  },
+  {
+    files: [
+      'extension/consent/card.js',
+      'extension/rail/rail.js',
+      'extension/branch/ui.js',
+      'extension/selection/pill.js',
+      'extension/bookmarks/content.js',
+      'extension/dev/toast.js',
+    ],
+    languageOptions: { globals: { ButterTheme: 'readonly' } }, // defined in shared/theme.js
   },
   {
     files: ['extension/consent/layout-consent.js', 'extension/bookmarks/notice.js'],

@@ -430,3 +430,20 @@ test("the rail follows a switch of ChatGPT's theme without a reload", () => {
   nav.theme({ 'data-theme': 'light' }, 'light');
   assert.equal(nav.host.hasAttribute('data-dark'), false, 'light after the switch back');
 });
+
+// #201: the observer on <html> ran getComputedStyle, which forces a full-document style recalc
+// while a long chat unloads. The theme is read from <html>'s attributes alone.
+test("the rail reads the theme without <html>'s computed style, and does not watch `style`", () => {
+  const nav = setup();
+  nav.theme({ 'data-theme': 'dark' }, 'light');
+  assert.equal(
+    nav.host.hasAttribute('data-dark'),
+    true,
+    'data-theme decides, not the computed scheme',
+  );
+  nav.theme({ 'data-theme': 'light' }, 'dark');
+  assert.equal(nav.host.hasAttribute('data-dark'), false);
+  assert.equal(nav.rootStyleReads(), 0, 'no computed style of <html> was read');
+  nav.theme({ style: 'color-scheme: dark' }, 'dark');
+  assert.equal(nav.host.hasAttribute('data-dark'), false, 'an inline style change is not observed');
+});
