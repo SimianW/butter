@@ -38,6 +38,47 @@ const savedRow = (identity) =>
     items: [],
   });
 
+const identity = { account: 'a'.repeat(64), conv: 'b'.repeat(64) };
+
+// Runs the ISOLATED layout bridge on `stored` settings, forwarding its worker messages to
+// `worker`. `send(op)` raises a page request with id 1 and returns the bridge's last response.
+const run = (stored, worker) => {
+  const ctx = { changed: null, requests: [], responses: [], events: {} };
+  vm.runInNewContext(read('storage/layout-bridge.js'), {
+    ButterStatus: status,
+    indexedDB: { deleteDatabase: () => ({}) },
+    CustomEvent: class {
+      constructor(type, options) {
+        this.type = type;
+        this.detail = options.detail;
+      }
+    },
+    document: {
+      addEventListener: (type, fn) => (ctx.events[type] = fn),
+      dispatchEvent: (e) => ctx.responses.push(JSON.parse(e.detail)),
+    },
+    chrome: {
+      storage: {
+        local: { get: async () => ({ butter: stored }) },
+        onChanged: { addListener: (fn) => (ctx.changed = fn) },
+      },
+      runtime: {
+        sendMessage: (m) => {
+          ctx.requests.push(m.type);
+          return worker(m);
+        },
+      },
+    },
+  });
+  ctx.request = (op) =>
+    ctx.events['butter-layout-request']({ detail: JSON.stringify({ id: 1, op, ...identity }) });
+  ctx.send = async (op) => {
+    await ctx.request(op);
+    return ctx.responses.at(-1);
+  };
+  return ctx;
+};
+
 test('consent migration starts new and existing users pending without trusting the old layout option', () => {
   for (const value of [
     undefined,
@@ -190,7 +231,6 @@ test('while Smoother scrolling is off the bridge loads and writes no layouts, ke
     opts: { layout: true, older: seek, seek },
   });
   const w = workerFixture({ initialSettings: granted(true) });
-  const identity = { account: 'a'.repeat(64), conv: 'b'.repeat(64) };
   const row = savedRow(identity);
   const { generation } = await w.message({ type: 'butter-layout-load', ...identity });
   await w.message({ type: 'butter-layout-put', ...identity, generation, records: [row] });
@@ -199,53 +239,20 @@ test('while Smoother scrolling is off the bridge loads and writes no layouts, ke
   w.changeSettings(granted(false));
   await w.message({ type: 'butter-layout-usage' });
   assert.equal(w.disk.size, 1, 'saved layouts are kept');
-  let changed;
-  const requests = [],
-    responses = [],
-    events = {};
-  vm.runInNewContext(read('storage/layout-bridge.js'), {
-    ButterStatus: status,
-    indexedDB: { deleteDatabase: () => ({}) },
-    CustomEvent: class {
-      constructor(type, options) {
-        this.type = type;
-        this.detail = options.detail;
-      }
-    },
-    document: {
-      addEventListener: (type, fn) => (events[type] = fn),
-      dispatchEvent: (e) => responses.push(JSON.parse(e.detail)),
-    },
-    chrome: {
-      storage: {
-        local: { get: async () => ({ butter: granted(false) }) },
-        onChanged: { addListener: (fn) => (changed = fn) },
-      },
-      runtime: {
-        sendMessage: (m) => {
-          requests.push(m.type);
-          return w.message(m);
-        },
-      },
-    },
-  });
+  const b = run(granted(false), w.message);
   await tick();
-  const send = async (op) => {
-    await events['butter-layout-request']({ detail: JSON.stringify({ id: 1, op, ...identity }) });
-    return responses.at(-1);
-  };
-  assert.equal(responses[0].enabled, false, 'layouts on, Smoother scrolling off: closed');
-  assert.deepEqual((await send('load')).records, []);
-  await send('put');
-  assert.deepEqual(requests, [], 'nothing reaches the worker');
+  assert.equal(b.responses[0].enabled, false, 'layouts on, Smoother scrolling off: closed');
+  assert.deepEqual((await b.send('load')).records, []);
+  await b.send('put');
+  assert.deepEqual(b.requests, [], 'nothing reaches the worker');
   // Switching Smoother scrolling on opens them live, with what was saved.
   w.changeSettings(granted(true));
-  changed({ butter: { newValue: granted(true) } }, 'local');
-  assert.equal(responses.at(-1).enabled, true);
-  assert.equal((await send('load')).records.length, 1);
+  b.changed({ butter: { newValue: granted(true) } }, 'local');
+  assert.equal(b.responses.at(-1).enabled, true);
+  assert.equal((await b.send('load')).records.length, 1);
   // And off again closes them, live.
-  changed({ butter: { newValue: granted(false) } }, 'local');
-  assert.equal(responses.at(-1).enabled, false);
+  b.changed({ butter: { newValue: granted(false) } }, 'local');
+  assert.equal(b.responses.at(-1).enabled, false);
 });
 
 // Butter's master switch (paused) keeps the layouts and Smoother scrolling options on. The bridge
@@ -258,7 +265,6 @@ test('while Butter is paused the bridge loads and writes no layouts, keeps them,
     opts: { layout: true, older: true, seek: true },
   });
   const w = workerFixture({ initialSettings: settings(true) });
-  const identity = { account: 'a'.repeat(64), conv: 'b'.repeat(64) };
   const row = savedRow(identity);
   const { generation } = await w.message({ type: 'butter-layout-load', ...identity });
   await w.message({ type: 'butter-layout-put', ...identity, generation, records: [row] });
@@ -267,44 +273,8 @@ test('while Butter is paused the bridge loads and writes no layouts, keeps them,
   w.changeSettings(settings(false));
   await w.message({ type: 'butter-layout-usage' });
   assert.equal(w.disk.size, 1, 'saved layouts are kept');
-  const run = (stored) => {
-    const ctx = { changed: null, requests: [], responses: [], events: {} };
-    vm.runInNewContext(read('storage/layout-bridge.js'), {
-      ButterStatus: status,
-      indexedDB: { deleteDatabase: () => ({}) },
-      CustomEvent: class {
-        constructor(type, options) {
-          this.type = type;
-          this.detail = options.detail;
-        }
-      },
-      document: {
-        addEventListener: (type, fn) => (ctx.events[type] = fn),
-        dispatchEvent: (e) => ctx.responses.push(JSON.parse(e.detail)),
-      },
-      chrome: {
-        storage: {
-          local: { get: async () => ({ butter: stored }) },
-          onChanged: { addListener: (fn) => (ctx.changed = fn) },
-        },
-        runtime: {
-          sendMessage: (m) => {
-            ctx.requests.push(m.type);
-            return w.message(m);
-          },
-        },
-      },
-    });
-    ctx.send = async (op) => {
-      await ctx.events['butter-layout-request']({
-        detail: JSON.stringify({ id: 1, op, ...identity }),
-      });
-      return ctx.responses.at(-1);
-    };
-    return ctx;
-  };
   // Initial load while paused: closed, and nothing reaches the worker.
-  const first = run(settings(false));
+  const first = run(settings(false), w.message);
   await tick();
   assert.equal(first.responses[0].enabled, false, 'paused at load: closed');
   assert.deepEqual((await first.send('load')).records, []);
@@ -324,11 +294,36 @@ test('while Butter is paused the bridge loads and writes no layouts, keeps them,
   assert.equal(first.requests.length, before, 'a paused bridge forwards no put');
   assert.equal(w.disk.size, 1, 'stored rows stay intact');
   // A bridge that starts while Butter is on, then is paused, announces closed.
-  const second = run(settings(true));
+  const second = run(settings(true), w.message);
   await tick();
   assert.equal(second.responses[0].enabled, true);
   second.changed({ butter: { newValue: settings(false) } }, 'local');
   assert.equal(second.responses.at(-1).enabled, false);
+});
+
+// A request in flight when Butter is paused must not be retried: the retry would wake the worker.
+// A pause followed by a quick resume is a new open period, so the old request stops there too (#222).
+test('a layout request in flight when Butter is paused is not retried, even after a quick resume', async () => {
+  const settings = (enabled) => ({
+    enabled,
+    layoutConsent: 'granted',
+    opts: { layout: true, older: true, seek: true },
+  });
+  for (const resume of [false, true]) {
+    let fail;
+    // The first send fails late, as with a closed port; a retry would be answered.
+    const b = run(settings(true), () =>
+      fail ? Promise.resolve({ records: [] }) : new Promise((_, reject) => (fail = reject)),
+    );
+    await tick();
+    const done = b.request('load');
+    b.changed({ butter: { newValue: settings(false) } }, 'local');
+    if (resume) b.changed({ butter: { newValue: settings(true) } }, 'local');
+    fail(Error('port closed'));
+    await done;
+    assert.deepEqual(b.requests, ['butter-layout-load'], `resume ${resume}: not sent again`);
+    assert.deepEqual(b.responses.at(-1), { id: 1, records: [] }, `resume ${resume}: replied`);
+  }
 });
 
 test('trial site database is deleted once without reading it, and a blocked delete is retried', async () => {
