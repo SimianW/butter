@@ -219,18 +219,19 @@
   // ChatGPT, 16 blocks past the target). So a held block is watched for its first real size, and in
   // the frame it renders (a ResizeObserver reports after layout, before paint; on a scroll, before
   // the state-change event) the scroller's scrollTop moves by the change of the part of it that was
-  // above the view's top (the scroller's padding edge): all of it for a block that was wholly above,
-  // none for one at or below, and for a block across the edge its share above, so the point of it
-  // at the edge stays there and the first block below it moves by only the rest of its change.
-  // Where a block was is read from where it is, less the change of the blocks reported before it in
-  // the page. Only a block's first real size counts, and only one never rendered before: a block
-  // drawn once keeps its remembered size. Nothing is written with cv off, for a block whose turn
-  // streams (it is laid out as it comes), when the block scrolls in a scroller of its own, while the
-  // reader holds the scrollbar (the thumb is under the pointer: a write would pull it away) or while
-  // a scroll no reader input started is under way: a write stops a smooth scroll dead (the rail's
-  // slide-in, #160). A wheel, a touch or a key (without Ctrl, Alt or Meta) in the last second makes
-  // a scroll the reader's: blocks rendering while the reader wheels up into held blocks keep it
-  // still too, at the cost of a wheel step's animation cut short.
+  // above the view's top (the scroller's padding edge): all of it for a block that was wholly
+  // above, none for one at or below, and for a block across the edge its share above, so the point
+  // of it at the edge stays there and the first block below it moves by only the rest of its
+  // change. Where a block was is read from where it is, less the change of the blocks reported
+  // before it in the page. Only a block's first real size counts, and only one never rendered
+  // before: a block drawn once keeps its remembered size, and a restored one (never held) its
+  // recorded size. Nothing is written with cv off, for a block whose turn streams (it is laid out
+  // as it comes), when the block scrolls in a scroller of its own, while the reader holds the
+  // scrollbar (the thumb is under the pointer: a write would pull it away) or while a scroll no
+  // reader input started is under way: a write stops a smooth scroll dead (the rail's slide-in,
+  // #160). A wheel, a touch or a key (without Ctrl, Alt or Meta) in the last second makes a scroll
+  // the reader's: blocks rendering while the reader wheels up into held blocks keep it still too,
+  // at the cost of a wheel step's animation cut short.
   const SCROLLER = '.thread-scroll-container',
     placeholder = new WeakMap(); // a watched block's height while skipped, from its last report
   let pressed = false, // the reader holds the scrollbar down

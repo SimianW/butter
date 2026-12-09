@@ -11,6 +11,8 @@
   question instead of sliding all the way.
 - Fixed Remember long-chat layouts never putting a remembered layout back: a long chat you reopen
   gets its saved layouts again, so it no longer lays out every earlier answer in full.
+- Fixed the view jumping several hundred pixels a moment after you jumped into the middle of a
+  long answer that finished below the screen: the text you landed on now stays where it landed.
 
 ### Removed
 

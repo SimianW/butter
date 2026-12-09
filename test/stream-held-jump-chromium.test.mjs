@@ -10,8 +10,8 @@
 // held block across the view's top must stay there. The other tests check where the marker must
 // not write scrollTop (each one fails with its own check taken out of the marker): blocks that
 // render below the view's top, cv going off, an answer still streaming, a block that rendered
-// before, the reader holding the scrollbar thumb, and a script's smooth scroll, which a write would
-// stop dead.
+// before, a restored block (#183: its size was taken as real, never the placeholder), the reader
+// holding the scrollbar thumb, and a script's smooth scroll, which a write would stop dead.
 // What a frame draws is read once per frame by a ResizeObserver created after the marker's
 // (`record`): it runs after layout and the marker's observers, before paint, and a 1 px element
 // whose width changes every frame makes it report in every frame. A read at the start of a frame
@@ -321,6 +321,53 @@ test('a block that rendered before (seen), remounted and grown while skipped, re
       () => document.querySelectorAll('#answer p')[245].getBoundingClientRect().height,
     );
     assert.ok(h > grown.h + 50, `block 245 rendered at its new height (${grown.h} -> ${h})`);
+    assert.deepEqual(r.scrollTops, [landed.scrollTop], 'scrollTop is never written');
+  } finally {
+    await page.close();
+  }
+});
+
+test('restored blocks (#183) that render above the view at another size than their record: no scroll write', async () => {
+  const page = await heldAnswer();
+  try {
+    // Blocks 150 to the end, below the fold, are replaced by fresh elements as seek/layout-cache-main.js
+    // restore() gives them: inline `content-visibility: auto`, a recorded height of 120 px (their
+    // real one is 26 px: a stale record) and data-butter-restored. They are skipped from their first
+    // layout, never held: their size was taken as real, as a seen block's is. No held block is near
+    // enough to the view to render, also once the restored ones shrink and the content moves.
+    await page.evaluate(() => {
+      for (const old of [...document.querySelectorAll('#answer p')].slice(150)) {
+        const b = document.createElement('p');
+        b.innerHTML = old.innerHTML;
+        b.style.contentVisibility = 'auto';
+        b.style.containIntrinsicSize = 'auto 120px';
+        b.setAttribute('data-butter-restored', '');
+        old.replaceWith(b);
+      }
+    });
+    await page.waitForTimeout(1300); // the flush
+    const restored = await page.evaluate(() => {
+      const bs = [...document.querySelectorAll('#answer p')].slice(150);
+      return {
+        held: bs.filter((b) => b.hasAttribute('data-butter-unrendered')).length,
+        skipped: bs.filter(
+          (b) => !b.firstElementChild.checkVisibility({ contentVisibilityAuto: true }),
+        ).length,
+      };
+    });
+    assert.deepEqual(restored, { held: 0, skipped: 250 }, 'restored, skipped and not held');
+    const landed = await page.evaluate(land, { index: 250 });
+    const r = await since(page, 1000);
+    const above = await page.evaluate(() => {
+      const sc = document.querySelector('.thread-scroll-container');
+      const edge = sc.getBoundingClientRect().top + sc.clientTop;
+      return [...document.querySelectorAll('#answer p[data-butter-restored]')].filter(
+        (b) =>
+          b.firstElementChild.checkVisibility({ contentVisibilityAuto: true }) &&
+          b.getBoundingClientRect().bottom <= edge,
+      ).length;
+    });
+    assert.ok(above > 3, `restored blocks above the view rendered (${above})`);
     assert.deepEqual(r.scrollTops, [landed.scrollTop], 'scrollTop is never written');
   } finally {
     await page.close();
