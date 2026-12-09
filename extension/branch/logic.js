@@ -231,10 +231,12 @@
     return out.trim();
   };
 
-  // Handoff: the original tab hands { original, quote, question, target } to the worker, which
-  // keeps it in session storage until the new tab claims it once. Short-lived on purpose.
+  // Handoff: the original tab hands { original, quote, question, target, answer? } to the worker,
+  // which keeps it in session storage until the new tab claims it once. Short-lived on purpose.
   // target: the turn key of the turn that holds the selected reply (page/reader.js turnKeyOf, the
-  // id of the turn's question), which the new tab branches from.
+  // id of the turn's question), which the new tab branches from. answer: the selected answer's
+  // message id (page/reader.js answerOf), when it has one: a turn showing another version of the
+  // reply (a regenerated answer) is not the selected reply.
   const TTL = 60_000;
   const PREFIX = 'butterBranch.';
   const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -245,7 +247,8 @@
     saved(job.original) &&
     text(job.quote) &&
     text(job.question) &&
-    validTarget(job.target);
+    validTarget(job.target) &&
+    (job.answer === undefined || validTarget(job.answer));
   // The tab's URL first: sender.url keeps the URL the document loaded with, so after ChatGPT
   // routes to another conversation (a sidebar click) it still names the previous one.
   const senderIdentity = (sender) => identity(sender?.tab?.url || sender?.url);
@@ -259,12 +262,12 @@
     async put(id, job, sender, now) {
       if (!JOB_ID.test(id || '') || !validJob(job) || senderIdentity(sender) !== job.original)
         return { error: 'invalid' };
-      const { original, quote, question, target } = job;
+      const { original, quote, question, target, answer } = job;
       await storage.set({
         [PREFIX + id]: {
           at: now,
           tab: sender?.tab?.id,
-          job: { original, quote, question, target },
+          job: { original, quote, question, target, ...(answer === undefined ? {} : { answer }) },
         },
       });
       return { ok: true };

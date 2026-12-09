@@ -163,7 +163,8 @@
   // shortcut's press): the page selection as `{ range, quote, identity, target }` when it lies in
   // one reply and is quotable on a page where ChatGPT can branch (ButterBranch.qualifies), else
   // null. target: the turn key of the turn that holds the reply, which the new tab branches from;
-  // a reply in no keyed turn does not qualify.
+  // a reply in no keyed turn does not qualify. answer: the selected answer's message id, or
+  // undefined when it has none yet.
   const elementOf = (node) => (node?.nodeType === 1 ? node : node?.parentElement);
   const selection = () => {
     const s = document.getSelection();
@@ -191,10 +192,11 @@
       // Chrome's own text skips a citation tag's label but puts a line break in its place.
       text =
         touching(FORMULA) || touching(CITATION) ? B.quoteOf(range, quoteDom) || '' : s.toString();
-    const target = start && R.turnKeyOf(start);
+    const target = start && R.turnKeyOf(start),
+      answer = R.answerOf(range.startContainer)?.id;
     if (!B.validTarget(target)) return null;
     if (!B.qualifies({ text, start, end, identity, excluded, page: facts() })) return null;
-    return { range: range.cloneRange(), quote: text.trim(), identity, target };
+    return { range: range.cloneRange(), quote: text.trim(), identity, target, answer };
   };
 
   // Brings the end of turn `turn` (its action row) into view in scroller `box`: the last turn by
@@ -256,6 +258,11 @@
         return typeof found === 'string' ? found : 'mounted';
       },
       reachProgress: () => reach?.progress ?? 0,
+      // The message ids of the answers in the target's turn, or null while it is not mounted.
+      targetAnswers() {
+        const found = step();
+        return typeof found === 'string' ? null : R.answersIn(found).map((a) => a.id);
+      },
       // More actions of the target reply: once its turn is mounted, brings the turn's end into
       // view and waits until the turn element has stayed the same for 400 ms. Only a button of
       // that turn, never one of another turn.

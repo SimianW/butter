@@ -120,6 +120,23 @@ test("a job carries its target, the selected reply's turn key; without a valid o
   assert.deepEqual(await handoff.claim(ID, dest, 2000), { error: 'expired', origin: 7 });
 });
 
+test("a job may carry the selected answer's id; a malformed one is refused, and none is fine", async () => {
+  const store = memory(),
+    handoff = branch.handoff(store);
+  const answered = { ...job, answer: 'bbbbbbbb-1111-4222-8333-444444444444' };
+  for (const answer of [null, '', '   ', 42, ['a'], 'a'.repeat(201)])
+    assert.deepEqual(await handoff.put(ID, { ...answered, answer }, origin, 1000), {
+      error: 'invalid',
+    });
+  assert.deepEqual(store.rows, {});
+  await handoff.put(ID, answered, origin, 1000);
+  assert.deepEqual(await handoff.claim(ID, dest, 2000), { job: answered, origin: 7 });
+  // Without one, the stored job has no answer field at all.
+  await handoff.put(ID, job, origin, 1000);
+  assert.ok(!('answer' in store.rows[`butterBranch.${ID}`].job));
+  assert.deepEqual(await handoff.claim(ID, dest, 2000), { job, origin: 7 });
+});
+
 test('a tab that reached the conversation through ChatGPT routing hands over and claims', async () => {
   // Chrome's sender.url keeps the URL the document loaded with; after a sidebar click it names
   // the previous conversation, while sender.tab.url follows the route.

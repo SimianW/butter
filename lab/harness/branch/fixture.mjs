@@ -10,8 +10,8 @@
 // on the live page of 2026-11-07: a full-width data-markdown-copy="exclude" box, 12/16 px centred
 // text and 8 px padding below it, outside the composer's own subtree.
 // Query parameters select ChatGPT variants (theme, lang=zh, stream=<ms>, work, side, nobranch,
-// nodisclaimer, fail=<type>, absent=<turn key>, …); each is described where fixtureHtml reads it. The harness serves a
-// scenario's `scene` parameters with every page.
+// nodisclaimer, fail=<type>, absent=<turn key>, regen, …); each is described where fixtureHtml
+// reads it. The harness serves a scenario's `scene` parameters with every page.
 export const ORIGINAL = '6ae40607-3240-83ea-8f5b-c8c6b15f1e78';
 export const BRANCH = 'local-chatgpt:0f9e2c4a-1b2c-4d3e-8f4a-5b6c7d8e9f00';
 export const QUOTE = 'RAG (Retrieval-Augmented Generation) than traditional model training';
@@ -119,6 +119,8 @@ export function fixtureHtml(url) {
   // page also fetches its conversation (conversationJson), so Butter's rail knows every question and
   // that no earlier history remains: a reach for the absent turn reports it missing.
   const absent = q.get('absent') || '';
+  // The earlier turn shows another version of its answer (a regenerated one), with its own id.
+  const regen = q.has('regen');
   const turn = (key, html) => (key === absent ? '' : html);
   const conv = decodeURIComponent(/\/c\/([^/?#]+)/.exec(url.pathname)?.[1] || '');
   const isBranch = conv !== ORIGINAL;
@@ -175,7 +177,7 @@ header .t{font-size:15px;color:var(--fg2)}
 <header><span>ChatGPT</span><span class="t">${title}</span></header>
 <div class="thread-scroll-container"><div class="col" style="padding-top:${pad}px">
  <div data-turn-key="t-user"><div class="u" data-message-author-role="user">What does “Corpus Hub” mean on this page?</div></div>
- ${turn('t-earlier', `<div data-turn-key="t-earlier" data-talvt-turn-state="complete"><div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="m-earlier">
+ ${turn('t-earlier', `<div data-turn-key="t-earlier" data-talvt-turn-state="complete"><div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="${regen ? 'm-earlier-2' : 'm-earlier'}">
   <div class="a" data-markdown-text-style="assistant-message">
    <p>A corpus can be used for training, but it can also simply be searched when an AI needs information.</p>
    <p id="para">This is closer to <span id="quote">${QUOTE}</span>, although the page alone doesn't establish the exact architecture.</p>${

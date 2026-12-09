@@ -79,10 +79,10 @@ information, and is cleared when that feature works again or when you quit Chrom
 **4. Ask in branch handoff,** in Chrome's session storage (`chrome.storage.session`), which is kept
 in memory and never written to disk. When you ask in a branch, Butter opens a new tab and passes it,
 through the extension, the text you selected, your question, the original chat's conversation id and
-the id of the reply you selected (ChatGPT's id for its question). The new tab takes this once and it
-is deleted at that moment. If the new tab doesn't take it, it expires after one minute and is
-deleted the next time the extension runs; it is also gone when you quit Chrome. Nothing else about
-the branch is stored.
+the ids of the reply you selected (ChatGPT's id for its question, and for the answer when it has
+one). The new tab takes this once and it is deleted at that moment. If the new tab doesn't take it,
+it expires after one minute and is deleted the next time the extension runs; it is also gone when
+you quit Chrome. Nothing else about the branch is stored.
 
 **5. Bookmarks,** only when you make one, in the same extension database (IndexedDB) but kept
 apart from saved layouts. For each bookmark, Butter saves:

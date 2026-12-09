@@ -8,6 +8,8 @@ const {
   ORIGINAL,
   BRANCH,
   TARGET,
+  ANSWER,
+  job,
   MESSAGE,
   fakePage,
   run,
@@ -168,6 +170,27 @@ test('a turn unmounted after reaching fails as "reach" at the menu step, not as 
   assert.equal(result.cause, 'reach', 'a lost turn is not a missing More actions button');
   assert.deepEqual(fake.s.reaches, [TARGET, TARGET], 'the second attempt reached again');
   untouched(fake);
+});
+
+test('the target turn showing another version of the selected answer fails as "reach", nothing pressed', async () => {
+  // A regenerated answer: the new tab shows version B of the question whose version A was selected.
+  const fake = fakePage({ answers: () => ['cccccccc-1111-4222-8333-444444444444'] });
+  const result = await run(fake);
+  assert.equal(result.state, 'failed');
+  assert.equal(result.cause, 'reach');
+  untouched(fake);
+  assert.ok(!fake.calls.includes('targetMenu'), 'never looked for More actions');
+});
+
+test('the selected answer among the turn’s answers: branches; a job without an answer checks only the turn', async () => {
+  const shown = fakePage({ answers: () => ['cccccccc-1111-4222-8333-444444444444', ANSWER] });
+  assert.equal((await run(shown)).state, 'ready');
+  const untargeted = { ...job };
+  delete untargeted.answer;
+  const other = fakePage({ answers: () => ['cccccccc-1111-4222-8333-444444444444'] });
+  const result = await run(other, { job: untargeted });
+  assert.equal(result.state, 'ready');
+  assert.deepEqual(other.s.sent, [{ id: BRANCH, text: MESSAGE }]);
 });
 
 // The waiting rule: any reply on the page still being written holds the branch, the target's or a

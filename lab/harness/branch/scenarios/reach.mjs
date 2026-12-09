@@ -2,7 +2,8 @@
 // found: the failure card with the cause sentence, in English and Simplified Chinese, shot by the
 // mockup's panel ids (reach-en, reach-zh, more-en, more-zh). A missing reply fails without waiting
 // for the no-progress limit, presses nothing, types and sends nothing, and is not reported to the
-// popup's status; Try again looks for the same reply again.
+// popup's status; Try again looks for the same reply again. The selected reply's turn showing
+// another version of its answer (a regenerated one) fails the same way, with nothing pressed.
 import assert from 'node:assert/strict';
 import { CAUSES, destState, inShadow, settle } from '../driver.mjs';
 
@@ -14,7 +15,7 @@ const ZH = {
 
 export default {
   name: 'reach',
-  description: "The selected reply absent from the new tab's chat: failure card with the reach sentence at once (before the no-progress limit), nothing pressed, typed or sent, not reported, Try again looks again; and the more sentence; English and Chinese shots",
+  description: "The selected reply absent from the new tab's chat: failure card with the reach sentence at once (before the no-progress limit), nothing pressed, typed or sent, not reported, Try again looks again; the same for another version of the selected answer in its turn; and the more sentence; English and Chinese shots",
   async run({ open, ask, capture, settings, failures, pass, ORIGINAL }) {
     for (const lang of ['en', 'zh']) {
       await settings(lang === 'zh' ? { lang: 'zh' } : {});
@@ -47,6 +48,21 @@ export default {
           assert.equal(await card.locator('p').innerText(), CAUSES.reach, 'try again: reach sentence');
           assert.equal((await destState(dest)).presses, 0, 'try again: no More actions pressed');
         }
+        await dest.close();
+        await page.close();
+      }
+      // The selected reply's turn showing another version of its answer (a regenerated one).
+      {
+        const page = await open();
+        const dest = await ask(page, { fixture: 'regen' });
+        const card = inShadow(dest, '.card.err');
+        await card.waitFor({ timeout: 40_000 });
+        assert.equal(await card.locator('p').innerText(), lang === 'zh' ? ZH.reach : CAUSES.reach, `${lang} regen: reach sentence`);
+        const state = await destState(dest);
+        assert.equal(state.presses, 0, `${lang} regen: no More actions pressed`);
+        assert.equal(state.sent, 0, `${lang} regen: nothing sent`);
+        assert.equal(state.composer, '', `${lang} regen: nothing typed`);
+        assert.deepEqual(await failures(), {}, `${lang} regen: not reported`);
         await dest.close();
         await page.close();
       }

@@ -23,16 +23,18 @@ cost about 0.6 s on a long math answer, after every wheel burst and window refoc
 
 Ask in branch drives ChatGPT's own branch menu; ChatGPT then calls its `new_branch` backend itself.
 It branches from the reply your selection is in, not the latest one, so the new chat ends at that
-reply. The job the original tab hands over holds the original chat's id, the quote, the question
-and its `target`, the turn key of the selected reply's turn. The new tab's run goes loading →
-reaching → waiting-for-reply → branching → verifying → sending → ready, reaching and waiting only
-when needed. Reaching (`rail/reach.js`) brings the target's turn into the page: a turn ChatGPT has
-unmounted is scrolled to by the turn tracker's estimate, and one the tab hasn't fetched yet needs
-earlier pages loaded first, one at a time; the card stays on "Creating branch…" meanwhile. The run
-then opens More actions of that turn only. It fails as "Couldn't find the reply you selected in
-this chat" when the chat holds no such turn and no earlier history is left, or after 20 s of
-visible time with no page arriving, and never falls back to the latest reply. As before, it waits
-while any reply on the page is still being written, the selected one or a newer one.
+reply. The job the original tab hands over holds the original chat's id, the quote, the question,
+its `target`, the turn key of the selected reply's turn, and its `answer`, the selected answer's
+message id when it has one. The new tab's run goes loading → reaching → waiting-for-reply →
+branching → verifying → sending → ready, reaching and waiting only when needed. Reaching
+(`rail/reach.js`) brings the target's turn into the page: a turn ChatGPT has unmounted is scrolled
+to by the turn tracker's estimate, and one the tab hasn't fetched yet needs earlier pages loaded
+first, one at a time; the card stays on "Creating branch…" meanwhile. The run then opens More
+actions of that turn only. It fails as "Couldn't find the reply you selected in this chat" when the
+turn shows another version of the selected answer (a regenerated one), when the chat holds no such
+turn and no earlier history is left, or after 20 s of visible time with no page arriving, and never
+falls back to the latest reply. As before, it waits while any reply on the page is still being
+written, the selected one or a newer one.
 The new chat shortcut differs from ChatGPT's own Ctrl+Shift+O (Command+Shift+O on a Mac), which
 always opens a new chat on its home page and so leaves a project and Temporary Chat; ChatGPT's
 "New chat in <project>" button and the project link in a project chat's header open the same

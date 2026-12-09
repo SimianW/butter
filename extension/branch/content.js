@@ -160,6 +160,7 @@
       quote: current.quote,
       question,
       target: current.target,
+      ...(current.answer && { answer: current.answer }),
     };
     ui.question.reason(null);
     const put = send({ type: 'butter-branch-put', id, job });
