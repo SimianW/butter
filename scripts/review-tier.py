@@ -18,6 +18,7 @@ are dropped and whitespace runs collapse to one space, dropped only next to `{`,
 escape such as `\\[` or `\\"` stays as written, but CSS holding `url(` in any letter case (also
 spelled with escapes), a hex escape (`\\61`, which can eat the space after it), an escaped line
 break or a backslash at its end is never treated as comment-only.
+A file whose mode changed (100644 to 100755, say) is never comment-only.
 
 In the manifest, a content_scripts change is tier 1 when it only edits the entries' js and css
 lists (same entries in the same order, every other key unchanged, no file moved between entries);
@@ -45,12 +46,15 @@ HIGH_RISK_FILES = (
     "extension/shared/status.js",
     "extension/popup/popup.js",
 )
-# The review gate itself: this script, the PR-body check, and the JavaScript comparison that makes
-# a change tier 0. Weakening any of them needs a tier 2 review.
+# The review gate itself: this script, the PR-body check, the JavaScript comparison that makes
+# a change tier 0, and the readers of the caps and the body's items. Weakening any of them needs a
+# tier 2 review.
 GATE_FILES = (
     "scripts/review-tier.py",
     "scripts/check-pr-body.py",
     "scripts/same-code.mjs",
+    "scripts/read-caps.mjs",
+    "scripts/list-items.mjs",
 )
 # Agent instructions: agents act on these as they act on code, so an edit is reviewed like code.
 # AGENTS.md and CLAUDE.md count in any folder: the tools read nested copies too.
@@ -386,16 +390,28 @@ def working_file(path, root):
         return file.read()
 
 
+def mode_changed(paths, rev, root):
+    """The paths among paths whose file mode differs between rev and the working tree, as git
+    sees it (100644 to 100755, say)."""
+    if not paths:
+        return set()
+    raw = git("diff", "--raw", "--no-renames", "-z", rev, "--", *paths, cwd=root).decode("utf-8")
+    fields = raw.split("\0")  # `:<old mode> <new mode> <old sha> <new sha> <status>`, then the path
+    return {path for meta, path in zip(fields[::2], fields[1::2]) if meta[1:7] != meta[8:14]}
+
+
 def format_only_paths(paths, rev, root):
     """The paths among paths whose version at rev and in the working tree are both .js, .mjs, .cjs
-    or .css files that differ only in comments and whitespace. Paths that are tier 0 anyway are
-    not compared. Raises ToolError when JavaScript needs comparing and node or espree is missing."""
+    or .css files that differ only in comments and whitespace (and not in mode). Paths that are
+    tier 0 anyway are not compared. Raises ToolError when JavaScript needs comparing and node or
+    espree is missing."""
     candidates = [
         path
         for path in paths
         if PurePosixPath(path).suffix in SCRIPT_SUFFIXES + STYLE_SUFFIXES
         and classify_path(path, None, None)[0] >= 1
     ]
+    candidates = sorted(set(candidates) - mode_changed(candidates, rev, root))
     before = blobs_at(rev, candidates, root)
     same, scripts = set(), []
     for path, old in before.items():

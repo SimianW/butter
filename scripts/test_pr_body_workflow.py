@@ -19,6 +19,8 @@ GATE_COPIES = (
     "scripts/check-pr-body.py",
     "scripts/review-tier.py",
     "scripts/same-code.mjs",
+    "scripts/read-caps.mjs",
+    "scripts/list-items.mjs",
     "package.json",
     "package-lock.json",
     ".gitignore",

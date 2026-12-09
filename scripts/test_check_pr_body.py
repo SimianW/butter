@@ -279,9 +279,50 @@ class ParseCapsTest(unittest.TestCase):
         self.assertEqual(parse_caps("export const maxLinesCaps = {};\n"), {})
 
     def test_unreadable_line_fails(self):
-        for line in ["  ...extra,", "  'a.js': 500 + 10,", "  [key]: 510,", '  "a.js": 510,']:
+        for line in ["  ...extra,", "  'a.js': 500 + 10,", "  [key]: 510,", "  'a.js': 1, 'a.js': 9,"]:
             with self.subTest(line=line), self.assertRaises(check_pr_body.CapsError):
                 parse_caps(f"export const maxLinesCaps = {{\n{line}\n}};\n")
+
+    def test_double_quoted_path_is_read(self):
+        self.assertEqual(parse_caps('export const maxLinesCaps = {\n  "a.js": 510,\n};\n'), {"a.js": 510})
+
+    def test_any_use_but_object_entries_fails(self):
+        literal = "export const maxLinesCaps = { 'a.js': 510 };\n"
+        for use in ["Object.assign(maxLinesCaps, { 'a.js': 9 });", "const c = maxLinesCaps;", "f({ maxLinesCaps });"]:
+            with self.subTest(use=use), self.assertRaises(check_pr_body.CapsError):
+                parse_caps(f"{literal}{use}\n")
+        self.assertEqual(parse_caps(f"{literal}g(Object.entries(maxLinesCaps));\n"), {"a.js": 510})
+
+    def test_an_assignment_after_the_literal_fails(self):
+        # #154 case 1: the literal stays as it was and a later line raises the cap.
+        text = (
+            "export const maxLinesCaps = {\n  'extension/bookmarks/content.js': 552,\n};\n"
+            "maxLinesCaps['extension/bookmarks/content.js'] = 553;\n"
+        )
+        with self.assertRaises(check_pr_body.CapsError):
+            parse_caps(text)
+
+    def test_a_literal_in_a_block_comment_is_not_read(self):
+        # #154 case 2: an empty literal in a comment above the real one hid the raised cap.
+        text = (
+            "/*\nexport const maxLinesCaps = {};\n*/\n"
+            "export const maxLinesCaps = {\n  'extension/bookmarks/content.js': 553,\n};\n"
+        )
+        after = parse_caps(text)
+        self.assertEqual(after, {"extension/bookmarks/content.js": 553})
+        failures, _ = check_caps(tier(1), {"extension/bookmarks/content.js": 552}, after)
+        self.assertEqual(len(failures), 1)
+
+    def test_eval_and_self_import_fail(self):
+        # #154 review L1: a computed name reaches the object without the identifier.
+        literal = "export const maxLinesCaps = { 'a.js': 510 };\n"
+        for code in [
+            "eval('maxLines' + 'Caps')['a.js'] = 553;",
+            "import * as self from './eslint.config.mjs';\nself['maxLines' + 'Caps']['a.js'] = 553;",
+            "import('./eslint.config.mjs').then((m) => { m['maxLines' + 'Caps']['a.js'] = 553; });",
+        ]:
+            with self.subTest(code=code), self.assertRaises(check_pr_body.CapsError):
+                parse_caps(f"{literal}{code}\n")
 
     def test_missing_block_fails(self):
         with self.assertRaises(check_pr_body.CapsError):
@@ -319,6 +360,34 @@ class HiddenTextTest(unittest.TestCase):
     def test_indented_fence_markers_still_open_a_fence(self):
         self.assert_hidden(f"  ```\n{self.ITEMS}\n  ```\n")
 
+    def indent(self, prefix):
+        return "\n".join(prefix + line for line in self.ITEMS.splitlines())
+
+    def test_items_in_an_indented_code_block_do_not_count(self):
+        # #154 case 3: four leading spaces make a code block, not a list.
+        self.assert_hidden(f"## Review\n\n{self.indent('    ')}\n")
+
+    def test_items_in_a_fence_inside_a_list_item_do_not_count(self):
+        # #154 case 4: the fence opens on the list-marker line; the items are its code.
+        self.assert_hidden(f"- ```text\n{self.indent('  ')}\n  ```\n")
+
+    def test_a_closer_indented_four_spaces_does_not_close_the_fence(self):
+        # #154 case 5: the four-space-indented ``` is code, so the items stay inside the fence.
+        self.assert_hidden(f"```text\n    ```\n{self.ITEMS}\n```\n")
+
+    def test_items_after_a_comment_opened_mid_line_do_not_count(self):
+        # #154 case 6: GitHub shows these as a list with `<!--` as text, but the source reads as a
+        # comment, so the check fails closed.
+        self.assert_hidden(f"Audit note <!--\n{self.ITEMS}\n-->\n")
+
+    def test_items_after_raw_html_with_an_unclosed_comment_do_not_count(self):
+        # The HTML block ends on its line, but its `<!--` hides the rest of the page on GitHub.
+        self.assert_hidden(f"<!-- a --> x <!--\n{self.ITEMS}\n")
+
+    def test_items_inside_an_unclosed_attribute_value_do_not_count(self):
+        # #154 review L2: GitHub renders the list as escaped text inside the title attribute.
+        self.assert_hidden(f'## Review\n\n<div title="\n\n{self.ITEMS}\n\n<div title="end">Notes</div>\n')
+
     def test_real_items_win_over_example_items_in_a_fence(self):
         body = f"```markdown\n{tier(0)}\n- **Verdict:** approved at `1111111` (diff `{DIFF}`)\n```\n\n{tier(2)}\n{REVIEWED}\n"
         shas = []
@@ -337,9 +406,10 @@ class HiddenTextTest(unittest.TestCase):
         failures, _ = check_body(body, 2, ["scripts/a.py"])
         self.assertEqual(failures, [])
 
-    def test_text_after_a_comment_on_the_same_line_stays(self):
+    def test_a_line_that_opens_with_a_comment_is_an_html_block(self):
+        # GitHub renders the whole line as raw HTML, so the item after the comment is not a list item.
         failures, _ = check_body(f"<!-- x --> {tier(0)} <!-- y --><!-- z -->", 0, ["README.md (Markdown)"])
-        self.assertEqual(failures, [])
+        self.assertEqual(len(failures), 1)
 
     def test_a_one_line_comment_holding_the_only_item_fails(self):
         failures, _ = check_body(f"<!-- {tier(0)} -->", 0, ["README.md (Markdown)"])
@@ -950,6 +1020,36 @@ class ReviewedCommitTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("FAIL: leftover conflict markers at docs/guide.md:2, docs/guide.md:4", result.stdout)
 
+    def commit_markers_under(self, attributes, text=None):
+        """A tier 0 PR that adds .gitattributes and a doc holding conflict markers; the check's
+        result. text, when given, is the doc's working-tree bytes."""
+        self.git("checkout", "-q", "-b", "docs", "main")
+        self.write(".gitattributes", attributes)
+        target = self.root / "docs/audit-markers.md"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(text or b"Audit\n<<<<<<< HEAD\nA\n=======\nB\n>>>>>>> main\n")
+        self.commit("docs with markers under an attribute")
+        return self.run_check("## Review\n\n- **Tier:** 0")
+
+    def test_conflict_markers_in_a_file_the_pr_marks_minus_diff_fail(self):
+        # #154 case 7: `-diff` made `git diff --check` skip the file as binary.
+        result = self.commit_markers_under("docs/audit-markers.md -diff\n")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("FAIL: leftover conflict markers at docs/audit-markers.md:2, docs/audit-markers.md:4, docs/audit-markers.md:6", result.stdout)
+
+    def test_conflict_markers_under_a_larger_marker_size_fail(self):
+        # #154 case 8: `conflict-marker-size=9` made seven-character markers ordinary lines.
+        result = self.commit_markers_under("docs/audit-markers.md conflict-marker-size=9\n")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("FAIL: leftover conflict markers at docs/audit-markers.md:2,", result.stdout)
+
+    def test_conflict_markers_in_a_re_encoded_working_copy_fail(self):
+        # The committed text counts: a working-tree-encoding attribute re-encodes the checkout.
+        text = "Audit\n<<<<<<< HEAD\nA\n=======\nB\n>>>>>>> main\n".encode("utf-16")
+        result = self.commit_markers_under("docs/audit-markers.md working-tree-encoding=UTF-16\n", text)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("FAIL: leftover conflict markers at docs/audit-markers.md:2,", result.stdout)
+
     def test_trailing_whitespace_is_not_a_conflict_marker(self):
         self.write("README.md", "Butter \n\tand \t space before tab\n")
         self.commit("whitespace after review")
@@ -982,6 +1082,14 @@ class ReviewedCommitTest(unittest.TestCase):
         result = self.run_check(self.body(self.reviewed, tier=2))
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("reach tier 2: extension/stream/x.js (high-risk directory)", result.stdout)
+
+    def test_mode_only_change_after_the_sha_fails(self):
+        # #154 case 9: 100644 -> 100755 after approval is not a comments or formatting change.
+        (self.root / "extension/dev/capture.js").chmod(0o755)
+        self.commit("make it executable after review")
+        result = self.run_check(self.body(self.reviewed))
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("reach tier 1: extension/dev/capture.js;", result.stdout)
 
     def test_css_escape_change_after_the_sha_fails(self):
         self.review_a_stream_file()
