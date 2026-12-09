@@ -13,7 +13,7 @@ const { offscreenFixture } = require('./helpers/offscreen-fixture.cjs');
 // A fixture whose answer streamed `n` blocks below the fold, all held by the flush.
 function held(n, opts) {
   const f = offscreenFixture({ blocks: n, ...opts });
-  for (const el of f.blocks) (f.cv(el, true), f.size(el, 120));
+  for (const el of f.blocks) (f.cv(el, true), f.size(el, 34));
   f.timers();
   assert.ok(f.blocks.every(f.unrendered) && f.blocks.every(f.veiled));
   return f;
@@ -152,7 +152,7 @@ test('it does nothing in an opened chat, whose turns were never in_progress', ()
   // Held blocks are possible there only through a restored layout's inline skipping.
   const f = offscreenFixture({ blocks: 3 });
   f.complete({ from: 'complete' }); // ChatGPT sets the state of a turn that loaded complete
-  for (const el of f.blocks) (f.cv(el, true), f.size(el, 120));
+  for (const el of f.blocks) (f.cv(el, true), f.size(el, 34));
   f.timers();
   assert.ok(f.blocks.every(f.unrendered));
   f.complete({ from: 'complete' });

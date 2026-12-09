@@ -554,12 +554,12 @@ test("a widget block with no box of its own gets its children's size", () => {
 
 test('a block skipped before it ever rendered is not recorded at its placeholder size', () => {
   // ChatGPT does not scroll with a streaming answer, so most of a long answer arrives below the fold
-  // and the streaming rule skips it before it renders. A display formula then reads 152 px (the
-  // 120px placeholder plus padding); the first record kept 180 of them (lab: +1.6-2.7k px per turn).
+  // and the streaming rule skips it before it renders. A display formula then reads 66 px (the
+  // 34px placeholder plus padding); the first record kept 180 of them (lab: +1.6-2.7k px per turn).
   for (const reveal of ['event', 'style']) {
     const f = fixture();
     let cv = 'auto',
-      height = 152;
+      height = 66;
     const base = f.context.getComputedStyle;
     f.context.getComputedStyle = (el) => ({ ...base(el), contentVisibility: cv });
     f.item.getBoundingClientRect = () => ({ top: 120, left: 0, width: 768, height });
@@ -568,7 +568,7 @@ test('a block skipped before it ever rendered is not recorded at its placeholder
     cvState(f, f.item, true);
     f.resize([
       { target: f.turn, contentRect: { height: 500 } },
-      { target: f.item, contentRect: { height: 120 } },
+      { target: f.item, contentRect: { height: 34 } },
     ]);
     f.flush();
     assert.equal(f.context.__butterLayoutCache.get('a'), null, reveal);
@@ -818,7 +818,7 @@ test('a block the stream held back is a placeholder until it renders, then it is
   cvState(f, f.item, true);
   f.resize([
     { target: f.turn, contentRect: { height: 500 } },
-    { target: f.item, contentRect: { height: 120 } },
+    { target: f.item, contentRect: { height: 34 } },
   ]);
   f.flush();
   assert.equal(f.context.__butterLayoutCache.get('a'), null);
@@ -940,7 +940,7 @@ test('a streaming turn mounted together with completed turns is parked, not obse
 
 test('a regenerated answer in a restored turn is not recorded at its placeholder size', () => {
   // Parking kept the turn restored, and a restored turn's skipped blocks counted as real sizes:
-  // the regenerated answer's held-back formula was recorded at 152 px.
+  // the regenerated answer's held-back formula was recorded at its placeholder size.
   const { f } = recorded();
   layoutReady(f);
   f.context.__butterLayoutCache.get('a').removed = true;
@@ -964,7 +964,7 @@ test('a regenerated answer in a restored turn is not recorded at its placeholder
   const formula = Object.assign(new f.Element(), {
     ...f.item,
     hasAttribute: (n) => n === 'data-butter-unrendered',
-    getBoundingClientRect: () => ({ top: 120, left: 0, width: 768, height: 152 }),
+    getBoundingClientRect: () => ({ top: 120, left: 0, width: 768, height: 66 }),
   });
   f.blocks.splice(0, f.blocks.length, formula);
   f.c.complete = true;
@@ -972,12 +972,12 @@ test('a regenerated answer in a restored turn is not recorded at its placeholder
   cvState(f, formula, true);
   f.resize([
     { target: f.turn, contentRect: { height: 500 } },
-    { target: formula, contentRect: { height: 120 } },
+    { target: formula, contentRect: { height: 34 } },
   ]);
   for (let i = 0; i < 3; i++) f.flush();
   const e = f.context.__butterLayoutCache.get('a');
-  assert.ok(!e || e.msg !== 'm2' || !e.blocks.includes(120), JSON.stringify(e?.blocks));
-  assert.ok(!e?.items?.some((x) => x.h === 152), 'no item at the placeholder size');
+  assert.ok(!e || e.msg !== 'm2' || !e.blocks.includes(34), JSON.stringify(e?.blocks));
+  assert.ok(!e?.items?.some((x) => x.h === 66), 'no item at the placeholder size');
   assert.equal(f.context.__heightCacheDump().stats.rejected.placeholder, 1);
 });
 

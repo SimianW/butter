@@ -12,11 +12,11 @@ test('a block that rendered is marked seen', () => {
 
 test('a streamed block skipped before it rendered is held back, not marked at its placeholder size', () => {
   // Below the fold, the streaming rule skips a block as it arrives; ResizeObserver then reports the
-  // 120px placeholder. Marking it kept it skipped at 120px after the answer completed.
+  // placeholder. Marking it kept it skipped at the placeholder after the answer completed.
   for (const order of ['event first', 'size first']) {
     const f = fixture();
     if (order === 'event first') f.cv(f.block, true);
-    f.size(f.block, 120);
+    f.size(f.block, 34);
     if (order === 'size first') f.cv(f.block, true);
     f.timers();
     assert.ok(!f.seen(f.block), order);
@@ -30,7 +30,7 @@ test('a held-back block stays skipped when the answer completes, until it comes 
   // so the hold must outlast completion: rendering a long answer's blocks then froze the page.
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120);
+  f.size(f.block, 34);
   f.timers();
   f.complete();
   f.timers();
@@ -49,7 +49,7 @@ test('a held-back block stays skipped when the answer completes, until it comes 
 test('a skipped streamed block is marked once it comes into view and renders', () => {
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120);
+  f.size(f.block, 34);
   f.timers();
   assert.ok(!f.seen(f.block));
   f.cv(f.block, false);
@@ -65,7 +65,7 @@ test('a skipped streamed block still waiting for its flush is handled when the a
   // nothing re-observed it and the flush later parked it in waiting for good.
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120);
+  f.size(f.block, 34);
   f.complete();
   assert.ok(f.observed.has(f.block), 'observed again for its rendered size');
   f.timers();
@@ -82,7 +82,7 @@ test('a held-back block that rendered while scrolled past is marked, even if ski
   // again, so the seek recorder kept rejecting the turn as a placeholder however often it was read.
   const f = fixture();
   f.cv(f.block, true);
-  f.size(f.block, 120);
+  f.size(f.block, 34);
   f.timers();
   f.complete();
   f.timers();
