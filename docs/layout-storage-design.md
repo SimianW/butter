@@ -58,3 +58,17 @@ Each row is self-contained, so rows can be updated and expired or evicted indepe
 response, so such a retry does not delete layouts written after the original clear. The runtime
 contract is in the [runtime API](runtime-api.md#layout-storage-api); the persisted fields and
 retention in [the data inventory](layout-storage-data.md).
+
+## Closing and reopening
+
+The ISOLATED bridge (`storage/layout-bridge.js`) is open only while Butter is on (not paused),
+Remember long-chat layouts is granted and Smoother scrolling is on. Closed, the page loads and
+writes no saved layouts and nothing reaches the worker; the worker does not look at Butter's
+master switch or at Smoother scrolling, so it keeps what is saved, to use again on reopening.
+
+The MAIN-world store retires its setup on a close, a Clear and an account change, which aborts a
+setup still running. After a reopen or a Clear it asks for the open chat's texts again
+(`butter-layout-texts-request`, also sent when the account first becomes known), and
+`seek/preview-texts-main.js` answers from its cache of the conversation data. That cache is emptied
+on an account change and on a page write, so the store keeps no texts of its own to replay and
+none cross either.

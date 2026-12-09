@@ -202,6 +202,10 @@ globalThis.__butterLayoutPersistence = ({ turns, conv, scroller, shownColumn, av
     loadedConv = null;
     for (const [id, e] of turns) if (e.fromStorage) turns.delete(id);
   };
+  // retire() aborts a setTexts still running, so after a reopen or a clear the open chat's texts
+  // are asked for again. seek/preview-texts-main.js answers from its cache of the conversation
+  // data, which an account change and a page write have emptied: nothing is kept here to replay.
+  const wantTexts = () => document.dispatchEvent?.(new CustomEvent('butter-layout-texts-request'));
   const prefetch = (conversation) => {
     if (!diskEnabled || !account || !conversation || conversation !== conv())
       return Promise.resolve();
@@ -252,11 +256,17 @@ globalThis.__butterLayoutPersistence = ({ turns, conv, scroller, shownColumn, av
       const was = diskEnabled;
       diskEnabled = !!result.enabled;
       if (!diskEnabled) retire();
-      else if (!was) prefetch(conv());
+      else if (!was) {
+        prefetch(conv());
+        wantTexts();
+      }
     }
     if (result.cleared) {
       retire();
-      if (diskEnabled) prefetch(conv());
+      if (diskEnabled) {
+        prefetch(conv());
+        wantTexts();
+      }
     }
   });
   document.addEventListener('butter-account', (e) => {
@@ -277,7 +287,7 @@ globalThis.__butterLayoutPersistence = ({ turns, conv, scroller, shownColumn, av
     // A newly identified account must never reuse the previous account's warm/source state.
     if (previous) document.dispatchEvent?.(new CustomEvent('butter-layout-account-change'));
     prefetch(conv());
-    if (!previous && next) document.dispatchEvent?.(new CustomEvent('butter-layout-account-ready'));
+    if (!previous && next) wantTexts();
   });
   queueMicrotask(() => {
     document.dispatchEvent?.(
