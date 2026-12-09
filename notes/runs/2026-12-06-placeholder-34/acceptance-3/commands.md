@@ -230,3 +230,214 @@ ae57350d main@{2026-12-08T19:06:45-05:00}: pull --ff-only: Fast-forward
 ```
 
 Both diff commands exited 0 with no output. The lock listing printed at the end of the sequence showed lab 2 and the performance lock free. The next listing showed lab 2 held by `fix221` and the performance lock still free.
+
+## Stage 1 rerun after #216 and #230
+
+```sh
+cd ~/Dev/butter
+R=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34
+V="$R/acceptance-3-private"
+W="$V/stage1b"
+T=~/Dev/butter-wt-acc3b
+P=notes/runs/2026-12-06-placeholder-34/acceptance-3
+O="$T/$P"
+E=~/snap/chromium/common/ph131/acceptance-3b
+umask 077
+mkdir "$W"
+cp "$V/"{run.sh,clock-command.sh,clock-lines.py,verify-delta.py,analyze.py} "$W/"
+bash -n "$W/run.sh"
+bash -n "$W/clock-command.sh"
+bash "$W/run.sh" > "$W/sequence.log" 2>&1
+git worktree add --detach "$T" origin/t3/stream-block-placeholder-height
+```
+
+The copied runner uses the new pinned builds and a private output directory. It makes each unpacked build with `git archive "$ref" extension | tar -x -C "$E/$build/butter"`. The archive verification repeats the archive in a fresh temporary directory and runs `diff -qr` between that archive and the unpacked build. The summarizer keeps the existing extraction, timing and load calculations and reports the two veil checks and held counts.
+
+The setup, copy and shell syntax checks exited 0 with no output. The separate report worktree was created from the PR head.
+
+```text
+Preparing worktree (detached HEAD 1acf95e4)
+HEAD is now at 1acf95e4 Merge origin/main (#230) into t3/stream-block-placeholder-height (#131)
+```
+
+### Rerun sequence output
+
+```text
+[2026-12-09T00:51:33.151Z] start git fetch origin
+[2026-12-09T00:51:33.423Z] exit=0
+[2026-12-09T00:51:33.424Z] start git status --short
+[2026-12-09T00:51:33.451Z] exit=0
+[2026-12-09T00:51:33.452Z] start git branch --show-current
+main
+[2026-12-09T00:51:33.475Z] exit=0
+[2026-12-09T00:51:33.476Z] start git merge --ff-only origin/main
+Already up to date.
+[2026-12-09T00:51:33.499Z] exit=0
+[2026-12-09T00:51:33.500Z] start git rev-parse HEAD origin/main origin/t3/stream-block-placeholder-height
+07c2e31e4ca8e19cfd7333cdeca91d998f099bfe
+07c2e31e4ca8e19cfd7333cdeca91d998f099bfe
+1acf95e460017ac1217667f33d393f8ccba6957b
+[2026-12-09T00:51:33.524Z] exit=0
+[2026-12-09T00:51:33.525Z] start git diff --exit-code 1ca7216 HEAD -- lab/harness
+[2026-12-09T00:51:33.548Z] exit=0
+[2026-12-09T00:51:33.551Z] start archive_extension 07c2e31 main
+[2026-12-09T00:51:33.581Z] exit=0
+[2026-12-09T00:51:33.582Z] start archive_extension 1acf95e fixed34
+[2026-12-09T00:51:33.613Z] exit=0
+[2026-12-09T00:51:33.614Z] start verify_extension 07c2e31 main
+Complete extension tree matches 07c2e31.
+[2026-12-09T00:51:33.648Z] exit=0
+[2026-12-09T00:51:33.650Z] start verify_extension 1acf95e fixed34
+Complete extension tree matches 1acf95e.
+[2026-12-09T00:51:33.684Z] exit=0
+[2026-12-09T00:51:33.686Z] start diff -qr ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension
+Files ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/seek/layout-cache-main.js and ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/seek/layout-cache-main.js differ
+Files ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/containment.css and ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/containment.css differ
+Files ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/offscreen.js and ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/offscreen.js differ
+[2026-12-09T00:51:33.709Z] exit=1
+[2026-12-09T00:51:33.711Z] start diff -u ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/seek/layout-cache-main.js ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/seek/layout-cache-main.js
+--- ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/seek/layout-cache-main.js	2026-12-08 19:38:57.000000000 -0500
++++ ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/seek/layout-cache-main.js	2026-12-08 19:46:57.000000000 -0500
+@@ -218,8 +218,8 @@
+     return top === Infinity ? r : { top, left, width: right - left, height: bottom - top };
+   };
+   const boxless = (el) => !!el.getClientRects && el.getClientRects().length === 0;
+-  // A block skipped by the streaming rule before it ever rendered is its placeholder size (120px:
+-  // a display formula read as 152 px) until stream/offscreen.js marks it data-butter-seen; one held
++  // A block skipped by the streaming rule before it ever rendered is its placeholder size (34px:
++  // a display formula reads as 66 px) until stream/offscreen.js marks it data-butter-seen; one held
+   // back (data-butter-unrendered) stays so. A restored one is real only if `sized`, in its layout.
+   const placeholder = (b, sized) => {
+     if (!skipped.has(b) || b.hasAttribute?.('data-butter-seen')) return false;
+[2026-12-09T00:51:33.733Z] exit=1
+[2026-12-09T00:51:33.734Z] start diff -u ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/containment.css ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/containment.css
+--- ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/containment.css	2026-12-08 19:38:57.000000000 -0500
++++ ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/containment.css	2026-12-08 19:46:57.000000000 -0500
+@@ -27,6 +27,13 @@
+   contain-intrinsic-size: auto 1500px;
+   overflow-clip-margin: 8px;
+ }
++/* An answer block skipped before it ever rendered keeps this placeholder until it comes into view,
++   and it sizes the content box: a display formula (32px of padding) is held at 66px. 34px is near
++   the median real block's content height (26px) with that padding counted, and no surveyed block
++   has a content height of 34px, so the veil's height watch (stream/offscreen.js) still sees a held
++   block's height change when it renders. A fixed value rather than one sized from the answer's
++   rendered blocks, which came out further off and was not repeatable
++   (notes/runs/2026-11-30-placeholder-height/report.md). */
+ html:not([data-butter-off~='cv'])
+   [data-markdown-text-style='assistant-message']
+   > :not([data-dil-source-message-id]):not([data-wide-block]):not([class*='TableFrame-']),
+@@ -34,7 +41,7 @@
+   [data-markdown-text-style='assistant-message']
+   [data-butter-dil-root]
+   > :not([data-wide-block]):not([class*='TableFrame-']) {
+-  contain-intrinsic-size: auto 120px;
++  contain-intrinsic-size: auto 34px;
+ }
+ html:not([data-butter-off~="cv"]) [data-turn-key][data-butter-seen],
+ html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] > [data-butter-seen]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),
+[2026-12-09T00:51:33.756Z] exit=1
+[2026-12-09T00:51:33.758Z] start diff -u ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/offscreen.js ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/offscreen.js
+--- ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/offscreen.js	2026-12-08 19:38:57.000000000 -0500
++++ ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/offscreen.js	2026-12-08 19:46:57.000000000 -0500
+@@ -6,7 +6,7 @@
+ // blocks progressively, so late blocks would be skipped before they were ever measured.)
+ // Blocks of an answer still streaming are skipped before they are marked (containment.css). ChatGPT
+ // does not scroll with the stream, so most of a long answer arrives below the fold and is skipped
+-// before it ever renders: its size is then only the 120px placeholder. Such a block is not marked;
++// before it ever renders: its size is then only the 34px placeholder. Such a block is not marked;
+ // at the flush it gets data-butter-unrendered instead, which keeps it skipped after the answer
+ // completes (containment.css). It is marked once it has rendered, when it comes into view.
+ // The attribute must be in place before completion: ChatGPT lays out every block that is no longer
+[2026-12-09T00:51:33.779Z] exit=1
+[2026-12-09T00:51:33.781Z] start python3 ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/verify-delta.py ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension
+The two JavaScript changes are line comments. The only CSS change outside comments is auto 120px to auto 34px.
+[2026-12-09T00:51:33.823Z] exit=0
+[2026-12-09T00:51:33.824Z] start sha256sum ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/containment.css ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/containment.css
+88bb1141889f53f7e67ea19eb3ceacf1d30f3fda58180c50e4d5908b315e39c9  ~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension/stream/containment.css
+7170e976450bcfee6ede0fd743a5ba9af85874a9044f7452ca8f5778ff56f490  ~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension/stream/containment.css
+[2026-12-09T00:51:33.849Z] exit=0
+[2026-12-09T00:51:33.850Z] start ~/.local/share/chatgpt-lab/bin/lab-lock acquire --lab auto --owner ph131-acc3 --wait 1800 --perf --needs-fixture ats12
+2
+[2026-12-09T00:51:33.926Z] exit=0
+[2026-12-09T00:51:33.930Z] 35-minute wall-clock budget started at 2026-12-09T00:51:33.927Z
+[2026-12-09T00:51:33.931Z] start python3 -u "$R/stream-cause-private/load.py" "$LAB_ID" "$W" > "$W/load.jsonl"
+[2026-12-09T00:51:33.932Z] start sleep 20 (idle baseline)
+[2026-12-09T00:51:53.935Z] start main-reader-1: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/main-reader-1.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension LABEL=main-reader-1 FIXTURE=ats12 OPTS=\{\"rail\":true\,\"bookmark\":true\} READER=heights\,wheel\,drag VEILPROBE=1 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/main-reader-1.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/main-reader-1.raw.log 2>&1
+[2026-12-09T00:57:15.075Z] exit=0 main-reader-1
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":344,"blockingMs":28878.8,"longestMs":924.7}, after {"frames":2,"blockingMs":0,"longestMs":337.4}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY main-reader-1: 0 FAILs
+[2026-12-09T00:57:15.114Z] start fixed34-reader-1: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/fixed34-reader-1.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension LABEL=fixed34-reader-1 FIXTURE=ats12 OPTS=\{\"rail\":true\,\"bookmark\":true\} READER=heights\,wheel\,drag VEILPROBE=1 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/fixed34-reader-1.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/fixed34-reader-1.raw.log 2>&1
+[2026-12-09T01:01:48.834Z] exit=0 fixed34-reader-1
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":365,"blockingMs":28503.4,"longestMs":773.5}, after {"frames":3,"blockingMs":0,"longestMs":322.4}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY fixed34-reader-1: 0 FAILs
+[2026-12-09T01:01:48.877Z] start fixed34-reader-2: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/fixed34-reader-2.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension LABEL=fixed34-reader-2 FIXTURE=ats12 OPTS=\{\"rail\":true\,\"bookmark\":true\} READER=heights\,wheel\,drag VEILPROBE=1 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/fixed34-reader-2.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/fixed34-reader-2.raw.log 2>&1
+[2026-12-09T01:06:20.496Z] exit=0 fixed34-reader-2
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":352,"blockingMs":28024.5,"longestMs":754.7}, after {"frames":2,"blockingMs":0,"longestMs":341.3}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY fixed34-reader-2: 0 FAILs
+[2026-12-09T01:06:20.535Z] start main-reader-2: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/main-reader-2.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension LABEL=main-reader-2 FIXTURE=ats12 OPTS=\{\"rail\":true\,\"bookmark\":true\} READER=heights\,wheel\,drag VEILPROBE=1 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/main-reader-2.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/main-reader-2.raw.log 2>&1
+[2026-12-09T01:10:50.044Z] exit=0 main-reader-2
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":352,"blockingMs":28618.2,"longestMs":781.3}, after {"frames":3,"blockingMs":15.8,"longestMs":347.3}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY main-reader-2: 0 FAILs
+[2026-12-09T01:10:50.085Z] start main-reader-3: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/main-reader-3.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/main/butter/extension LABEL=main-reader-3 FIXTURE=ats12 OPTS=\{\"rail\":true\,\"bookmark\":true\} READER=heights\,wheel\,drag VEILPROBE=1 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/main-reader-3.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/main-reader-3.raw.log 2>&1
+[2026-12-09T01:15:27.103Z] exit=0 main-reader-3
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":347,"blockingMs":29074,"longestMs":762.6}, after {"frames":1,"blockingMs":0,"longestMs":337.6}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY main-reader-3: 0 FAILs
+[2026-12-09T01:15:27.142Z] start fixed34-reader-3: LAB_ID=2 LAB_OWNER=ph131-acc3 bash ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-command.sh ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/fixed34-reader-3.clock ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/clock-lines.py timeout --kill-after=10s 600s env EXT=~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension LABEL=fixed34-reader-3 FIXTURE=ats12 OPTS=\{\"rail\":true\,\"bookmark\":true\} READER=heights\,wheel\,drag VEILPROBE=1 OUT=~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/fixed34-reader-3.json node lab/harness/stream-replay-live.mjs > ~/.local/share/chatgpt-lab/captures/2026-12-06-placeholder-34/acceptance-3-private/stage1b/fixed34-reader-3.raw.log 2>&1
+[2026-12-09T01:20:02.097Z] exit=0 fixed34-reader-3
+PASS replay-hook
+REPORT laf totals: before in_progress gone {"frames":346,"blockingMs":28982.3,"longestMs":828.7}, after {"frames":2,"blockingMs":0,"longestMs":312.9}
+PASS replay-streams
+PASS no-escape
+PASS server-unchanged
+SUMMARY fixed34-reader-3: 0 FAILs
+[2026-12-09T01:20:02.144Z] start ~/.local/share/chatgpt-lab/bin/lab-restore --lab 2 --owner ph131-acc3
+restore lab 2: restarting browser (now {"pid":1647758,"extensions":["~/snap/chromium/common/ph131/acceptance-3b/fixed34/butter/extension"],"flags":[]}, cdp up, want {"extensions":[],"flags":[]})
+chromium: stopped
+chromium: started (pid 1661724)
+restored {"lab":2,"restarted":true,"url":"<url>","composer":"","pages":["<url>"],"browser":{"pid":1661724,"extensions":[],"flags":[]},"at":"2026-12-09T01:20:12.648Z","ok":true}
+[2026-12-09T01:20:12.687Z] exit=0
+[2026-12-09T01:20:12.688Z] start ~/.local/share/chatgpt-lab/bin/lab-lock release --lab 2 --owner ph131-acc3
+{"lab": 2, "lab_released": true, "perf_released": true}
+[2026-12-09T01:20:12.774Z] exit=0
+[2026-12-09T01:20:12.775Z] lock held for 1719 seconds
+[2026-12-09T01:20:12.777Z] start kill -TERM <sampler-pid>; wait <sampler-pid>
+[2026-12-09T01:20:12.780Z] exit=143 load sampler
+[2026-12-09T01:20:12.784Z] start ~/.local/share/chatgpt-lab/bin/lab-lock status
+{"lab": 1, "held": false, "owner": null}
+{"lab": 2, "held": false, "owner": null}
+{"lab": "perf", "held": false, "owner": null}
+[2026-12-09T01:20:12.860Z] exit=0
+[2026-12-09T01:20:12.862Z] exit=0 sequence
+```
+
+### Rerun report generation
+
+```sh
+python3 -m py_compile "$W/analyze.py"
+bash "$W/assemble.sh"
+```
+
+The first assembly exited 1 because the summarizer read the cleanup exit records as reader records. The summary input was narrowed to reader exit files. The first diff check found a blank line at the end of the report, which was removed. The syntax check and final summarizer exited 0. The summarizer wrote the [rerun tables and verdicts](stage-1.md). The report includes the original stage 1 medians and uses acceptance-2's previously measured native height.
+
+The privacy scan used `rg -qi` on the delivery folder for URLs, absolute home paths, UUIDs, project and extension IDs, and email addresses. It exited 1 with no matches.
