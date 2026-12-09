@@ -25,6 +25,7 @@ function node(tag) {
         delete this.props[k];
       },
     },
+    classList: { contains: () => false },
     innerHTML: '',
     textContent: '',
     offsetWidth: 0,
@@ -118,6 +119,9 @@ function page({ width = 1400 } = {}) {
         ? { rangeCount: 1, isCollapsed: false, getRangeAt: () => range }
         : { rangeCount: 0, isCollapsed: true },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
+    getComputedStyle() {
+      throw Error('a theme check must not force a style recalc');
+    },
     MutationObserver: class {
       observe() {}
     },
@@ -142,6 +146,7 @@ function page({ width = 1400 } = {}) {
     },
   };
   vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(require.resolve('../extension/shared/theme.js'), 'utf8'), ctx);
   vm.runInContext(source, ctx);
   const P = ctx.ButterPill;
   const cell = (id, feature, label, extra = {}) => ({
@@ -357,4 +362,21 @@ test('a held selection hides the pill and keeps placing its owner at the last an
   assert.deepEqual(p.cells(), [], 'nothing selected after release');
   p.select();
   assert.equal(p.cells().length, 2);
+});
+
+// #225: ChatGPT's in-place theme switch changes data-theme while data-appearance-mode keeps its
+// old value until a reload, so data-theme decides.
+test('the pill follows data-theme while data-appearance-mode keeps its old value', () => {
+  const p = page();
+  p.html.setAttribute('data-appearance-mode', 'light');
+  p.select();
+  assert.equal(p.host().hasAttribute('data-dark'), false);
+  p.html.setAttribute('data-theme', 'dark');
+  p.select(false);
+  p.select();
+  assert.equal(p.host().hasAttribute('data-dark'), true, 'dark after the switch to dark');
+  p.html.setAttribute('data-theme', 'light');
+  p.select(false);
+  p.select();
+  assert.equal(p.host().hasAttribute('data-dark'), false, 'light after the switch back');
 });

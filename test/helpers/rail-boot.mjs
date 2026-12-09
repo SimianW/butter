@@ -12,6 +12,7 @@ import { FakeElement, fakeEvents, fakeObservers } from './rail-dom.mjs';
 // The leave gesture and the rail's scripts under rail/ in manifest order, the adapter last (its
 // other dependencies, seek's card text and the bookmark rules, are given as globals).
 const sources = [
+  'shared/theme.js',
   'shared/leave-gesture.js',
   ...RAIL_SCRIPTS.filter((f) => f.startsWith('rail/')),
 ].map((f) => [f, fs.readFileSync(new URL(`../../extension/${f}`, import.meta.url), 'utf8')]);
@@ -44,7 +45,8 @@ export function setup({
   const { ResizeObserver, IntersectionObserver, resize } = fakeObservers();
   // MutationObservers are recorded; `theme()` fires the ones watching <html>'s attributes.
   const mutationObservers = [];
-  let colorScheme = 'light';
+  let colorScheme = 'light',
+    rootStyleReads = 0; // how often anything asked for <html>'s computed style (#201)
   const ctx = vm.createContext({
     ...fakeEvents(),
     document,
@@ -65,7 +67,10 @@ export function setup({
         mutationObservers.push({ observer: this, target, options });
       }
     },
-    getComputedStyle: () => ({ colorScheme }),
+    getComputedStyle: (el) => {
+      if (el === document.documentElement) rootStyleReads++;
+      return { colorScheme };
+    },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     innerWidth: 1200,
     devicePixelRatio: 1,
@@ -263,6 +268,7 @@ export function setup({
           );
       }
     },
+    rootStyleReads: () => rootStyleReads,
     advanceClock: (ms) => {
       now += ms;
     },

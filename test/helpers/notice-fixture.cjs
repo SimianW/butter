@@ -161,6 +161,7 @@ function noticeTab(shared, store, { rail = null, html = {}, prefersDark = false 
     addEventListener() {},
   };
   vm.createContext(ctx);
+  vm.runInContext(read('shared/theme.js'), ctx);
   vm.runInContext(read('consent/card.js'), ctx);
   for (const file of ['bookmarks/model.js', 'bookmarks/client.js', 'bookmarks/session.js'])
     vm.runInContext(read(file), ctx);

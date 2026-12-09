@@ -7,16 +7,18 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const status = require('../extension/shared/status.js');
 
-const source = fs.readFileSync(require.resolve('../extension/dev/toast.js'), 'utf8');
+const read = (file) => fs.readFileSync(require.resolve(`../extension/${file}`), 'utf8');
+const source = read('dev/toast.js');
 const tick = () => new Promise(setImmediate);
 
-function tab({ butter = {}, dark = false } = {}) {
+function tab({ butter = {}, dark = false, attrs = {} } = {}) {
   let now = 0,
     listener;
   const timers = [];
   const root = {
     children: [],
     classList: { contains: (name) => dark && name === 'dark' },
+    getAttribute: (name) => attrs[name] ?? null,
     append(el) {
       el.parentNode = root;
       root.children.push(el);
@@ -64,10 +66,13 @@ function tab({ butter = {}, dark = false } = {}) {
     },
   };
   const storage = { butter };
-  vm.runInNewContext(source, {
+  const ctx = vm.createContext({
     ButterStatus: status,
     document,
-    getComputedStyle: () => ({ colorScheme: 'normal' }),
+    matchMedia: () => ({ matches: false }),
+    getComputedStyle() {
+      throw Error('a theme check must not force a style recalc');
+    },
     FontFace: class {
       load() {
         return Promise.resolve();
@@ -90,6 +95,8 @@ function tab({ butter = {}, dark = false } = {}) {
       storage: { local: { get: async (key) => ({ [key]: storage[key] }) } },
     },
   });
+  vm.runInContext(read('shared/theme.js'), ctx);
+  vm.runInContext(source, ctx);
   const toasts = () => root.children.filter((el) => el.tagName === 'CHATGPT-BUTTER-TOAST');
   return {
     document,
@@ -170,13 +177,17 @@ test('the toast goes after about 2 s, and a second save replaces it instead of s
   assert.equal(t.text(), 'Bug 6 saved last 30 s · round 2');
 });
 
-test('the toast follows the page theme with the consent card dark check', async () => {
+test('the toast follows the page theme with the shared theme check', async () => {
   const light = tab();
   await light.saved(4, 2);
   assert.equal(light.toasts()[0].hasAttribute('data-dark'), false);
   const dark = tab({ dark: true });
   await dark.saved(4, 2);
   assert.equal(dark.toasts()[0].hasAttribute('data-dark'), true);
+  // ChatGPT's in-place switch changes data-theme and leaves data-appearance-mode (#225).
+  const switched = tab({ attrs: { 'data-appearance-mode': 'light', 'data-theme': 'dark' } });
+  await switched.saved(4, 2);
+  assert.equal(switched.toasts()[0].hasAttribute('data-dark'), true);
 });
 
 test('only a save message with whole bug and round numbers shows the toast', async () => {

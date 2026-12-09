@@ -16,6 +16,7 @@
       "css": ["stream/containment.css"],
       "js": [
         "shared/status.js",
+        "shared/theme.js",
         "storage/layout-bridge.js",
         "shared/settings.js",
         "consent/card.js",

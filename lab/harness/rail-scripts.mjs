@@ -1,16 +1,17 @@
 // The rail's isolated-world scripts in manifest order, for fixtures that inject the rail into a page
 // of their own instead of loading the extension (nav-earlier, nav-takeovers, jump-typing,
-// jump-latency): seek's card text, the bookmark rules and the leave gesture (its dependencies outside
-// rail/), then every script under rail/: its conversations, its wave, the device-pixel grid, the rail
-// model, the turn tracker, the trip, the jump's readiness waits, the jump, the send pre-jump, the
+// jump-latency): seek's card text, the bookmark rules, the theme check and the leave gesture (its
+// dependencies outside rail/), then every script under rail/: its conversations, its wave, the
+// device-pixel grid, the rail model, the turn tracker, the trip, the jump's readiness waits, the jump, the send pre-jump, the
 // rail's style, its card, and rail/rail.js last. Inject every one, in this order: rail.js reads the
-// others' globals. The leave gesture (shared/leave-gesture.js, #171) is taken when the manifest loads
-// it, so an older revision's manifest (jump-latency's baselines) still reads.
+// others' globals. The theme check (shared/theme.js, #201) and the leave gesture
+// (shared/leave-gesture.js, #171) are taken when the manifest loads them, so an older revision's
+// manifest (jump-latency's baselines) still reads.
 import fs from 'node:fs';
 
 const ext = new URL('../../extension/', import.meta.url);
 const OUTSIDE = ['seek/seek-meta.js', 'bookmarks/model.js'];
-const SINCE = ['shared/leave-gesture.js'];
+const SINCE = ['shared/theme.js', 'shared/leave-gesture.js'];
 const read = () => JSON.parse(fs.readFileSync(new URL('manifest.json', ext), 'utf8'));
 // The rail's scripts in `manifest` (extension/manifest.json by default).
 export function railScripts(manifest = read()) {
