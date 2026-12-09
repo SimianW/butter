@@ -3,7 +3,7 @@
 // read the release's mounted turns).
 (function (root) {
   'use strict';
-  // Pure layout identity; callers supply measurements outside the native width restore hook.
+  // Pure layout identity; callers supply the measurements, never from inside a restore.
   // Warm records use only vw/sw; persistent records serialize the full object in this order.
   function layoutFingerprint({ sw, vw, dpr, font, column, theme, build }) {
     return { schema: 1, sw, vw, dpr, font, column: column > 0 ? column : null, theme, build };

@@ -58,7 +58,12 @@ marker.prelayoutFonts = (js) =>
 // `drawn` set that the state-change event fills. A block no mark records, such as an <hr>, is then
 // veiled again when it is skipped after it rendered.
 marker.drawn = (js) =>
-  cut(js, '!off() && !drawn.has(el) &&', '!off() && !shown.has(el) &&', 'the rendered-once test');
+  cut(
+    js,
+    /!off\(\) &&\s*!drawn\.has\(el\) &&/,
+    '!off() && !shown.has(el) &&',
+    'the rendered-once test',
+  );
 
 // The stylesheet's covers (stream/containment.css), on the veil's opacity rule.
 const RULE = /@media screen \{[\s\S]*?\{\s*opacity: 0;\s*\}\s*\}/;

@@ -14,10 +14,10 @@ index f9290f7..20e3791 100644
  html:not([data-butter-off~="cv"]) [data-turn-key][data-butter-seen],
  html:not([data-butter-off~="cv"]) [data-markdown-text-style="assistant-message"] > [data-butter-seen]:not([data-dil-source-message-id]):not([data-wide-block]):not([class*="TableFrame-"]),
 diff --git a/extension/stream/offscreen.js b/extension/stream/offscreen.js
-index 6ef1a57..4cdfd20 100644
+index 8fd2cbf..ec61d50 100644
 --- a/extension/stream/offscreen.js
 +++ b/extension/stream/offscreen.js
-@@ -107,6 +107,25 @@
+@@ -111,6 +111,25 @@
      el.setAttribute(VEIL, '');
      sized.observe(el);
    };
@@ -43,10 +43,10 @@ index 6ef1a57..4cdfd20 100644
    const unveil = (el) => {
      if (!el.hasAttribute(VEIL)) return;
      sized.unobserve(el);
-@@ -219,7 +238,7 @@
-       }
-       skipped.add(el);
-       if (!off() && !drawn.has(el) && !el.hasAttribute('data-butter-seen') && el.matches(BLOCKS))
+@@ -232,7 +251,7 @@
+         !el.hasAttribute(RESTORED) &&
+         el.matches(BLOCKS)
+       )
 -        veil(el);
 +        (sizeRoot(el), veil(el)); // lab variant: the placeholder is set before the first veil
      },

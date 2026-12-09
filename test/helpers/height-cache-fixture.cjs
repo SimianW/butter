@@ -1,18 +1,28 @@
 // The real MAIN-world recorder (seek/layout-persistence-main.js, layout-lean-main.js,
 // layout-cache-main.js) in a vm over one fake turn, its block and scroller, with the observers,
-// frames and listeners the test drives (test/height-cache-dom.test.js).
+// frames and listeners the test drives (test/height-cache-dom.test.js). With `storage` (a worker
+// from layout-fixture.cjs), the store's requests reach that worker, as in a page with layouts on.
 const vm = require('node:vm');
 const fs = require('node:fs');
 const core = require('../../extension/seek/core-main.js');
-function fixture({ mounted = false, setup = () => {} } = {}) {
+const { attachStorage } = require('./layout-fixture.cjs');
+function fixture({ mounted = false, setup = () => {}, storage = null } = {}) {
   const frames = [],
     observed = new Set(),
     listeners = {},
+    events = {},
     blocks = [];
   let mutation, resized;
   const nativeReads = [];
   const c = { complete: true, math: true, revealing: false };
   class Element {
+    // Attributes Butter sets (restore()'s mark); hasAttribute stays each element's own stub.
+    setAttribute(n) {
+      (this.marks ??= new Set()).add(n);
+    }
+    removeAttribute(n) {
+      this.marks?.delete(n);
+    }
     get clientWidth() {
       nativeReads.push(turn.style.contentVisibility || 'unrestored');
       return 768;
@@ -20,6 +30,7 @@ function fixture({ mounted = false, setup = () => {} } = {}) {
   }
   const sc = Object.assign(new Element(), {
     clientHeight: 900,
+    clientLeft: 0,
     contains: () => true,
     getBoundingClientRect: () => ({ left: 0 }),
   });
@@ -75,7 +86,10 @@ function fixture({ mounted = false, setup = () => {} } = {}) {
   sc.querySelectorAll = () => [turn];
   const doc = {
     scripts: [],
-    addEventListener: (n, fn) => (listeners[n] = fn),
+    addEventListener: (n, fn) => {
+      listeners[n] = fn;
+      (events[n] ||= []).push(fn);
+    },
     querySelectorAll: (s) => (s === '[data-turn-key]' ? (mounted ? [turn] : []) : [sc]),
   };
   const context = {
@@ -117,8 +131,8 @@ function fixture({ mounted = false, setup = () => {} } = {}) {
       paddingBottom: '0px',
       paddingLeft: '0px',
       borderRadius: '0px',
-      backgroundColor: 'transparent',
-      color: 'black',
+      backgroundColor: 'rgba(0, 0, 0, 0)', // as Chrome computes them; the store rejects keywords
+      color: 'rgb(0, 0, 0)',
       textAlign: 'left',
     }),
   };
@@ -129,6 +143,7 @@ function fixture({ mounted = false, setup = () => {} } = {}) {
   context.queueMicrotask = queueMicrotask;
   context.window = context;
   setup({ context, turn, item, blocks, sc, Element });
+  const store = storage && attachStorage(context, events, storage);
   vm.createContext(context);
   for (const file of ['layout-persistence-main.js', 'layout-lean-main.js', 'layout-cache-main.js'])
     vm.runInContext(
@@ -154,6 +169,17 @@ function fixture({ mounted = false, setup = () => {} } = {}) {
     resize: (rs) => resized(rs),
     frames,
     listeners,
+    store,
   };
 }
-module.exports = { fixture };
+// What the layout fingerprint reads, for tests that run it (a page root, the scroller's column).
+const layoutReady = (f, off = null) => {
+  f.sc.querySelector = () => null;
+  f.context.devicePixelRatio = 1;
+  f.context.document.documentElement = {
+    className: '',
+    hasAttribute: () => false,
+    getAttribute: (n) => (n === 'data-butter-off' ? off : null),
+  };
+};
+module.exports = { fixture, layoutReady };
