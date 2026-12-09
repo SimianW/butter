@@ -9,10 +9,10 @@
 // block, an HTML block (such as a comment that opens a line), or a paragraph's continuation lines.
 // Two rules follow GitHub past the parse, failing closed: raw HTML that, once its closed comments
 // are dropped, still holds a `<!--` or ends inside a tag or a quoted attribute value hides every
-// later item (GitHub's sanitizer reads the rest of the page as part of it), and a `<!--` that renders as text (it opens after other text and does
-// not close inline) hides every item from its block to the next line holding `-->`, as the source
-// reads it, although GitHub shows them. scripts/check-pr-body.py runs this; exits 2 with a message
-// when commonmark is missing.
+// later item (GitHub's sanitizer reads the rest of the page as part of it), and a `<!--` that
+// renders as text (it opens after other text and does not close inline) hides every item from its
+// block to the next line holding `-->`, as the source reads it, although GitHub shows them.
+// scripts/check-pr-body.py runs this; exits 2 with a message when commonmark is missing.
 import { readFileSync } from 'node:fs';
 
 let commonmark;
@@ -30,14 +30,10 @@ const COMMENT = /<!--(?:>|->|[\s\S]*?-->)/g;
 function leftOpen(html) {
   html = html.replace(COMMENT, '');
   let state = ''; // '' outside a tag, '<' inside one, or the quote of an attribute value
-  for (let i = 0; i < html.length; i++) {
-    const char = html[i];
-    if (state === '') {
-      if (char === '<' && /[A-Za-z/!?]/.test(html[i + 1] ?? '')) state = '<';
-    } else if (state === '<') {
-      if (char === '"' || char === "'") state = char;
-      else if (char === '>') state = '';
-    } else if (char === state) state = '<';
+  for (const [i, char] of html.split('').entries()) {
+    if (!state) state = char === '<' && /[A-Za-z/!?]/.test(html[i + 1] ?? '') ? '<' : '';
+    else if (state !== '<') state = char === state ? '<' : state;
+    else state = `"'`.includes(char) ? char : char === '>' ? '' : '<';
   }
   return state !== '' || html.includes('<!--');
 }
@@ -57,14 +53,16 @@ function listItems(source) {
   for (let event = walker.next(); event; event = walker.next()) {
     const { node, entering } = event;
     if (!entering) continue;
-    const first = node.firstChild;
-    if (node.type === 'item' && first?.type === 'paragraph') {
-      const [line, column] = node.sourcepos[0];
-      if (first.sourcepos[0][0] === line) items.push({ line, column });
+    const [line, column] = node.sourcepos?.[0] ?? [];
+    if (node.type === 'item' && node.firstChild?.type === 'paragraph') {
+      const text = lines[line - 1]
+        .slice(column - 1)
+        .replace(COMMENT, '')
+        .trim();
+      if (node.firstChild.sourcepos[0][0] === line) items.push({ line, text });
     }
-    if (/^html_/.test(node.type) && leftOpen(node.literal)) {
+    if (/^html_/.test(node.type) && leftOpen(node.literal))
       hidden.push([startLine(node), Infinity]);
-    }
     if (!node.sourcepos) {
       const from = startLine(node);
       texts.set(from, (texts.get(from) ?? '') + (node.type === 'text' ? node.literal : '\0'));
@@ -77,12 +75,7 @@ function listItems(source) {
   }
   return items
     .filter(({ line }) => !hidden.some(([from, to]) => line > from && line <= to))
-    .map(({ line, column }) =>
-      lines[line - 1]
-        .slice(column - 1)
-        .replace(COMMENT, '')
-        .trim(),
-    );
+    .map(({ text }) => text);
 }
 
 process.stdout.write(JSON.stringify(listItems(readFileSync(0, 'utf8'))) + '\n');

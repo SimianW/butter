@@ -52,11 +52,9 @@ Separately from the tier, every max-lines cap the PR adds or raises in eslint.co
 
 The item names the path in backticks, the cap at the merge base (`new` for an added cap), `→`
 (or `->`), the cap in the working tree, and a reason after the colon. scripts/read-caps.mjs reads
-the caps from eslint.config.mjs's parsed source (espree, so it needs node and `npm ci`; comments
-are not read): one `export const maxLinesCaps = { ... }` whose every entry is a quoted path and an
-integer, used elsewhere only as `Object.entries(maxLinesCaps)`. Anything else (a spread, an
-expression, an assignment or alias after the literal) fails the check, so a cap cannot hide from
-it. A cap that drops or goes away needs no item, and raising a cap does not change the tier.
+the caps from eslint.config.mjs's parsed source (needs node and `npm ci`); any shape it cannot read
+unambiguously fails the check, so a cap cannot hide from it. A cap that drops or goes away needs
+no item, and raising a cap does not change the tier.
 
 Also at any tier, no file the PR adds or changes may hold a leftover conflict marker line: a run
 of seven `<`, `=`, `>` or `|` (or more, except `=`) at the start of a line, followed by whitespace
@@ -66,9 +64,8 @@ HEAD and in the working tree, not `git diff`, so no .gitattributes rule (`-diff`
 counts as one.
 
 An item counts only where GitHub renders it as a list item, as scripts/list-items.mjs reads the
-body with the CommonMark reference parser (commonmark, so the check needs node and `npm ci`):
-items in fenced or indented code, in HTML blocks such as comments, or on a paragraph's continuation
-lines do not count, and neither do items after a `<!--` the parse leaves open (see that script).
+body from a CommonMark parse (needs node and `npm ci`): never in code, comments or other HTML; that
+script states the rules by which it fails closed.
 Exits 0 when the body passes and 1 with one line per failure otherwise.
 """
 import functools
@@ -146,9 +143,8 @@ class CapsError(Exception):
 
 
 def parse_caps(text):
-    """Return {path: cap} from the maxLinesCaps literal in eslint.config.mjs's text, as
-    scripts/read-caps.mjs reads it; raises CapsError when it cannot, and ToolError when node or
-    espree is missing."""
+    """Return {path: cap} as scripts/read-caps.mjs reads it from eslint.config.mjs's text; raises
+    CapsError when it cannot, and ToolError when node or espree is missing."""
     answer = run_node(READ_CAPS, text)
     if "error" in answer:
         raise CapsError(f"{answer['error']} in {ESLINT_CONFIG}")

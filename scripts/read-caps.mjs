@@ -8,8 +8,8 @@
 // value, and every other use of the name must be `Object.entries(maxLinesCaps)`, so no assignment,
 // spread or alias can change a cap where this script does not look. The source may not use
 // `eval`, `import()` or import a local file (only packages), which could reach the caps under a
-// computed name. Comments are not code, so a literal inside one is never read. scripts/check-pr-body.py runs this; exits 2 with a message
-// when espree is missing.
+// computed name. Comments are not code, so a literal inside one is never read.
+// scripts/check-pr-body.py runs this; exits 2 with a message when espree is missing.
 import { readFileSync } from 'node:fs';
 
 let espree;
@@ -29,19 +29,13 @@ function readCaps(source) {
   } catch (error) {
     return { error: `cannot parse: ${error.message}` };
   }
-  const lines = source.split(/\r?\n/);
+  const code = (node) => source.slice(node.start, node.end);
   const declarations = [];
   const uses = [];
   let opaque = null; // a construct that can reach the caps under a computed name
   (function walk(node, parent) {
     const local = typeof node.source?.value === 'string' && !/^[\w@]/.test(node.source.value);
-    if (
-      (node.type === 'Identifier' && node.name === 'eval') ||
-      node.type === 'ImportExpression' ||
-      local
-    ) {
-      opaque ??= node;
-    }
+    if (node.type === 'ImportExpression' || node.name === 'eval' || local) opaque ??= node;
     if (node.type === 'Identifier' && node.name === NAME) {
       const declared = parent.type === 'VariableDeclarator' && parent.id === node;
       (declared ? declarations : uses).push({ node, parent });
@@ -57,34 +51,21 @@ function readCaps(source) {
   if (opaque) {
     return { error: `line ${opaque.loc.start.line} uses eval, import() or a local import` };
   }
-  const exported = ast.body.filter(
-    (statement) =>
-      statement.type === 'ExportNamedDeclaration' &&
-      statement.declaration?.kind === 'const' &&
-      statement.declaration.declarations.some((declarator) => declarator.id.name === NAME),
+  const exported = ast.body.flatMap((statement) =>
+    statement.type === 'ExportNamedDeclaration' && statement.declaration?.kind === 'const'
+      ? statement.declaration.declarations
+      : [],
   );
-  if (declarations.length !== 1 || exported.length !== 1) {
-    return { error: `no single \`export const ${NAME} = { ... };\`` };
+  const declarator = declarations.length === 1 ? declarations[0].parent : null;
+  if (!exported.includes(declarator) || declarator.init?.type !== 'ObjectExpression') {
+    return { error: `no single \`export const ${NAME} = { ... };\` object literal` };
   }
-  const object = declarations[0].parent.init;
-  if (object?.type !== 'ObjectExpression') {
-    return { error: `\`${NAME}\` is not an object literal` };
-  }
-  for (const { node, parent } of uses) {
-    const entries =
-      parent.type === 'CallExpression' &&
-      parent.arguments.length === 1 &&
-      parent.arguments[0] === node &&
-      parent.callee.type === 'MemberExpression' &&
-      !parent.callee.computed &&
-      parent.callee.object.name === 'Object' &&
-      parent.callee.property.name === 'entries';
-    if (!entries) {
-      return { error: `line ${node.loc.start.line} uses \`${NAME}\` other than to read it` };
-    }
+  const misuse = uses.find(({ parent }) => code(parent) !== `Object.entries(${NAME})`);
+  if (misuse) {
+    return { error: `line ${misuse.node.loc.start.line} uses \`${NAME}\` other than to read it` };
   }
   const caps = Object.create(null);
-  for (const property of object.properties) {
+  for (const property of declarator.init.properties) {
     const { key, value } = property;
     const readable =
       property.type === 'Property' &&
@@ -94,11 +75,8 @@ function readCaps(source) {
       value.type === 'Literal' &&
       Number.isInteger(value.value) &&
       value.value >= 0;
-    if (!readable) {
-      return {
-        error: `cannot read the ${NAME} line ${JSON.stringify(lines[property.loc.start.line - 1].trim())}`,
-      };
-    }
+    if (!readable)
+      return { error: `cannot read the ${NAME} line ${JSON.stringify(code(property))}` };
     caps[key.value] = value.value;
   }
   return { caps };

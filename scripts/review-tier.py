@@ -396,10 +396,8 @@ def mode_changed(paths, rev, root):
     if not paths:
         return set()
     raw = git("diff", "--raw", "--no-renames", "-z", rev, "--", *paths, cwd=root).decode("utf-8")
-    fields = raw.split("\0")
-    # Each record: `:<old mode> <new mode> <old sha> <new sha> <status>`, then the path.
-    modes = {path: meta[1:].split()[:2] for meta, path in zip(fields[::2], fields[1::2])}
-    return {path for path, (old, new) in modes.items() if old != new}
+    fields = raw.split("\0")  # `:<old mode> <new mode> <old sha> <new sha> <status>`, then the path
+    return {path for meta, path in zip(fields[::2], fields[1::2]) if meta[1:7] != meta[8:14]}
 
 
 def format_only_paths(paths, rev, root):
