@@ -231,12 +231,21 @@
     return out.trim();
   };
 
-  // Handoff: the original tab hands { original, quote, question } to the worker, which
+  // Handoff: the original tab hands { original, quote, question, target } to the worker, which
   // keeps it in session storage until the new tab claims it once. Short-lived on purpose.
+  // target: the turn key of the turn that holds the selected reply (page/reader.js turnKeyOf, the
+  // id of the turn's question), which the new tab branches from.
   const TTL = 60_000;
   const PREFIX = 'butterBranch.';
   const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-  const validJob = (job) => !!job && saved(job.original) && text(job.quote) && text(job.question);
+  const TARGET_MAX = 200; // a turn key is a message id: 36 characters live
+  const validTarget = (target) => text(target) && target.length <= TARGET_MAX;
+  const validJob = (job) =>
+    !!job &&
+    saved(job.original) &&
+    text(job.quote) &&
+    text(job.question) &&
+    validTarget(job.target);
   // The tab's URL first: sender.url keeps the URL the document loaded with, so after ChatGPT
   // routes to another conversation (a sidebar click) it still names the previous one.
   const senderIdentity = (sender) => identity(sender?.tab?.url || sender?.url);
@@ -250,9 +259,13 @@
     async put(id, job, sender, now) {
       if (!JOB_ID.test(id || '') || !validJob(job) || senderIdentity(sender) !== job.original)
         return { error: 'invalid' };
-      const { original, quote, question } = job;
+      const { original, quote, question, target } = job;
       await storage.set({
-        [PREFIX + id]: { at: now, tab: sender?.tab?.id, job: { original, quote, question } },
+        [PREFIX + id]: {
+          at: now,
+          tab: sender?.tab?.id,
+          job: { original, quote, question, target },
+        },
       });
       return { ok: true };
     },
@@ -277,7 +290,8 @@
   });
 
   // Run failures that say the feature itself is broken (ChatGPT changed its menus or routes, or
-  // Butter hit a page error), as opposed to a reply that is still being written.
+  // Butter hit a page error), as opposed to a reply that is still being written (stream) or a
+  // chat that no longer holds the selected reply (reach).
   const CONFIRMED = new Set(['more', 'branch', 'newchat', 'identity', 'load', 'error']);
   const confirmedFailure = (cause) => CONFIRMED.has(cause);
 
@@ -302,6 +316,7 @@
     saved,
     isBranch,
     validJob,
+    validTarget,
     qualifies,
     hiddenReason,
     shortcutAction,

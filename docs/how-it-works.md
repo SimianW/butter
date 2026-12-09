@@ -22,6 +22,19 @@ Width and font are read from a rendered answer column, because reading one insid
 cost about 0.6 s on a long math answer, after every wheel burst and window refocus.
 
 Ask in branch drives ChatGPT's own branch menu; ChatGPT then calls its `new_branch` backend itself.
+It branches from the reply your selection is in, not the latest one, so the new chat ends at that
+reply. The job the original tab hands over holds the original chat's id, the quote, the question
+and its `target`, the turn key of the selected reply's turn. The new tab's run goes loading →
+reaching → waiting-for-reply → branching → verifying → sending → ready, reaching and waiting only
+when needed. Reaching (`rail/reach.js`) brings the target's turn into the page: a turn ChatGPT has
+unmounted is scrolled to by the turn tracker's estimate, and one the tab hasn't fetched yet needs
+earlier pages loaded first, one at a time; the card stays on "Creating branch…" meanwhile. The run
+then opens More actions of that turn only. It fails as "Couldn't find the reply you selected in
+this chat" when the chat holds no such turn and no earlier history is left, or after 20 s of
+visible time with no page arriving, and never falls back to the latest reply. It waits while the
+selected reply is still being written, and for now also while any other reply is: whether ChatGPT
+branches correctly from an earlier reply while a newer one streams is for the live lab to show
+(`EARLIER_WHILE_STREAMING` in `branch/run.js`).
 The new chat shortcut differs from ChatGPT's own Ctrl+Shift+O (Command+Shift+O on a Mac), which
 always opens a new chat on its home page and so leaves a project and Temporary Chat; ChatGPT's
 "New chat in <project>" button and the project link in a project chat's header open the same
@@ -46,6 +59,9 @@ and the [privacy policy](../PRIVACY.md#what-butter-saves-on-your-computer).
   revealing before they mount, or mounting during the drag.
 - Wide tables and visualizations are sized against the app's main content area instead of the
   thread column: about 10 px wider at a 1600 px window.
+- Ask in branch's new chat ends at the reply you selected, so it leaves out the turns after it. A
+  reply far back in a long chat makes the new tab load earlier pages before it can branch, so
+  "Creating branch…" stays up longer.
 - Ask in branch depends on ChatGPT's message menu. "Branch in new chat" has no test id or icon, so
   it is matched by its exact English or Simplified Chinese label. When the item isn't found,
   nothing is typed or sent and the new tab shows a failure.

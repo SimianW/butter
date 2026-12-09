@@ -2,104 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { start, TIMING } = require('../extension/branch/run.js');
-
-const ORIGINAL = '6ae40607-3240-83ea-8f5b-c8c6b15f1e78';
-const BRANCH = 'local-chatgpt:0f9e2c4a-1b2c-4d3e-8f4a-5b6c7d8e9f00';
-const job = { original: ORIGINAL, quote: 'line one\nline two', question: 'Why?' };
-const MESSAGE = '> line one\n> line two\n\nWhy?';
-
-// A ChatGPT-like page in virtual time. Each option models one way the real page behaves.
-function fakePage(o = {}) {
-  let t = 0;
-  const calls = [];
-  const s = {
-    id: o.startId ?? ORIGINAL,
-    landAt: null, // virtual time the route changes after "Branch in new chat"
-    composer: o.composer ?? '',
-    sent: [],
-    filled: [],
-    menu: 0, // 0 closed, 1 top menu, 2 submenu
-    streamingUntil: o.streamingUntil ?? 0,
-  };
-  const clock = {
-    now: () => t,
-    sleep: async (ms) => {
-      t += ms;
-      if (s.landAt !== null && t >= s.landAt) {
-        s.id = o.landId === undefined ? BRANCH : o.landId;
-        s.landAt = null;
-      }
-      o.tick?.(t, s);
-      await Promise.resolve();
-    },
-  };
-  const handle = (name) => ({ name });
-  const record =
-    (name, fn) =>
-    (...args) => {
-      calls.push(name);
-      return fn(...args);
-    };
-  const page = {
-    identity: record('identity', () => s.id),
-    isLoaded: record('isLoaded', () => t >= (o.loadedAt ?? 0)),
-    isStreaming: record('isStreaming', () => t < s.streamingUntil),
-    isRendered: record('isRendered', (id) => (o.rendered ?? true) && id === s.id),
-    latestReplyMenu: record('latestReplyMenu', () =>
-      o.noMore || t < s.streamingUntil ? null : handle('more'),
-    ),
-    branchItem: record('branchItem', () =>
-      s.menu === 1 && !o.noBranchItem ? handle('branch') : null,
-    ),
-    newChatItem: record('newChatItem', () =>
-      s.menu === 2 && !o.noNewChat && t >= (o.newChatFrom ?? 0) ? handle('newchat') : null,
-    ),
-    press: record('press', (h) => {
-      if (h.name === 'more') s.menu = 1;
-      if (h.name === 'branch') s.menu = 2;
-      if (h.name === 'newchat') {
-        s.newChatPresses = (s.newChatPresses || 0) + 1;
-        s.menu = 0;
-        s.landAt = t + (o.landAfter ?? 500);
-        if (o.newChatThrows) throw new Error('detached');
-      }
-    }),
-    dismissMenus: record('dismissMenus', () => (s.menu = 0)),
-    composerText: record('composerText', () =>
-      o.noComposer ? null : o.readback ? o.readback(s.composer) : s.composer,
-    ),
-    fill: record('fill', (text) => {
-      // The rule under test everywhere: nothing is ever typed into the original conversation.
-      assert.notEqual(s.id, ORIGINAL, 'typed into the original conversation');
-      s.filled.push({ id: s.id, text });
-      s.composer = text;
-      return true;
-    }),
-    sendButton: record('sendButton', () =>
-      o.noSend || t < (o.sendFrom ?? 0) ? null : handle('send'),
-    ),
-    send: record('send', () => {
-      assert.notEqual(s.id, ORIGINAL, 'sent in the original conversation');
-      s.sent.push({ id: s.id, text: s.composer });
-      return true;
-    }),
-  };
-  return { page, clock, s, calls, at: () => t };
-}
-
-const run = (fake, extra = {}) => {
-  const states = [];
-  const r = start({
-    job,
-    page: fake.page,
-    clock: fake.clock,
-    onState: (state, info) => {
-      states.push(state);
-      extra.onState?.(state, info, r);
-    },
-  });
-  return r.done.then((result) => ({ ...result, states }));
-};
+const { ORIGINAL, BRANCH, job, MESSAGE, fakePage, run } = require('./helpers/branch-run-fake.cjs');
 
 test('happy path: branches, verifies the new identity, then sends the quote and question there', async () => {
   const fake = fakePage();
@@ -269,8 +172,8 @@ test('a page that already shows the branch (rerun after success) verifies withou
 test('waits while the latest reply streams, then branches from the finished reply', async () => {
   const fake = fakePage({ streamingUntil: 5000 });
   let menuAt = null;
-  const latest = fake.page.latestReplyMenu;
-  fake.page.latestReplyMenu = () => {
+  const latest = fake.page.targetMenu;
+  fake.page.targetMenu = () => {
     const h = latest();
     if (h && menuAt === null) menuAt = fake.at();
     return h;
@@ -290,7 +193,7 @@ function streamingPage(windows, extra = {}) {
   const end = Math.max(...windows.map(([, to]) => to));
   fake.page.isStreaming = () => streaming(fake.at());
   const latest = () => ({ name: 'more', text: fake.at() >= end ? 'final answer' : 'partial…' });
-  fake.page.latestReplyMenu = () => {
+  fake.page.targetMenu = () => {
     // ChatGPT shows no actions under a reply that is still being written.
     if (streaming(fake.at())) return null;
     const h = latest();

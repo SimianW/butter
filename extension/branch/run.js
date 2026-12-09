@@ -1,8 +1,10 @@
 // Ask in branch: the run in the new tab, as a state machine over an injected page adapter.
 // No browser APIs here; extension/branch/page.js is the real adapter, tests use a fake page.
 //
-// States: loading → waiting-for-reply → branching → verifying → sending → ready,
-// plus the end states unsure (filled, not sent), failed and cancelled.
+// States: loading → reaching → waiting-for-reply → branching → verifying → sending → ready,
+// plus the end states unsure (filled, not sent), failed and cancelled. reaching and
+// waiting-for-reply are entered only when needed: a target already mounted and finished goes
+// from loading to branching.
 //
 // Rules:
 // - Success is decided by identity: the tab shows a readable conversation other than the
@@ -12,27 +14,45 @@
 // - It sends only from a verified branch. Any doubt ends in unsure: filled, not sent.
 // - It never types into or sends in the original conversation.
 // - "Branch in new chat" is pressed at most once per run, so a slow branch is never made twice.
-// - It branches only from a finished latest reply: no stream for TIMING.settle, checked after
-//   loading and before every menu attempt (a new tab may pick up a running stream late, and a
+// - It branches from the job's target, the turn that holds the selected reply, and from no other.
+//   Each menu attempt first reaches it (rail/reach.js through the page): while the turn is not
+//   mounted, the run is reaching. It fails as `reach` when the page reports the target missing, or
+//   after TIMING.reach of visible time with no progress (a page of earlier history arriving, or the
+//   target mounting). There is no total limit: the chat is finite, and cancel always works.
+// - It branches only from a finished target reply: no stream for TIMING.settle, checked after
+//   reaching and before every menu attempt (a new tab may pick up a running stream late, and a
 //   stream can pause between thinking and writing). While a stream runs, it is waiting-for-reply.
+//   Which stream counts is the waiting rule's switch, EARLIER_WHILE_STREAMING: off, any stream on
+//   the page (the rule before the target); on, only the target's own reply being written, so an
+//   earlier, finished target branches while a newer reply streams.
 // - cancel() stops all further page calls at once.
 (() => {
   const B = globalThis.ButterBranch || require('./logic.js');
   const TIMING = {
     poll: 100,
     load: 15_000, // original conversation and its latest reply rendered
-    stream: 15 * 60_000, // latest reply still being written
+    stream: 15 * 60_000, // the target reply (or, with the switch off, any reply) being written
+    reach: 20_000, // visible time the target's turn may stay unmounted with no progress
     settle: 1_000, // the reply counts as finished once ChatGPT shows no stream for this long
     step: 4_000, // one menu item to appear
     verify: 15_000, // route change and render after "Branch in new chat"
     recheck: 3_000, // last look for a branch before reporting failure
     send: 3_000, // send button enabled after filling
   };
+  // The waiting rule's switch (see the rules above). Off until the live lab shows that ChatGPT makes
+  // a correct branch from an earlier, finished reply while a newer reply streams.
+  const EARLIER_WHILE_STREAMING = false;
   const END = new Set(['ready', 'unsure', 'failed', 'cancelled']);
   class Cancelled extends Error {}
   class Timeout extends Error {}
 
-  function start({ job, page: rawPage, clock, onState = () => {} }) {
+  function start({
+    job,
+    page: rawPage,
+    clock,
+    onState = () => {},
+    earlierWhileStreaming = EARLIER_WHILE_STREAMING,
+  }) {
     let cancelled = false,
       sending = false,
       state = null;
@@ -81,12 +101,40 @@
       }
     };
 
-    // Resolves once the latest reply has finished; enters waiting-for-reply while it streams.
+    // Brings the target's turn into the page; enters reaching while it is not mounted. Returns
+    // whether it did: false once the page reports it missing, or after TIMING.reach of visible
+    // time with no progress.
+    async function reached() {
+      page.reach(job.target);
+      let progress = page.reachProgress(),
+        idle = 0,
+        last = clock.now();
+      for (;;) {
+        const step = page.reachTarget();
+        if (step === 'mounted') return true;
+        if (step === 'missing') return false;
+        if (state !== 'reaching') enter('reaching');
+        await sleep(TIMING.poll);
+        const now = clock.now();
+        if (page.isVisible()) idle += now - last;
+        last = now;
+        const next = page.reachProgress();
+        if (next !== progress) {
+          progress = next;
+          idle = 0;
+        }
+        if (idle >= TIMING.reach) return false;
+      }
+    }
+
+    // Resolves once the target reply has finished; enters waiting-for-reply while it streams.
+    const writing = () =>
+      earlierWhileStreaming ? page.targetStreaming() : page.isStreaming() || page.targetStreaming();
     async function finished() {
       let quiet = null;
       try {
         await waitFor(() => {
-          if (page.isStreaming()) {
+          if (writing()) {
             quiet = null;
             if (state !== 'waiting-for-reply') enter('waiting-for-reply');
             return false;
@@ -104,9 +152,11 @@
     async function branch() {
       let cause = null;
       for (let attempt = 0; attempt < 2; attempt++) {
+        // Each attempt reaches again: the turn may have been unmounted since.
+        if (!(await reached())) return { pressed: false, cause: 'reach' };
         await finished();
         try {
-          await step('more', () => page.latestReplyMenu());
+          await step('more', () => page.targetMenu());
           await step('branch', () => page.branchItem());
           await step('newchat', () => page.newChatItem());
           return { pressed: true };
@@ -268,6 +318,6 @@
     };
   }
 
-  globalThis.ButterBranchRun = { start, TIMING };
+  globalThis.ButterBranchRun = { start, TIMING, EARLIER_WHILE_STREAMING };
   if (typeof module !== 'undefined') module.exports = globalThis.ButterBranchRun;
 })();

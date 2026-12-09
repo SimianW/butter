@@ -18,7 +18,8 @@
       failed: 'Couldn’t create branch',
       // One sentence per cause; failedNote adds "Nothing was sent.".
       causes: {
-        more: 'Couldn’t find the latest reply’s “More actions” button.',
+        more: 'Couldn’t find the selected reply’s “More actions” button.',
+        reach: 'Couldn’t find the reply you selected in this chat.',
         branch: 'Couldn’t find ChatGPT’s “Branch conversation” menu.',
         newchat: 'Couldn’t find ChatGPT’s “Branch in new chat” menu.',
         identity: 'The tab didn’t move to a new chat.',
@@ -46,7 +47,8 @@
       unsure: '未发送：无法确认这是新的分支。',
       failed: '没能创建分支',
       causes: {
-        more: '找不到最新回复的 “More actions” 按钮。',
+        more: '找不到所选回复的 “More actions” 按钮。',
+        reach: '在这个对话中找不到你选中的回复。',
         branch: '找不到 ChatGPT 的 “Branch conversation” 菜单。',
         newchat: '找不到 ChatGPT 的 “Branch in new chat” 菜单。',
         identity: '标签页没有转到新的对话。',

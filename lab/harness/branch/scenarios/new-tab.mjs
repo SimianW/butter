@@ -6,7 +6,7 @@ import { boxClosed, chipOf, inShadow, lineLook, rects, select, sentInBranch, set
 
 export default {
   name: 'new-tab',
-  description: "Mockup states 3 and 4: the new tab shows the working card and title, branches the latest reply, verifies it, sends once, then shows ChatGPT's page as it is; the original tab is unchanged",
+  description: "Mockup states 3 and 4: the new tab shows the working card and title, branches the selected (earlier) reply, verifies it, sends once, then shows ChatGPT's page as it is; the original tab is unchanged",
   scene: 'slow=600&land=600',
   async run({ open, context, worker, pass, BRANCH, QUOTE }) {
     const page = await open();
@@ -36,7 +36,8 @@ export default {
       [{ conv: BRANCH, text: `> ${QUOTE}\n\nWhat does RAG mean here?` }],
       'quote and question sent once, in the verified branch',
     );
-    assert.deepEqual(await dest.evaluate(() => fixture.branchedFrom), ['m-latest'], 'latest reply');
+    // The quote is in the earlier reply: the branch is made from that reply's turn.
+    assert.deepEqual(await dest.evaluate(() => fixture.branchedFrom), ['m-earlier'], 'selected reply');
     assert.equal(await dest.evaluate(() => fixture.workClicks), 0, 'never Work mode');
     assert.equal(await dest.title(), 'Branch · Explain Corpus Meaning', 'title restored');
     // Nothing of Butter's in the composer's area: ChatGPT's disclaimer row shows, uncovered.
@@ -60,6 +61,6 @@ export default {
     assert.deepEqual(Object.keys(rows).filter((k) => k.startsWith('butterBranch.')), []);
     await dest.close();
     await page.close();
-    pass('new tab: overlay + title, latest reply branched, identity verified, sent once, no line, the original tab as it was, job gone');
+    pass('new tab: overlay + title, selected reply branched, identity verified, sent once, no line, the original tab as it was, job gone');
   },
 };

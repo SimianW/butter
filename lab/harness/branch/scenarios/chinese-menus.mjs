@@ -11,7 +11,7 @@ export default {
     const page = await open();
     const dest = await askCard(page);
     await sentInBranch(dest);
-    assert.deepEqual(await dest.evaluate(() => fixture.branchedFrom), ['m-latest']);
+    assert.deepEqual(await dest.evaluate(() => fixture.branchedFrom), ['m-earlier'], 'selected reply');
     assert.equal(await dest.evaluate(() => fixture.workClicks), 0, 'never Work mode');
     const sent = await dest.evaluate(() => fixture.sent);
     assert.deepEqual(

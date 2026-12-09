@@ -1,6 +1,6 @@
 // The branch harness: one Chromium with Butter for the run, and for each scenario a fresh start from
-// what it declares. Every chatgpt.com request is answered with the fixture page (fixture.mjs); any
-// other request is aborted and reported as foreign, which fails the run. Headless, at 1280 x 800,
+// what it declares. Every chatgpt.com request is answered with the fixture page (fixture.mjs), and
+// a /backend-api/ one with the fixture's conversation (conversationJson); any other request is aborted and reported as foreign, which fails the run. Headless, at 1280 x 800,
 // with Chrome's pop-up blocker on, so the pop-up-blocked case is the real one. With `keys` (an X
 // display, and a run of scenarios that press the `branch` command's key; branch-qa.mjs decides) it runs
 // headed instead, so that xtest-keys.py presses the key as real input: chrome.commands ignores
@@ -25,7 +25,7 @@ import path from 'node:path';
 import { freshPage, launchButter } from '../runner/chromium.mjs';
 import { evidenceShot } from '../runner/shot.mjs';
 import { inShadow, chipOf, select, settle, xkeys } from './driver.mjs';
-import { fixtureHtml, ORIGINAL, BRANCH, QUOTE, LATEST, MATH } from './fixture.mjs';
+import { conversationJson, fixtureHtml, ORIGINAL, BRANCH, QUOTE, LATEST, MATH } from './fixture.mjs';
 
 // `launch` is the Chromium launcher (launchButter); a test may pass a fake one.
 export async function launchBranch({ shots, defer, keys = false, verbose = !!process.env.VERBOSE, launch = launchButter }) {
@@ -50,6 +50,8 @@ export async function launchBranch({ shots, defer, keys = false, verbose = !!pro
     }
     for (const [k, v] of new URLSearchParams(scene)) if (!url.searchParams.has(k)) url.searchParams.set(k, v);
     for (const [k, v] of new URLSearchParams(extra)) url.searchParams.set(k, v);
+    if (url.pathname.startsWith('/backend-api/'))
+      return route.fulfill({ contentType: 'application/json', body: conversationJson(url) });
     return route.fulfill({ contentType: 'text/html', body: fixtureHtml(url) });
   });
   const settings = (value) =>
@@ -114,10 +116,10 @@ export async function launchBranch({ shots, defer, keys = false, verbose = !!pro
       await page.locator('.ProseMirror').waitFor();
       return page;
     };
-    // Select the quote, open the box, type, press Enter; resolves with the new tab. `fixture` sets
-    // the new tab's extra fixture parameters.
-    const ask = async (page, { question = 'What does RAG mean here?', fixture = '', width } = {}) => {
-      await select(page);
+    // Select the quote (or `selector`), open the box, type, press Enter; resolves with the new tab.
+    // `fixture` sets the new tab's extra fixture parameters.
+    const ask = async (page, { question = 'What does RAG mean here?', fixture = '', width, selector } = {}) => {
+      await select(page, selector);
       await chipOf(page).waitFor();
       await settle(page);
       await chipOf(page).click();
@@ -137,9 +139,10 @@ export async function launchBranch({ shots, defer, keys = false, verbose = !!pro
       return dest;
     };
     // A full-viewport screenshot; with `evidence` ({ target, margin }, as evidenceShot takes them),
-    // an evidence shot cropped to that region, with its `.json` sidecar (lab/README.md).
+    // an evidence shot cropped to that region, with its `.json` sidecar (lab/README.md). Named
+    // `<state>-<width>-<theme>.png`, or `<state>.png` without a width (a mockup panel's id).
     const capture = async (page, state, width, theme, evidence) => {
-      const file = `${state}-${width}-${theme}.png`;
+      const file = width == null ? `${state}.png` : `${state}-${width}-${theme}.png`;
       if (evidence) await evidenceShot(page, path.join(shots, file), { ...evidence, animations: 'disabled' });
       else await page.screenshot({ path: path.join(shots, file), animations: 'disabled' });
       files.push(file);

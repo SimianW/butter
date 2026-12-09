@@ -76,7 +76,7 @@ expired rows before each request.
 
 | Request `type` | Fields | Response |
 |---|---|---|
-| `butter-branch-put` | `id` (UUID), `job: { original, quote, question }` | `{ ok: true }`, or `{ error: 'invalid' }` when the sender's tab doesn't show `original` |
+| `butter-branch-put` | `id` (UUID), `job: { original, quote, question, target }`; `target` is the turn key of the selected reply's turn, a non-empty string of at most 200 characters | `{ ok: true }`, or `{ error: 'invalid' }` when the sender's tab doesn't show `original` or a field is missing or malformed |
 | `butter-branch-claim` | `id` | `{ job }` once; then `{ missing: true }`, which is also what a row older than 60 s usually gets, as the prune has removed it; `{ error: 'sender' }` from the original tab or another conversation (the row is deleted either way) |
 
 ## Popup settings and status

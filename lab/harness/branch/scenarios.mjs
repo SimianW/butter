@@ -21,7 +21,9 @@ import newTab from './scenarios/new-tab.mjs';
 import panels from './scenarios/panels.mjs';
 import popupBlocked from './scenarios/popup-blocked.mjs';
 import questionBox from './scenarios/question-box.mjs';
+import reach from './scenarios/reach.mjs';
 import reply from './scenarios/reply.mjs';
+import selectedReply from './scenarios/selected-reply.mjs';
 import shots from './scenarios/shots.mjs';
 import shortcut from './scenarios/shortcut.mjs';
 import streamingCancel from './scenarios/streaming-cancel.mjs';
@@ -35,6 +37,7 @@ export const scenarios = [
   formulas,
   citations,
   newTab,
+  selectedReply,
   lines,
   reply,
   streaming,
@@ -45,6 +48,7 @@ export const scenarios = [
   cancel,
   cancelSending,
   failures,
+  reach,
   lateLanding,
   popupBlocked,
   handoverFailed,

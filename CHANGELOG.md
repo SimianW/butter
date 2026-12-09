@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Changed Ask in branch to branch from the reply you selected instead of the latest reply: the new
+  chat ends at that reply and your question follows it directly. For a reply far back in a long
+  chat, "Creating branch…" stays up longer while the new tab loads earlier messages. If the new tab
+  can't find the reply, it says so and sends nothing.
+
 ### Fixed
 
 - Fixed the popup saying Smoother streaming is "Unavailable for now" after you opened it while an

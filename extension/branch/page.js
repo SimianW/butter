@@ -1,4 +1,6 @@
-// Isolated world. Ask in branch: ChatGPT DOM lookups, and the page adapter that run.js drives.
+// Isolated world. Ask in branch: ChatGPT DOM lookups, and the page adapter that run.js drives. The
+// adapter aims at the job's target, the turn of the selected reply: it reaches that turn through the
+// rail's Reach (ButterRail.reach, rail/reach.js) and opens More actions of that turn only.
 // Selectors were checked on the live page on 2026-11-07 (notes/runs/2026-11-07-ask-in-branch-27
 // and -29). Menus are matched by ButterBranch.pick: structure (roles, icons) first, then English or
 // Simplified Chinese labels. The "Branch in new chat" item has no test id or icon, so it is
@@ -109,8 +111,9 @@
     pre: (el) => /^pre/.test(getComputedStyle(el).whiteSpace),
   };
 
+  const IN_PROGRESS = '[data-talvt-turn-state="in_progress"]';
   const streaming = () =>
-    !!(scroller() || document).querySelector('[data-talvt-turn-state="in_progress"]') ||
+    !!(scroller() || document).querySelector(IN_PROGRESS) ||
     [...document.querySelectorAll('[data-testid="stop-button"]')].some(visible);
 
   // More actions of one reply: a button of the reply's own turn, outside the reply text, never
@@ -158,8 +161,10 @@
   };
 
   // The Ask in branch cell's rule, read at the moment it is asked (the cell's wants(), or the
-  // shortcut's press): the page selection as `{ range, quote, identity }` when it lies in one reply
-  // and is quotable on a page where ChatGPT can branch (ButterBranch.qualifies), else null.
+  // shortcut's press): the page selection as `{ range, quote, identity, target }` when it lies in
+  // one reply and is quotable on a page where ChatGPT can branch (ButterBranch.qualifies), else
+  // null. target: the turn key of the turn that holds the reply, which the new tab branches from;
+  // a reply in no keyed turn does not qualify.
   const elementOf = (node) => (node?.nodeType === 1 ? node : node?.parentElement);
   const selection = () => {
     const s = document.getSelection();
@@ -187,14 +192,43 @@
       // Chrome's own text skips a citation tag's label but puts a line break in its place.
       text =
         touching(FORMULA) || touching(CITATION) ? B.quoteOf(range, quoteDom) || '' : s.toString();
+    const target = start && R.turnKeyOf(start);
+    if (!B.validTarget(target)) return null;
     if (!B.qualifies({ text, start, end, identity, excluded, page: facts() })) return null;
-    return { range: range.cloneRange(), quote: text.trim(), identity };
+    return { range: range.cloneRange(), quote: text.trim(), identity, target };
+  };
+
+  // Brings the end of turn `turn` (its action row) into view in scroller `box`: the last turn by
+  // scrolling to the chat's end, as before the target; an earlier one by putting its end in the
+  // middle of the scroller, clear of the composer, with the leave gesture first so ChatGPT stops
+  // following the end. Leaves a turn whose end already shows alone.
+  const END_CLEAR = 200; // px above the scroller's bottom the composer may cover
+  const endInView = (box, turn) => {
+    if (!box) return;
+    if (
+      R.turns()
+        .filter((t) => box.contains(t))
+        .at(-1) === turn
+    ) {
+      box.scrollTop = box.scrollHeight;
+      return;
+    }
+    const b = box.getBoundingClientRect(),
+      end = turn.getBoundingClientRect().bottom;
+    if (end >= b.top + 40 && end <= b.bottom - END_CLEAR) return;
+    const top = Math.max(0, box.scrollTop + end - (b.top + box.clientHeight / 2));
+    ButterLeaveGesture.leave(box, top);
+    box.scrollTop = top;
   };
 
   // The page adapter for run.js. One per run.
   function adapter() {
-    let latest = null,
-      latestSince = 0;
+    let key = null,
+      reach = null, // the reach in progress (ButterRail.reach): { step(), progress }
+      turn = null, // the target's turn element as last seen, and since when
+      turnSince = 0;
+    // One step of the reach: the target's mounted turn element, 'pending' or 'missing'.
+    const step = () => reach?.step() ?? 'pending';
     const menuItems = () => [...document.querySelectorAll('[role="menuitem"]')].filter(visible);
     const conversationOf = (el) =>
       el.closest('[data-chatgpt-selection-conversation-id]')?.dataset
@@ -212,22 +246,52 @@
         const owners = replies.map(conversationOf).filter(Boolean);
         return !owners.length || owners.includes(id);
       },
-      // More actions of the latest reply. Scrolls this tab to the end so the latest turn is
-      // mounted, and waits until the last reply has stayed the same for 400 ms.
-      latestReplyMenu() {
-        const box = scroller();
-        if (box) box.scrollTop = box.scrollHeight;
-        const replies = R.replies(box || document).filter(visible);
-        const last = replies.at(-1);
-        if (!last) return null;
-        if (last !== latest) {
-          latest = last;
-          latestSince = performance.now();
+      // Reach (rail/reach.js): `reach(target)` starts bringing the target's turn into the page,
+      // quietly; `reachTarget()` advances it one step: 'mounted', 'pending' or 'missing' (not in
+      // the chat, with no earlier history left); `reachProgress()` counts what moved it on.
+      reach(target) {
+        key = target;
+        reach = ButterRail.reach(target);
+        turn = null;
+      },
+      reachTarget() {
+        const found = step();
+        return typeof found === 'string' ? found : 'mounted';
+      },
+      reachProgress: () => reach?.progress ?? 0,
+      // More actions of the target reply: once its turn is mounted, brings the turn's end into
+      // view and waits until the turn element has stayed the same for 400 ms. Only a button of
+      // that turn, never one of another turn.
+      targetMenu() {
+        const found = step();
+        if (typeof found === 'string') return null;
+        endInView(scroller(), found);
+        if (found !== turn) {
+          turn = found;
+          turnSince = performance.now();
           return null;
         }
-        if (performance.now() - latestSince < 400) return null;
-        return moreOf(last);
+        if (performance.now() - turnSince < 400) return null;
+        const last = R.replies(found).filter(visible).at(-1);
+        const more = last && moreOf(last);
+        return more && found.contains(more) ? more : null;
       },
+      // The target's reply is the one still being written: its own turn is marked in progress,
+      // or it is the last turn and ChatGPT shows a stream. While it is not mounted, any stream
+      // counts.
+      targetStreaming() {
+        const box = scroller(),
+          el = R.turnByKey(key);
+        if (!el || (box && !box.contains(el))) return streaming();
+        if (el.closest(IN_PROGRESS) || el.querySelector(IN_PROGRESS)) return true;
+        return (
+          streaming() &&
+          R.turns()
+            .filter((t) => !box || box.contains(t))
+            .at(-1) === el
+        );
+      },
+      isVisible: () => document.visibilityState === 'visible',
       branchItem: () => B.pick(menuItems().map(describe), 'branch')?.el || null,
       newChatItem: () => B.pick(menuItems().map(describe), 'newchat')?.el || null,
       press(el) {

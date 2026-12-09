@@ -59,7 +59,7 @@ function worker(
 }
 const origin = { tab: { id: 1, url: `https://chatgpt.com/c/${ORIGINAL}` } };
 const dest = { tab: { id: 2, url: `https://chatgpt.com/c/${ORIGINAL}#butter-branch=${ID}` } };
-const job = { original: ORIGINAL, quote: 'q', question: 'why?' };
+const job = { original: ORIGINAL, quote: 'q', question: 'why?', target: 'turn-key-1' };
 
 test('the worker stores a job in session storage only and hands it out once', async () => {
   const session = {},
@@ -74,6 +74,18 @@ test('the worker stores a job in session storage only and hands it out once', as
   assert.deepEqual(await restarted({ type: 'butter-branch-claim', id: ID }, dest), {
     missing: true,
   });
+  assert.deepEqual(session, {});
+});
+
+test('the worker refuses a job with no target, or a malformed one, and stores nothing', async () => {
+  const session = {},
+    send = worker(session);
+  const untargeted = { ...job };
+  delete untargeted.target;
+  for (const bad of [untargeted, { ...job, target: '' }, { ...job, target: 'x'.repeat(201) }])
+    assert.deepEqual(await send({ type: 'butter-branch-put', id: ID, job: bad }, origin), {
+      error: 'invalid',
+    });
   assert.deepEqual(session, {});
 });
 

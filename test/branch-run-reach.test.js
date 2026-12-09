@@ -1,0 +1,204 @@
+// Branch run: reaching the selected reply's turn (the job's target) and the waiting rule against
+// it, through the fake page adapter and virtual clock of test/helpers/branch-run-fake.cjs.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { TIMING, EARLIER_WHILE_STREAMING } = require('../extension/branch/run.js');
+const { confirmedFailure } = require('../extension/branch/logic.js');
+const { BRANCH, TARGET, MESSAGE, fakePage, run } = require('./helpers/branch-run-fake.cjs');
+
+const presses = (fake) => fake.calls.filter((c) => c === 'press').length;
+// Nothing pressed, typed or sent.
+const untouched = (fake) => {
+  assert.equal(presses(fake), 0, 'pressed');
+  assert.deepEqual(fake.s.filled, []);
+  assert.deepEqual(fake.s.sent, []);
+};
+
+test('a target already mounted branches at once, without entering reaching', async () => {
+  const fake = fakePage();
+  const result = await run(fake);
+  assert.equal(result.state, 'ready');
+  assert.deepEqual(result.states, ['loading', 'branching', 'verifying', 'sending', 'ready']);
+  assert.deepEqual(fake.s.reaches, [TARGET], 'reached the job’s target');
+  assert.deepEqual(fake.s.sent, [{ id: BRANCH, text: MESSAGE }]);
+});
+
+test('a target that mounts later: reaching, then branches from it', async () => {
+  const fake = fakePage({ reach: (t) => (t < 6000 ? 'pending' : 'mounted') });
+  let pressedWhileReaching = null;
+  const result = await run(fake, {
+    onState: (state) => {
+      if (state === 'branching') pressedWhileReaching = presses(fake);
+    },
+  });
+  assert.equal(result.state, 'ready');
+  assert.deepEqual(result.states, [
+    'loading',
+    'reaching',
+    'branching',
+    'verifying',
+    'sending',
+    'ready',
+  ]);
+  assert.equal(pressedWhileReaching, 0, 'nothing pressed while reaching');
+  assert.ok(fake.at() >= 6000);
+  assert.deepEqual(fake.s.sent, [{ id: BRANCH, text: MESSAGE }]);
+});
+
+test('a missing target fails as "reach" at once, with nothing pressed, typed or sent', async () => {
+  const fake = fakePage({ reach: (t) => (t < 1000 ? 'pending' : 'missing') });
+  const result = await run(fake);
+  assert.equal(result.state, 'failed');
+  assert.equal(result.cause, 'reach');
+  assert.deepEqual(result.states, ['loading', 'reaching', 'verifying', 'failed']);
+  assert.ok(fake.at() < 1000 + TIMING.recheck + 1000, 'waited past the re-check');
+  untouched(fake);
+});
+
+test('no progress for TIMING.reach fails as "reach"; the limit is 20 s', async () => {
+  assert.equal(TIMING.reach, 20_000);
+  const fake = fakePage({ reach: () => 'pending' });
+  const result = await run(fake);
+  assert.equal(result.state, 'failed');
+  assert.equal(result.cause, 'reach');
+  const failedAt = fake.at() - TIMING.recheck;
+  assert.ok(failedAt >= TIMING.reach, 'gave up before the limit');
+  assert.ok(failedAt < TIMING.reach + 1000, 'kept reaching past the limit');
+  untouched(fake);
+});
+
+test('time while the tab is hidden does not count toward the limit', async () => {
+  const fake = fakePage({ reach: () => 'pending', visible: (t) => t < 5000 || t >= 65_000 });
+  const result = await run(fake);
+  assert.equal(result.cause, 'reach');
+  const failedAt = fake.at() - TIMING.recheck;
+  // 5 s visible, 60 s hidden, then the remaining 15 s visible.
+  assert.ok(failedAt >= 80_000, 'counted hidden time');
+  assert.ok(failedAt < 81_000);
+  untouched(fake);
+});
+
+test('progress resets the limit, with no total limit', async () => {
+  // A page of earlier history every 15 s for two minutes, then the target mounts.
+  const fake = fakePage({
+    reach: (t) => (t < 120_000 ? 'pending' : 'mounted'),
+    progress: (t) => Math.floor(t / 15_000),
+  });
+  const result = await run(fake);
+  assert.equal(result.state, 'ready');
+  assert.ok(fake.at() >= 120_000);
+  assert.deepEqual(fake.s.sent, [{ id: BRANCH, text: MESSAGE }]);
+});
+
+test('reach is not a confirmed failure for the popup’s status, like stream', () => {
+  assert.equal(confirmedFailure('reach'), false);
+  assert.equal(confirmedFailure('stream'), false);
+  assert.equal(confirmedFailure('more'), true);
+});
+
+test('cancel while reaching makes no further page call and sends nothing', async () => {
+  let r = null,
+    entered = false,
+    callsAtCancel = null;
+  const fake = fakePage({
+    reach: () => 'pending',
+    tick: (t) => {
+      if (entered && t >= 3000 && callsAtCancel === null) {
+        assert.equal(r.cancel(), true);
+        callsAtCancel = fake.calls.length;
+      }
+    },
+  });
+  const result = await run(fake, {
+    onState: (state, _info, handle) => {
+      r = handle;
+      if (state === 'reaching') entered = true;
+    },
+  });
+  assert.equal(result.state, 'cancelled');
+  assert.ok(callsAtCancel !== null, 'never reached');
+  assert.equal(fake.calls.length, callsAtCancel, 'a page call after cancel');
+  untouched(fake);
+});
+
+test('the second menu attempt reaches again, and finds a turn unmounted in between', async () => {
+  // The first attempt's More actions never shows; by the second, ChatGPT has unmounted the turn.
+  let unmountedAt = null;
+  const fake = fakePage({
+    reach: (t, s) => (s.reaches.length > 1 && t < unmountedAt + 2000 ? 'pending' : 'mounted'),
+    tick: (t, s) => {
+      if (s.reaches.length === 1) unmountedAt = t;
+    },
+  });
+  const menu = fake.page.targetMenu;
+  fake.page.targetMenu = () => (fake.s.reaches.length > 1 ? menu() : null);
+  const result = await run(fake);
+  assert.equal(result.state, 'ready');
+  assert.deepEqual(fake.s.reaches, [TARGET, TARGET], 'reached once per attempt');
+  assert.deepEqual(result.states, [
+    'loading',
+    'branching',
+    'reaching',
+    'branching',
+    'verifying',
+    'sending',
+    'ready',
+  ]);
+  assert.equal(fake.s.newChatPresses, 1);
+});
+
+// The waiting rule. `earlierWhileStreaming` is the switch (EARLIER_WHILE_STREAMING by default).
+test('the waiting rule’s switch is off by default: any stream on the page holds the branch', () => {
+  assert.equal(EARLIER_WHILE_STREAMING, false);
+});
+
+// When the menu first gave More actions of the target, or null.
+const menuTime = (fake) => {
+  const out = { at: null };
+  const menu = fake.page.targetMenu;
+  fake.page.targetMenu = () => {
+    const h = menu();
+    if (h && out.at === null) out.at = fake.at();
+    return h;
+  };
+  return out;
+};
+
+for (const earlierWhileStreaming of [false, true]) {
+  test(`switch ${earlierWhileStreaming ? 'on' : 'off'}: a target still being written is waited for`, async () => {
+    const fake = fakePage({ streamingUntil: 8000 });
+    const menu = menuTime(fake);
+    const result = await run(fake, { options: { earlierWhileStreaming } });
+    assert.equal(result.state, 'ready');
+    assert.ok(result.states.includes('waiting-for-reply'));
+    assert.ok(menu.at >= 8000 + TIMING.settle, 'branched before the reply finished');
+  });
+
+  test(`switch ${earlierWhileStreaming ? 'on' : 'off'}: an earlier, finished target while a newer reply streams`, async () => {
+    const fake = fakePage({ streamingUntil: 8000, earlier: true });
+    const menu = menuTime(fake);
+    const result = await run(fake, { options: { earlierWhileStreaming } });
+    assert.equal(result.state, 'ready');
+    assert.deepEqual(fake.s.sent, [{ id: BRANCH, text: MESSAGE }]);
+    if (earlierWhileStreaming) {
+      // Branches at once: no wait for an unrelated reply.
+      assert.ok(!result.states.includes('waiting-for-reply'));
+      assert.ok(menu.at < 8000, 'waited for the newer reply');
+    } else {
+      // Today's rule: any stream on the page holds the branch.
+      assert.ok(result.states.includes('waiting-for-reply'));
+      assert.ok(menu.at >= 8000 + TIMING.settle, 'branched while a reply streamed');
+    }
+  });
+}
+
+test('the target’s own turn marked in progress is waited for, though no stream shows elsewhere', async () => {
+  for (const earlierWhileStreaming of [false, true]) {
+    const fake = fakePage({ targetStreaming: (t) => t < 4000 });
+    const menu = menuTime(fake);
+    const result = await run(fake, { options: { earlierWhileStreaming } });
+    assert.equal(result.state, 'ready');
+    assert.ok(result.states.includes('waiting-for-reply'));
+    assert.ok(menu.at >= 4000 + TIMING.settle);
+  }
+});

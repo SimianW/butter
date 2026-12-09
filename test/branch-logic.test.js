@@ -62,7 +62,8 @@ const memory = (rows = {}) => ({
 const ID = '11111111-2222-4333-8444-555555555555';
 const origin = { tab: { id: 7, url: `https://chatgpt.com/c/${SAVED}` } };
 const dest = { tab: { id: 8, url: `https://chatgpt.com/c/${SAVED}#butter-branch=${ID}` } };
-const job = { original: SAVED, quote: 'a\nb', question: 'Why?' };
+const TARGET = 'aaaaaaaa-1111-4222-8333-444444444444'; // the selected reply's turn key
+const job = { original: SAVED, quote: 'a\nb', question: 'Why?', target: TARGET };
 
 test('a handoff job is claimed once by a new tab of the same conversation, then deleted', async () => {
   const store = memory(),
@@ -101,6 +102,22 @@ test('expired, foreign or malformed jobs are refused and deleted', async () => {
   });
   assert.deepEqual(await handoff.put('nope', job, origin, 1000), { error: 'invalid' });
   assert.deepEqual(store.rows, {});
+});
+
+test("a job carries its target, the selected reply's turn key; without a valid one it is refused", async () => {
+  const store = memory(),
+    handoff = branch.handoff(store);
+  for (const target of [undefined, null, '', '   ', 42, ['k'], { key: 'k' }, 'k'.repeat(201)])
+    assert.deepEqual(await handoff.put(ID, { ...job, target }, origin, 1000), { error: 'invalid' });
+  assert.deepEqual(store.rows, {});
+  assert.equal(branch.validTarget('k'.repeat(200)), true, 'bounded length is inclusive');
+  // A valid one round-trips, and nothing beyond the job's four fields is stored.
+  await handoff.put(ID, { ...job, extra: 'dropped' }, origin, 1000);
+  assert.deepEqual(store.rows[`butterBranch.${ID}`].job, job);
+  assert.deepEqual(await handoff.claim(ID, dest, 2000), { job, origin: 7 });
+  // A stored row without a target (put before this change) is refused as expired.
+  store.rows[`butterBranch.${ID}`] = { at: 1000, tab: 7, job: { ...job, target: undefined } };
+  assert.deepEqual(await handoff.claim(ID, dest, 2000), { error: 'expired', origin: 7 });
 });
 
 test('a tab that reached the conversation through ChatGPT routing hands over and claims', async () => {
