@@ -1,5 +1,5 @@
-// The bookmark notification (#77), in the style of layout-consent.test.js: the real consent/card.js,
-// bookmark session (it saves, removes and hands over each Undo) and notice.js in a vm, the real store
+// The bookmark notification (#77): the real consent/card.js, the bookmark
+// session (it saves, removes and hands over each Undo) and notice.js in a vm, the real store
 // client and worker store behind chrome.runtime (test/helpers/notice-fixture.cjs). One card on every
 // save and remove, with the bookmark's first words and Undo; the first save ever expands it with the
 // privacy text and Got it.
@@ -304,15 +304,13 @@ test('pausing Butter, or turning the rail or Bookmarks off, puts the card away u
   }
 });
 
-test('the card sits top right, 8 px left of the rail, outside the consent card’s stack', async () => {
+test('the card sits top right, 8 px left of the rail', async () => {
   const shared = acknowledged(),
     store = workerFixture();
   const tab = noticeTab(shared, store, { rail: { inset: () => 19 } });
   await settle();
   await tab.save(mark());
-  assert.equal(tab.host().hasAttribute('data-top'), true);
   assert.equal(tab.host().style.props['--note-right'], `${19 + 52 + 8}px`);
-  assert.equal(tab.host().style.props['--consent-bottom'], undefined, 'not stacked');
 });
 
 for (const [name, butter] of [

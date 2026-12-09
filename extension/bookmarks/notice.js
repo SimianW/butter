@@ -40,7 +40,7 @@
     on: `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true">${MARK}</svg>`,
     off: `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true">${MARK}<path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
   };
-  // The approved mockup's card (#77): the consent card's tokens, its own padding and parts.
+  // The approved mockup's card (#77): the card shell's tokens, its own padding and parts.
   const CSS = `
 .card.note { padding: 10px 8px 10px 10px; border-radius: 14px; }
 .card.note.first { padding: 12px 14px 12px 12px; }
@@ -82,7 +82,7 @@
         .catch(() => {})
         .finally(() => (busy = false));
     },
-    { top: true, css: CSS },
+    { css: CSS },
   );
   const leave = () => {
     clearTimeout(timer);
