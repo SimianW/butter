@@ -10,15 +10,15 @@ export const maxLines = 500;
 export const maxLinesCaps = {
   'extension/bookmarks/content.js': 551,
   'extension/seek/core-main.js': 570,
-  'extension/seek/layout-cache-main.js': 799,
+  'extension/seek/layout-cache-main.js': 798,
   'extension/seek/preview-main.js': 1143,
   'lab/harness/dev-capture-qa.mjs': 799,
   'lab/harness/popup-qa.mjs': 510,
   'test/branch-run.test.js': 509,
-  'test/dev-sources.test.js': 519,
-  'test/height-cache-dom.test.js': 1335,
+  'test/dev-sources.test.js': 517,
+  'test/height-cache-dom.test.js': 1303,
   'test/layout-storage.test.js': 530,
-  'test/seek-landing.test.js': 917,
+  'test/seek-landing.test.js': 914,
 };
 
 const rules = {
@@ -99,6 +99,7 @@ export default [
         ButterRailTurns: 'readonly', // rail/turns.js
         ButterRailTrip: 'readonly', // rail/trip.js
         ButterRailJump: 'readonly', // rail/jump.js
+        ButterRailReach: 'readonly', // rail/reach.js
         ButterPreJump: 'readonly', // rail/pre-jump.js
         ButterRailStyle: 'readonly', // rail/style.js
         ButterRailCard: 'readonly', // rail/card.js
@@ -106,12 +107,13 @@ export default [
     },
   },
   {
-    // The rail model, the turn tracker, the jump, the rail's style and its card fall back to their
-    // dependencies under node.
+    // The rail model, the turn tracker, the jump, Reach, the rail's style and its card fall back to
+    // their dependencies under node.
     files: [
       'extension/rail/model.js',
       'extension/rail/turns.js',
       'extension/rail/jump.js',
+      'extension/rail/reach.js',
       'extension/rail/style.js',
       'extension/rail/card.js',
     ],
@@ -265,6 +267,7 @@ export default [
       'extension/rail/trip.js',
       'extension/rail/readiness.js',
       'extension/rail/jump.js',
+      'extension/rail/reach.js',
       'extension/rail/pre-jump.js',
       'extension/rail/style.js',
       'extension/rail/card.js',

@@ -6,7 +6,7 @@
 // blocks progressively, so late blocks would be skipped before they were ever measured.)
 // Blocks of an answer still streaming are skipped before they are marked (containment.css). ChatGPT
 // does not scroll with the stream, so most of a long answer arrives below the fold and is skipped
-// before it ever renders: its size is then only the 120px placeholder. Such a block is not marked;
+// before it ever renders: its size is then only the 34px placeholder. Such a block is not marked;
 // at the flush it gets data-butter-unrendered instead, which keeps it skipped after the answer
 // completes (containment.css). It is marked once it has rendered, when it comes into view.
 // The attribute must be in place before completion: ChatGPT lays out every block that is no longer
@@ -17,7 +17,10 @@
 // the frame where a height report finds its content rendered (after a find, see `sized`), at the
 // flush that marks it seen, when its answer leaves in_progress (unless it is held), when cv goes
 // off or comes back on, when its turn starts streaming again, and when it comes back into the page
-// outside the veil's rules (see watch()).
+// outside the veil's rules (see watch()). A block seek/layout-cache-main.js restored to its
+// recorded size (data-butter-restored) is neither veiled nor held: skipped, it already has its real
+// size, so the height watch would get no report when it renders (#183). It is not marked seen
+// until it renders: its turn unrestored, it would skip at the placeholder as if that were real.
 // Pre-layout: a held block's first style and layout, and the relayout its math fonts bring, would
 // otherwise wait for whatever first needs them (a find, a jump into the answer); see prelayout().
 (() => {
@@ -66,6 +69,7 @@
   // the blocks unveiled before a frame are taken at its start and cleared at the next one's.
   const VEIL = 'data-butter-veil',
     UNVEILED = 'data-butter-unveiled',
+    RESTORED = 'data-butter-restored', // set by seek/layout-cache-main.js restore()
     unveiled = new Set();
   const settle = () => {
     const batch = [...unveiled];
@@ -188,8 +192,9 @@
     }
     for (const el of queue)
       if (!el.isConnected) continue;
-      else if (skipped.has(el) && !shown.has(el)) hold(el);
-      else {
+      else if (skipped.has(el) && !shown.has(el)) {
+        if (!el.hasAttribute(RESTORED)) hold(el); // restored: not seen until it renders (above)
+      } else {
         el.setAttribute('data-butter-seen', '');
         el.removeAttribute('data-butter-unrendered');
         unveil(el);
@@ -204,7 +209,9 @@
   const rendered = (el) => {
     skipped.delete(el);
     drawn.add(el);
-    if (waiting.delete(el) && el.isConnected) {
+    // A restored block the flush let go unrendered (not held: not in `waiting`) is measured too.
+    const restored = el.hasAttribute(RESTORED) && !el.hasAttribute('data-butter-seen');
+    if ((waiting.delete(el) || restored) && el.isConnected) {
       shown.add(el);
       ro.observe(el); // reports its rendered size
     }
@@ -218,7 +225,13 @@
         return rendered(el);
       }
       skipped.add(el);
-      if (!off() && !drawn.has(el) && !el.hasAttribute('data-butter-seen') && el.matches(BLOCKS))
+      if (
+        !off() &&
+        !drawn.has(el) &&
+        !el.hasAttribute('data-butter-seen') &&
+        !el.hasAttribute(RESTORED) &&
+        el.matches(BLOCKS)
+      )
         veil(el);
     },
     true,
@@ -273,8 +286,12 @@
       // Every veiled block that is not held renders now too, also one that was never queued:
       // unveil them all.
       if (r.type === 'attributes') {
+        // A block not seen, its turn streaming again, is measured again: one restored (then
+        // unrestored) that never rendered is still skipped, with no state-change event, and the
+        // flush holds it, or it would be laid out at completion.
         if (r.oldValue !== 'in_progress' && !off() && r.target.matches(BUSY))
-          r.target.querySelectorAll(STREAMING).forEach(stream);
+          for (const el of r.target.querySelectorAll(STREAMING))
+            (stream(el), el.hasAttribute('data-butter-seen') || ro.observe(el));
         const t = r.target.closest?.('[data-turn-key]');
         if (t && !t.matches(BUSY) && !t.querySelector(BUSY)) {
           for (const el of queue)

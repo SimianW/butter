@@ -21,7 +21,6 @@
     restored: 0,
     blocksRestored: 0,
     restoreMisses: {},
-    hooks: 0,
     parked: 0,
     released: 0,
     held: 0,
@@ -45,7 +44,8 @@
     contentH = new WeakMap(),
     leanCache = new WeakMap(),
     mathGeometry = new WeakMap(),
-    applied = new WeakSet(); // turns restore() gave their recorded sizes
+    applied = new WeakMap(), // turn -> its restored sizes' layout fingerprint (widths, font, theme)
+    RESTORED = 'data-butter-restored'; // each element restore() sized (read by stream/offscreen.js)
   const conv = () => location.pathname.match(/\/c\/([0-9a-f-]{36})/)?.[1] || null;
   // Any answer column serves for width and font. Reading one inside a turn that content-visibility
   // skips forced style and layout of that whole turn (a DisplayLock update: 0.6 s for a long answer).
@@ -58,7 +58,7 @@
   const scroller = () =>
     [...document.querySelectorAll('.thread-scroll-container')].find((s) => s.clientHeight > 0);
   // Stored layout records: seek/layout-persistence-main.js. Its listeners register here.
-  const persistence = persistenceOf({ turns, conv, scroller, shownColumn });
+  const persistence = persistenceOf({ turns, conv, scroller, shownColumn, available: restoreAll });
 
   const complete = (t) =>
     !t.matches('[data-talvt-turn-state="in_progress"]') &&
@@ -218,14 +218,13 @@
     return top === Infinity ? r : { top, left, width: right - left, height: bottom - top };
   };
   const boxless = (el) => !!el.getClientRects && el.getClientRects().length === 0;
-  // A block skipped by the streaming rule before it ever rendered is only its placeholder size
-  // (contain-intrinsic-size 120px: a display formula read as 152 px). stream/offscreen.js marks a
-  // block data-butter-seen only once it has rendered at its real size; until then, a block it held
-  // back (data-butter-unrendered) stays skipped after the answer completes.
-  const placeholder = (b, t) => {
+  // A block skipped by the streaming rule before it ever rendered is its placeholder size (34px:
+  // a display formula reads as 66 px) until stream/offscreen.js marks it data-butter-seen; one held
+  // back (data-butter-unrendered) stays so. A restored one is real only if `sized`, in its layout.
+  const placeholder = (b, sized) => {
     if (!skipped.has(b) || b.hasAttribute?.('data-butter-seen')) return false;
     if (b.hasAttribute?.('data-butter-unrendered') && !cvOff()) return true;
-    if (applied.has(t)) return false;
+    if (sized) return false;
     if (getComputedStyle(b).contentVisibility === 'auto') return true;
     skipped.delete(b); // no longer content-visibility: auto, so no event said it stopped skipping
     return false;
@@ -281,7 +280,8 @@
         // Register blocks that appeared after the turn was first seen; a block without an observed
         // size makes this snapshot non-authoritative (RO re-queues the turn).
         for (const b of els) register(b, t);
-        snap.placeholder = els.some((b) => placeholder(b, t));
+        const sized = !!applied.get(t) && applied.get(t) === persistence.refreshLayout(sc);
+        snap.placeholder = els.some((b) => placeholder(b, sized));
       }
       const prev = turns.get(key);
       if (!core.validateSnapshot({ ...snap, h: 1, blocks: [1] })) {
@@ -470,7 +470,7 @@
           },
           key,
         );
-      verified.set(t, entry);
+      verified.set(t, Object.assign(entry, { layout })); // its fingerprint, for restore()
       turns.delete(key);
       turns.set(key, entry);
       if (!approx) persistence.record(key, entry, sc, layout);
@@ -548,7 +548,12 @@
   new MutationObserver((rs) => {
     let removed = false;
     const dirty = new Set(),
+      added = new Set(),
       states = new Set(); // turns whose generation state may have changed
+    const mount = (t) => {
+      watch(t);
+      added.add(t);
+    };
     for (const r of rs) {
       if (r.removedNodes?.length) removed = true;
       const parent = (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest?.(
@@ -564,13 +569,12 @@
       let state = r.attributeName === 'data-talvt-turn-state';
       for (const n of r.addedNodes || []) {
         if (n.nodeType !== 1) continue;
-        if (n.hasAttribute('data-turn-key')) watch(n);
+        if (n.hasAttribute('data-turn-key')) mount(n);
         else if (parent)
           state ||=
             n.hasAttribute('data-talvt-turn-state') ||
             (!!n.firstElementChild && !!n.querySelector('[data-talvt-turn-state]'));
-        else if (n.firstElementChild)
-          n.querySelectorAll('[data-turn-key]').forEach((t) => watch(t));
+        else if (n.firstElementChild) n.querySelectorAll('[data-turn-key]').forEach(mount);
       }
       if (!parent) continue;
       if (state) states.add(parent);
@@ -614,6 +618,8 @@
         meta.get(t)?.blocks?.clear();
         live.delete(t);
       }
+    // Last: a remounted copy comes in the batch its old element leaves in, marked removed above.
+    for (const t of [...added, ...dirty]) restore(t);
   }).observe(document, {
     childList: true,
     subtree: true,
@@ -634,16 +640,25 @@
     }
     return e;
   };
-  // Restore only when identity, width, completeness and every block size still agree.
-  // Inline content-visibility is the cv feature: with cv (or Butter) off, leave turns as they are.
-  const restore = (t) => {
-    if (cvOff()) return;
-    const e = currentEntry(t.dataset.turnKey, t.closest('.thread-scroll-container'));
+  // Gives a remounted or reopened turn its recorded sizes, read from no layout: from the document
+  // observer as the turn is inserted or changes (a microtask, before ChatGPT's next layout), and for
+  // every mounted turn when stored records arrive (restoreAll). A stored record enters the cache on
+  // first use; a turn that misses tries again on its next change. Restore only when identity, width
+  // (scWidths can be stale: only warm entries use it), completeness and every block size still
+  // agree. Inline content-visibility is the cv feature: with cv or Butter off, leave turns be.
+  function restore(t) {
+    if (applied.has(t) || busy.has(t) || !t.isConnected || cvOff()) return;
+    const key = t.dataset.turnKey,
+      sc = t.closest('.thread-scroll-container');
+    if (!key || !sc) return;
+    let e = currentEntry(key, sc); // drops a stored entry gone stale: the current row replaces it
+    if (!e && (e = persistence.stored(key, sc))) turns.set(key, e);
+    if (!e?.ready || !e.removed) return; // unrecorded, or never unmounted: nothing to restore
     const bs = page.blocksIn(t);
     const why = core.canRestore(e, {
       conv: conv(),
       vw: innerWidth,
-      sw: scWidths.get(t.closest('.thread-scroll-container')),
+      sw: e.fromStorage ? null : scWidths.get(sc), // a stored fingerprint holds sw (valid())
       complete: complete(t),
       msg: identity(t),
       mathReady: mathReady(t),
@@ -661,25 +676,27 @@
         });
       return;
     }
-    t.style.contentVisibility = 'auto';
-    t.style.containIntrinsicSize = `auto ${e.h}px`;
-    let n = 0;
-    bs.forEach((b, i) => {
-      b.style.contentVisibility = 'auto';
-      b.style.containIntrinsicSize = `auto ${e.blocks[i]}px`;
-      n++;
+    // Marked: skipped, it is at its real size, so stream/offscreen.js neither veils nor holds it.
+    [t, ...bs].forEach((el, i) => {
+      el.style.contentVisibility = 'auto';
+      el.style.containIntrinsicSize = `auto ${i ? e.blocks[i - 1] : e.h}px`;
+      el.setAttribute(RESTORED, '');
     });
-    applied.add(t);
+    applied.set(t, e.layout ?? null); // stored: the fingerprint it matched; warm: its record's
     S.restored++;
-    S.blocksRestored += n;
-    if (tap) emit('restore', { blocks: n }, t.dataset.turnKey);
+    S.blocksRestored += bs.length;
+    if (tap) emit('restore', { blocks: bs.length }, t.dataset.turnKey);
     if (S.hits.length < 200)
-      S.hits.push({ t: performance.now(), key: t.dataset.turnKey, h: e.h, n });
-  };
+      S.hits.push({ t: performance.now(), key: t.dataset.turnKey, h: e.h, n: bs.length });
+  }
+  function restoreAll() {
+    for (const t of live) restore(t);
+  }
   const unrestore = (t) => {
     for (const el of [t, ...page.blocksIn(t)]) {
       el.style.contentVisibility = '';
       el.style.containIntrinsicSize = '';
+      el.removeAttribute(RESTORED);
     }
     applied.delete(t);
   };
@@ -692,24 +709,6 @@
     }).observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['data-butter-off', 'data-butter-disabled'],
-    });
-  const d = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
-  if (d?.configurable && d.get)
-    Object.defineProperty(Element.prototype, 'clientWidth', {
-      ...d,
-      get() {
-        S.hooks++;
-        if (
-          this.firstElementChild?.classList.contains('text-size-chat') &&
-          this.closest('[data-user-message-bubble]')
-        ) {
-          const sc = this.closest('.thread-scroll-container');
-          if (sc)
-            for (const t of sc.querySelectorAll('[data-turn-key]'))
-              if (!applied.has(t) && !busy.has(t)) restore(t);
-        }
-        return Reflect.apply(d.get, this, []);
-      },
     });
 
   // Read API for seek/preview-main.js (same world). Records carry chat text: never dump them.

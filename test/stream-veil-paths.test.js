@@ -15,10 +15,10 @@ const { offscreenFixture: fixture } = require('./helpers/offscreen-fixture.cjs')
 function streamed(f) {
   const [held, queued, unqueued] = f.blocks;
   f.cv(held, true);
-  f.size(held, 120);
+  f.size(held, 34);
   f.timers();
   f.cv(queued, true);
-  f.size(queued, 120);
+  f.size(queued, 34);
   f.cv(unqueued, true);
   assert.ok(f.unrendered(held) && f.blocks.every(f.veiled));
   return { held, queued, unqueued };
@@ -65,7 +65,7 @@ test('Stop: the answer leaves in_progress with blocks held, queued and not yet q
 
 test('Stop before the first flush: no block is held, and none stays veiled', () => {
   const f = fixture({ blocks: 2 });
-  for (const b of f.blocks) (f.cv(b, true), f.size(b, 120));
+  for (const b of f.blocks) (f.cv(b, true), f.size(b, 34));
   f.complete();
   f.timers();
   assert.ok(f.blocks.every((b) => !f.veiled(b) && !f.unrendered(b)));
@@ -179,7 +179,7 @@ test('hidden tab: completion unveils without waiting for a frame', () => {
   const f = fixture({ blocks: 2, frames: false });
   const [a, b] = f.blocks;
   f.cv(a, true);
-  f.size(a, 120);
+  f.size(a, 34);
   f.cv(b, true);
   f.complete();
   assert.ok(!f.veiled(a) && !f.veiled(b));

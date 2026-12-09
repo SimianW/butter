@@ -6,7 +6,7 @@
 // be exactly an answer root's children (GLOSSARY.md), whether the page is there when the marker
 // starts or comes in after it, and a streamed Dil answer's blocks must be skipped from the first
 // frame. An element is selected when it computes the block rule's `contain-intrinsic-size: auto
-// 120px`; the expected blocks are the pages' data-expect-block marks (test/fixtures/page/README.md)
+// 34px`; the expected blocks are the pages' data-expect-block marks (test/fixtures/page/README.md)
 // in an assistant markdown root, and an answer root's <hr> children, which the page reader leaves
 // out but the stylesheet skips.
 // Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
@@ -66,7 +66,7 @@ function blocks() {
   const tag = (el) =>
     `<${el.localName} #${all.indexOf(el)} "${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 24)}">`;
   const column = '[data-markdown-text-style="assistant-message"]';
-  const selected = all.filter((el) => getComputedStyle(el).containIntrinsicHeight === 'auto 120px');
+  const selected = all.filter((el) => getComputedStyle(el).containIntrinsicHeight === 'auto 34px');
   const expected = all.filter(
     (el) =>
       el.closest(column) &&
