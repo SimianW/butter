@@ -72,8 +72,31 @@ export function observeBranch(selector) {
     visibility: [],
     sends: [],
     menus: [],
+    timing: [],
+    nav: [],
+    frames: [],
     initial: null,
   });
+  document.addEventListener('butter-lab-branch', (event) => {
+    evidence.timing.push(JSON.parse(event.detail));
+  });
+  window.navigation?.addEventListener('currententrychange', () => {
+    evidence.nav.push({ at: Date.now(), path: location.pathname });
+  });
+  // A long application/render task can delay a poll without extending its configured timeout.
+  if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) {
+    new PerformanceObserver((list) => {
+      for (const frame of list.getEntries()) {
+        if (frame.duration < 250) continue;
+        evidence.frames.push({
+          at: performance.timeOrigin + frame.startTime,
+          durationMs: frame.duration,
+          blockingMs: frame.blockingDuration,
+          renderOffsetMs: frame.renderStart ? frame.renderStart - frame.startTime : null,
+        });
+      }
+    }).observe({ type: 'long-animation-frame', buffered: true });
+  }
   const visibility = () => evidence.visibility.push({ at: Date.now(), hidden: document.hidden });
   visibility();
   document.addEventListener('visibilitychange', visibility);
@@ -130,13 +153,14 @@ export function observeBranch(selector) {
         '[data-testid="send-button"], #composer-submit-button, button[aria-label="Send prompt"], button[aria-label="Send"], button[aria-label="Send message"], button[aria-label="发送"], button[aria-label="发送提示"], button[aria-label="发送消息"], form button[type="submit"]',
       );
       if (!button) return;
+      const at = Date.now();
       const editors = (root) => [
         ...(root?.querySelectorAll('.ProseMirror[contenteditable="true"]') ?? []),
       ];
       const editor =
         editors(button.closest('form')).find(visible) ?? editors(document).find(visible);
       evidence.sends.push({
-        at: Date.now(),
+        at,
         path: location.pathname,
         reply: replyText(replies().at(-1)),
         draft: editor?.innerText,

@@ -69,3 +69,46 @@ Exit `1`.
 ```text
 FAIL latest: state=ready position=true reply=true replyAtSend=true question=false guarded=true original=true branchMs=11744 pages=0
 ```
+
+## Stage 2
+
+### s2-01 feature latest
+
+Exit `1`.
+
+```text
+FAIL latest: state=ready position=true reply=false replyAtSend=false draft=true sends=1 distinctChat=true questionInDraft=true quoteInDraft=true quoteWithoutMarkdownPrefixes=true guarded=true original=true branchMs=11698 sendMs=68589 branchToSendMs=56891 pages=0
+```
+
+### s2-02 main latest
+
+Exit `1`.
+
+```text
+FAIL latest: state=ready position=true reply=false replyAtSend=false draft=true sends=1 distinctChat=true questionInDraft=true quoteInDraft=true quoteWithoutMarkdownPrefixes=true guarded=true original=true branchMs=11816 sendMs=68831 branchToSendMs=57015 pages=0
+```
+
+### s2-03 feature mounted and unmounted
+
+Exit `1`.
+
+```text
+FAIL mounted: state=ready position=true reply=false replyAtSend=false draft=true sends=1 distinctChat=true questionInDraft=true quoteInDraft=true quoteWithoutMarkdownPrefixes=true guarded=true original=true branchMs=15241 sendMs=72052 branchToSendMs=56811 pages=0
+PASS unmounted: state=ready position=true reply=true replyAtSend=true draft=true sends=1 distinctChat=true questionInDraft=true quoteInDraft=true quoteWithoutMarkdownPrefixes=true guarded=true original=true branchMs=14368 sendMs=52525 branchToSendMs=38157 pages=0
+```
+
+### s2-04 feature latest repeat
+
+Exit `1`.
+
+```text
+FAIL latest: state=ready position=true reply=false replyAtSend=false draft=true sends=1 distinctChat=true questionInDraft=true quoteInDraft=true quoteWithoutMarkdownPrefixes=true guarded=true original=true branchMs=8510 sendMs=65533 branchToSendMs=57023 pages=0
+```
+
+### s2-05 feature paged
+
+Exit `0`.
+
+```text
+PASS paged: state=ready position=true reply=true replyAtSend=true draft=true sends=1 distinctChat=true questionInDraft=true quoteInDraft=true quoteWithoutMarkdownPrefixes=true guarded=true original=true branchMs=19475 sendMs=90431 branchToSendMs=70956 pages=2
+```

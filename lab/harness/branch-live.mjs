@@ -2,6 +2,7 @@
 // LAB_ID=1 LAB_OWNER=<owner> [FIXTURE=math12] [CASES=latest,mounted,unmounted,paged,hidden,tall,far]
 //   BRANCH_PATH='^/backend-api/conversation/new_branch$' [WIDTH=1280] [OUT=<private JSON file>]
 //   node lab/harness/branch-live.mjs
+// For state, page-call and poll timings, add the probe with branch/trace-live.mjs to the lab copy.
 // Only the native new_branch POST can pass the send guard. Omit BRANCH_PATH for the blocked control.
 // PASS/FAIL lines contain no chat text or IDs. Curate results in notes/runs/2026-12-08-ask-in-branch-125/.
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
@@ -228,8 +229,8 @@ async function runCase(page, name, record) {
   const network = [],
     history = [],
     routes = [];
-  let branchAt = null,
-    nativeBranchStarted = false;
+  let branchAt = null;
+  let nativeBranchStartAt = null;
   const starts = new WeakMap();
   dest.on('request', (request) => {
     starts.set(request, Date.now() - openedAt);
@@ -239,7 +240,7 @@ async function runCase(page, name, record) {
       url.hostname === 'chatgpt.com' &&
       url.pathname === branchPath
     )
-      nativeBranchStarted = true;
+      nativeBranchStartAt ??= Date.now();
   });
   dest.on('framenavigated', (frame) => {
     if (frame !== dest.mainFrame()) return;
@@ -251,7 +252,7 @@ async function runCase(page, name, record) {
         ? 'saved'
         : 'other';
     routes.push({ ms: Date.now() - openedAt, kind, same });
-    if (!same && kind !== 'other' && nativeBranchStarted) branchAt ??= Date.now();
+    if (!same && kind !== 'other' && nativeBranchStartAt !== null) branchAt ??= Date.now();
   });
   const log = (request, blocked) => {
     const url = new URL(request.url());
@@ -299,9 +300,10 @@ async function runCase(page, name, record) {
       await dest.bringToFront();
       record.hiddenMs = Date.now() - began;
     }
-    record.state = await waitForBranchState(dest, host);
+    record.state = await waitForBranchState(dest, host, 160000);
     const seen = await dest.evaluate((host) => {
-      const { visibility, pages, initial, menus, sends } = window.__aibEvidence;
+      const { visibility, pages, initial, menus, sends, timing, nav, frames } =
+        window.__aibEvidence;
       const card = document.querySelector(host)?.shadowRoot?.querySelector('.card.err');
       return {
         visibility,
@@ -309,6 +311,9 @@ async function runCase(page, name, record) {
         initial,
         menus,
         sends,
+        timing,
+        nav,
+        frames,
         failure: card?.querySelector('p')?.textContent,
         unsure: !!document.querySelector(host)?.shadowRoot?.querySelector('.line.unsure'),
         working: !!document.querySelector(host)?.shadowRoot?.querySelector('.card:not(.err)'),
@@ -319,6 +324,17 @@ async function runCase(page, name, record) {
     else if (seen.sends.length && !seen.working) record.state = 'ready';
     const first = seen.pages.find((page) => !page.before);
     const elapsed = (at) => at - openedAt;
+    // Use the in-document route event's clock when available, to match the click and adapter
+    // timestamps. CDP's initial event still provides a fallback for a full document navigation.
+    const branchNav = seen.nav.find(
+      ({ at, path }) =>
+        nativeBranchStartAt !== null &&
+        at >= nativeBranchStartAt &&
+        path !== before.path &&
+        path.includes('/c/'),
+    );
+    branchAt = branchNav?.at ?? branchAt;
+    const relative = ({ at, ...entry }) => ({ ms: elapsed(at), ...entry });
     const older = seen.pages.filter((page) => page.before && (!branchAt || page.at <= branchAt));
     record.trace = {
       initialMountMs: seen.initial ? elapsed(seen.initial.at) : null,
@@ -342,6 +358,9 @@ async function runCase(page, name, record) {
       network,
       history,
       routes,
+      timing: seen.timing.map(relative),
+      frames: seen.frames.map(relative),
+      branchClock: branchNav ? 'page' : branchAt ? 'CDP' : null,
     };
     const [send] = seen.sends;
     record.branchMs = branchAt == null ? null : elapsed(branchAt);
@@ -355,6 +374,7 @@ async function runCase(page, name, record) {
       atSend: send?.reply?.length,
     };
     record.sendMs = send ? elapsed(send.at) : null;
+    record.branchToSendMs = send && branchAt != null ? send.at - branchAt : null;
     record.selectedBeforeSend = !!send && replyHash(send.reply) === replyHash(selected.text);
     record.sendChecks = {
       count: seen.sends.length,
@@ -364,6 +384,11 @@ async function runCase(page, name, record) {
         ?.replace(/\s+/g, ' ')
         .includes(selected.quote.replace(/\s+/g, ' ')),
     };
+    // A quote spanning several lines gets a Markdown prefix on each line.
+    record.sendChecks.quoteWithoutMarkdownPrefixes = !!send?.draft
+      ?.replace(/^>\s?/gm, '')
+      .replace(/\s+/g, ' ')
+      .includes(selected.quote.replace(/\s+/g, ' '));
     const { count, distinctChat, questionInDraft, quoteInDraft } = record.sendChecks;
     record.sendAfter = count === 1 && distinctChat && questionInDraft && quoteInDraft;
     await dest.waitForTimeout(1500);
@@ -431,7 +456,7 @@ try {
       verdict(
         ok,
         name,
-        `state=${record.state} position=${record.position} reply=${record.match} replyAtSend=${record.selectedBeforeSend} question=${record.sendAfter} guarded=${record.guarded} original=${record.originalUnchanged} branchMs=${record.branchMs} pages=${record.pages}`,
+        `state=${record.state} position=${record.position} reply=${record.match} replyAtSend=${record.selectedBeforeSend} draft=${record.sendAfter} sends=${record.sendChecks.count} distinctChat=${record.sendChecks.distinctChat} questionInDraft=${record.sendChecks.questionInDraft} quoteInDraft=${record.sendChecks.quoteInDraft} quoteWithoutMarkdownPrefixes=${record.sendChecks.quoteWithoutMarkdownPrefixes} guarded=${record.guarded} original=${record.originalUnchanged} branchMs=${record.branchMs} sendMs=${record.sendMs} branchToSendMs=${record.branchToSendMs} pages=${record.pages}`,
       );
     } catch (error) {
       record.error = error.message;
