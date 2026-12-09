@@ -51,24 +51,34 @@ Separately from the tier, every max-lines cap the PR adds or raises in eslint.co
     - **Cap raised:** `extension/seek/preview-main.js` 1546 → 1583: <why the file cannot split now>
 
 The item names the path in backticks, the cap at the merge base (`new` for an added cap), `→`
-(or `->`), the cap in the working tree, and a reason after the colon. Caps are read from the
-object literal in eslint.config.mjs as Prettier formats it (`'path': N,` lines); any other line in
-it fails the check, so a cap cannot hide from it. A cap that drops or goes away needs no item, and
-raising a cap does not change the tier.
+(or `->`), the cap in the working tree, and a reason after the colon. scripts/read-caps.mjs reads
+the caps from eslint.config.mjs's parsed source (espree, so it needs node and `npm ci`; comments
+are not read): one `export const maxLinesCaps = { ... }` whose every entry is a quoted path and an
+integer, used elsewhere only as `Object.entries(maxLinesCaps)`. Anything else (a spread, an
+expression, an assignment or alias after the literal) fails the check, so a cap cannot hide from
+it. A cap that drops or goes away needs no item, and raising a cap does not change the tier.
 
-Also at any tier, the working tree may hold no leftover conflict markers the PR adds: the lines
-`git diff --check` reports as "leftover conflict marker" against the merge base fail the check,
-each named by path and line; a Markdown heading underline of exactly seven `=` counts as one. Its
-whitespace findings do not count.
+Also at any tier, no file the PR adds or changes may hold a leftover conflict marker line: a run
+of seven `<`, `=`, `>` or `|` (or more, except `=`) at the start of a line, followed by whitespace
+or the line's end, fails the check, named by path and line. The check reads each file's bytes at
+HEAD and in the working tree, not `git diff`, so no .gitattributes rule (`-diff`,
+`conflict-marker-size`) can hide a marker; a Markdown heading underline of exactly seven `=`
+counts as one.
 
-Items inside HTML comments (`<!-- ... -->`) and fenced code blocks do not count: they never render.
+An item counts only where GitHub renders it as a list item, as scripts/list-items.mjs reads the
+body with the CommonMark reference parser (commonmark, so the check needs node and `npm ci`):
+items in fenced or indented code, in HTML blocks such as comments, or on a paragraph's continuation
+lines do not count, and neither do items after a `<!--` the parse leaves open (see that script).
 Exits 0 when the body passes and 1 with one line per failure otherwise.
 """
+import functools
 import hashlib
 import importlib.util
+import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
@@ -79,13 +89,14 @@ SPEC = importlib.util.spec_from_file_location(
 review_tier = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(review_tier)
 
-FENCE_OPENER = re.compile(r"(`{3,}|~{3,})(.*)")
 TIER_ITEM = re.compile(r"[-*] \*\*Tier:\*\* ([0-9]+)")
 ESLINT_CONFIG = "eslint.config.mjs"
-CAPS_BLOCK = re.compile(r"^export const maxLinesCaps = \{\n(.*?)^\};", re.M | re.S)
-CAP_ENTRY = re.compile(r"'([^'\\]+)': ([0-9]+),")
+READ_CAPS = Path(__file__).resolve().parent / "read-caps.mjs"
+LIST_ITEMS = Path(__file__).resolve().parent / "list-items.mjs"
 CAP_ITEM = re.compile(r"[-*] \*\*Cap raised:\*\* `([^`]+)` (new|[0-9]+) (?:→|->) ([0-9]+): \S.*")
-CONFLICT_MARKER = re.compile(r"(.+):([0-9]+): leftover conflict marker")
+# Git's marker lines at its default size of seven, and longer `<`, `>` and `|` runs, which a
+# larger conflict-marker-size writes; a longer `=` run is a heading underline.
+CONFLICT_MARKER = re.compile(rb"(?:<{7,}|>{7,}|\|{7,}|={7})(?:[ \t\r\f\v]|$)")
 VERDICT_ITEM = re.compile(
     r"[-*] \*\*Verdict:\*\* (approved|overridden by [^`@\s]+) at (`?)([0-9a-fA-F]{7,40})\2"
     r" \(diff (`?)([0-9a-fA-F]{12})\4\)"
@@ -93,57 +104,23 @@ VERDICT_ITEM = re.compile(
 DIFF_HASH_COMMAND = "python3 scripts/check-pr-body.py diff-hash"
 
 
-def rendered_lines(body):
-    """Return the body's stripped lines without the text that Markdown does not render.
+@functools.lru_cache(maxsize=8)
+def rendered_items(body):
+    """Return the first line of each list item the body renders, as scripts/list-items.mjs reads
+    it from a CommonMark parse; raises ToolError when node or commonmark is missing."""
+    return tuple(run_node(LIST_ITEMS, body or ""))
 
-    Drops HTML comments (`<!-- ... -->`, on one line or across several; the text around them on
-    a line stays) and fenced code blocks (``` or ~~~, with or without an info string; all fence
-    lines go). A fence closes on a line of only its own character, at least as long as the
-    opener; a backtick opener's info string has no backtick, so ```x``` is inline code. An unclosed
-    fence, or an unclosed comment that opens at the start of its line, hides the rest of the
-    body. A `<!--` after other text that does not close on its own line is kept as text, although
-    Markdown can carry it over the paragraph's next lines. Fence markers inside a comment, and
-    `<!--` inside a fence, are literal. Indented code blocks are not recognised. Fences that open
-    on a list-marker line, and closers indented 4 or more spaces, are not handled as CommonMark
-    does.
-    """
-    lines = []
-    fence = None  # (character, length) of the open fence
-    in_comment = False
-    for raw in (body or "").splitlines():
-        stripped = raw.strip()
-        if fence is not None:
-            if stripped and set(stripped) == {fence[0]} and len(stripped) >= fence[1]:
-                fence = None
-            continue
-        if not in_comment:
-            opener = FENCE_OPENER.match(stripped)
-            if opener and not (opener.group(1)[0] == "`" and "`" in opener.group(2)):
-                fence = (opener.group(1)[0], len(opener.group(1)))
-                continue
-        kept, i = [], 0
-        while i < len(raw):
-            if in_comment:
-                end = raw.find("-->", i)
-                if end < 0:
-                    break
-                in_comment, i = False, end + 3
-            else:
-                start = raw.find("<!--", i)
-                if start < 0:
-                    kept.append(raw[i:])
-                    break
-                end = raw.find("-->", start + 2)
-                if end < 0 and raw[:start].strip():
-                    kept.append(raw[i:])
-                    break
-                kept.append(raw[i:start])
-                if end < 0:
-                    in_comment = True
-                    break
-                i = end + 3
-        lines.append("".join(kept).strip())
-    return lines
+
+def run_node(script, text):
+    """Return the JSON a scripts/*.mjs reader prints for text on its stdin."""
+    node = shutil.which("node")
+    if node is None:
+        raise review_tier.ToolError("node is not installed; install Node.js and run npm ci")
+    result = subprocess.run([node, str(script)], input=text.encode("utf-8"), capture_output=True)
+    if result.returncode != 0:
+        message = result.stderr.decode("utf-8", "replace").strip()
+        raise review_tier.ToolError(message or f"{script.name} exited with {result.returncode}")
+    return json.loads(result.stdout)
 
 
 def tier_item(tier):
@@ -169,23 +146,13 @@ class CapsError(Exception):
 
 
 def parse_caps(text):
-    """Return {path: cap} from the maxLinesCaps literal in eslint.config.mjs's text."""
-    text = text.replace("\r\n", "\n")
-    if re.search(r"^export const maxLinesCaps = \{\};", text, re.M):
-        return {}
-    match = CAPS_BLOCK.search(text)
-    if match is None:
-        raise CapsError(f"no `export const maxLinesCaps = {{ ... }};` block in {ESLINT_CONFIG}")
-    caps = {}
-    for line in match.group(1).splitlines():
-        line = line.strip()
-        if not line or line.startswith("//"):
-            continue
-        entry = CAP_ENTRY.fullmatch(line)
-        if entry is None:
-            raise CapsError(f"cannot read the maxLinesCaps line {line!r} in {ESLINT_CONFIG}")
-        caps[entry.group(1)] = int(entry.group(2))
-    return caps
+    """Return {path: cap} from the maxLinesCaps literal in eslint.config.mjs's text, as
+    scripts/read-caps.mjs reads it; raises CapsError when it cannot, and ToolError when node or
+    espree is missing."""
+    answer = run_node(READ_CAPS, text)
+    if "error" in answer:
+        raise CapsError(f"{answer['error']} in {ESLINT_CONFIG}")
+    return answer["caps"]
 
 
 def caps_at(rev, root):
@@ -213,7 +180,7 @@ def cap_item(path, old, new):
 def check_caps(body, before, after):
     """Return (failures, passes): every cap added or raised from before to after needs its item."""
     items = set()
-    for line in rendered_lines(body):
+    for line in rendered_items(body):
         match = CAP_ITEM.fullmatch(line)
         if match:
             items.add((match.group(1), match.group(2), int(match.group(3))))
@@ -238,15 +205,18 @@ def check_caps(body, before, after):
 
 
 def conflict_markers(merge_base, root):
-    """Return the `path:line` of each leftover conflict marker between merge_base and the working
-    tree, from `git diff --check`; its whitespace findings do not count."""
-    args = ("diff", "--check", merge_base, "--")
-    result = subprocess.run(["git", *args], capture_output=True, cwd=root)
-    if result.returncode not in (0, 1, 2):  # 2: --check found something, markers or whitespace
-        message = result.stderr.decode("utf-8", "replace").strip()
-        raise review_tier.GitError(f"git {' '.join(args)} failed: {message}")
-    found = map(CONFLICT_MARKER.fullmatch, result.stdout.decode("utf-8", "replace").splitlines())
-    return [f"{match.group(1)}:{match.group(2)}" for match in found if match]
+    """Return the `path:line` of each conflict marker line in the files changed since merge_base,
+    read from their bytes at HEAD and in the working tree, so no .gitattributes rule (`-diff`,
+    `conflict-marker-size`, `working-tree-encoding`) can hide one."""
+    paths = review_tier.changed_since(merge_base, root)
+    committed = review_tier.blobs_at("HEAD", paths, root)
+    found = set()
+    for path in paths:
+        for text in (committed.get(path), review_tier.working_file(path, root)):
+            for number, line in enumerate((text or b"").split(b"\n"), 1):
+                if CONFLICT_MARKER.match(line):
+                    found.add((path, number))
+    return [f"{path}:{number}" for path, number in sorted(found)]
 
 
 def check_conflict_markers(markers):
@@ -267,7 +237,7 @@ def check_body(body, tier, reasons, review_gate=None, head=None, head_diff=None)
     body's lines are checked. head and head_diff, when given, fill the sha and the diff hash in
     the Verdict item the failure messages suggest.
     """
-    lines = rendered_lines(body)
+    lines = rendered_items(body)
     failures, passes = [], []
 
     claimed = None
@@ -460,10 +430,10 @@ def main(argv):
             head=head,
             head_diff=head_diff,
         )
+        cap_failures, cap_passes = check_caps(os.environ.get("PR_BODY", ""), caps_before, caps_after)
     except (review_tier.GitError, review_tier.ToolError, OSError) as error:
         print(f"check-pr-body: {error}", file=sys.stderr)
         return 1
-    cap_failures, cap_passes = check_caps(os.environ.get("PR_BODY", ""), caps_before, caps_after)
     marker_failures, marker_passes = check_conflict_markers(markers)
     failures = failures + cap_failures + marker_failures
     passes = passes + cap_passes + marker_passes

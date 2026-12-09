@@ -10,6 +10,7 @@
     "prepare": "husky"
   },
   "devDependencies": {
+    "commonmark": "0.31.2",
     "eslint": "9.39.5",
     "espree": "10.4.0",
     "globals": "17.14.0",

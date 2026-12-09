@@ -658,7 +658,7 @@ class RuleTests(unittest.TestCase):
                 self.assertEqual(classify([path], None, None), (2, [f"{path} (high-risk directory)"]))
 
     def test_review_gate_files_are_tier_2(self):
-        for path in ("scripts/review-tier.py", "scripts/check-pr-body.py", "scripts/same-code.mjs"):
+        for path in ("scripts/review-tier.py", "scripts/check-pr-body.py", "scripts/same-code.mjs", "scripts/read-caps.mjs", "scripts/list-items.mjs"):
             with self.subTest(path=path):
                 self.assertEqual(classify([path], None, None), (2, [f"{path} (review gate)"]))
 
@@ -809,9 +809,9 @@ class FormatOnlyTests(unittest.TestCase):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
 
-    def run_script(self, path, before, after):
+    def run_script(self, path, before, after, mode=None):
         """Commit path holding before (None: absent), leave after (None: deleted) in the working
-        tree, and return review-tier.py's stdout."""
+        tree, with mode when given, and return review-tier.py's stdout."""
         if before is not None:
             self.write(path, before)
         self.git("add", "-A")
@@ -820,6 +820,8 @@ class FormatOnlyTests(unittest.TestCase):
             (self.root / path).unlink()
         else:
             self.write(path, after)
+        if mode is not None:
+            (self.root / path).chmod(mode)
         result = subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "review-tier.py"), "main"],
             capture_output=True,
@@ -843,6 +845,14 @@ class FormatOnlyTests(unittest.TestCase):
             "extension/stream/offscreen.js",
             "// Old note.\nconst a = 1; /* why */\nfunction f() {\n  return a;\n}\n",
             "// New note,\n// over two lines.\nconst a = 1;\nfunction f() {\n  // Says more.\n  return a;\n}\n",
+        )
+
+    def test_mode_only_change_is_the_path_tier(self):
+        # #154 case 9: an executable bit is not a comment or formatting change.
+        code = "export const a = 1;\n"
+        self.assertEqual(
+            self.run_script("extension/rail/rail.js", code, code, mode=0o755),
+            "Review tier: 1\nextension/rail/rail.js\n",
         )
 
     def test_format_only_js_is_tier_0(self):
