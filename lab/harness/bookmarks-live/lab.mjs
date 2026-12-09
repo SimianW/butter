@@ -40,7 +40,7 @@ const digestTree = async (dir) => {
 // `L`: the lab library (lib/lab.mjs); `source`: the extension to install; `fixture`: the lab
 // fixture's name; `labId`: the lab to take ('auto' when unset); `owner`: a lock on lab `labId`
 // already held under that owner, borrowed instead of taken (for the matrix it must include the
-// perf lock). Returns what every scenario drives: { L, lab, browser, context, page, worker, cdp }.
+// perf lock; both are checked before the browser is touched). Returns what every scenario drives: { L, lab, browser, context, page, worker, cdp }.
 export async function launchLive({ L, mode, source, fixture, record, defer, labId, owner }) {
   const WASH = mode === 'wash';
   const { summary } = record,
@@ -80,6 +80,17 @@ export async function launchLive({ L, mode, source, fixture, record, defer, labI
   if (owner) {
     requireThat(labId, 'LAB_OWNER needs LAB_ID, the lab its lock holds');
     lab = { ...L.getLab(labId, { needsFixture: fixture }), owner };
+    // Check the borrowed locks before anything touches the browser: a wrong owner would otherwise
+    // restart a browser another run is using, and fail only at L.restore.
+    const status = L.lockStatus(lab.id);
+    for (const which of WASH ? [lab.id] : [lab.id, 'perf']) {
+      const row = status.find((r) => String(r.lab) === String(which));
+      const holder = row?.held ? row.owner : null;
+      requireThat(
+        holder === owner,
+        `LAB_OWNER ${JSON.stringify(owner)} does not hold the ${which === 'perf' ? 'perf lock' : `lock on lab ${lab.id}`} (holder: ${JSON.stringify(holder)})`,
+      );
+    }
   } else {
     lab = L.acquire(labId || 'auto', {
       owner: WASH ? 'butter-74-bookmarks-live-wash' : 'butter-57-bookmarks-live-4',

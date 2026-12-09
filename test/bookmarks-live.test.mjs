@@ -277,8 +277,9 @@ test('drag-bookmarked: drags covering both bookmark scripts with zero work pass 
 });
 
 // The lab step of launchLive (bookmarks-live/lab.mjs) with a fake lab library, stopped right after
-// the lock is taken: the lab it asks for, and which cleanups it registers.
-async function lockStep({ labId, owner }) {
+// the lock is taken: the lab it asks for, and which cleanups it registers. `locks`: the owner of
+// each held lock that lockStatus reports (lab 2 and perf), as lib/lab.mjs's rows give them.
+async function lockStep({ labId, owner, mode = 'wash', locks = {} }) {
   const { launchLive } = await import('../lab/harness/bookmarks-live/lab.mjs');
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'butter-live-home-')),
     source = path.join(home, 'ext'),
@@ -295,6 +296,10 @@ async function lockStep({ labId, owner }) {
       { ...lab, owner: opts.owner }
     ),
     getLab: (which, req) => (calls.push(['getLab', which, req.needsFixture]), lab),
+    lockStatus: (which) => (
+      calls.push(['lockStatus', which]),
+      [2, 'perf'].map((id) => ({ lab: id, held: id in locks, owner: locks[id] ?? null }))
+    ),
     release: (l) => (calls.push(['release', l.owner]), { lab_released: true, perf_released: true }),
     restore: async (l) => {
       calls.push(['restore', l.owner]);
@@ -306,7 +311,7 @@ async function lockStep({ labId, owner }) {
   };
   const record = createRecord({
     out: path.join(home, 'out'),
-    mode: 'wash',
+    mode,
     testedHead: 'test',
     errorFile: path.join(home, 'err'),
     verbose: false,
@@ -316,7 +321,7 @@ async function lockStep({ labId, owner }) {
     await assert.rejects(
       launchLive({
         L,
-        mode: 'wash',
+        mode,
         source,
         fixture: 'demo-en12',
         record,
@@ -324,7 +329,7 @@ async function lockStep({ labId, owner }) {
         labId,
         owner,
       }),
-      /stop after the lock step|LAB_OWNER needs LAB_ID/,
+      /stop after the lock step|LAB_OWNER needs LAB_ID|LAB_OWNER .* does not hold/,
     );
   } finally {
     process.env.HOME = HOME;
@@ -344,12 +349,48 @@ test('the live lab takes the lock on LAB_ID, or on the first free lab when unset
 });
 
 test('LAB_OWNER borrows the held lock on LAB_ID: the lab is restored but the lock is not released', async () => {
-  const { calls, cleanup } = await lockStep({ labId: '2', owner: 'outer' });
+  const { calls, cleanup } = await lockStep({ labId: '2', owner: 'outer', locks: { 2: 'outer' } });
   assert.deepEqual(calls, [
     ['getLab', '2', 'demo-en12'],
+    ['lockStatus', 2],
     ['restore', 'outer'],
   ]);
   assert.equal(cleanup.lockBorrowed, true);
   // Without LAB_ID there is no telling which lab the borrowed lock holds.
   assert.deepEqual((await lockStep({ owner: 'outer' })).calls, []);
+});
+
+// A borrowed lock another owner holds (a typo, an expired lock, someone else's run): fail before
+// the browser is touched (browserArgs would throw "stop after the lock step") and before a restore
+// is registered.
+test('LAB_OWNER that does not hold the lab lock fails before any browser action', async () => {
+  for (const locks of [{ 2: 'someone-else' }, {}]) {
+    const { calls } = await lockStep({ labId: '2', owner: 'outer', locks });
+    assert.deepEqual(calls, [
+      ['getLab', '2', 'demo-en12'],
+      ['lockStatus', 2],
+    ]);
+  }
+});
+
+test('LAB_OWNER for the matrix needs the perf lock too', async () => {
+  for (const perf of ['someone-else', undefined]) {
+    const { calls } = await lockStep({
+      labId: '2',
+      owner: 'outer',
+      mode: 'matrix',
+      locks: { 2: 'outer', perf },
+    });
+    assert.deepEqual(calls, [
+      ['getLab', '2', 'demo-en12'],
+      ['lockStatus', 2],
+    ]);
+  }
+  const { calls } = await lockStep({
+    labId: '2',
+    owner: 'outer',
+    mode: 'matrix',
+    locks: { 2: 'outer', perf: 'outer' },
+  });
+  assert.deepEqual(calls.at(-1), ['restore', 'outer']);
 });
