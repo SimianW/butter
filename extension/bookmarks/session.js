@@ -2,8 +2,8 @@
 // owns which account and conversation are in view, the conversation's list (read once from the
 // store, read again after it was unavailable, after bookmarks were off and after a Clear), the raw ids behind hashed ones (kept across
 // unmounts: an answer that streamed in this tab is never in a page GET), the staleness last seen
-// in the tab, the edits seen in the tab (which question replaced which, #66), the dots that grow
-// in, and the store writes: create, remove and their Undo. It
+// in the tab, the edits seen in the tab (which question replaced which on the shown branch, #66),
+// the dots that grow in, and the store writes: create, remove and their Undo. It
 // publishes `{ revision, groups }` toward the rail, where `revision` is the rail's revision of the
 // items they were resolved against, and hands each save and remove to the notification with its
 // Undo. Nothing is read while bookmarks are off (the rail or Bookmarks switched off, or Butter
@@ -71,9 +71,11 @@
     const replacedBy = new Map();
     // The rail's items went from `before` to `after` for the same conversation. An edit is what
     // rail/conversations.js `addSent` makes of one: the items up to the edited question's parent
-    // kept, everything after them gone, and new items after them starting with the edit. Only that
-    // shape counts: an earlier page (nothing kept at the front), a newest page that replaces the
-    // window, or a reconcile (old items after the cut) records nothing.
+    // kept, everything after them gone, and new items after them starting with the edit. A newest
+    // page whose branch replaced questions after a kept prefix counts too: the shown branch moved
+    // off them, whoever made the edit (another tab, or a version switch). Only that shape counts:
+    // an earlier page (nothing kept at the front), a newest page that replaces the window, or a
+    // reconcile (old items after the cut) records nothing.
     function edited(conv, before, after) {
       let k = 0;
       while (k < before.length && k < after.length && before[k].id === after[k].id) k++;

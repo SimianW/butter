@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const B = require('../extension/bookmarks/model.js');
-const { sha, settle, A, tab } = require('./helpers/bookmark-session.cjs');
+const { sha, settle, A, TEXT, tab } = require('./helpers/bookmark-session.cjs');
 
 // Fred's review of #227: the loaded window starts at question 5 (its parent, a hidden message, is
 // the only item before it) and question 5 is edited. rail/conversations.js cuts what followed the
@@ -62,4 +62,32 @@ test('an earlier page, or a newest page that replaces the window, records no edi
   t.session.view('conv-1', other, false, 3);
   await settle();
   assert.deepEqual(t.marks(), { [B.EARLIER]: [[legacy, false, false]] });
+});
+
+// Fred's review of #227: a newest-page refetch with no send from this tab. A page that starts at a
+// listed item keeps the items before it and takes the server's after it (rail/conversations.js),
+// so the window [h4, 5, answer] becomes [h4, 5', answer'] only when ChatGPT's current branch
+// replaced 5 (edited in another tab, or a version switched). Intended: the shown branch moved off 5.
+test('a newest page that replaced the question after a kept prefix: stale under it, back when switched back', async () => {
+  const t = tab();
+  const legacy = t.store.put({ msg: sha('a5'), ask: sha('q5') }); // no time: stored before #66
+  const before = WINDOW.slice(0, 3);
+  t.session.setAccount(A);
+  t.session.view('conv-1', before, false, 1);
+  await settle();
+  assert.deepEqual(t.marks(), { q5: [[legacy, false, false]] });
+  const other = [WINDOW[0], { id: 'q5c', q: 'Fifth, edited', at: 6000 }, { id: 'a5c', at: 6005 }];
+  t.session.view('conv-1', other, false, 2);
+  await settle();
+  assert.deepEqual(t.marks(), { q5c: [[legacy, true, false]] });
+  // Switched back to 5's version: listed again, so under 5 again. Its answer isn't rendered and
+  // its turn isn't mounted, so nothing shows it changed or not: it keeps the stale flag last seen
+  // in the tab (#55), until the answer renders with its text.
+  t.session.view('conv-1', [...before], false, 3);
+  await settle();
+  assert.deepEqual(t.marks(), { q5: [[legacy, true, false]] });
+  t.page.texts.set('a5', [TEXT]);
+  t.session.check();
+  await settle();
+  assert.deepEqual(t.marks(), { q5: [[legacy, false, false]] });
 });
