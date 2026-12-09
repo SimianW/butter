@@ -9,6 +9,8 @@
   popup now waits for the answer's text before it judges.
 - Fixed a far jump from the question rail sometimes snapping the last part of its slide onto the
   question instead of sliding all the way.
+- Fixed Remember long-chat layouts never putting a remembered layout back: a long chat you reopen
+  gets its saved layouts again, so it no longer lays out every earlier answer in full.
 
 ### Removed
 

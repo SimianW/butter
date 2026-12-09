@@ -269,7 +269,6 @@
         blocksRestored: num(S.blocksRestored),
         recordMs: Math.round(S.recordMs * 10) / 10,
         recordMax: Math.round(S.recordMax * 10) / 10,
-        hooks: num(S.hooks),
         parked: num(S.parked),
         released: num(S.released),
         adopted: num(S.adopted) ?? 0,

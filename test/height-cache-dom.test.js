@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const core = require('../extension/seek/core-main.js');
-const { fixture } = require('./helpers/height-cache-fixture.cjs');
+const { fixture, layoutReady } = require('./helpers/height-cache-fixture.cjs');
 test('real recorder observes blocks inserted after the empty turn, before a later layout', () => {
   const f = fixture();
   f.mutation([{ target: {}, addedNodes: [f.turn], removedNodes: [] }]);
@@ -68,7 +68,9 @@ test('removed streamed blocks stop being observed and can be observed again if r
   assert.ok(f.observed.has(f.item));
 });
 
-test('restore applies cached sizes before any native geometry getter is read', () => {
+// The turn is inserted again: ChatGPT remounts a turn as it scrolls back into view.
+const remount = (f) => f.mutation([{ target: {}, addedNodes: [f.turn], removedNodes: [] }]);
+test('a remounted turn gets its recorded sizes as it is inserted, before any layout read', () => {
   const f = fixture();
   f.blocks.push(f.item);
   f.mutation([{ target: {}, addedNodes: [f.turn], removedNodes: [] }]);
@@ -79,21 +81,10 @@ test('restore applies cached sizes before any native geometry getter is read', (
   f.flush();
   f.context.__butterLayoutCache.get('a').removed = true;
   f.nativeReads.length = 0;
-  const bubble = Object.assign(new f.Element(), {
-    firstElementChild: { classList: { contains: () => true } },
-    closest: (s) => (s === '.thread-scroll-container' ? f.sc : {}),
-  });
-  void bubble.clientWidth;
-  assert.equal(
-    f.nativeReads.length,
-    1,
-    'only the final original getter may read layout; restore itself must not',
-  );
-  assert.equal(
-    f.nativeReads[0],
-    'auto',
-    'sizes must be installed before the original geometry read',
-  );
+  remount(f);
+  assert.equal(f.turn.style.containIntrinsicSize, 'auto 500px', 'restored as it mounts');
+  assert.equal(f.item.style.containIntrinsicSize, 'auto 26px');
+  assert.equal(f.nativeReads.length, 0, 'restore reads no layout before ChatGPT lays it out');
 });
 
 test('the recorder keeps inline and display TeX spans with measured display height and trimmed offsets', () => {
@@ -625,28 +616,13 @@ test('restore leaves content-visibility alone when the cv setting is off', () =>
       hasAttribute: () => false,
       getAttribute: (n) => (n === 'data-butter-off' ? off : null),
     };
-    const bubble = Object.assign(new f.Element(), {
-      firstElementChild: { classList: { contains: () => true } },
-      closest: (s) => (s === '.thread-scroll-container' ? f.sc : {}),
-    });
-    void bubble.clientWidth;
+    remount(f);
     const cvOff = off.split(' ').includes('cv');
     assert.equal(f.turn.style.contentVisibility, cvOff ? undefined : 'auto', off);
     assert.equal(f.item.style.contentVisibility, cvOff ? undefined : 'auto', off);
     assert.equal(f.item.style.containIntrinsicSize, cvOff ? undefined : 'auto 26px', off);
   }
 });
-
-// What the layout fingerprint reads, for tests that run it (a page root, the scroller's column).
-const layoutReady = (f, off = null) => {
-  f.sc.querySelector = () => null;
-  f.context.devicePixelRatio = 1;
-  f.context.document.documentElement = {
-    className: '',
-    hasAttribute: () => false,
-    getAttribute: (n) => (n === 'data-butter-off' ? off : null),
-  };
-};
 
 // Saved layouts serve only the seek preview, so layouts on alone (seek and cv off) measure nothing.
 test('nothing is measured while seek and cv are off, whatever layouts are', () => {
@@ -968,11 +944,7 @@ test('a regenerated answer in a restored turn is not recorded at its placeholder
   const { f } = recorded();
   layoutReady(f);
   f.context.__butterLayoutCache.get('a').removed = true;
-  const bubble = Object.assign(new f.Element(), {
-    firstElementChild: { classList: { contains: () => true } },
-    closest: (s) => (s === '.thread-scroll-container' ? f.sc : {}),
-  });
-  void bubble.clientWidth;
+  remount(f);
   assert.equal(f.turn.style.contentVisibility, 'auto', 'restored');
   const state = () =>
     f.mutation([
@@ -1319,11 +1291,7 @@ test('a dev listener hears each record, rejection and restore with its turn key'
   ]);
   heard.length = 0;
   f.context.__butterLayoutCache.get('a').removed = true;
-  const bubble = Object.assign(new f.Element(), {
-    firstElementChild: { classList: { contains: () => true } },
-    closest: (s) => (s === '.thread-scroll-container' ? f.sc : {}),
-  });
-  void bubble.clientWidth;
+  remount(f);
   assert.deepEqual(heard, [['restore', { blocks: 1 }, 'a']]);
   // A listener that throws never breaks recording.
   f.context.__butterLayoutCache.tap = () => {
