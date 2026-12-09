@@ -1,6 +1,6 @@
 # Acceptance-3 stage 4 · D find (#131)
 
-The verdict pools the three find calls from each replay. The fix median must be at or below the greater of twice the main median and the main median plus 150 ms. All six Select All lengths must match.
+The verdict pools the three find calls from each replay. The fix median must be at or below the greater of twice the main median and the main median plus 150 ms. All six Select All lengths must match. It measures `window.find` finding and selecting the target, and `selectAllChildren` on the last turn; it does not exercise the browser's find bar (Ctrl+F) or a page-wide Ctrl+A.
 
 ```text
 PASS 6. D find ms 89.6 [81.6–152.6] vs 84.2 [81–94.9], limit 239.6 ms. Select-all chars 35863 / 35863 / 35863 vs 35863 / 35863 / 35863.
@@ -42,7 +42,7 @@ The 20-second idle baseline and replay windows use the same sampler and threshol
 
 Verified the local replay hook, non-GET guard, zero conversation POST escapes and unchanged server turn count on reload in 6/6 attempts.
 
-| Run | Exit | Guard-blocked non-GET | Conversation POST escapes | Server turns before | After reload | Verified |
+| Run | Exit | Guard-blocked non-GET (run JSON, through the reload; the log line prints before it) | Conversation POST escapes | Server turns before | After reload | Verified |
 | --- | --- | --- | --- | --- | --- | --- |
 | [main-find-1](main-find-1.log) | 0 | 10 | 0 | 5 | 5 | yes |
 | [fixed34-find-1](fixed34-find-1.log) | 0 | 8 | 0 | 5 | 5 | yes |

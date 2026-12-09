@@ -45,7 +45,7 @@ Flagged seconds across each full invocation, in run order: 7 / 48 / 2 / 2 / 5 / 
 
 Verified the local replay hook, non-GET guard, zero conversation POST escapes and unchanged server turn count on reload in 6/6 attempts.
 
-| Run | Exit | Guard-blocked non-GET | Conversation POST escapes | Server turns before | After reload | Verified |
+| Run | Exit | Guard-blocked non-GET (run JSON, through the reload; the log line prints before it) | Conversation POST escapes | Server turns before | After reload | Verified |
 | --- | --- | --- | --- | --- | --- | --- |
 | [main-drag-1](main-drag-1.log) | 0 | 12 | 0 | 5 | 5 | yes |
 | [fixed34-drag-1](fixed34-drag-1.log) | 0 | 22 | 0 | 5 | 5 | yes |

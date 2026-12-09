@@ -75,7 +75,7 @@ The existing stream-cause sampler ran in a separate process, once per second thr
 
 Verified the local replay hook, non-GET guard, zero conversation POST escapes and unchanged server turn count on reload in 6/6 attempts.
 
-| Run | Exit | Guard-blocked non-GET | Conversation POST escapes | Server turns before | After reload | Verified |
+| Run | Exit | Guard-blocked non-GET (run JSON, through the reload; the log line prints before it) | Conversation POST escapes | Server turns before | After reload | Verified |
 | --- | --- | --- | --- | --- | --- | --- |
 | [main-reader-1](main-reader-1.log) | 0 | 8 | 0 | 5 | 5 | yes |
 | [fixed34-reader-1](fixed34-reader-1.log) | 0 | 12 | 0 | 5 | 5 | yes |

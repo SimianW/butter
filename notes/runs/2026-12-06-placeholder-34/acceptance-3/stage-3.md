@@ -17,7 +17,7 @@ The native reader ran before pair 3 to reserve its 900-second timeout within the
 
 ## C2 jump
 
-Blank frames and time use the longest contiguous veiled, skipped or opacity-zero interval. Drawn jumps use the post-draw anchor. End error is the absolute distance in blocks from the aimed index.
+Blank frames and time use the longest contiguous veiled, skipped or opacity-zero interval. Drawn jumps use the post-draw anchor. The jump is signed and runs the other way on the fix: every main run moved the anchor by −724.3 px and every fix run by +487 px, so #218's acceptance should check both directions, not only that the jump shrinks. End error is the absolute distance in blocks from the aimed index.
 
 | Run | Target | Centre at end | End error | Blank frames | Blank ms | Drawn jumps >4 px | Max post-draw move px |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -54,7 +54,7 @@ Flagged seconds across each full invocation, in run order — 2 / 1 / 1 / 0 / 0 
 
 Verified the local replay hook, non-GET guard, zero conversation POST escapes and unchanged server turn count on reload in 7/7 attempts.
 
-| Run | Exit | Guard-blocked non-GET | Conversation POST escapes | Server turns before | After reload | Verified |
+| Run | Exit | Guard-blocked non-GET (run JSON, through the reload; the log line prints before it) | Conversation POST escapes | Server turns before | After reload | Verified |
 | --- | --- | --- | --- | --- | --- | --- |
 | [main-jump-1](main-jump-1.log) | 0 | 10 | 0 | 5 | 5 | yes |
 | [fixed34-jump-1](fixed34-jump-1.log) | 0 | 7 | 0 | 5 | 5 | yes |
