@@ -164,20 +164,20 @@ branch. `isRendered()` returned true in 36 ms on #125 and 37 ms on main.
 Both tabs were visible throughout, and neither entered `waiting-for-reply`.
 
 Verification calls `waitFor(verified, TIMING.verify)` at line 177 of
-[run.js](../../../extension/branch/run.js#L177). Its poll yields at line 88
+[run.js](https://github.com/SimianW/butter/blob/2753c1b2bda38e631fdfb96deb71475b47d0124f/extension/branch/run.js#L177). Its poll yields at line 88
 on #125 (line 68 on main). When execution resumes, the predicate runs before
 the deadline check at lines 85–87 (main 65–67), so a render that passes the
 predicate can complete verification after the nominal 15-second window.
 The 1-second stream settle at lines 133–149 (main 85–101) is before branching.
-The branch-render predicate is in [page.js](../../../extension/branch/page.js#L242)
+The branch-render predicate is in [page.js](https://github.com/SimianW/butter/blob/2753c1b2bda38e631fdfb96deb71475b47d0124f/extension/branch/page.js#L242)
 (main lines 208–214).
 
 The remaining 22–23 s elapsed in sending. On both builds the synchronous
 `fill()` call occupied about 14.8 s. It focuses the composer and calls
 `document.execCommand('insertText', false, text)` at lines 318–322 of
-[page.js](../../../extension/branch/page.js#L318) (main 254–258). The first
+[page.js](https://github.com/SimianW/butter/blob/2753c1b2bda38e631fdfb96deb71475b47d0124f/extension/branch/page.js#L318) (main 254–258). The first
 `sendButton()` result was false and the next was true after a 5-second
-poll at [run.js line 256](../../../extension/branch/run.js#L256) (main line 206).
+poll at [run.js line 256](https://github.com/SimianW/butter/blob/2753c1b2bda38e631fdfb96deb71475b47d0124f/extension/branch/run.js#L256) (main line 206).
 The subsequent identity, rendered-state and draft checks took under 100 ms
 combined on each build. On main a 22.213 s browser frame overlapped the fill
 and send-button wait. The trace has frame durations and adapter timings,

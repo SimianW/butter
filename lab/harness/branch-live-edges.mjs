@@ -24,8 +24,8 @@ import path from 'node:path';
 import os from 'node:os';
 import { butterDriver } from './driver/butter.mjs';
 import {
-  allowNativeBranch, branchPath, lastReplyText, observeBranch, replyHash, replySelector,
-  selectedReply, sendPath, verdict, waitForBranchState,
+  allowNativeBranch, branchPath, closeRunTabs, draftHasQuote, lastReplyText, observeBranch,
+  replyHash, replySelector, selectedReply, sendPath, verdict, waitForBranchState,
 } from './branch/live-evidence.mjs';
 
 const out = process.env.OUT_DIR || await fs.mkdtemp(path.join(os.tmpdir(), 'butter-branch-edges-'));
@@ -47,6 +47,9 @@ const QUESTION = 'Explain this passage briefly.';
 for (let i = 0; i < 60 && !(await L.cdpVersion(lab)); i++)
   await new Promise((resolve) => setTimeout(resolve, 500));
 const { browser, context } = await L.connect(lab);
+const existing = new Set(context.pages());
+// Closed before disconnecting, even when a step throws (see closeRunTabs).
+let dest, home;
 await L.sendGuard(context, lab);
 await allowNativeBranch(context);
 await context.addInitScript(observeBranch, replySelector);
@@ -279,7 +282,7 @@ run: try {
   const opened = context.waitForEvent('page', { timeout: 15000 });
   const enterAt = Date.now();
   await page.locator(`${HOST} textarea`).press('Enter');
-  const dest = await opened;
+  dest = await opened;
   watch(dest, 'branch');
   await dest.waitForURL((url) => url.pathname === new URL(before.url).pathname, { waitUntil: 'commit' });
   await dest.bringToFront();
@@ -334,8 +337,7 @@ run: try {
   stream.sendClicks = sends.map((c) => ({
     inBranch: c.path.includes('/c/') && !c.path.toLowerCase().includes(original),
     afterSelectedReply: replyHash(c.reply) === replyHash(selected.text),
-    question: !!c.draft?.includes(QUESTION) &&
-      c.draft.replace(/\s+/g, ' ').includes(selected.quote.replace(/\s+/g, ' ')),
+    question: !!c.draft?.includes(QUESTION) && draftHasQuote(c.draft, selected.quote),
     ms: c.at - enterAt,
   }));
   stream.requests = requests.filter((r) => r.at >= enterAt).map(({ at, ...r }) => ({ ...r, ms: at - enterAt }));
@@ -439,7 +441,7 @@ run: try {
   await temp.close();
 
   // ---- Home page: Chat / Work switch (clicked back to Chat), composer form attributes.
-  const home = await context.newPage();
+  home = await context.newPage();
   await home.setViewportSize({ width: 1280, height: 800 });
   await home.goto('https://chatgpt.com/', { waitUntil: 'domcontentloaded' });
   await home.locator('.ProseMirror[contenteditable="true"]:visible').waitFor({ timeout: 45000 });
@@ -459,6 +461,10 @@ run: try {
   throw error;
 } finally {
   await fs.writeFile(path.join(out, `live-${LANG}.json`), JSON.stringify(results, null, 1) + '\n');
-  await browser.close();
+  try {
+    await closeRunTabs(context, existing, [dest, home]);
+  } finally {
+    await browser.close();
+  }
 }
 console.log(JSON.stringify({ ...results, stream: undefined }, null, 1));

@@ -20,6 +20,37 @@ export const allowNativeBranch = (context) =>
     return route.fallback();
   });
 
+// A quote spanning several lines gets a Markdown `> ` prefix on each line of the draft.
+export const draftHasQuote = (draft, quote) =>
+  !!draft
+    ?.replace(/^>\s?/gm, '')
+    .replace(/\s+/g, ' ')
+    .includes(quote.replace(/\s+/g, ' '));
+
+// The send guard and the branch allowance are routes of this CDP connection. Before it closes,
+// clear and close the given tabs and every chatgpt.com (or still blank) tab opened since `existing`
+// was taken, so no run left behind can click Send unguarded. A second pass catches a late tab.
+export async function closeRunTabs(context, existing, tabs = []) {
+  for (let pass = 0; pass < 2; pass++) {
+    if (pass) await new Promise((resolve) => setTimeout(resolve, 2000));
+    const opened = context
+      .pages()
+      .filter(
+        (page) =>
+          !existing.has(page) && /^(https:\/\/chatgpt\.com\/|about:blank)/.test(page.url()),
+      );
+    for (const page of new Set([...tabs.filter(Boolean), ...opened])) {
+      if (page.isClosed()) continue;
+      const editors = await page
+        .locator('.ProseMirror[contenteditable="true"]:visible')
+        .all()
+        .catch(() => []);
+      for (const editor of editors) await editor.fill('', { timeout: 1500 }).catch(() => {});
+      await page.close().catch(() => {});
+    }
+  }
+}
+
 export const replyHash = (text) =>
   text && createHash('sha256').update(text.replace(/\s+/g, ' ').trim()).digest('hex');
 

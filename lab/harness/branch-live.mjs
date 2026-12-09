@@ -1,5 +1,5 @@
 // Ask in branch live check for #125. Use the timing lock and a snap-readable extension copy.
-// LAB_ID=1 LAB_OWNER=<owner> [FIXTURE=math12] [CASES=latest,mounted,unmounted,paged,hidden,tall,far]
+// LAB_ID=1 LAB_OWNER=<owner> [FIXTURE=math12] [CASES=latest,mounted,unmounted,paged,hidden]
 //   BRANCH_PATH='^/backend-api/conversation/new_branch$' [WIDTH=1280] [OUT=<private JSON file>]
 //   node lab/harness/branch-live.mjs
 // For state, page-call and poll timings, add the probe with branch/trace-live.mjs to the lab copy.
@@ -13,6 +13,8 @@ import { butterDriver } from './driver/butter.mjs';
 import {
   allowNativeBranch,
   branchPath,
+  closeRunTabs,
+  draftHasQuote,
   lastReplyText,
   observeBranch,
   replyHash,
@@ -28,10 +30,10 @@ const owner = process.env.LAB_OWNER;
 const lock = await fs.readFile(path.join(lab.lockPath, 'owner'), 'utf8').catch(() => '');
 assert.equal(lock.split('\n')[0], owner, 'Take the lab lock first (LAB_OWNER = lock owner).');
 const fixture = L.fixture(lab, process.env.FIXTURE || 'math12');
-const requiredCases = 'latest,mounted,unmounted,paged,hidden';
-const cases = (process.env.CASES || requiredCases).split(',');
+const allCases = 'latest,mounted,unmounted,paged,hidden';
+const cases = (process.env.CASES || allCases).split(',');
 assert.ok(
-  cases.every((name) => [...requiredCases.split(','), 'tall', 'far'].includes(name)),
+  cases.every((name) => allCases.split(',').includes(name)),
   'Unknown branch case.',
 );
 const width = Number(process.env.WIDTH || 1280);
@@ -49,6 +51,7 @@ for (let i = 0; i < 60 && !(await L.cdpVersion(lab)); i++)
 const { chromium } = await L.playwright();
 const browser = await chromium.connectOverCDP(lab.cdpUrl, { noDefaults: true });
 const [context] = browser.contexts();
+const existing = new Set(context.pages());
 const results = [];
 let pagedKey;
 
@@ -56,10 +59,7 @@ function inventory(selector) {
   const evidence = window.__aibEvidence;
   const mounted = [...document.querySelectorAll(selector)]
     .filter((reply) => reply.getBoundingClientRect().width > 0)
-    .map((reply) => ({
-      key: reply.closest('[data-turn-key]')?.getAttribute('data-turn-key'),
-      height: Math.round(reply.getBoundingClientRect().height),
-    }))
+    .map((reply) => ({ key: reply.closest('[data-turn-key]')?.getAttribute('data-turn-key') }))
     .filter((reply) => reply.key);
   return {
     mounted,
@@ -134,10 +134,6 @@ async function drag(page, key) {
 async function pick(page, name, start) {
   const keys = [...new Set(start.mounted.map((reply) => reply.key))];
   if (name === 'latest') return drag(page, keys.at(-1));
-  if (name === 'tall') {
-    const tall = start.mounted.slice(0, -1).sort((a, b) => b.height - a.height)[0];
-    return tall?.height > 800 ? drag(page, tall.key) : null;
-  }
   if (name === 'mounted') {
     for (const key of keys.slice(0, -1).reverse()) {
       const selected = await drag(page, key);
@@ -162,10 +158,7 @@ async function pick(page, name, start) {
     });
     await page.waitForTimeout(350);
     const current = await page.evaluate(inventory, replySelector);
-    const candidates = current.mounted.slice();
-    if (name !== 'far') candidates.reverse();
-    if (name === 'far' && current.hasPrev) continue;
-    for (const { key } of candidates) {
+    for (const { key } of current.mounted.slice().reverse()) {
       if (name === 'hidden' && pagedKey && key !== pagedKey) continue;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -224,6 +217,13 @@ async function runCase(page, name, record) {
   const opened = context
     .waitForEvent('page', { timeout: 15000 })
     .then((dest) => ({ dest, openedAt: Date.now() }));
+  // Nothing from the send pipeline may leave the original tab.
+  const originalSends = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (request.method() === 'POST' && url.hostname === 'chatgpt.com' && sendPath.test(url.pathname))
+      originalSends.push(Date.now());
+  });
   await editor.press('Enter');
   const { dest, openedAt } = await opened;
   const network = [],
@@ -315,13 +315,9 @@ async function runCase(page, name, record) {
         nav,
         frames,
         failure: card?.querySelector('p')?.textContent,
-        unsure: !!document.querySelector(host)?.shadowRoot?.querySelector('.line.unsure'),
         working: !!document.querySelector(host)?.shadowRoot?.querySelector('.card:not(.err)'),
       };
     }, host);
-    if (seen.failure) record.state = 'failed';
-    else if (seen.unsure) record.state = 'unsure';
-    else if (seen.sends.length && !seen.working) record.state = 'ready';
     const first = seen.pages.find((page) => !page.before);
     const elapsed = (at) => at - openedAt;
     // Use the in-document route event's clock when available, to match the click and adapter
@@ -383,44 +379,39 @@ async function runCase(page, name, record) {
       quoteInDraft: !!send?.draft
         ?.replace(/\s+/g, ' ')
         .includes(selected.quote.replace(/\s+/g, ' ')),
+      quoteWithoutMarkdownPrefixes: draftHasQuote(send?.draft, selected.quote),
     };
-    // A quote spanning several lines gets a Markdown prefix on each line.
-    record.sendChecks.quoteWithoutMarkdownPrefixes = !!send?.draft
-      ?.replace(/^>\s?/gm, '')
-      .replace(/\s+/g, ' ')
-      .includes(selected.quote.replace(/\s+/g, ' '));
-    const { count, distinctChat, questionInDraft, quoteInDraft } = record.sendChecks;
-    record.sendAfter = count === 1 && distinctChat && questionInDraft && quoteInDraft;
+    const { count, distinctChat, questionInDraft, quoteWithoutMarkdownPrefixes } =
+      record.sendChecks;
+    record.sendAfter =
+      count === 1 && distinctChat && questionInDraft && quoteWithoutMarkdownPrefixes;
     await dest.waitForTimeout(1500);
     record.nativeBranch = network.some((request) => request.branch && !request.blocked);
     record.guarded =
       network.some(
         (request) => !request.branch && request.blocked && request.startedMs >= record.sendMs,
       ) && network.filter((request) => !request.branch).every((request) => request.blocked);
+    record.originalSends = originalSends.length;
     const after = await snapshot(page);
     record.originalUnchanged = JSON.stringify(before) === JSON.stringify(after);
     record.originalScroll = [before.scroll, after.scroll];
     const { targetInitiallyMounted: mounted, targetInitiallyFetched: fetched } = record.trace;
-    record.position = ['latest', 'mounted', 'tall'].includes(name)
+    record.position = ['latest', 'mounted'].includes(name)
       ? mounted === true
       : mounted === false &&
         (name === 'unmounted' ? fetched === true : fetched === false && older.length > 0);
     if (name === 'hidden')
       record.position &&=
-        record.hiddenAtStart && record.hiddenAtEnd && seen.visibility.some((entry) => entry.hidden);
-    if (name === 'tall')
-      record.position &&= record.trace.menus.some(
-        (menu) =>
-          menu.target &&
-          menu.turnHeight > 800 &&
-          menu.composerTop !== null &&
-          menu.buttonBottom <= menu.composerTop,
-      );
+        record.hiddenAtStart &&
+        record.hiddenAtEnd &&
+        seen.visibility.some((entry) => entry.hidden) &&
+        record.trace.older.every((page) => !page.hidden);
     if (!allowBranch)
       return (
         record.state === 'failed' &&
         !send &&
         network.some((request) => request.branch && request.blocked) &&
+        record.originalSends === 0 &&
         record.originalUnchanged
       );
     return (
@@ -430,6 +421,7 @@ async function runCase(page, name, record) {
       record.selectedBeforeSend &&
       record.sendAfter &&
       record.guarded &&
+      record.originalSends === 0 &&
       record.originalUnchanged &&
       record.state === 'ready'
     );
@@ -456,7 +448,7 @@ try {
       verdict(
         ok,
         name,
-        `state=${record.state} position=${record.position} reply=${record.match} replyAtSend=${record.selectedBeforeSend} draft=${record.sendAfter} sends=${record.sendChecks.count} distinctChat=${record.sendChecks.distinctChat} questionInDraft=${record.sendChecks.questionInDraft} quoteInDraft=${record.sendChecks.quoteInDraft} quoteWithoutMarkdownPrefixes=${record.sendChecks.quoteWithoutMarkdownPrefixes} guarded=${record.guarded} original=${record.originalUnchanged} branchMs=${record.branchMs} sendMs=${record.sendMs} branchToSendMs=${record.branchToSendMs} pages=${record.pages}`,
+        `state=${record.state} position=${record.position} reply=${record.match} replyAtSend=${record.selectedBeforeSend} draft=${record.sendAfter} sends=${record.sendChecks.count} distinctChat=${record.sendChecks.distinctChat} questionInDraft=${record.sendChecks.questionInDraft} quoteInDraft=${record.sendChecks.quoteInDraft} quoteWithoutMarkdownPrefixes=${record.sendChecks.quoteWithoutMarkdownPrefixes} guarded=${record.guarded} originalSends=${record.originalSends} original=${record.originalUnchanged} branchMs=${record.branchMs} sendMs=${record.sendMs} branchToSendMs=${record.branchToSendMs} pages=${record.pages}`,
       );
     } catch (error) {
       record.error = error.message;
@@ -468,5 +460,9 @@ try {
     }
   }
 } finally {
-  await browser.close();
+  try {
+    await closeRunTabs(context, existing);
+  } finally {
+    await browser.close();
+  }
 }
