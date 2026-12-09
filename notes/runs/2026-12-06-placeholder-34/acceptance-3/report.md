@@ -235,7 +235,7 @@ Verified the local replay hook, non-GET guard, zero conversation POST escapes an
 
 Cells list medians in main / fix / native order where applicable. [Acceptance-2 report](../acceptance-2/report.md)
 
-| Item | Measure | Acceptance-2 | Acceptance-3 | Verdict |
+| Item | Measure | Acceptance-2 | Acceptance-3 | Item verdict |
 | --- | --- | --- | --- | --- |
 | 1 | Completion height px | 84755.8 / 35993.8 / 36519.3 | 84222.1 / 35993.8 / 36519.3 | PASS → PASS |
 | 2 | Veiled | 567 / 567 / 0 | 565 / 565 / 0 | PASS → PASS |
