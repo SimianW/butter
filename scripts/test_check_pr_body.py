@@ -1208,28 +1208,32 @@ class WorkflowTest(unittest.TestCase):
     def test_draft_runs_under_another_name_and_ready_runs_the_check(self):
         # Branch protection counts a skipped required check as passed, so a draft must not
         # skip `pr-body`: it runs under another name, and marking it ready runs the real check.
+        # The draft state is the one `pr-state` reads through the API, not the event's (#101).
         workflow = (ROOT / ".github" / "workflows" / "pr-body.yml").read_text(encoding="utf-8")
         self.assertIn("types: [opened, edited, synchronize, reopened, ready_for_review]", workflow)
         self.assertIn(
-            "name: ${{ github.event.pull_request.draft && 'pr-body (draft, runs when ready)' || 'pr-body' }}",
+            "name: ${{ needs.pr-state.outputs.draft == 'false' && 'pr-body' || 'pr-body (draft, runs when ready)' }}",
             workflow,
         )
         job = workflow.split("  pr-body:\n", 1)[1].split("    steps:\n", 1)[0]
-        self.assertNotIn("    if:", job)
+        # Only `!cancelled()`: a failed pr-state must not skip the job, which would pass.
+        guards = [line.strip() for line in job.splitlines() if line.startswith("    if:")]
+        self.assertEqual(guards, ["if: ${{ !cancelled() }}"])
         check_step = workflow.split("- name: Check the Review section\n", 1)[1]
-        self.assertIn("if: ${{ !github.event.pull_request.draft }}", check_step.splitlines()[0])
+        self.assertIn("if: ${{ needs.pr-state.outputs.draft == 'false' }}", check_step.splitlines()[0])
 
     def test_every_step_after_the_first_is_skipped_on_a_draft(self):
-        # A draft runs only the echo step; any other unguarded step would run (npm ci, the
+        # A draft runs only the first step; any other unguarded step would run (npm ci, the
         # check) under the draft's name.
         workflow = (ROOT / ".github" / "workflows" / "pr-body.yml").read_text(encoding="utf-8")
-        steps = ("\n" + workflow.split("    steps:\n", 1)[1]).split("\n      - ")[1:]
+        job = workflow.split("  pr-body:\n", 1)[1]
+        steps = ("\n" + job.split("    steps:\n", 1)[1]).split("\n      - ")[1:]
         self.assertGreater(len(steps), 1)
-        self.assertIn("if: github.event.pull_request.draft", steps[0].splitlines()[0])
+        self.assertIn("if: ${{ needs.pr-state.outputs.draft != 'false' }}", steps[0].splitlines()[0])
         for step in steps[1:]:
             with self.subTest(step=step.splitlines()[0]):
                 guards = [line.strip() for line in step.splitlines() if line.strip().startswith("if:")]
-                self.assertEqual(guards, ["if: ${{ !github.event.pull_request.draft }}"])
+                self.assertEqual(guards, ["if: ${{ needs.pr-state.outputs.draft == 'false' }}"])
 
     def test_installs_node_packages_for_the_javascript_comparison(self):
         # review-tier.py compares JavaScript with espree through node; without `npm ci` the check
