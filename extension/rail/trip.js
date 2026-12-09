@@ -55,7 +55,8 @@
       });
     const stream = (m) =>
       streak.animate([{ transform: 'none' }, { transform: `translateY(${m * STREAK}px)` }], {
-        duration: STREAK / ((SPEED * scroller().clientHeight) / 1000),
+        // A chat 0 px tall would make it Infinity, which animate() rejects.
+        duration: STREAK / ((SPEED * Math.max(1, scroller().clientHeight)) / 1000),
         iterations: Infinity,
       });
     // Arrive: the chat, waiting `lead` px short of the target, fades in and scrolls the rest of the

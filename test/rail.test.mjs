@@ -239,6 +239,21 @@ test("a left bookmark card goes after 200 ms unless the pointer comes back; Esca
   assert.equal(shows(), false);
 });
 
+test("the last earlier page hides the three dots: their hint card goes; a tick's card stays", () => {
+  for (const [stop, stays] of [
+    [(nav) => nav.select('.more'), false], // the plain hint, no bookmarks
+    [(nav) => nav.ticks()[1], true],
+  ]) {
+    const nav = setup({ count: 3, hasPrev: true });
+    const shows = () => nav.select('.card').classList.contains('show');
+    nav.select('.rail').emit('focusin', { target: stop(nav) });
+    assert.ok(shows());
+    nav.send({ type: 'page', conv: conversation, before: 'q0', hasPrev: false, items: [] });
+    nav.frame();
+    assert.deepEqual([nav.select('.more').hidden, shows()], [true, stays]);
+  }
+});
+
 // The jump (rail/jump.js) through the rail: the turn tracker's mounts reach its pin, and card rows
 // start bookmark and earlier jumps whose busy dots the rail draws.
 test('a remounted target stays pinned: the turn tracker hands new turns to the jump', async () => {

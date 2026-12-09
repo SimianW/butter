@@ -153,9 +153,10 @@ svg { display: block; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 :host([data-still]) .spinner { animation: none; }
 `;
-  const html = document.documentElement;
+  // ChatGPT can replace <html>: read the current one each time, as shared/settings.js does.
   const isDark = ButterTheme.dark;
-  const lang = () => (html.getAttribute('data-butter-lang') === 'zh' ? 'zh' : 'en');
+  const lang = () =>
+    document.documentElement?.getAttribute('data-butter-lang') === 'zh' ? 'zh' : 'en';
 
   function create() {
     const host = document.createElement('chatgpt-butter-branch');
@@ -164,14 +165,21 @@ svg { display: block; }
     // Keys and clicks inside Butter's UI are not ChatGPT's business (e.g. type-to-focus).
     for (const type of ['keydown', 'keyup', 'keypress', 'pointerdown', 'mousedown', 'click'])
       host.addEventListener(type, (e) => e.stopPropagation());
+    let watched;
     const theme = () => {
+      const html = document.documentElement;
+      if (!html) return;
+      if (watched !== html) {
+        watched = html;
+        new MutationObserver(theme).observe(html, {
+          attributes: true,
+          attributeFilter: [...ButterTheme.ATTRIBUTES, 'data-reduced-motion'],
+        });
+      }
       host.toggleAttribute('data-dark', isDark());
       host.toggleAttribute('data-still', html.getAttribute('data-reduced-motion') === 'true');
     };
-    new MutationObserver(theme).observe(html, {
-      attributes: true,
-      attributeFilter: [...ButterTheme.ATTRIBUTES, 'data-reduced-motion'],
-    });
+    new MutationObserver(theme).observe(document, { childList: true }); // a replaced <html>
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
     theme();
     // Live in <body>: macOS dictation apps (Typeless) reach the focused field through the
