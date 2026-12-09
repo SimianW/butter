@@ -12,7 +12,8 @@
   const announce = () => emit({ state: true, enabled });
   // Saved layouts serve only the scrollbar preview (seek): while it is off the page loads and
   // writes none, as with layouts off, but the worker keeps them, to use again when seek is on.
-  const open = (settings) => settings.opts.layout && settings.opts.seek;
+  // The same while Butter is paused (its master switch): `normalize` keeps both options true then.
+  const open = (settings) => settings.enabled && settings.opts.layout && settings.opts.seek;
   const migrate = () => {
     if (!migrationReady || migrated || consent === 'pending') return;
     migrated = true;
