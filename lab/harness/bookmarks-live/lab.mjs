@@ -1,6 +1,7 @@
 // The live lab for a bookmarks-live run, moved unchanged from the single script: a byte-for-byte
 // copy of the extension (snap cannot read hidden worktrees) under ~/snap/chromium/common/ with its
-// tree digest checked, the lab lock (and the perf lock for the matrix), the Bookmark shortcut
+// tree digest checked, the lab lock (and the perf lock for the matrix) on lab `labId` ('auto' when
+// unset) or, with `owner`, the lock that owner already holds on lab `labId`, the Bookmark shortcut
 // written into the lab profile (matrix only), the browser restarted with only that copy, the lab's
 // send guard plus a counter of blocked mutations, and the worker's probes (storage reads, bookmark
 // messages, commands).
@@ -9,7 +10,9 @@
 // last-in first-out in the old order, also when setup throws halfway: mouse up → fallback bookmark
 // clear → browser.close → stop the browser and restore the shortcuts → L.restore → L.release → rm
 // the copy → save the summary (registered first, by harness.mjs). Each records its result in
-// `summary.cleanup`.
+// `summary.cleanup`. A borrowed lock (`owner`) is not released: its holder releases it after the
+// last script of its sequence (lab/README.md). The lab is still restored, as this run restarted its
+// browser with a copy of the extension that it then removes.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -35,8 +38,10 @@ const digestTree = async (dir) => {
 };
 
 // `L`: the lab library (lib/lab.mjs); `source`: the extension to install; `fixture`: the lab
-// fixture's name. Returns what every scenario drives: { L, lab, browser, context, page, worker, cdp }.
-export async function launchLive({ L, mode, source, fixture, record, defer }) {
+// fixture's name; `labId`: the lab to take ('auto' when unset); `owner`: a lock on lab `labId`
+// already held under that owner, borrowed instead of taken (for the matrix it must include the
+// perf lock). Returns what every scenario drives: { L, lab, browser, context, page, worker, cdp }.
+export async function launchLive({ L, mode, source, fixture, record, defer, labId, owner }) {
   const WASH = mode === 'wash';
   const { summary } = record,
     cleanup = summary.cleanup;
@@ -72,20 +77,26 @@ export async function launchLive({ L, mode, source, fixture, record, defer }) {
   const extension = path.join(scratch, 'extension');
   summary.extensionTreeSha256 = await digestTree(source);
   requireThat(summary.extensionTreeSha256 === (await digestTree(extension)), 'extension copy differs');
-  lab = L.acquire('auto', {
-    owner: WASH ? 'butter-74-bookmarks-live-wash' : 'butter-57-bookmarks-live-4',
-    needsFixture: fixture,
-    wait: 60,
-    perf: !WASH,
-  });
-  defer(() =>
-    record.cleanup('release', () => {
-      const released = L.release(lab);
-      cleanup.labLockReleased = released.lab_released;
-      cleanup.perfLockReleased = released.perf_released;
-      record.info('lab and perf locks released', {});
-    }),
-  );
+  if (owner) {
+    requireThat(labId, 'LAB_OWNER needs LAB_ID, the lab its lock holds');
+    lab = { ...L.getLab(labId, { needsFixture: fixture }), owner };
+  } else {
+    lab = L.acquire(labId || 'auto', {
+      owner: WASH ? 'butter-74-bookmarks-live-wash' : 'butter-57-bookmarks-live-4',
+      needsFixture: fixture,
+      wait: 60,
+      perf: !WASH,
+    });
+    defer(() =>
+      record.cleanup('release', () => {
+        const released = L.release(lab);
+        cleanup.labLockReleased = released.lab_released;
+        cleanup.perfLockReleased = released.perf_released;
+        record.info('lab and perf locks released', {});
+      }),
+    );
+  }
+  cleanup.lockBorrowed = !!owner;
   defer(() =>
     record.cleanup('restore', async () => {
       const restored = await L.restore(lab, { log: () => {} });
@@ -96,7 +107,7 @@ export async function launchLive({ L, mode, source, fixture, record, defer }) {
       record.info('lab restored', cleanup);
     }),
   );
-  record.info('acquired fixture lab and perf lock', {});
+  record.info(owner ? 'borrowed the held fixture lab lock' : 'acquired fixture lab and perf lock', {});
   await stopBrowser();
   if (!WASH) {
     originalCommands = {
