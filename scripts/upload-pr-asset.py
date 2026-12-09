@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 from pathlib import Path
 
 DEFAULT_BRANCH = "pr-assets"
@@ -150,14 +151,16 @@ def upload_assets(
             run_git(["push", remote, f"{commit}:refs/heads/{branch}"], cwd=repo_root)
             break
         except UploadError as err:
-            if attempt == attempts - 1 or "non-fast-forward" not in str(err):
+            if attempt == attempts - 1 or not any(
+                marker in str(err) for marker in ("non-fast-forward", "fetch first", "[rejected]")
+            ):
                 raise
 
     uploaded = [
         {
             "source": str(path),
             "path": rel_path,
-            "url": f"https://raw.githubusercontent.com/{repo_slug}/{commit}/{rel_path}",
+            "url": f"https://raw.githubusercontent.com/{repo_slug}/{commit}/{urllib.parse.quote(rel_path, safe='/')}",
         }
         for path, rel_path in entries
     ]

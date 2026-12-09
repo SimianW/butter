@@ -2,7 +2,7 @@
 // 30 s event buffer, snapshot assembly and the privacy filter. No DOM or chrome.* use, so it runs
 // in the MAIN world, the service worker and node --test alike.
 (() => {
-  // Caps measured in #44 (notes/diagnostics/README.md, "Bug files"): at most one seek event per
+  // Caps measured in #44 (docs/diagnostics/README.md, "Bug files"): at most one seek event per
   // frame (120 a second at 120 Hz) plus about 4 other events a second, 185 bytes at most each.
   // The whole file stays under 1,572,840 bytes, the largest whose base64 data: URL fits Chrome's
   // 2 MiB URL constant, with room to spare.

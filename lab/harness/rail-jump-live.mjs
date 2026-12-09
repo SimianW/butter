@@ -56,7 +56,7 @@ const sequence = n => [
 // The per-frame evidence is tens of MB of raw capture: it stays local.
 const out = process.env.OUT || path.join(L.root(), 'captures/rail-jump-live', `${label}.json`);
 const recordings = new Set();
-const nativeEvidence = process.env.NATIVE_EVIDENCE ?? path.resolve('lab/harness/results/rail-jump-live/cause-native.json');
+const nativeEvidence = process.env.NATIVE_EVIDENCE ?? path.resolve('lab/harness/rail-jump-cause-native.json');
 async function recordStart(id, phase) {
   if (process.env.RECORD_PHASE && process.env.RECORD_PHASE !== phase) return null;
   if (process.env.RECORD !== '1' || (recordings.has('detour') && recordings.has('failed'))) return null;

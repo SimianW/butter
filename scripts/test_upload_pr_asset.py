@@ -106,6 +106,61 @@ class UploadPrAssetTests(unittest.TestCase):
         self.assertEqual((self.work / "README.md").read_text(), "dirty edit\n")
         self.assertEqual(git(self.work, "branch", "--show-current"), "main")
 
+    def test_url_percent_encodes_special_characters(self) -> None:
+        gif = Path(self.tmp.name) / "before#1.gif"
+        gif.write_bytes(b"GIF89a-hash")
+        result = upload_pr_asset.upload_assets(
+            repo_root=self.work,
+            slug="2026-12-09-hash",
+            files=[gif],
+            repo_slug="SimianW/butter",
+        )
+        self.assertTrue(result["files"][0]["url"].endswith("/before%231.gif"))
+        self.assertEqual(result["files"][0]["path"], "2026-12-09-hash/before#1.gif")
+
+    def test_retries_when_remote_advances_between_fetch_and_push(self) -> None:
+        assets = Path(self.tmp.name) / "assets"
+        assets.mkdir()
+        first_gif = assets / "first.gif"
+        second_gif = assets / "second.gif"
+        first_gif.write_bytes(b"GIF89a-first")
+        second_gif.write_bytes(b"GIF89a-second")
+        upload_pr_asset.upload_assets(
+            repo_root=self.work, slug="seed", files=[first_gif], repo_slug="SimianW/butter"
+        )
+
+        other = Path(self.tmp.name) / "other"
+        git(Path(self.tmp.name), "clone", str(self.remote), str(other))
+        git(other, "config", "user.name", "Other")
+        git(other, "config", "user.email", "other@example.com")
+        git(other, "checkout", "pr-assets")
+        (other / "racer").mkdir()
+        (other / "racer" / "racer.gif").write_bytes(b"GIF89a-racer")
+        git(other, "add", "racer/racer.gif")
+        git(other, "commit", "-m", "racer")
+
+        real_fetch = upload_pr_asset.fetch_parent
+        calls = []
+
+        def racing_fetch(*args, **kwargs):
+            result = real_fetch(*args, **kwargs)
+            calls.append(result)
+            if len(calls) == 1:
+                git(other, "push", "origin", "pr-assets")
+            return result
+
+        upload_pr_asset.fetch_parent = racing_fetch
+        try:
+            upload_pr_asset.upload_assets(
+                repo_root=self.work, slug="mine", files=[second_gif], repo_slug="SimianW/butter"
+            )
+        finally:
+            upload_pr_asset.fetch_parent = real_fetch
+
+        self.assertEqual(len(calls), 2)
+        tree_files = git(self.remote, "ls-tree", "-r", "--name-only", "refs/heads/pr-assets").splitlines()
+        self.assertEqual(sorted(tree_files), ["mine/second.gif", "racer/racer.gif", "seed/first.gif"])
+
     def test_dry_run_does_not_push(self) -> None:
         gif = Path(self.tmp.name) / "demo.gif"
         gif.write_bytes(b"GIF89a-demo")
