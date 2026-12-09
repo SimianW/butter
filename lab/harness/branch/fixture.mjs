@@ -10,7 +10,7 @@
 // on the live page of 2026-11-07: a full-width data-markdown-copy="exclude" box, 12/16 px centred
 // text and 8 px padding below it, outside the composer's own subtree.
 // Query parameters select ChatGPT variants (theme, lang=zh, stream=<ms>, work, side, nobranch,
-// nodisclaimer, fail=<type>, absent=<turn key>, regen, …); each is described where fixtureHtml
+// nodisclaimer, fail=<type>, absent=<turn key>, regen, two, …); each is described where fixtureHtml
 // reads it. The harness serves a scenario's `scene` parameters with every page.
 export const ORIGINAL = '6ae40607-3240-83ea-8f5b-c8c6b15f1e78';
 export const BRANCH = 'local-chatgpt:0f9e2c4a-1b2c-4d3e-8f4a-5b6c7d8e9f00';
@@ -122,6 +122,10 @@ export function fixtureHtml(url) {
   // The earlier turn shows another version of its answer (a regenerated one), with its own id;
   // regen=hidden keeps the selected version in the turn too, hidden before the shown one.
   const regen = q.has('regen');
+  // The earlier turn holds a second visible answer message after the selected one (as a tool-using
+  // answer can), each with its own action row; "Branch in new chat" keeps the turn's messages up to
+  // the one whose More actions opened (fixture.branchedKept).
+  const two = q.has('two');
   const turn = (key, html) => (key === absent ? '' : html);
   const conv = decodeURIComponent(/\/c\/([^/?#]+)/.exec(url.pathname)?.[1] || '');
   const isBranch = conv !== ORIGINAL;
@@ -201,7 +205,14 @@ header .t{font-size:15px;color:var(--fg2)}
    }
   </div>
   <div class="acts"><span></span><span></span><span></span>${more}</div>
- </div></div>`)}
+ </div>${
+   two
+     ? `<div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="m-earlier-b">
+  <div class="a" data-markdown-text-style="assistant-message"><p id="second">Searching it is what the retrieval step does.</p></div>
+  <div class="acts"><span></span><span></span><span></span>${more}</div>
+ </div>`
+     : ''
+ }</div>`)}
  <div data-turn-key="t-latest" data-talvt-turn-state="${stream ? 'in_progress' : 'complete'}"><div data-chatgpt-selection-conversation-id="${conv}" data-chatgpt-selection-message-id="m-latest">
   <div class="a" data-markdown-text-style="assistant-message"><p id="latest">${stream ? 'Retrieval' : LATEST}</p></div>
   <div class="acts"${stream ? ' hidden' : ''}><span></span><span></span><span></span>${more}</div>
@@ -214,7 +225,7 @@ ${disclaimer ? `<div class="disclaimer" data-markdown-copy="exclude"><div data-m
 <div class="native" hidden><div><button type="button">${L.ask}</button>${side ? `<button type="button">${L.side}</button>` : ''}</div></div>
 <script>
 const ORIGINAL = ${JSON.stringify(ORIGINAL)}, BRANCH = ${JSON.stringify(BRANCH)};
-window.fixture = { sent: [], branchedFrom: [], branchedText: [], branchedAt: [], moreTurns: [], workClicks: 0, nativeShift: 0, morePresses: 0,
+window.fixture = { sent: [], branchedFrom: [], branchedText: [], branchedAt: [], branchedKept: [], moreTurns: [], moreMessages: [], workClicks: 0, nativeShift: 0, morePresses: 0,
   noBranch: ${JSON.stringify(fail === 'branch')}, noNewChat: ${JSON.stringify(fail === 'newchat')},
   sameRoute: ${JSON.stringify(fail === 'identity')} };
 const editor = document.querySelector('.ProseMirror'), send = document.querySelector('.send');
@@ -312,7 +323,7 @@ const menu = (items, x, y) => {
 const closeMenus = () => document.querySelectorAll('[role=menu]').forEach((m) => m.remove());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
 for (const more of document.querySelectorAll('.more'))
-  more.addEventListener('pointerdown', () => (fixture.morePresses++, fixture.moreTurns.push(more.closest('[data-turn-key]').dataset.turnKey), setTimeout(() => {
+  more.addEventListener('pointerdown', () => (fixture.morePresses++, fixture.moreTurns.push(more.closest('[data-turn-key]').dataset.turnKey), fixture.moreMessages.push(more.closest('[data-chatgpt-selection-message-id]').dataset.chatgptSelectionMessageId), setTimeout(() => {
     const id = more.closest('[data-chatgpt-selection-message-id]').dataset.chatgptSelectionMessageId;
     const r = more.getBoundingClientRect();
     menu([
@@ -325,6 +336,9 @@ for (const more of document.querySelectorAll('.more'))
             fixture.branchedFrom.push(id);
             fixture.branchedAt.push(performance.now());
             fixture.branchedText.push(more.closest('[data-turn-key]').querySelector('[data-markdown-text-style]').innerText);
+            // The turn's shown messages up to and including this one: a branch at its message.
+            const shown = [...more.closest('[data-turn-key]').querySelectorAll('[data-chatgpt-selection-message-id]:not([hidden])')].map((m) => m.dataset.chatgptSelectionMessageId);
+            fixture.branchedKept.push(shown.slice(0, shown.indexOf(id) + 1));
             closeMenus();
             if (!fixture.sameRoute) setTimeout(() => {
               history.pushState({}, '', location.pathname.replace(ORIGINAL, encodeURIComponent(BRANCH)) + location.search);
