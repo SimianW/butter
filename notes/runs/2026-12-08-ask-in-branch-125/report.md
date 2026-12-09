@@ -239,3 +239,38 @@ Review-loop was skipped under the self-only test brief. Repository checks
 passed with 1,291 Node tests and 235 Python tests.
 
 [Verdict lines and exits](verdicts.md#stage-2) · [Commands and observed output](commands.md#stage-2)
+
+## Stage 3
+
+**Blocked at fixture selection.** The lab copy came from `9ed3cbc8` on
+`t3/feat-125-live-lab`. Its extension matched feature head `65c48db7`
+before the lab-only timing probe was added. The main checkout stayed on
+`main`.
+
+The guarded survey checked each configured fixture at the harness viewport.
+Lab 2's `math9`, `demo-en12` and `hunt18` had math in both the latest
+reply and the earlier mounted replies. On `math12` and `ats12`, the
+latest extracted text was 11 and 8 characters respectively, below the
+harness's 24-character drag minimum. Both earlier mounted replies on
+each of those fixtures contained math. Lab 1's `math12` did not expose
+replies during the guarded survey or the follow-up check.
+
+| Case | Harness verdict and exit | Final state | Route to Send |
+|---|---|---|---|
+| Latest reply control | Unrun | — | — |
+| Earlier reply still mounted | Unrun | — | — |
+
+Zero branch harness invocations were made. There are no reply-match,
+draft, or guarded-click verdict lines for this stage. The short-reply
+comparator remains unverified. No chat was created and no message was sent.
+
+### Cleanup
+
+`lab-restore` exited 0 on lab 2, leaving its default extension set, one
+home tab and an empty composer. Both lab 1 restore attempts exited 3.
+They left the default extension set and one tab with an empty composer,
+but the configured home chat redirected to the ChatGPT root. Both labs
+and the shared performance lock were released. The final lock status
+showed all three free.
+
+[Commands and observed output](commands.md#stage-3)
