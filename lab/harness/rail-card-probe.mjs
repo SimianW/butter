@@ -1,17 +1,21 @@
 // Why one rail card's text differs from its question bubble (2026-11-18 live features, item 4).
 // Opens a fixture with Butter, loads all earlier history, captures ChatGPT's own conversation GET
 // responses (in memory only), hovers tick TICK and compares, structurally, the card's text with the
-// API's question (the rail's `q`, built as history/conversation-main.js `item()` builds it) and with
-// what the question's turn shows. Prints lengths, booleans, element and attribute names, API field
-// names: never chat text. Read-only, send guard on. Needs the lab lock you hold (LAB_OWNER).
+// API's question (the rail's `q`, built as history/conversation-main.js `item()` builds it, through
+// extension/history/question-text.js) and with what the question's turn shows. Prints lengths,
+// booleans, element and attribute names, API field names: never chat text. Read-only, send guard
+// on. Needs the lab lock you hold (LAB_OWNER).
 //
 // LAB_ID=2 LAB_OWNER=<owner> EXT=<unpacked Butter dir> [FIXTURE=ats12] [TICK=4] node lab/harness/rail-card-probe.mjs
 // REPORT lines only. Exit 2 on a setup error.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
 import { switchOn } from './runner/options.mjs';
+
+const { shown } = createRequire(import.meta.url)('../../extension/history/question-text.js');
 
 const env = process.env;
 const FIXTURE = env.FIXTURE || 'ats12', TICK = Number(env.TICK || 4);
@@ -77,7 +81,8 @@ try {
   const item = m => {
     const c = m?.content;
     if (m?.author?.role !== 'user' || m.metadata?.is_visually_hidden_from_conversation || !(c?.content_type === 'text' || c?.content_type === 'multimodal_text')) return null;
-    return (c.parts ?? []).filter(p => typeof p === 'string').join('\n').trim() || (c.parts?.length ? '[image]' : null);
+    const text = (c.parts ?? []).filter(p => typeof p === 'string').join('\n');
+    return shown(text, m.metadata).trim() || text.trim() || (c.parts?.length ? '[image]' : null);
   };
   const qs = order.map(id => ({ id, m: byId.get(id), q: item(byId.get(id)) })).filter(x => x.q != null);
   report(`API: ${pages.length} conversation pages, ${byId.size} messages, ${qs.length} visible questions; user messages ${[...byId.values()].filter(m => m.author?.role === 'user').length}`);
