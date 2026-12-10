@@ -1,12 +1,45 @@
 // A small DOM stand-in for dev/sources.js tests: elements with attributes, classes, rects and a
-// computed content-visibility, the selectors the diagnostics snippets use (compound simple
-// selectors, comma lists, `A > B`, `A B`), and a log of every layout and style read, so a test can
-// check that memory was copied before the first one.
+// computed content-visibility, the selectors the diagnostics snippets and page/reader-main.js use
+// (compound simple selectors, `:is()`, `:not()` and `:has()` of a selector list, comma lists,
+// `A > B`, `A B`), and a log of every layout and style read, so a test can check that memory was
+// copied before the first one.
 const reads = [];
+// `s` cut at each character `at(ch)` accepts outside brackets and parentheses.
+const split = (s, at) => {
+  const out = [''];
+  let depth = 0;
+  for (const ch of s) {
+    depth += '(['.includes(ch) ? 1 : ')]'.includes(ch) ? -1 : 0;
+    if (!depth && at(ch)) out.push('');
+    else out[out.length - 1] += ch;
+  }
+  return out;
+};
+const SIMPLE = /^(?:(\*)|([a-z][a-z0-9-]*)|\.([\w-]+)|\[([\w-]+)(?:([*]?=)"([^"]*)")?\])/i;
 const parse = (compound) => {
   const parts = [];
-  const re = /(\*)|([a-z][a-z0-9-]*)|\.([\w-]+)|\[([\w-]+)(?:([*]?=)"([^"]*)")?\]/gi;
-  for (const m of compound.matchAll(re))
+  for (let rest = compound; rest; ) {
+    const pseudo = rest.match(/^:(is|not|has)\(/);
+    if (pseudo) {
+      let end = pseudo[0].length;
+      for (let depth = 1; depth; end++) depth += rest[end] === '(' ? 1 : rest[end] === ')' ? -1 : 0;
+      const inner = matcher(rest.slice(pseudo[0].length, end - 1)),
+        seen = new WeakMap(); // :has() per element, so a long answer stays linear
+      parts.push(
+        pseudo[1] === 'is'
+          ? inner
+          : pseudo[1] === 'not'
+            ? (el) => !inner(el)
+            : (el) => {
+                if (!seen.has(el)) seen.set(el, el.descendants().some(inner));
+                return seen.get(el);
+              },
+      );
+      rest = rest.slice(end);
+      continue;
+    }
+    const m = rest.match(SIMPLE);
+    if (!m) throw Error(`fake-dom cannot parse "${rest}"`);
     parts.push(
       m[1]
         ? () => true
@@ -20,15 +53,16 @@ const parse = (compound) => {
                 ? (el) => el.getAttribute(m[4]) === m[6]
                 : (el) => el.hasAttribute(m[4]),
     );
+    rest = rest.slice(m[0].length);
+  }
   return (el) => parts.every((p) => p(el));
 };
 // Right to left: `A > B` needs B's parent to match A, `A B` an ancestor.
 function matcher(selector) {
-  const alternatives = selector.split(',').map((alt) => {
-    const tokens = alt
-      .trim()
-      .replace(/\s*>\s*/g, ' > ')
-      .split(/\s+/);
+  const alternatives = split(selector, (ch) => ch === ',').map((alt) => {
+    const tokens = split(alt.trim().replace(/\s*>\s*/g, ' > '), (ch) => /\s/.test(ch)).filter(
+      Boolean,
+    );
     const steps = [];
     for (let i = tokens.length - 1; i >= 0; i--)
       if (tokens[i] !== '>') steps.push({ test: parse(tokens[i]), child: tokens[i - 1] === '>' });

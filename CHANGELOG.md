@@ -23,6 +23,8 @@
   in Settings, until you reloaded the page.
 - Fixed the Ask in branch panel and the selection pill keeping their old light or dark look after
   you switched ChatGPT's theme in Settings, until you reloaded the page.
+- Fixed the scrollbar preview possibly staying dark after you switched ChatGPT to the light theme
+  in Settings (or light after a switch to dark), until you reloaded the page.
 - Fixed the Ask in branch panel keeping its old language, light or dark look, or reduced motion
   after ChatGPT replaced the page's root element but kept its body, until you reloaded the page.
 - Fixed the question rail's three-dots hint staying open after the last earlier messages loaded

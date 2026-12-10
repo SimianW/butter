@@ -59,6 +59,7 @@
       "matches": ["https://chatgpt.com/*"],
       "js": [
         "shared/config-main.js",
+        "shared/theme-main.js",
         "shared/leave-gesture-main.js",
         "stream/throttle-main.js",
         "history/question-text.js",

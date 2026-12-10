@@ -12,7 +12,7 @@ export const maxLinesCaps = {
   'extension/bookmarks/content.js': 549,
   'extension/seek/core-main.js': 570,
   'extension/seek/layout-cache-main.js': 798,
-  'extension/seek/preview-main.js': 1143,
+  'extension/seek/preview-main.js': 1142,
   'lab/harness/dev-capture-qa.mjs': 799,
   'lab/harness/popup-qa.mjs': 510,
   'test/dev-sources.test.js': 517,

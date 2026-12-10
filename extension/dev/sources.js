@@ -4,16 +4,17 @@
 // first (cache records, recorder status, counters) and returns the DOM reads as functions, so
 // the recorder runs them afterwards, one by one: a failing part becomes {unavailable}. Like the
 // snippets it never calls prepare(), flushes measurements, hydrates or clears storage.
-// Page objects are passed in, so node --test runs it against planted state.
+// Page objects are passed in, so node --test runs it against planted state. A turn's preview
+// items come from the MAIN page reader (page/reader-main.js), as seek's, so Dil-rendered answers
+// count their blocks (#223).
 (() => {
   const names = globalThis.ButterDevAllowlist ?? require('./allowlist.js');
+  const reader = globalThis.__butterPageReader ?? require('../page/reader-main.js');
   const TAGS = new Set(names.TAGS),
     CLASSES = new Set(names.CLASSES),
     DATA_ATTRIBUTES = new Set(names.DATA_ATTRIBUTES);
   // A turn's structure stops here (about 170 bytes a node); KaTeX subtrees count as one node.
   const MAX_DOM_NODES = 1_000;
-  const MD = '[data-markdown-text-style="assistant-message"]',
-    ITEMS = `[data-user-message-bubble], ${MD} > *`;
   const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
   const px = (x) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : null);
   const flags = (height, textLength) => ({
@@ -241,7 +242,7 @@
           index === null ? 'none' : env.seeking?.() ? 'active-preview-update' : 'last-seek-update';
         const key = index === null ? undefined : ids[index];
         const turn = key === undefined ? null : mounted.find((t) => t.dataset.turnKey === key);
-        const elements = turn ? [...turn.querySelectorAll(ITEMS)] : [];
+        const elements = turn ? [...reader.previewItemsIn(turn)] : [];
         const entry = key === undefined ? null : take(records)[key];
         return { index, selection, turn, elements, record: memoryRecord(entry, elements, now) };
       });

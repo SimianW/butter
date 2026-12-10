@@ -110,7 +110,6 @@ function fixture() {
   };
   const storage = require('./helpers/layout-fixture.cjs').attachStorage(ctx, events);
   const own = require('node:path').join(__dirname, '../extension');
-  ctx.ButterLeaveGesture = require(`${own}/shared/leave-gesture-main.js`); // preview-main needs it
   vm.createContext(Object.assign(ctx, { window: ctx }));
   // REVIEW_SOURCE may point at an older tree; load the scripts it lacks from this repo's extension/.
   const sourceOf = (name) => {
@@ -119,7 +118,8 @@ function fixture() {
   };
   const load = (name) => vm.runInContext(fs.readFileSync(sourceOf(name), 'utf8'), ctx);
   const main = 'layout-persistence layout-lean layout-cache preview-texts landing seek-diagnostics';
-  ['page/reader-main', ...main.split(' ').map((n) => `seek/${n}-main`)].forEach(load);
+  const shared = ['shared/theme-main', 'shared/leave-gesture-main', 'page/reader-main']; // manifest order
+  [...shared, ...main.split(' ').map((n) => `seek/${n}-main`)].forEach(load);
   storage.account();
   return {
     ctx,

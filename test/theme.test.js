@@ -1,6 +1,7 @@
 // The shared theme check (#225, #201): extension/shared/theme.js reads ChatGPT's theme from
 // <html>'s attributes alone, in one order: data-theme, data-appearance-mode, the dark/light class,
-// then the OS preference. It never reads a computed style.
+// then the OS preference. It never reads a computed style. The MAIN world's copy,
+// shared/theme-main.js (#247), must keep the same code.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -61,4 +62,19 @@ test('a value that is neither dark nor light (system, an empty one) is skipped',
 
 test('it names the attributes an observer of the theme watches', () => {
   assert.deepEqual([...theme().ATTRIBUTES].sort(), ['class', 'data-appearance-mode', 'data-theme']);
+});
+
+// The MAIN world cannot load theme.js itself: a file loads in one world only (test/seek-ui.test.mjs).
+test('theme-main.js is theme.js below its header, loaded in the MAIN world before the seek preview', () => {
+  const code = (file) =>
+    fs
+      .readFileSync(require.resolve(`../extension/shared/${file}`), 'utf8')
+      .replace(/^(\/\/.*\n)+/, '');
+  assert.equal(code('theme-main.js'), code('theme.js'));
+  const manifest = JSON.parse(
+    fs.readFileSync(require.resolve('../extension/manifest.json'), 'utf8'),
+  );
+  const main = manifest.content_scripts.find((s) => s.world === 'MAIN').js;
+  assert.ok(main.includes('shared/theme-main.js'));
+  assert.ok(main.indexOf('shared/theme-main.js') < main.indexOf('seek/preview-main.js'));
 });

@@ -91,7 +91,8 @@ function page({ seeking }) {
   vm.createContext(ctx);
   for (const name of ['preview-texts-main', 'landing-main', 'seek-diagnostics-main'])
     vm.runInContext(read(`seek/${name}`), ctx);
-  vm.runInContext(read('shared/leave-gesture-main'), ctx);
+  for (const name of ['shared/theme-main', 'shared/leave-gesture-main'])
+    vm.runInContext(read(name), ctx);
   vm.runInContext(
     read('seek/preview-main').replace(/\}\)\(\);\s*$/, 'active=testActive;})();'),
     ctx,

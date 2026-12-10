@@ -11,8 +11,9 @@
     textsOf = globalThis.__butterPreviewTexts,
     landingOf = globalThis.__butterSeekLanding,
     diagnosticsOf = globalThis.__butterSeekDiagnostics,
-    gesture = globalThis.ButterLeaveGesture; // shared/leave-gesture-main.js
-  if (!core || !page || !textsOf || !landingOf || !diagnosticsOf || !gesture) return;
+    gesture = globalThis.ButterLeaveGesture, // shared/leave-gesture-main.js
+    theme = globalThis.ButterTheme; // shared/theme-main.js
+  if (!core || !page || !textsOf || !landingOf || !diagnosticsOf || !gesture || !theme) return;
   const S = { v: 2, events: [], updates: [], sessions: [], presses: [], active: false };
   let seekFacts = {},
     statusPath = location.pathname;
@@ -318,9 +319,7 @@
       width: span.width,
       height: Math.max(0, s.clientHeight - a.insetTop - a.insetBottom),
     };
-    a.dark =
-      document.documentElement.classList.contains('dark') ||
-      /dark/.test(getComputedStyle(document.documentElement).colorScheme);
+    a.dark = theme.dark();
     host.toggleAttribute('data-dark', a.dark);
     const md = globalThis.__butterLayoutCache?.column?.(s) || page.firstColumn(s);
     const fg = md ? getComputedStyle(md).color : getComputedStyle(document.body).color,
