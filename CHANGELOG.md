@@ -20,6 +20,10 @@
   in Settings, until you reloaded the page.
 - Fixed the Ask in branch panel and the selection pill keeping their old light or dark look after
   you switched ChatGPT's theme in Settings, until you reloaded the page.
+- Fixed the Ask in branch panel keeping its old language, light or dark look, or reduced motion
+  after ChatGPT replaced the page's root element but kept its body, until you reloaded the page.
+- Fixed the question rail's three-dots hint staying open after the last earlier messages loaded
+  and the three dots went away.
 - Fixed a long answer that finished streaming off screen being more than twice its real height
   until you scrolled through it, which made the scrollbar point far from the text you were
   reading. The page now has about the answer's real height as soon as it finishes.

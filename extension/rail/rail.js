@@ -454,7 +454,8 @@
     for (const [name, value] of l.css) host.style.setProperty(name, value);
     host.setAttribute('data-on', '');
     if (model.seeking) showSeek();
-    if (model.shown >= n) card.show(-2);
+    // The card goes with its tick, or with the three dots once the last earlier page hides them.
+    if (model.shown >= n || (model.shown === EARLIER && l.moreHidden)) card.show(-2);
     kick();
   };
 

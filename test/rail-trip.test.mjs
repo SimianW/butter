@@ -248,3 +248,14 @@ test('reduced motion skips the scroll and the streak', async () => {
   await settle();
   assert.equal(t.warp.style.visibility, 'hidden');
 });
+
+test('a scroller 0 px tall still streams the placeholder with a finite duration', () => {
+  const t = setup();
+  t.scroller.clientHeight = 0; // the chat collapsed before the trip departed or turned around
+  t.trip.depart(t.turn, -1, 1);
+  t.trip.redirect(1, 2);
+  const loops = t.of('streak');
+  assert.equal(loops.length, 2);
+  for (const loop of loops)
+    assert.ok(Number.isFinite(loop.options.duration), 'Element.animate throws on Infinity');
+});
