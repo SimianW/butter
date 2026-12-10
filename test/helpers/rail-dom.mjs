@@ -128,8 +128,9 @@ export class FakeElement {
     if (selector === '.ProseMirror[contenteditable="true"]' && this.className === 'ProseMirror')
       return this;
     if (
-      selector === '[data-testid="send-button"], #composer-submit-button, button[type="submit"]' &&
-      (this.getAttribute('data-testid') === 'send-button' || this.getAttribute('type') === 'submit')
+      selector === 'button[type="submit"]' &&
+      this.tagName === 'button' &&
+      this.getAttribute('type') === 'submit'
     )
       return this;
     return this.parentElement?.closest(selector) ?? null;

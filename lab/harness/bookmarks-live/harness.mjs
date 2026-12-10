@@ -80,9 +80,9 @@ function watchApi(page) {
 // helpers with the Butter driver (`butter`), the drags and jump probe, the earlier-history checks,
 // and per mode the API watcher (matrix: `net`) or the wash's settings and its closing reload.
 export const liveLauncher =
-  ({ L, mode, source, fixture, record }) =>
+  ({ L, mode, source, fixture, record, labId, owner }) =>
   async (defer) => {
-    const live = await launchLive({ L, mode, source, fixture, record, defer });
+    const live = await launchLive({ L, mode, source, fixture, record, defer, labId, owner });
     const kit = livePage({ ...live, record, fixture });
     const t = { ...live, ...kit, ...liveDrags({ ...live, ...kit, record }), ...liveEarlier({ page: live.page, record }) };
     if (mode === 'wash') {

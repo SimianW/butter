@@ -57,7 +57,7 @@ const LABELS = {
     composer: 'Ask ChatGPT',
     workComposer: 'Work with ChatGPT',
     send: 'Send',
-    stop: 'Stop streaming',
+    stop: 'Stop',
   },
   zh: {
     ask: '向 ChatGPT 提问',
@@ -220,7 +220,7 @@ header .t{font-size:15px;color:var(--fg2)}
 </div></div>
 <form class="composer" data-composer-placement="thread"${work ? '' : ' data-chatgpt-composer'}${fail === 'load' ? ' style="display:none"' : ''}><div class="ProseMirror" contenteditable="true" role="textbox" aria-label="${work ? L.workComposer : L.composer}"></div><span class="plus">+</span>
  <button class="send" type="submit" aria-label="${L.send}" disabled>↑</button>
- <button class="send stop" type="button" data-testid="stop-button" aria-label="${L.stop}" ${stream ? '' : 'hidden'}>■</button></form>
+ <button class="send stop" type="button" aria-label="${L.stop}" ${stream ? '' : 'hidden'}>■</button></form>
 ${disclaimer ? `<div class="disclaimer" data-markdown-copy="exclude"><div data-markdown-copy="exclude">${DISCLAIMER}</div></div>` : ''}
 <div class="native" hidden><div><button type="button">${L.ask}</button>${side ? `<button type="button">${L.side}</button>` : ''}</div></div>
 <script>
