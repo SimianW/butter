@@ -84,7 +84,7 @@ export default {
       const cover = range ? await coverage(b) : await blockCoverage(b, 'pre'),
         composer = await page.evaluate((WASH) => ({
           clip: document.querySelector(WASH)?.shadowRoot.querySelector('div').getBoundingClientRect().bottom,
-          composer: document.querySelector('#thread-bottom-container').getBoundingClientRect().top,
+          composer: document.querySelector('form.composer').getBoundingClientRect().top,
         }), WASH);
       const built = `${shots}/wash-${panel}.png`,
         holding = () =>

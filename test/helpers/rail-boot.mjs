@@ -164,7 +164,8 @@ export function setup({
     sendButton = new FakeElement('button');
   composer.className = 'ProseMirror';
   composer.textContent = 'New question';
-  sendButton.setAttribute('data-testid', 'send-button');
+  sendButton.setAttribute('type', 'submit');
+  sendButton.setAttribute('aria-label', 'Send');
   form.append(composer);
   form.append(sendButton);
   // Bookmarks under questions, as the bookmark session publishes them: { id: [stale, …] }, or

@@ -271,6 +271,7 @@ export default [
       'extension/branch/logic.js',
       'extension/branch/run.js',
       'extension/new-chat/logic.js',
+      'extension/history/question-text.js',
       'extension/bookmarks/model.js',
       'extension/bookmarks/wash.js',
       'extension/bookmarks/session.js',

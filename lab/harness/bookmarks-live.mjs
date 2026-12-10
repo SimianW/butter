@@ -3,7 +3,12 @@
 // restoration and the send guard; the extension is copied byte-for-byte to a unique, visible
 // unpacked install (snap cannot read hidden worktrees), then removed. See bookmarks-live/lab.mjs.
 //
-// Run: EXT=<this checkout>/extension node lab/harness/bookmarks-live.mjs
+// Run: EXT=<this checkout>/extension [LAB_ID=2] node lab/harness/bookmarks-live.mjs
+// It takes the lab lock itself, on lab LAB_ID or the first free lab with the fixture (LAB_ID unset),
+// waiting up to 60 s, and releases it after. In a sequence under one outer lock (lab/README.md),
+// LAB_OWNER=<owner> LAB_ID="$LAB" borrows that lock instead and leaves releasing it to its holder;
+// the matrix then needs the outer lock to hold the perf lock too (`lab-lock acquire --perf`). The lab
+// is restored after the run either way, since the run restarts its browser with a copy of Butter.
 // Two suites (bookmarks-live/scenarios.mjs), each a list of scenarios on the shared runner:
 // - the matrix (default): the perf lock, LAB_FIXTURE=math12, the Bookmark command bound to
 //   Alt+Shift+M in the lab profile (restored after). Held native scrollbar drags with and without
@@ -17,7 +22,8 @@
 // (`ONLY` with a later scenario alone gives that skip). The output is a FAIL line per failing check,
 // one line per scenario and the cleanup's line; VERBOSE=1 prints every check and the INFO
 // measurements. OUT=<dir> (default lab/harness/results/<today>-bookmarks-live), LAB_FIXTURE, LAB_ROOT,
-// REPS=3 and TESTED_HEAD (the commit of a copy run on the lab host without its .git) are optional.
+// LAB_ID, LAB_OWNER, REPS=3 and TESTED_HEAD (the commit of a copy run on the lab host without its
+// .git) are optional.
 //
 // Output is an allowlist of numbers/booleans and public code labels in `<OUT>/summary.json`. No
 // text, IDs, URLs, shots, raw CDP coverage, exception messages or account settings are saved in
@@ -53,6 +59,8 @@ const ok = await runLive({
     source: path.resolve(process.env.EXT || path.join(repo, 'extension')),
     fixture: process.env.LAB_FIXTURE || 'math12',
     record,
+    labId: process.env.LAB_ID,
+    owner: process.env.LAB_OWNER,
   }),
 });
 process.exit(ok && !record.cleanupFailed ? 0 : 1);

@@ -62,6 +62,7 @@
         "shared/theme-main.js",
         "shared/leave-gesture-main.js",
         "stream/throttle-main.js",
+        "history/question-text.js",
         "history/conversation-main.js",
         "page/reader-main.js",
         "seek/core-main.js",

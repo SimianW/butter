@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- Fixed the question rail's card showing the start of a pasted or selected block instead of the
+  question you typed. For a question sent with selected text, the card, the bookmark card and the
+  tick's name now show the question you typed, as your message on the page does.
 - Fixed the popup saying Smoother streaming is "Unavailable for now" after you opened it while an
   answer was still thinking and had no text yet. Smoother streaming was working all along; the
   popup now waits for the answer's text before it judges.
@@ -22,6 +25,10 @@
   you switched ChatGPT's theme in Settings, until you reloaded the page.
 - Fixed the scrollbar preview possibly staying dark after you switched ChatGPT to the light theme
   in Settings (or light after a switch to dark), until you reloaded the page.
+- Fixed the Ask in branch panel keeping its old language, light or dark look, or reduced motion
+  after ChatGPT replaced the page's root element but kept its body, until you reloaded the page.
+- Fixed the question rail's three-dots hint staying open after the last earlier messages loaded
+  and the three dots went away.
 - Fixed a long answer that finished streaming off screen being more than twice its real height
   until you scrolled through it, which made the scrollbar point far from the text you were
   reading. The page now has about the answer's real height as soon as it finishes.

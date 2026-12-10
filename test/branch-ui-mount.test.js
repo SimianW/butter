@@ -58,7 +58,8 @@ function node(tag) {
 
 function page({ body = true } = {}) {
   const html = node('html'),
-    observers = [];
+    observers = [],
+    watches = []; // [target, callback] per observe() call
   const document = {
     documentElement: html,
     body: null,
@@ -73,8 +74,11 @@ function page({ body = true } = {}) {
     MutationObserver: class {
       constructor(callback) {
         observers.push(callback);
+        this.callback = callback;
       }
-      observe() {}
+      observe(target) {
+        watches.push([target, this.callback]);
+      }
     },
     getComputedStyle() {
       throw Error('a theme check must not force a style recalc');
@@ -96,7 +100,9 @@ function page({ body = true } = {}) {
       onInput() {},
       onClose() {},
     });
-  return { document, ui, open, html, observers };
+  // Runs the observers watching `target`, as a mutation on it would.
+  const mutate = (target) => watches.forEach(([t, fn]) => t === target && fn([]));
+  return { ctx, document, ui, open, html, observers, mutate };
 }
 
 test('the question box opens in a host inside <body>', () => {
@@ -146,4 +152,28 @@ test('the host follows data-theme while data-appearance-mode keeps its old value
   html.setAttribute('data-theme', 'light');
   observers.forEach((fn) => fn([]));
   assert.equal(ui.host.hasAttribute('data-dark'), false, 'light after the switch back');
+});
+
+// #224: ChatGPT can replace <html>; the language, theme and reduced motion follow the new one.
+test('after <html> is replaced, lang, theme and reduced motion follow the new root', () => {
+  const { ctx, document, ui, mutate } = page();
+  const fresh = node('html');
+  fresh.setAttribute('data-butter-lang', 'zh');
+  fresh.setAttribute('data-theme', 'dark');
+  fresh.setAttribute('data-reduced-motion', 'true');
+  fresh.append(document.body);
+  document.documentElement = fresh;
+  mutate(document); // the document's child list changed
+  assert.equal(ctx.ButterBranchUI.strings().placeholder, '就这段内容提问…');
+  assert.deepEqual(
+    [ui.host.hasAttribute('data-dark'), ui.host.hasAttribute('data-still')],
+    [true, true],
+  );
+  fresh.setAttribute('data-theme', 'light');
+  fresh.removeAttribute('data-reduced-motion');
+  mutate(fresh); // an attribute of the new <html> changed
+  assert.deepEqual(
+    [ui.host.hasAttribute('data-dark'), ui.host.hasAttribute('data-still')],
+    [false, false],
+  );
 });

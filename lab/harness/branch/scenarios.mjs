@@ -29,6 +29,7 @@ import shortcut from './scenarios/shortcut.mjs';
 import streamingCancel from './scenarios/streaming-cancel.mjs';
 import streamingOff from './scenarios/streaming-off.mjs';
 import streaming from './scenarios/streaming.mjs';
+import two from './scenarios/two.mjs';
 import zh from './scenarios/zh.mjs';
 
 export const scenarios = [
@@ -38,6 +39,7 @@ export const scenarios = [
   citations,
   newTab,
   selectedReply,
+  two,
   lines,
   reply,
   streaming,

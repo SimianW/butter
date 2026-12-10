@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ButterLeaveGesture from '../extension/shared/leave-gesture-main.js';
+import ButterQuestionText from '../extension/history/question-text.js';
 const page =
   'https://chatgpt.com/backend-api/conversations/12345678-1234-1234-1234-123456789abc/messages?before=abc&num_turns=10';
 function setup({ rtl = false, overlay = false } = {}) {
@@ -27,6 +28,7 @@ function setup({ rtl = false, overlay = false } = {}) {
   doc.addEventListener('butter-nav', (e) => messages.push(JSON.parse(e.detail)));
   win.__butterConfig = { olderPageTurns: 2 };
   win.ButterLeaveGesture = ButterLeaveGesture; // shared/leave-gesture-main.js loads first
+  win.ButterQuestionText = ButterQuestionText; // and history/question-text.js
   const scroller = {
     matches: (s) => s === '.thread-scroll-container',
     scrollHeight: 5000,

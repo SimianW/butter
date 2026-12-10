@@ -1,9 +1,12 @@
 // Scroll-freeze capture for a reader's own browser (notes/runs/2026-11-28-wheel-freeze/report.md).
 // Paste the whole file into the DevTools Console of the ChatGPT tab (context "top") and press
-// Enter, then scroll the chat as usual for 60 s. It records every long animation frame (50 ms or
-// more) with how much of it was ChatGPT's script, an extension's script and rendering, whether a
-// turn came into the page in it, and whether it came as a scroll started. At the end it prints a
-// table and copies one JSON object to the clipboard.
+// Enter, then scroll the chat as usual for 60 s. Each run has a number (1 in a fresh page) that it
+// prints with every message and keeps in the JSON, so two runs that overlap stay apart. It records
+// every long animation frame (50 ms or more) with how much of it was ChatGPT's script, an
+// extension's script and rendering, whether a turn came into the page in it, and whether it came
+// as a scroll started. At the end it prints a table and, every time, the JSON object on its own
+// Console line; it also tries to copy the JSON to the clipboard as a shortcut. The clipboard holds
+// only the last run to end: take each run's JSON from its Console line.
 // It keeps no chat text, no conversation or message id and no address. It reads each script's
 // address to tell whose script it is (for a script written into the page, that is the page's own
 // address) and keeps only "chatgpt", "other" or an extension script's path (such as
@@ -12,12 +15,14 @@
 // Another length: set window.__butterFreezeSecs = 120 before pasting.
 (async () => {
   const SECS = Number(window.__butterFreezeSecs) || 60;
+  const N = (window.__butterFreezeCount = (Number(window.__butterFreezeCount) || 0) + 1);
+  const say = (text) => console.log(`Butter capture ${N}: ${text}`);
   // The Console's copy() is in scope only until the first await: keep it now for the end.
   const toClipboard = typeof copy === 'function' ? copy : null;
   const sc = [...document.querySelectorAll('.thread-scroll-container')].find((s) => s.clientHeight > 0);
-  if (!sc) return console.log('Butter capture: no chat is open in this tab.');
+  if (!sc) return say('no chat is open in this tab.');
   if (!PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame'))
-    return console.log('Butter capture: this browser does not report long animation frames (needs Chrome 123 or later).');
+    return say('this browser does not report long animation frames (needs Chrome 123 or later).');
   const t0 = performance.now(), r1 = (v) => Math.round(v * 10) / 10;
   const EXT = /^chrome-extension:\/\/[a-p]{32}\//;
   // A script's address is absolute, so its host is read without the page's own address.
@@ -66,7 +71,7 @@
     if (add) mounts.push(r1(performance.now() - t0));
   });
   mo.observe(sc, { childList: true, subtree: true });
-  console.log(`Butter capture: recording for ${SECS} s. Scroll the chat as you usually do.`);
+  say(`recording for ${SECS} s. Scroll the chat as you usually do.`);
   await new Promise((r) => setTimeout(r, SECS * 1000));
   po.disconnect();
   mo.disconnect();
@@ -82,7 +87,7 @@
   const html = document.documentElement;
   const count = (sel) => document.querySelectorAll(sel).length;
   const out = {
-    kind: 'butter-scroll-freeze', schema: 1, seconds: SECS, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio,
+    kind: 'butter-scroll-freeze', schema: 1, capture: N, seconds: SECS, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio,
     butter: { off: html.getAttribute('data-butter-off'), disabled: html.hasAttribute('data-butter-disabled'),
       seen: count('[data-butter-seen]'), unrendered: count('[data-butter-unrendered]'), veil: count('[data-butter-veil]'),
       // Turns that remount restore gave their recorded sizes carry them as inline styles.
@@ -94,13 +99,14 @@
   console.table(scrolling.map((f) => ({ 'at (s)': r1(f.at / 1000), ms: f.ms, chatgpt: f.scripts.chatgpt || 0,
     extension: r1(Object.entries(f.scripts).filter(([k]) => k.startsWith('extension:')).reduce((a, [, v]) => a + v, 0)),
     render: f.render, 'scroll start': f.scrollStart, 'turn mount': f.turnMount })));
-  console.log(`Butter capture: ${scrolling.length} long frames while scrolling (${scrolling.filter((f) => f.scrollStart).length} at a scroll start, ${scrolling.filter((f) => f.turnMount).length} with a turn coming into the page), ${starts.length} scroll starts, ${jumps.length} jumps of more than a screen.`);
+  say(`${scrolling.length} long frames while scrolling (${scrolling.filter((f) => f.scrollStart).length} at a scroll start, ${scrolling.filter((f) => f.turnMount).length} with a turn coming into the page), ${starts.length} scroll starts, ${jumps.length} jumps of more than a screen.`);
+  say('JSON on the next line.');
+  console.log(JSON.stringify(out));
   try {
     toClipboard(JSON.stringify(out));
-    console.log('Butter capture: JSON copied to the clipboard. Paste it into your reply.');
+    say('the JSON is also copied to the clipboard; a later capture\'s copy replaces it, so the Console line is the record.');
   } catch {
-    console.log('Butter capture: could not copy. Copy the JSON on the next line instead.');
-    console.log(JSON.stringify(out));
+    say('could not copy to the clipboard. Copy the JSON from the Console line above.');
   }
   return out;
 })();
