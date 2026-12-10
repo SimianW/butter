@@ -16,6 +16,7 @@ function setup({ rtl = false, overlay = false } = {}) {
     timers = new Map(),
     messages = [];
   let off = '',
+    paused = false,
     timerId = 0;
   class CustomEvent extends Event {
     constructor(type, init) {
@@ -23,7 +24,10 @@ function setup({ rtl = false, overlay = false } = {}) {
       this.detail = init.detail;
     }
   }
-  doc.documentElement = { getAttribute: () => off };
+  doc.documentElement = {
+    getAttribute: () => off,
+    hasAttribute: (name) => name === 'data-butter-disabled' && paused,
+  };
   doc.hidden = false;
   doc.addEventListener('butter-nav', (e) => messages.push(JSON.parse(e.detail)));
   win.__butterConfig = { olderPageTurns: 2 };
@@ -106,6 +110,9 @@ function setup({ rtl = false, overlay = false } = {}) {
     scroller,
     off: (v) => {
       off = v;
+    },
+    pause: (v) => {
+      paused = v;
     },
     down: (props = {}, type = 'mousedown') =>
       emit(win, type, {
@@ -220,18 +227,32 @@ test('init signal overrides a Request signal and custom abort reasons survive', 
   s.up();
   assert.equal(s.calls.length, 0);
 });
-test('older off prevents a hold and switching off flushes a pending hold', async () => {
+test('a hold still defers earlier pages with Smoother scrolling (older) off', async () => {
   const s = setup();
-  s.off('cv older rail');
+  s.off('cv older seek');
+  s.down();
+  const p = s.fetch();
+  assert.equal(s.calls.length, 0);
+  s.settings();
+  assert.equal(s.calls.length, 0);
+  s.up();
+  await p;
+  assert.equal(s.calls.length, 1);
+  assert.equal(s.calls[0].input, page);
+});
+test('paused Butter prevents a hold and pausing flushes a pending hold', async () => {
+  const s = setup();
+  s.pause(true);
+  s.off('cv older seek rail');
   s.down();
   await s.fetch();
   assert.equal(s.calls.length, 1);
-  assert.equal(s.calls[0].input, page);
-  s.off('');
+  s.pause(false);
+  s.off('older');
   s.down();
   const p = s.fetch();
   assert.equal(s.calls.length, 1);
-  s.off('older');
+  s.pause(true);
   s.settings();
   await p;
   assert.equal(s.calls.length, 2);
@@ -240,7 +261,7 @@ test('off marker releases pending work even before the settings notification', a
   const s = setup();
   s.down();
   const p = s.fetch();
-  s.off('older');
+  s.pause(true);
   await s.fetch();
   await p;
   assert.equal(s.calls.length, 2);

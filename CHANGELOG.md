@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- Fixed dragging the scrollbar thumb up with Smoother scrolling off: the thumb no longer leaves the
+  mouse and the view no longer jumps when ChatGPT loads earlier messages. Earlier messages now wait
+  until you let go, whatever that switch says.
 - Fixed the question rail's card showing the start of a pasted or selected block instead of the
   question you typed. For a question sent with selected text, the card, the bookmark card and the
   tick's name now show the question you typed, as your message on the page does.

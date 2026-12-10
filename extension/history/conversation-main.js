@@ -14,6 +14,8 @@
     document.dispatchEvent(new CustomEvent('butter-nav', { detail: JSON.stringify(msg) }));
   const olderOff = () =>
     document.documentElement?.getAttribute('data-butter-off')?.split(/\s+/).includes('older');
+  // The hold below does not follow the `older` switch (Smoother scrolling), only Butter being paused.
+  const paused = () => !!document.documentElement?.hasAttribute?.('data-butter-disabled');
 
   // In Chromium native scrollbar drags deliver down/up, but no move events while held.
   // Inserting an older page during the drag changes the scroll range under the thumb.
@@ -30,7 +32,7 @@
   const down = (e) => {
     if (
       !window.ButterLeaveGesture.isReaderInput(e) ||
-      olderOff() ||
+      paused() ||
       e.button !== 0 ||
       (e.pointerType && e.pointerType !== 'mouse')
     )
@@ -77,7 +79,7 @@
     if (document.hidden) release();
   });
   document.addEventListener('butter-settings', () => {
-    if (olderOff()) release();
+    if (paused()) release();
   });
 
   const afterHold = (start, signal) =>
@@ -255,7 +257,7 @@
     }
     const seekRequestEpoch = seekEpoch,
       requestAccountGeneration = accountGeneration;
-    if (olderOff() && holding) release();
+    if (paused() && holding) release();
     try {
       input = older(input, init);
     } catch {}
@@ -266,7 +268,7 @@
       const method = (
         init?.method ?? (input instanceof Request ? input.method : 'GET')
       ).toUpperCase();
-      defer = holding && !olderOff() && method === 'GET' && !!PAGE.exec(url)?.[2];
+      defer = holding && !paused() && method === 'GET' && !!PAGE.exec(url)?.[2];
     } catch {}
     const res = defer
       ? afterHold(
