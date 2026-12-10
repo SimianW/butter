@@ -1,7 +1,8 @@
 // New chat shortcut (#163): what a press of the key does, from the page's facts at the press.
 // URL shapes come from the lab (notes/runs/2026-11-23-new-chat-project/report.md, Q1): a project
 // page is /g/g-p-<id>[-<slug>]/project, a project chat /g/g-p-<id>[-<slug>]/c/<id>, a normal chat
-// /c/<id>, a new chat /, Temporary Chat /?temporary-chat=true.
+// /c/<id>, a new chat /, Temporary Chat /?temporary-chat=true. Settings (#167) is /settings/<section> now; the older modal
+// was a #settings/<section> hash over the page.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { decide } = require('../extension/new-chat/logic.js');
@@ -62,8 +63,7 @@ test('a custom GPT is not a project: its chat goes to a normal new chat', () => 
 test('other ChatGPT routes go to a new chat', () => {
   for (const path of ['/gpts', '/library', '/codex', '/admin/settings'])
     for (const noTurns of [true, false]) assert.deepEqual(press(path, { noTurns }), go('/'));
-  // ChatGPT's settings open over the page as a hash route: the page under them decides.
-  assert.deepEqual(press('/#settings/General', { noTurns: true }), FOCUS);
+  // The older settings modal was a hash route over the page; with turns the page under it decides.
   assert.deepEqual(press(`/c/${CHAT}#settings/General`), go('/'));
 });
 
@@ -95,4 +95,23 @@ test('a page that is not ChatGPT, or no URL, does nothing', () => {
   assert.deepEqual(decide({ url: 'https://example.com/c/x', noTurns: false }), NONE);
   assert.deepEqual(decide({ url: 'not a url', noTurns: false }), NONE);
   assert.deepEqual(decide({}), NONE);
+});
+
+test('a settings hash over a page with no turns never focuses (#167)', () => {
+  assert.deepEqual(press('/#settings/General', { noTurns: true }), go('/'));
+  assert.deepEqual(press('/#settings', { noTurns: true }), go('/'));
+  assert.deepEqual(press(`${PROJECT}#settings/General`, { noTurns: true }), go(PROJECT));
+  assert.deepEqual(
+    press('/?temporary-chat=true#settings/General', { noTurns: true }),
+    go('/?temporary-chat=true'),
+  );
+});
+
+test('the settings pages of current ChatGPT go to a new chat (#167)', () => {
+  assert.deepEqual(press('/settings/general-settings', { noTurns: true }), go('/'));
+  assert.deepEqual(press('/settings/account', { noTurns: true }), go('/'));
+});
+
+test('a non-settings hash with no turns still focuses (#167)', () => {
+  assert.deepEqual(press('/#pricing', { noTurns: true }), FOCUS);
 });

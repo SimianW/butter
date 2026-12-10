@@ -29,12 +29,14 @@
     }
     if (page.origin !== 'https://chatgpt.com' || paused || work) return NONE;
     const path = page.pathname;
+    // #167: settings is now a /settings/<section> page (live lab, 2026-12-09). The older modal sat
+    // over the page behind a #settings hash; focusing would land behind it, so never focus there.
+    const empty = noTurns && !/^#settings(?:\/|$)/i.test(page.hash);
     const project = PROJECT.exec(path)?.[1];
-    if (project)
-      return PROJECT_PAGE.test(path) && noTurns ? FOCUS : go(`/g/g-p-${project}/project`);
+    if (project) return PROJECT_PAGE.test(path) && empty ? FOCUS : go(`/g/g-p-${project}/project`);
     if (page.searchParams.get('temporary-chat') === 'true')
-      return noTurns ? FOCUS : go('/?temporary-chat=true');
-    if (path === '/' && noTurns) return FOCUS;
+      return empty ? FOCUS : go('/?temporary-chat=true');
+    if (path === '/' && empty) return FOCUS;
     return go('/');
   };
 
