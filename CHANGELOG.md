@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0-alpha.24] - 2026-12-14
+
 ### Changed
 
 - Changed Ask in branch to branch from the reply you selected instead of the latest reply: the new
@@ -58,6 +60,11 @@
   it lasted about 1 s longer than without the extension (1.6 s against 0.6 s on an 18-question
   chat) and now matches it. With Smoother streaming on, the same freeze is shorter too, from about
   0.63 s to 0.49 s.
+
+### Known issues
+
+- When you drag the scrollbar up in a long chat, the thumb can jump away from the pointer as
+  earlier messages load. Turning on Smoother scrolling can help.
 
 ## [0.1.0-alpha.23] - 2026-11-27
 
