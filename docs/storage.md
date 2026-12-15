@@ -23,7 +23,7 @@ the `geometry` store and the layouts' keys in `state`. Version 3 has two stores:
 `state`, which holds the last 64 bookmark Clear request ids (`bookmarkClears`), so that a retried
 Clear does not delete bookmarks saved after the first one went through.
 
-## Object store `bookmarks` (database version 2)
+## Object store `bookmarks`
 
 Written only when the user bookmarks a paragraph, and deleted only by the user (× on a rail card,
 Undo on its "Bookmark saved" notification, or the popup's bookmark Clear, which empties the store

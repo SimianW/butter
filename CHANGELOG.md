@@ -11,6 +11,11 @@
   streaming last. Smoother streaming is now best effort: its row no longer shows a warning when a
   ChatGPT update stops one of its speed-ups.
 
+### Fixed
+
+- Fixed Find in page (Ctrl+F, Command+F on a Mac) missing text in the parts of a long chat that
+  were off screen.
+
 ### Removed
 
 - Removed the Remember long-chat layouts switch. Updating Butter deletes the layouts it saved,

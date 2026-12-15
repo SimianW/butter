@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-阅读、导航和复用你的 ChatGPT 对话。
+在 ChatGPT 长对话里，轻松找到你要的地方。
 
 Butter 为 ChatGPT 加上这些功能：
 

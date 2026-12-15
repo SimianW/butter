@@ -43,10 +43,9 @@ on the extension card and reload the chatgpt.com tab.
 | Setting | Default | What it does |
 |---|---|---|
 | `smoothMs` | `250` | How often ChatGPT may re-render the answer while it streams, in milliseconds. `0` turns the stream throttle off. |
-| `olderPageTurns` | `2` | How many turns ChatGPT loads per request for earlier messages. `0` leaves ChatGPT's own page size. |
 
 ## Turning it off
 
-Turn off **Enable Butter** in the popup to pause every optimization immediately. Turn it back
+Turn off **Enable Butter** in the popup to pause every feature immediately. Turn it back
 on to resume with your individual switch settings. You can also disable the extension on
 `chrome://extensions` and reload the tab.

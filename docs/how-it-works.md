@@ -49,5 +49,6 @@ Where settings, bookmarks and Ask in branch's handoff are stored: [storage](stor
   it is matched by its exact English or Simplified Chinese label. When the item isn't found,
   nothing is typed or sent and the new tab shows a failure.
 - Butter depends on ChatGPT's current DOM and on the shape of its conversation API responses. If
-  ChatGPT changes them the extension mostly stops helping, and because it also wraps fetch, layout
-  and scroll events, a partial change could still misbehave.
+  ChatGPT changes them the extension mostly stops helping. Because it wraps `fetch` (to read the
+  conversation) and `requestAnimationFrame` (the stream throttle), a partial change could still
+  misbehave.
