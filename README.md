@@ -28,16 +28,19 @@ Left: ChatGPT as is. Right: with Butter. Same chat, same answer, same input.
 
 ## The difference
 
-Medians from 5–6 runs per arm in a long math chat on Linux Chromium without GPU acceleration:
+Measured on Linux Chromium without GPU acceleration, in a nine-question math chat, with one
+recorded GPT-6.2 answer replayed into it. Each cell is the median of 3 runs per arm, with the range
+in brackets:
 
 | | ChatGPT as is | With Butter |
 |---|---|---|
-| Page frozen while an answer streams (total blocking) | 76.4 s | 11.5 s |
-| Slowest 5% of frames while it streams (p95) | 317 ms | 50 ms |
-| Wheel-scrolling the whole chat (p95 frame) | 2.6 s | 0.28 s |
+| Total blocking, from Enter until 5 s after the answer ends | 9.0 s [8.8–9.5] | 5.9 s [5.9–6.0] |
+| Longest frame, which was the Enter-key frame in every run | 2.4 s [2.4–2.4] | 2.4 s [2.4–2.4] |
 
-These are lab results, not a promise for every computer. “Frozen” sums blocking time, rather than one continuous freeze. Typing showed no meaningful improvement. The table above was measured at alpha.11; later builds removed some of the work behind these numbers (see the [changelog](CHANGELOG.md)), so it does not describe the current build.
-[Full results, method and caveats →](docs/benchmarks.md)
+These are lab results, not a promise for every computer. Total blocking adds up many short pauses,
+not one continuous freeze. Sending in a long chat can still pause the page for about two seconds,
+as it does without Butter, because ChatGPT's own script fills the frame after Enter.
+[Method and per-run results →](docs/benchmarks.md)
 
 ## Features
 

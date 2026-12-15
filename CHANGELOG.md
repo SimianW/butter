@@ -4,6 +4,9 @@
 
 ### Changed
 
+- Changed the Chrome Web Store description to name the question rail, bookmarks, Ask in branch and
+  keyboard shortcuts first. It no longer promises scrollbar previews or answers that stream without
+  freezes.
 - Changed the popup to list the question rail, bookmarks and Ask in branch first, and Smoother
   streaming last. Smoother streaming is now best effort: its row no longer shows a warning when a
   ChatGPT update stops one of its speed-ups.

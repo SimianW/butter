@@ -4,7 +4,7 @@
     "description": "Extension name shown in Chrome and the Chrome Web Store. Keep the Butter for ChatGPT brand in English."
   },
   "appDesc": {
-    "message": "让 ChatGPT 长对话保持流畅：回答输出时不卡顿，拖动滚动条即时预览，还有问题导航条。",
+    "message": "为 ChatGPT 加上问题导航条、书签、在分支中问和快捷键，并减少长回答输出时的页面卡顿。",
     "description": "Short extension summary shown in Chrome and the Chrome Web Store; maximum 132 characters."
   },
   "bookmarkCommand": {
