@@ -1,6 +1,6 @@
 // Isolated world. The turn tracker (`ButterRailTurns`): which of ChatGPT's turns are mounted, in
 // which scroller, and where. ChatGPT mounts a window of about five turns; `data-turn-key` is the id
-// of the turn's question, and stream/offscreen.js reports every turn it mounts (`butterNavTurn`).
+// of the turn's question. A MutationObserver on the document finds every turn ChatGPT mounts.
 // It privately owns the visible scroller (following ChatGPT's hidden kept copies), the mounted
 // turns, the ones on screen in the lit band, each question's last-seen position, the reconcile with
 // the conversation, and noticing that the user scrolls. rail/rail.js and its jump (rail/jump.js)
@@ -14,6 +14,7 @@
 // - `ignore(target)`: a scroll key aimed here is not the chat's (the rail's own host).
 // test/rail-turns.test.mjs drives it directly.
 (() => {
+  const TURN = '[data-turn-key]';
   const EDGE = 40; // a turn showing only this much at the top or bottom isn't lit
   // Scrolling by keyboard too, unless the key goes to a text field, a button or the rail.
   const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' ']);
@@ -117,7 +118,7 @@
     };
 
     let reconcileQueued = false;
-    globalThis.butterNavTurn = (el) => {
+    const found = (el) => {
       sync();
       const s = el.closest('.thread-scroll-container');
       if (!s) return;
@@ -154,6 +155,16 @@
         setTimeout(reconcile, 150);
       }
     };
+    // Text and KaTeX spans make up most insertions while an answer streams: only an element with
+    // element children can hold a turn.
+    new MutationObserver((records) => {
+      for (const r of records)
+        for (const n of r.addedNodes) {
+          if (n.nodeType !== 1) continue;
+          if (n.matches(TURN)) found(n);
+          if (n.firstElementChild) n.querySelectorAll(TURN).forEach(found);
+        }
+    }).observe(document, { childList: true, subtree: true });
     addEventListener(
       'keydown',
       (e) => {
@@ -187,9 +198,7 @@
       // shown or a box not yet measured doesn't keep them.
       for (const old of mounted.values()) if (!old.isConnected) drop(old);
       if (!sc?.isConnected || !model.box?.width) return; // a hidden copy holds another chat's turns
-      const keys = [...sc.querySelectorAll('[data-turn-key]')].map((t) =>
-        t.getAttribute('data-turn-key'),
-      );
+      const keys = [...sc.querySelectorAll(TURN)].map((t) => t.getAttribute('data-turn-key'));
       const text = (id) =>
         mounted.get(id)?.querySelector('[data-user-message-bubble]')?.textContent.trim();
       if (model.reconcile(keys, text)) changed();

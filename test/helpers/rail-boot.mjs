@@ -41,9 +41,15 @@ export function setup({
   document.body = new FakeElement('body');
   document.documentElement = new FakeElement('html');
   const window = new FakeElement();
-  const { ResizeObserver, IntersectionObserver, resize } = fakeObservers();
-  // MutationObservers are recorded; `theme()` fires the ones watching <html>'s attributes.
-  const mutationObservers = [];
+  // `theme()` fires the MutationObservers watching <html>'s attributes.
+  const {
+    ResizeObserver,
+    IntersectionObserver,
+    MutationObserver,
+    mutationObservers,
+    resize,
+    insert,
+  } = fakeObservers();
   let colorScheme = 'light',
     rootStyleReads = 0; // how often anything asked for <html>'s computed style (#201)
   const ctx = vm.createContext({
@@ -57,14 +63,7 @@ export function setup({
     Element: FakeElement,
     ResizeObserver,
     IntersectionObserver,
-    MutationObserver: class {
-      constructor(callback) {
-        this.callback = callback;
-      }
-      observe(target, options) {
-        mutationObservers.push({ observer: this, target, options });
-      }
-    },
+    MutationObserver,
     getComputedStyle: (el) => {
       if (el === document.documentElement) rootStyleReads++;
       return { colorScheme };
@@ -133,7 +132,7 @@ export function setup({
       bottom: turn.top + 100 - scroller.scrollTop,
     });
     box.append(turn);
-    ctx.butterNavTurn(turn);
+    insert(turn);
     return turn;
   });
   resize(scroller);
@@ -227,7 +226,7 @@ export function setup({
     resize,
     window,
     pendingFrames: () => frames.size,
-    mount: (el) => ctx.butterNavTurn(el), // stream/offscreen.js reports a mounted turn
+    mount: (el) => insert(el), // ChatGPT mounts a turn
     reach: (key) => ctx.ButterRail.reach(key), // the rail's public Reach (rail/reach.js)
     rev: () => rendered,
     // A new URL, as the rail's 700 ms poll sees it.

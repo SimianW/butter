@@ -71,6 +71,8 @@ export function setup({
     Element: FakeElement,
     ResizeObserver: observers.ResizeObserver,
     IntersectionObserver: observers.IntersectionObserver,
+    MutationObserver: observers.MutationObserver,
+    document: new FakeElement(),
     addEventListener: window.addEventListener.bind(window),
     matchMedia: () => ({ matches: reduced }),
     performance: { now: () => now },
@@ -160,7 +162,7 @@ export function setup({
       if (inWindow && !el.isConnected) {
         el.isConnected = true;
         scroller.append(el);
-        ctx.butterNavTurn(el); // stream/offscreen.js reports the mount
+        observers.insert(el);
         changed.push(el);
         for (const fn of onMount) fn(i);
       } else if (!inWindow && el.isConnected) {
@@ -294,11 +296,11 @@ export function setup({
     mounted(fn) {
       onMount.push(fn);
     },
-    // A turn put back in the page by hand: stream/offscreen.js reports it, as it does layout's mounts.
+    // A turn put back in the page by hand.
     remount(el) {
       el.isConnected = true;
       scroller.append(el);
-      ctx.butterNavTurn(el);
+      observers.insert(el);
     },
     async run(ms) {
       for (const end = now + ms; now < end; ) {

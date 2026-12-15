@@ -35,7 +35,7 @@ export default {
     let butter = null;
     for (const c of contexts.values())
       if (c.auxData?.type === 'isolated' && c.origin.startsWith('chrome-extension://'))
-        if (await evaluate(c.id, "typeof butterNavTurn === 'function'")) butter = c.id;
+        if (await evaluate(c.id, "typeof ButterRailTurns === 'function'")) butter = c.id;
     check('rail-idle: the rail runs in an isolated world the session can reach', butter != null, {
       contexts: [...contexts.values()].map((c) => [c.auxData?.type, c.origin]),
     });

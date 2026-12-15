@@ -1,7 +1,7 @@
 // Isolated world. History rail: one tick per question at the right edge of the chat. Hovering swells
 // the ticks around the pointer like a wave and previews the question; clicking jumps to it.
-// Questions come from history/conversation-main.js (ChatGPT's own API responses); stream/offscreen.js reports every
-// turn ChatGPT mounts. Cost: the rail lives in a shadow root and animates only transform and
+// Questions come from history/conversation-main.js (ChatGPT's own API responses); the turn tracker
+// (rail/turns.js) finds every turn ChatGPT mounts. Cost: the rail lives in a shadow root and animates only transform and
 // opacity, so hovering never restyles ChatGPT's page. Layout is read for jumps and their size corrections.
 // This file is the rail's DOM adapter: rail/model.js decides what the rail shows (questions,
 // geometry, the wave, the lit ticks, the card, the bookmark dots); here the shadow DOM is built
