@@ -1,7 +1,7 @@
 # Test lab
 
 Tools used to measure Butter for ChatGPT. Current method and results are in
-[benchmarks](../docs/benchmarks.md); the [original report](../docs/REPORT.md) is historical. Each
+[benchmarks](../docs/benchmarks.md). Each
 harness script's role, run command, options and verdicts are in its header comment.
 
 ## Browser (`lab`)
@@ -79,5 +79,4 @@ new machine. Off this Linux box (Windows or macOS), start Chrome with
 
 Raw output, logs, JSON data and intermediate screenshots stay local (gitignored under the harness
 results folder) and never go into code PRs or `main`. Put lab conclusions directly in the PR body
-(or issue comment), and upload PR recordings or screenshots with `scripts/upload-pr-asset.py` (see
-[docs/agents/recordings.md](../docs/agents/recordings.md)).
+(or issue comment).

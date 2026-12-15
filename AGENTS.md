@@ -1,31 +1,27 @@
 # Agent notes
 
-## Agent skills
-
-- Issues: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md); triage labels:
-  [docs/agents/triage-labels.md](docs/agents/triage-labels.md); domain docs:
-  [docs/agents/domain.md](docs/agents/domain.md).
-
-## Read first
-
-- Opening, updating or merging a PR, or a `to-spec`, `to-tickets`, `implement` or `implement-spec`
-  step: [docs/agents/workflow.md](docs/agents/workflow.md).
-- Bugs: [docs/bugfix.md](docs/bugfix.md). Choosing a test seam:
-  [docs/agents/seams.md](docs/agents/seams.md). A visible bug or change:
-  [docs/agents/recordings.md](docs/agents/recordings.md).
-- Setup and test commands: [docs/development.md](docs/development.md). Popup styling:
-  [design/palette.md](design/palette.md).
-- Lab runs: [lab/README.md](lab/README.md).
-- A PR with a change the user can notice: [docs/agents/changelog.md](docs/agents/changelog.md).
-  Versions, packages, test builds (`0.1.0.5` names `0.1.0-alpha.5`) and tags:
-  [docs/agents/releasing.md](docs/agents/releasing.md).
+Butter is a Chrome extension that keeps long ChatGPT chats fast and adds a question rail, a seek
+preview, bookmarks and Ask in branch. `extension/` holds the extension, `test/` the unit tests,
+`lab/` the test lab and `scripts/` the packaging and version tooling. Setup and checks:
+[docs/development.md](docs/development.md); `npm run check` runs everything CI runs.
 
 ## Rules
 
-- Every gate review, including a user's "review this PR or branch", runs `review-loop` at the tier
-  `python3 scripts/review-tier.py origin/main` prints. Only `implement` and `implement-spec` add a
-  `code-review` pass before it.
+- Releases: versions, tags, packages and the changelog format are in
+  [docs/releasing.md](docs/releasing.md). A PR with a change the user can notice adds its bullet
+  under `## [Unreleased]` in `CHANGELOG.md`. Before any release, stop and ask the user to run the
+  [real-use test](lab/real-use-test.md).
 - The lab runs its harness from the main checkout, so that checkout stays on `main`: never switch
   branches there, even when a brief says to. Work in a worktree, or stop and report.
-- Before any visible frontend change, run `mockup-first` and wait for the user to approve.
-- Never commit lab outputs (`.log`, `.json`, screenshots, reports); put conclusions in the PR body and upload recordings via [docs/agents/recordings.md](docs/agents/recordings.md).
+- This repo is public. Never commit lab outputs (`.log`, `.json`, screenshots, recordings). A
+  screenshot or GIF you share shows no account name, chat title, URL or real chat text.
+- For a bug, first reproduce it in the lab with Butter and without it (`EXT=` empty, see
+  [lab/README.md](lab/README.md)). If it happens without Butter, it is ChatGPT's bug: stop and tell
+  the user.
+- Write `Closes #N` only when the fix was seen working on real ChatGPT (a live-lab run, or the user
+  on a test build); otherwise write `Refs #N`.
+- Name things with [GLOSSARY.md](GLOSSARY.md)'s terms, and add a term there when you coin one.
+- When the user attaches `butter-diag` files, read
+  [Bug files from the dev build](docs/diagnostics/README.md#bug-files-from-the-dev-build) first.
+  Popup and card styling follows [design/palette.md](design/palette.md); a test checks it against
+  the code.

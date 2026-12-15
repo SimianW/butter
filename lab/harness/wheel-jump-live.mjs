@@ -1,5 +1,5 @@
 // Live wheel scroll on a real ChatGPT fixture: does the chat jump back toward its top while the
-// user wheels down? Seam 3 (docs/agents/seams.md). Takes, restores and releases the lab lock itself
+// user wheels down? Takes, restores and releases the lab lock itself
 // unless LAB_OWNER names a lock the caller already holds.
 //
 // LAB_ID=2 EXT=<unpacked build dir, empty = no extensions> LABEL=<name> [FIXTURES=ats12] [LOADS=12]

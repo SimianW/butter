@@ -75,7 +75,7 @@ needed.
 To install it: unzip the `python3 scripts/package.py --dev` zip, turn on Developer mode in
 `chrome://extensions`, remove any other Butter install, and load the unzipped `butter/` folder
 unpacked. On Windows and Linux, set its shortcut in `chrome://extensions/shortcuts` (see
-[releasing.md](../agents/releasing.md#dev-build)).
+[releasing.md](../releasing.md#dev-build)).
 
 Reading a file: with no conversation event, every recorded event belongs to the active
 conversation. At a fractional device pixel ratio, compare the measured bar heights even when

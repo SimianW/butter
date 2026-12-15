@@ -1,5 +1,5 @@
-// CHANGELOG.md keeps the shape docs/agents/changelog.md sets: a standing `## [Unreleased]` first,
-// then one `## [<version>] - <YYYY-MM-DD>` per build, newest first; inside each, `###` headings only
+// CHANGELOG.md keeps the shape the Changelog section of docs/releasing.md sets: a standing
+// `## [Unreleased]` first, then one `## [<version>] - <YYYY-MM-DD>` per build, newest first; inside each, `###` headings only
 // from the guide's category table plus `### Known issues`, in the table's order with Known issues
 // last, none repeated or empty, and every entry a `- ` bullet. Replaces those shape rules in the
 // guide's prose; the categories are read from the guide's table, so the guide stays the one list.
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const changelog = readFileSync(root + 'CHANGELOG.md', 'utf8');
-const guide = readFileSync(root + 'docs/agents/changelog.md', 'utf8');
+const guide = readFileSync(root + 'docs/releasing.md', 'utf8');
 
 // The first cells of the rows of the guide's table headed `Category`, in order.
 function categoryTable(guide) {
@@ -85,10 +85,10 @@ function compareVersions(a, b) {
   return 0;
 }
 
-test('docs/agents/changelog.md still lists its categories in a table', () => {
+test('the Changelog section of docs/releasing.md still lists its categories in a table', () => {
   assert.ok(
     CATEGORIES.includes('Added') && CATEGORIES.at(-1) === 'Known issues',
-    `read ${CATEGORIES} from docs/agents/changelog.md; keep its "| Category |" table and the ` +
+    `read ${CATEGORIES} from the Changelog section of docs/releasing.md; keep its "| Category |" table and the ` +
       '`### Known issues` rule, or update test/changelog-format.test.mjs to where they moved',
   );
 });

@@ -204,9 +204,4 @@ The fully streamed answer is byte-identical with and without the extension.
 In the recorded [demo video](media/demo-en.mp4) the page without the extension was frozen for
 75.8 s in total during the answer, with Butter for 8.0 s.
 
-### Sources
-
-- [REPORT.md](REPORT.md): full test report in Chinese, with comparison against other extensions,
-  ablations, method and risks. Chinese demo video: [media/demo-zh.mp4](media/demo-zh.mp4).
-- [oss-survey.md](oss-survey.md): survey of existing long-chat extensions.
-- [`results/`](../results): result tables from every benchmark run.
+Chinese demo video: [media/demo-zh.mp4](media/demo-zh.mp4).
