@@ -23,7 +23,7 @@ import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { heldLab, startLab } from './seek-live-page.mjs';
+import { heldLab, startLab } from './live-page.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const env = process.env;

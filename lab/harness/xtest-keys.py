@@ -6,7 +6,7 @@ Usage: DISPLAY=:99 python3 xtest-keys.py Alt+Shift+B [x y]
 Chrome reads this input like a user's keyboard, so browser accelerators and extension
 commands (chrome.commands) receive it; keys sent through the DevTools protocol never reach
 them. With x y, the pointer first moves there, because without a window manager the X focus
-follows the pointer. Used by dev-capture-qa.mjs under xvfb-run.
+follows the pointer. Run it under xvfb-run, or on the lab's display.
 """
 import ctypes
 import sys

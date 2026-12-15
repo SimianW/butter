@@ -269,9 +269,3 @@ test('a settings change that leaves cv on unveils nothing', () => {
   f.setting(true); // another setting changed: the same event
   assert.ok(f.veiled(f.block));
 });
-
-test("the dev build's capture keeps the veil's attribute name, as it does for the other marks", () => {
-  const { DATA_ATTRIBUTES } = require('../extension/dev/allowlist.js');
-  const marks = ['data-butter-seen', 'data-butter-unrendered', 'data-butter-veil'];
-  for (const mark of marks) assert.ok(DATA_ATTRIBUTES.includes(mark), mark);
-});

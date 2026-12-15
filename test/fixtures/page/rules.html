@@ -11,17 +11,12 @@
   - Turn 4, a bare article: ChatGPT's oldest turn wrapper, with neither a turn key nor a test id,
     is still a loose turn (looseTurnOf), and its answer is in no keyed turn.
   - Turn 5, two assistant messages in one turn: two role wrappers, each with its own
-    data-message-id and answer; both answers are identified, and seek's turnMessageId is the
-    first wrapper's id (its first role wrapper, not its last).
+    data-message-id and answer; both answers are identified.
   - Turn 6, a role wrapper without an id: the assistant role wrapper has no data-message-id and
-    holds a data-chatgpt-selection-message-id element above the markdown root; both readers give
-    the selection id (turnMessageId falls back to it even though a role wrapper exists).
+    holds a data-chatgpt-selection-message-id element above the markdown root; the reader gives
+    the selection id.
   - Turn 7, no answer yet: a keyed turn with only the question bubble (no markdown column, no
-    assistant role wrapper): hasAnswer is false, firstColumn and turnMessageId are null, no
-    blocks, and its one preview item is the bubble.
-  The message ids in turns 1 to 3, 5 and 6 agree with seek's turnMessageId
-  (page/reader-main.js), which takes the turn's first assistant role wrapper's data-message-id,
-  else its first data-chatgpt-selection-message-id.
+    assistant role wrapper): no answer and no blocks.
 -->
 <html>
   <head>
@@ -33,7 +28,7 @@
       <div class="thread-scroll-container">
         <div>
           <article data-turn-key="q-rule-1" data-testid="conversation-turn-1" data-expect-loose-turn>
-            <div class="user"><div data-user-message-bubble data-expect-preview-item>Which id wins?</div></div>
+            <div class="user"><div data-user-message-bubble>Which id wins?</div></div>
             <div
               data-message-author-role="assistant"
               data-message-id="a-rule-1"
@@ -47,14 +42,14 @@
                 data-expect-question="q-rule-1"
                 data-expect-reply
               >
-                <p data-expect-para="0" data-expect-preview-item data-expect-block>The message id.</p>
+                <p data-expect-para="0" data-expect-block>The message id.</p>
               </div>
             </div>
           </article>
         </div>
         <div>
           <article data-turn-key="q-rule-2" data-testid="conversation-turn-2" data-expect-loose-turn>
-            <div class="user"><div data-user-message-bubble data-expect-preview-item>And without a role?</div></div>
+            <div class="user"><div data-user-message-bubble>And without a role?</div></div>
             <div data-message-author-role="assistant" data-message-id="a-rule-2" data-expect-reply>
               <div class="message-wrapper" data-message-id="not-an-answer-id">
                 <div
@@ -64,7 +59,7 @@
                   data-expect-question="q-rule-2"
                   data-expect-reply
                 >
-                  <p data-expect-para="0" data-expect-preview-item data-expect-block>The role wrapper's id.</p>
+                  <p data-expect-para="0" data-expect-block>The role wrapper's id.</p>
                 </div>
               </div>
             </div>
@@ -72,7 +67,7 @@
         </div>
         <div data-turn-key="q-rule-3" data-expect-loose-turn>
           <article data-testid="conversation-turn-3" data-expect-loose-turn>
-            <div class="user"><div data-user-message-bubble data-expect-preview-item>Whose key?</div></div>
+            <div class="user"><div data-user-message-bubble>Whose key?</div></div>
             <div data-chatgpt-selection-conversation-id="c-rule" data-chatgpt-selection-message-id="a-rule-3">
               <div
                 data-markdown-text-style="assistant-message"
@@ -81,7 +76,7 @@
                 data-expect-question="q-rule-3"
                 data-expect-reply
               >
-                <p data-expect-para="0" data-expect-preview-item data-expect-block>The outer turn's key.</p>
+                <p data-expect-para="0" data-expect-block>The outer turn's key.</p>
               </div>
             </div>
           </article>
@@ -89,7 +84,7 @@
         <div>
           <article data-expect-loose-turn>
             <div data-message-author-role="user" data-message-id="q-rule-4">
-              <div data-user-message-bubble data-expect-preview-item>A bare article.</div>
+              <div data-user-message-bubble>A bare article.</div>
             </div>
             <div data-message-author-role="assistant" data-message-id="a-rule-4" data-expect-reply>
               <div
@@ -98,14 +93,14 @@
                 data-expect-answer="a-rule-4"
                 data-expect-reply
               >
-                <p data-expect-para="0" data-expect-preview-item data-expect-block>Still a loose turn.</p>
+                <p data-expect-para="0" data-expect-block>Still a loose turn.</p>
               </div>
             </div>
           </article>
         </div>
         <div>
           <article data-turn-key="q-rule-5" data-testid="conversation-turn-5" data-expect-loose-turn>
-            <div class="user"><div data-user-message-bubble data-expect-preview-item>Two messages?</div></div>
+            <div class="user"><div data-user-message-bubble>Two messages?</div></div>
             <div data-message-author-role="assistant" data-message-id="a-rule-5a" data-expect-reply>
               <div
                 data-markdown-text-style="assistant-message"
@@ -114,7 +109,7 @@
                 data-expect-question="q-rule-5"
                 data-expect-reply
               >
-                <p data-expect-para="0" data-expect-preview-item data-expect-block>The first message.</p>
+                <p data-expect-para="0" data-expect-block>The first message.</p>
               </div>
             </div>
             <div data-message-author-role="assistant" data-message-id="a-rule-5b" data-expect-reply>
@@ -125,14 +120,14 @@
                 data-expect-question="q-rule-5"
                 data-expect-reply
               >
-                <p data-expect-para="0" data-expect-preview-item data-expect-block>The second message.</p>
+                <p data-expect-para="0" data-expect-block>The second message.</p>
               </div>
             </div>
           </article>
         </div>
         <div>
           <article data-turn-key="q-rule-6" data-testid="conversation-turn-6" data-expect-loose-turn>
-            <div class="user"><div data-user-message-bubble data-expect-preview-item>A role without an id?</div></div>
+            <div class="user"><div data-user-message-bubble>A role without an id?</div></div>
             <div data-message-author-role="assistant" data-expect-reply>
               <div data-chatgpt-selection-message-id="a-rule-6">
                 <div
@@ -142,7 +137,7 @@
                   data-expect-question="q-rule-6"
                   data-expect-reply
                 >
-                  <p data-expect-para="0" data-expect-preview-item data-expect-block>The selection id.</p>
+                  <p data-expect-para="0" data-expect-block>The selection id.</p>
                 </div>
               </div>
             </div>
@@ -150,7 +145,7 @@
         </div>
         <div>
           <article data-turn-key="q-rule-7" data-testid="conversation-turn-7" data-expect-loose-turn>
-            <div class="user"><div data-user-message-bubble data-expect-preview-item>No answer yet?</div></div>
+            <div class="user"><div data-user-message-bubble>No answer yet?</div></div>
           </article>
         </div>
       </div>

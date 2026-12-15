@@ -8,19 +8,13 @@ import status from '../extension/shared/status.js';
 const railOn = { opts: { rail: true } };
 
 test('missing selector after observing turns fails; unexercised hooks stay neutral', () => {
-  const states = status.classify(
-    { container: { exercised: true, failed: true } },
-    { opts: { older: true } },
-  );
+  const states = status.classify({ container: { exercised: true, failed: true } });
   assert.equal(states.container, 'fail');
-  for (const key of ['cv', 'throttle', 'older', 'rail']) assert.equal(states[key], 'idle');
+  for (const key of ['cv', 'throttle', 'rail']) assert.equal(states[key], 'idle');
 });
 test('confirmed engagement works; ambiguous exercise stays neutral', () => {
   assert.equal(status.classify({ cv: { engaged: true } }).cv, 'ok');
-  assert.equal(
-    status.classify({ older: { exercised: true } }, { opts: { older: true } }).older,
-    'idle',
-  );
+  assert.equal(status.classify({ throttle: { exercised: true } }).throttle, 'idle');
 });
 test('individual and master switches override engagement and failure', () => {
   const facts = Object.fromEntries(
@@ -36,7 +30,7 @@ test('individual and master switches override engagement and failure', () => {
 test('partial and missing storage values keep all defaults; English is default', () => {
   assert.deepEqual(status.normalize(), {
     enabled: true,
-    opts: Object.fromEntries(status.keys.map((k) => [k, !['older', 'seek'].includes(k)])),
+    opts: Object.fromEntries(status.keys.map((k) => [k, true])),
     lang: 'en',
   });
   assert.equal(status.normalize({ lang: 'fr', opts: { rail: false } }).lang, 'en');
@@ -44,7 +38,7 @@ test('partial and missing storage values keep all defaults; English is default',
   assert.equal(status.normalize({ opts: { rail: false } }).opts.container, true);
 });
 
-test('groups preserve old option values, default seek off, and toggle all keys together', () => {
+test('groups preserve old option values, default a missing key on, and toggle all keys together', () => {
   const old = {
     enabled: false,
     lang: 'zh',
@@ -53,21 +47,17 @@ test('groups preserve old option values, default seek off, and toggle all keys t
       container: false,
       cv: true,
       throttle: true,
-      older: false,
       rail: false,
-      branch: false,
       future: false,
     },
   };
   const migrated = status.normalize(old);
-  assert.equal(migrated.opts.seek, false);
+  assert.equal(migrated.opts.branch, true);
   assert.equal(migrated.custom, 42);
   assert.equal(migrated.opts.future, false);
   assert.equal(status.groupOn(migrated, 'streaming'), false);
-  assert.equal(status.groupOn(migrated, 'scrolling'), false);
   assert.deepEqual(status.groups, {
     streaming: ['container', 'cv', 'throttle'],
-    scrolling: ['older', 'seek'],
     rail: ['rail'],
     branch: ['branch'],
     bookmarks: ['bookmark'],
@@ -89,9 +79,7 @@ test('groups preserve old option values, default seek off, and toggle all keys t
     container: false,
     cv: true,
     throttle: true,
-    older: false,
     rail: false,
-    branch: false,
     future: false,
   });
 });
@@ -173,29 +161,14 @@ test('with no health facts reported, the bookmark key is never recorded as a fai
   assert.deepEqual(status.updateFailures({}, states), { rail: { rail: true } });
 });
 
-test('Smoother scrolling reads off unless switched on; every other feature reads on', () => {
-  for (const value of [
-    undefined,
-    {},
-    { opts: {} },
-    { opts: { older: 'yes', seek: 1 } },
-    { opts: { older: null, seek: undefined } },
-  ]) {
+test('every feature reads on unless stored false', () => {
+  for (const value of [undefined, {}, { opts: {} }, { opts: { rail: 'no', cv: 0 } }]) {
     const s = status.normalize(value);
-    assert.equal(s.opts.older, false, JSON.stringify(value));
-    assert.equal(s.opts.seek, false, JSON.stringify(value));
-    for (const key of ['container', 'cv', 'throttle', 'rail', 'branch', 'bookmark'])
+    for (const key of status.keys)
       assert.equal(s.opts[key], true, `${key} in ${JSON.stringify(value)}`);
   }
-  const on = status.normalize({ opts: { older: true, seek: true } });
-  assert.deepEqual([on.opts.older, on.opts.seek], [true, true]);
   const off = status.normalize({ opts: { rail: false, bookmark: false } });
   assert.deepEqual([off.opts.rail, off.opts.bookmark], [false, false]);
-});
-
-test('the experimental group is Smoother scrolling', () => {
-  assert.deepEqual(status.experimental, ['scrolling']);
-  for (const group of status.experimental) assert.ok(status.groups[group], group);
 });
 
 test('the settings marker survives normalizing', () => {
@@ -204,141 +177,92 @@ test('the settings marker survives normalizing', () => {
   assert.ok(marked.defaultsVersion >= 1);
 });
 
-test('install stamps defaults version 3: the rail and Bookmarks read on, scrolling off', () => {
+test('install stamps defaults version 4: the rail and Bookmarks read on', () => {
   for (const value of [undefined, {}, { lang: 'zh', bookmarkNotice: 'acknowledged' }]) {
     const next = status.migrate(value, 'install');
-    assert.deepEqual(next, { ...value, defaultsVersion: 3 });
+    assert.deepEqual(next, { ...value, defaultsVersion: 4 });
     const s = status.normalize(next);
-    assert.deepEqual(
-      [s.opts.rail, s.opts.bookmark, s.opts.older, s.opts.seek],
-      [true, true, false, false],
-    );
+    assert.deepEqual([s.opts.rail, s.opts.bookmark], [true, true]);
     assert.equal(status.migrate(next, 'update'), undefined, 'a later update changes nothing');
   }
 });
 
-// What an update from before defaults version 2 must keep: every field but older, seek, the
-// layouts' consent and switch, and the marker.
+// What an update must keep: every field but the removed features' settings (Smoother scrolling's
+// older and seek, the layouts' consent and switch) and the marker.
 const without = (v) => {
   const copy = structuredClone(v || {});
   delete copy.defaultsVersion;
   delete copy.layoutConsent;
-  delete copy.opts?.older;
-  delete copy.opts?.seek;
-  delete copy.opts?.layout;
+  for (const key of ['older', 'seek', 'layout']) delete copy.opts?.[key];
   if (copy.opts && !Object.keys(copy.opts).length) delete copy.opts;
   return copy;
 };
 
-test('the update switches Smoother scrolling off once, from alpha.22 storage, keeping everything else', () => {
+test("an update from any earlier version drops Smoother scrolling's and the layouts' settings and keeps the rest", () => {
   // v0.1.0-alpha.22 and earlier store no defaultsVersion; their rail and Bookmarks were on unless
-  // stored false, as they read now.
+  // stored false, as they read now. Builds of main since #164 stamped 1, alpha.23 and alpha.24 2,
+  // and builds with Remember long-chat layouts removed 3.
   for (const value of [
     undefined,
     {},
     { opts: { older: true, seek: true } },
     { opts: { seek: false } },
-    { opts: { rail: false } },
-    { opts: { bookmark: false } },
     { opts: { rail: false, bookmark: false, older: true } },
     { enabled: false, lang: 'zh' },
     { layoutConsent: 'granted', opts: { layout: true } },
-    { layoutConsent: 'declined', opts: { layout: false } },
     { bookmarkNotice: 'acknowledged', opts: { branch: false, cv: false } },
+    { defaultsVersion: 1, opts: { rail: true, bookmark: true, older: true, seek: true } },
+    { defaultsVersion: 1, layoutConsent: 'granted', opts: { layout: true, seek: true } },
+    { defaultsVersion: 2, opts: { older: true, seek: true, rail: false } },
+    { defaultsVersion: 2, layoutConsent: 'declined', opts: { layout: false } },
+    { defaultsVersion: 3, opts: { older: false, seek: true, branch: false } },
   ]) {
     const before = structuredClone(value);
     const next = status.migrate(value, 'update');
     assert.deepEqual(value, before, 'the old value is not changed in place');
-    assert.equal(next.defaultsVersion, 3);
-    assert.equal(next.opts.older, false, JSON.stringify(value));
-    assert.equal(next.opts.seek, false, JSON.stringify(value));
+    assert.equal(next.defaultsVersion, 4);
+    assert.equal('layoutConsent' in next, false, JSON.stringify(value));
+    for (const key of ['older', 'seek', 'layout'])
+      assert.equal(key in (next.opts ?? {}), false, `${key} in ${JSON.stringify(value)}`);
+    assert.deepEqual(without(next), without(value));
     const s = status.normalize(next),
       was = status.normalize(value);
-    for (const key of ['rail', 'bookmark', 'container', 'cv', 'throttle', 'branch'])
+    for (const key of status.keys)
       assert.equal(s.opts[key], was.opts[key], `${key} in ${JSON.stringify(value)}`);
     assert.equal(s.opts.rail, value?.opts?.rail !== false, 'the rail as alpha.22 read it');
     assert.equal(s.opts.bookmark, value?.opts?.bookmark !== false, 'Bookmarks as alpha.22 read it');
-    assert.deepEqual(without(next), without(value));
     assert.equal(status.migrate(next, 'update'), undefined, 'it runs once');
   }
 });
 
-test('the update switches Smoother scrolling off from defaults version 1 storage too', () => {
-  // Builds of main since #164 stamped 1 and stored the rail and Bookmarks explicitly.
-  for (const value of [
-    { defaultsVersion: 1 },
-    { defaultsVersion: 1, opts: { rail: true, bookmark: true, older: true, seek: true } },
-    { defaultsVersion: 1, opts: { rail: false, bookmark: false } },
-    { defaultsVersion: 1, layoutConsent: 'granted', opts: { layout: true, seek: true } },
-  ]) {
-    const next = status.migrate(value, 'update');
-    assert.equal(next.defaultsVersion, 3);
-    assert.deepEqual([next.opts.older, next.opts.seek], [false, false]);
-    assert.deepEqual(without(next), without(value));
-    const s = status.normalize(next);
-    assert.equal(s.opts.rail, value.opts?.rail !== false);
-    assert.equal(s.opts.bookmark, value.opts?.bookmark !== false);
-  }
-});
-
-test('Smoother scrolling switched back on after the update stays on through later updates', () => {
-  const updated = status.migrate({ opts: { older: true, seek: true } }, 'update');
-  const switched = status.toggleGroup(updated, 'scrolling');
-  assert.equal(status.groupOn(switched, 'scrolling'), true);
-  assert.equal(status.migrate(switched, 'update'), undefined);
-  assert.equal(status.migrate({ ...switched, defaultsVersion: 4 }, 'update'), undefined);
-});
-
-// Remember long-chat layouts is gone (P1): the update to defaults version 3 deletes its consent and
-// its switch, from any earlier version, and keeps every other setting as stored. From version 2 it
-// leaves Smoother scrolling as the user set it.
-test('the update to version 3 deletes the layouts consent and switch and keeps everything else', () => {
-  const v2 = {
-    defaultsVersion: 2,
-    enabled: false,
-    lang: 'zh',
-    bookmarkNotice: 'acknowledged',
-    layoutConsent: 'granted',
-    opts: { layout: true, older: true, seek: true, rail: false, bookmark: true, cv: false },
-  };
-  const before = structuredClone(v2);
-  assert.deepEqual(status.migrate(v2, 'update'), {
+test('the update to version 4 keeps every other setting as stored', () => {
+  const v3 = {
     defaultsVersion: 3,
     enabled: false,
     lang: 'zh',
     bookmarkNotice: 'acknowledged',
-    opts: { older: true, seek: true, rail: false, bookmark: true, cv: false },
+    opts: { older: true, seek: true, rail: false, bookmark: true, cv: false, future: 1 },
+  };
+  assert.deepEqual(status.migrate(v3, 'update'), {
+    defaultsVersion: 4,
+    enabled: false,
+    lang: 'zh',
+    bookmarkNotice: 'acknowledged',
+    opts: { rail: false, bookmark: true, cv: false, future: 1 },
   });
-  assert.deepEqual(v2, before, 'the old value is not changed in place');
-  for (const value of [
-    { layoutConsent: 'declined', opts: { layout: false, branch: false } },
-    { defaultsVersion: 1, layoutConsent: 'pending' },
-    { defaultsVersion: 2, layoutConsent: 'declined' },
-  ]) {
-    const next = status.migrate(value, 'update');
-    assert.equal(next.defaultsVersion, 3);
-    assert.equal('layoutConsent' in next, false, JSON.stringify(value));
-    assert.equal(next.opts?.layout, undefined, JSON.stringify(value));
-    assert.equal(status.migrate(next, 'update'), undefined, 'it runs once');
-  }
-  assert.equal(
-    status.migrate({ defaultsVersion: 2, opts: { branch: false } }, 'update').opts.branch,
-    false,
-  );
-  // Chrome can report a reinstall over kept settings as an install: it deletes them too, and
-  // leaves Smoother scrolling and the rest as stored.
+  // Chrome can report a reinstall over kept settings as an install: it deletes them too.
   assert.deepEqual(
     status.migrate(
       {
-        defaultsVersion: 2,
+        defaultsVersion: 4,
         layoutConsent: 'granted',
         opts: { layout: true, seek: true, rail: false },
       },
       'install',
     ),
-    { defaultsVersion: 3, opts: { seek: true, rail: false } },
+    { defaultsVersion: 4, opts: { rail: false } },
   );
-  assert.equal(status.keys.includes('layout'), false);
+  for (const key of ['older', 'seek', 'layout']) assert.equal(status.keys.includes(key), false);
   assert.deepEqual(status.retiredKeys, ['butterLayoutCleared', 'butterLayoutMigrated']);
 });
 

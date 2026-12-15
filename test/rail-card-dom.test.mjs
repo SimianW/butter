@@ -1,9 +1,8 @@
 // The card's DOM adapter (extension/rail/card.js) driven directly over the fake DOM, with the real
 // rail presentation model behind it (test/helpers/rail-model.mjs) and a recording `view`: rows
 // filled from the model's card, the refill keeping focus on the same row, the leave grace, the
-// card's keys, the page's Escape for the three dots' card and the seek patch. What the card shows
-// is tested through the model in test/rail-card.test.mjs; its wiring into the rail in
-// test/rail.test.mjs.
+// card's keys and the page's Escape for the three dots' card. What the card shows is tested
+// through the model in test/rail-card.test.mjs; its wiring into the rail in test/rail.test.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
@@ -51,7 +50,6 @@ function setup({ count = 5, hasPrev = false, marks = {}, height = 41 } = {}) {
   els.rail.append(...stops.values());
   const calls = [];
   const view = {
-    seek: () => calls.push(['seek']),
     jumpTo: (id, b, keyboard) => calls.push(['jumpTo', id, b.key, keyboard]),
     remove: (id, b) => calls.push(['remove', id, b.key]),
     focusStop: (t) => {
@@ -323,37 +321,6 @@ test("the page's Escape puts the three dots' card away and holds it, unless focu
   assert.ok(c.shows(), "a tick's card stays");
 });
 
-test('seek: the model hands the card to the rail; the patch is an instant, inert tooltip', () => {
-  const c = setup({ marks: { q3: [false] } });
-  c.card.show(3);
-  c.m.seek({ state: 'dragging', id: 'q1', n: 2, total: 5 });
-  c.card.show(2);
-  assert.deepEqual(c.calls, [['seek']]);
-  c.card.seek({ meta: 'Loading question 2…', text: 'Question 1', cy: 123.5, loading: true });
-  const { card, meta } = c.els;
-  assert.deepEqual(
-    ['qb', 'bare', 'show', 'seek-card'].map((x) => card.classList.contains(x)),
-    [false, false, true, true],
-  );
-  assert.equal(card.getAttribute('role'), 'tooltip');
-  assert.equal(card.getAttribute('aria-label'), null);
-  assert.equal(card.inert, true);
-  assert.ok(c.els.cardPos.classList.contains('instant'));
-  assert.deepEqual(
-    [meta.hidden, meta.textContent, meta.firstChild.className],
-    [false, 'Loading question 2…', 'spin'],
-  );
-  assert.equal(c.els.text.textContent, 'Question 1');
-  assert.equal(c.cy(), '123.5px', 'not moved to a whole pixel');
-  c.card.unseek();
-  assert.deepEqual(
-    ['show', 'seek-card'].map((x) => card.classList.contains(x)),
-    [true, false],
-  );
-  c.card.hide();
-  assert.equal(c.shows(), false);
-});
-
 test('holds and spans: what the rail asks of the card', () => {
   const c = setup({ marks: { q1: [false] } });
   c.card.show(1);
@@ -394,14 +361,4 @@ test("the page's Escape leaves the three dots' hint (no bookmarks) shown", () =>
   assert.ok(c.shows());
   c.card.escape({ key: 'Escape' });
   assert.ok(c.shows());
-});
-
-test('seek from a hidden card: it shows, its meta line unhidden, with no spinner unless loading', () => {
-  const c = setup();
-  c.els.meta.hidden = true; // as the three dots' hint leaves it
-  assert.equal(c.shows(), false);
-  c.card.seek({ meta: 'Question 2 of 5', text: 'Question 1', cy: 100, loading: false });
-  assert.ok(c.shows());
-  assert.equal(c.els.meta.hidden, false);
-  assert.equal(c.els.meta.children.length, 0, 'no spinner');
 });

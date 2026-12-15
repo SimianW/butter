@@ -1,7 +1,7 @@
 // Isolated world, no DOM, no timers, no frames: the rail presentation model (`ButterRailModel`).
 // It privately owns what the rail shows: the conversation's questions (rail/conversations.js) and
 // each tick's identity, the rail's geometry, the hover wave's progress per question, which ticks
-// are lit (seek, opening, a jump's target, the lit band, pinned), the card (which tick or the three
+// are lit (opening, a jump's target, the lit band, pinned), the card (which tick or the three
 // dots it shows, its contents and place, held or not) and the bookmark dots. rail/rail.js, its DOM
 // adapter, feeds it events, measured facts and time, patches the DOM from what it returns (the card
 // through rail/card.js, which measures what only layout knows: the card's height), schedules frames
@@ -11,13 +11,11 @@
 (() => {
   const B = () => globalThis.ButterBookmarks || require('../bookmarks/model.js');
   const grid = globalThis.ButterRailGrid || require('./grid.js');
-  const seekMeta = (...a) => (globalThis.ButterSeekMeta || require('../seek/seek-meta.js'))(...a);
   const strings = (zh) =>
     zh
       ? {
           label: '对话中的问题',
           more: '更早的问题还没加载，点击加载',
-          seek: (n, total, state, unseen) => seekMeta(true, n, total, state, unseen),
           fromLatest: (k) => `最近第 ${k} 个问题`,
           zh: true,
           del: (t) => `删除书签：${t}`,
@@ -25,7 +23,6 @@
       : {
           label: 'Questions in this chat',
           more: 'Earlier questions are not loaded yet. Click to load them.',
-          seek: (n, total, state, unseen) => seekMeta(false, n, total, state, unseen),
           fromLatest: (k) => (k === 1 ? 'Latest question' : `${k} questions back`),
           zh: false,
           del: (t) => `Delete bookmark: ${t}`,
@@ -63,9 +60,8 @@
     let pointerY = null,
       lastX = 0,
       litIds = new Set();
-    // What lights a tick besides the band: a seek preview, the opening prediction and the jump.
-    let seek = null,
-      opening = false,
+    // What lights a tick besides the band: the opening prediction and the jump.
+    let opening = false,
       activeId = null,
       active = -1,
       flying = false,
@@ -98,15 +94,13 @@
     const markAt = (id) => (id === EARLIER ? (convs.hasPrev ? EARLIER : null) : idxOf.get(id));
     // Whether index `i` (a tick, or EARLIER for the three dots) holds bookmarks.
     const holds = (i) => (i === EARLIER ? markAt(EARLIER) != null : i >= 0) && marks.has(idAt(i));
-    // Whether tick j is lit: a seek preview's, the opening prediction, a jump's target, the band.
+    // Whether tick j is lit: the opening prediction, a jump's target, the band.
     const lit = (j) =>
-      seek
-        ? (seek.lit || [seek.id]).includes(qs[j].id)
-        : opening
-          ? j === qs.length - 1
-          : flying
-            ? j === active
-            : litIds.has(qs[j].id) || (pinned && j === active);
+      opening
+        ? j === qs.length - 1
+        : flying
+          ? j === active
+          : litIds.has(qs[j].id) || (pinned && j === active);
     const targetOf = (j) => {
       const on = lit(j);
       let s = on ? ACTIVE.s : REST.s,
@@ -163,14 +157,12 @@
         );
       return { id, card: c, text: c.text, group: c.group, wait };
     };
-    // The card for index `i` (-2: none), or null when nothing changes. `{ seek }`: a seek preview
-    // owns the card. Otherwise `inert` (it takes no pointer), and either `hide` or how to show it:
-    // `instant` (appear in place rather than slide), `qb`/`bare` (its bookmark looks), the fill
-    // (`earlier`, or `meta`, `metaHidden`, `text` and a `question` fill), and its centre `cy`, which
-    // the adapter puts on a whole pixel when `whole`, and for the three dots' card keeps at least
-    // half the card's height below `clamp`.
+    // The card for index `i` (-2: none), or null when nothing changes: `inert` (it takes no
+    // pointer), and either `hide` or how to show it: `instant` (appear in place rather than slide),
+    // `qb`/`bare` (its bookmark looks), the fill (`earlier`, or `meta`, `metaHidden`, `text` and a
+    // `question` fill), and its centre `cy`, which the adapter puts on a whole pixel when `whole`,
+    // and for the three dots' card keeps at least half the card's height below `clamp`.
     const hover = (i) => {
-      if (seek) return { seek: true };
       const bm = holds(i);
       if ((i === shown && bm === shownBm) || (held && i !== -2)) return null;
       const was = shown;
@@ -205,13 +197,11 @@
       },
 
       // ---- The conversation (rail/conversations.js).
-      // Shows conversation `c`; on a change, forgets its marks, the seek preview and the active
-      // question. False when it is already in view.
+      // Shows conversation `c`; on a change, forgets its marks and the active question. False when it is already in view.
       open(c) {
         if (!convs.open(c)) return false;
         marks = new Map();
         marksRev = -1;
-        seek = null;
         activeId = null;
         active = -1;
         return true;
@@ -337,7 +327,7 @@
       // The pointer left the rail (or a setting took it away). True when a bookmark card stays
       // while the pointer crosses the gap onto it.
       leave() {
-        const stay = shownBm && !seek;
+        const stay = shownBm;
         pointerY = null;
         return stay;
       },
@@ -389,42 +379,6 @@
         if (at >= 0 && d) return { row: Math.max(0, Math.min(count - 1, at + d)) };
         if (at >= 0 && (key === 'Delete' || key === 'Backspace')) return { remove: at };
         return null;
-      },
-
-      // ---- Seek (`butter-seek-state`). `seek(m)`: false for an idle state with no preview;
-      // dragging or loading takes the card and the wave from the pointer.
-      seek(m) {
-        if (m.state === 'idle') {
-          if (!seek) return false;
-          seek = { ...seek, state: 'settled' };
-          return true;
-        }
-        seek = m;
-        shown = -2;
-        held = false;
-        pointerY = null;
-        return true;
-      },
-      // The settled preview's second is over: the card is free again. The pointer's y, or null.
-      seekEnd() {
-        seek = null;
-        shown = -2;
-        return pointerY;
-      },
-      // The seek card for the previewed question, or null when it has no tick: its meta line,
-      // whether it is loading, text and centre, and the tick that blinks (`busy`) while it loads.
-      seekCard() {
-        if (!seek || !geo) return null;
-        const i = idxOf.get(seek.id);
-        if (i == null) return null;
-        shownBm = false;
-        return {
-          meta: TXT.seek(seek.n, seek.total, seek.state, seek.unseen),
-          loading: seek.state === 'loading',
-          text: qs[i].q.slice(0, 400),
-          cy: tickY(i),
-          busy: seek.state === 'loading' ? i : -1,
-        };
       },
 
       // ---- Bookmarks. `setMarks(revision, groups)` from the bookmark session; `decorate()` the
@@ -489,7 +443,6 @@
       pointing: () => pointerY !== null, // the pointer is over the rail
       shown: () => shown, // the card's index (-2: none) and whether it lists bookmarks
       shownBm: () => shownBm,
-      seeking: () => !!seek, // a seek preview owns the card and the lit ticks
     };
     for (const [name, get] of Object.entries(published)) Object.defineProperty(api, name, { get });
     return api;

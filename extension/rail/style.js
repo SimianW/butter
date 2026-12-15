@@ -86,15 +86,11 @@
     .solo .dot { margin-top: 7px; }
     .bmc .solo .x { margin-top: 4px; }
     .solo .wspin { margin-top: 7px; }
-    .seek-card { max-width: 260px; }
-    .seek-card .text { -webkit-line-clamp: 3; }
-    .spin { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px; border-radius: 50%;
-      border: 1.5px solid #c4c4c4; border-top-color: #5d5d5d; animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(1turn); } }
     .text { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
       white-space: pre-wrap; overflow-wrap: anywhere; }
     ${ButterRailTrip.CSS}
-    @media (prefers-reduced-motion: reduce) { .rail, .pill, .cardpos, .card { transition: none; } .spin, .wspin, .tick.busy .bar, .more.busy i, .bdot.new { animation: none; }
+    @media (prefers-reduced-motion: reduce) { .rail, .pill, .cardpos, .card { transition: none; } .wspin, .tick.busy .bar, .more.busy i, .bdot.new { animation: none; }
       .bdot.gone { transition: none; } }`;
   globalThis.ButterRailStyle = CSS;
   if (typeof module !== 'undefined') module.exports = CSS;

@@ -1,12 +1,8 @@
 // The page reader's contract, checked in real Chromium against every hand-written page in
 // test/fixtures/page/, whose data-expect-* attributes say what each fact must be (README.md there).
-// ADAPTERS lists each implementation of the contract, one per script world, and the facts it
-// implements; each is injected into every fixture. Each fact's check is written once and runs for
-// every adapter that has the fact. Shared: message identity. Isolated only: answer roots with
-// their questions, paragraphs, replies and loose turns. MAIN only (seek): blocks, preview items
-// and markdown columns. Both adapters' answer-root rule is pinned by the marks placed from it: the
-// isolated reader's answer roots, the MAIN reader's blocks and preview items (an answer root's
-// children).
+// ADAPTERS lists the implementation of the contract and the facts it implements; it is injected
+// into every fixture. Each fact's check is written once: message identity, answer roots with their
+// questions, paragraphs, replies and loose turns.
 // Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,12 +18,6 @@ const ADAPTERS = [
     path: 'extension/page/reader.js',
     global: 'ButterPageReader',
     facts: ['identity', 'answers', 'paragraphs', 'replies', 'looseTurns'],
-  },
-  {
-    name: 'MAIN',
-    path: 'extension/page/reader-main.js',
-    global: '__butterPageReader',
-    facts: ['identity', 'blocks', 'previewItems', 'columns'],
   },
 ];
 const fixtures = readdirSync(FIXTURES)
@@ -61,24 +51,14 @@ function read({ name, facts }) {
   const ownMarks = (a) =>
     marked('[data-expect-para]', a).filter((p) => p.closest('[data-expect-answer]') === a);
   const question = (a) => a?.getAttribute('data-expect-question') ?? null;
-  // The adapter's list under `scope` against the marked elements under it, for the document and
-  // for each turn.
-  const listed = (mark, list) =>
-    [document, ...turns].map((scope) => ({
-      scope: scope === document ? 'document' : tag(scope),
-      expected: tags(marked(mark, scope)),
-      actual: tags(list(scope)),
-    }));
   const out = { nodes: { checked: 0, wrong: [] } };
-  // Identity: the isolated reader's identified answers in a turn carry the turn's marked ids; seek's
-  // turn message id is the id of the turn's first marked answer, or null.
+  // Identity: the identified answers in a turn carry the turn's marked ids.
   if (has('identity'))
-    out.identity = turns.map((turn) => {
-      const ids = marked('[data-expect-answer]', turn).map(idOf);
-      return R.turnMessageId
-        ? { turn: tag(turn), expected: ids[0] ?? null, actual: R.turnMessageId(turn) ?? null }
-        : { turn: tag(turn), expected: ids, actual: R.answersIn(turn).map((a) => a.id) };
-    });
+    out.identity = turns.map((turn) => ({
+      turn: tag(turn),
+      expected: marked('[data-expect-answer]', turn).map(idOf),
+      actual: R.answersIn(turn).map((a) => a.id),
+    }));
   if (has('answers')) {
     out.answersIn = {
       expected: answers.map((a) => ({ root: tag(a), id: idOf(a) })),
@@ -111,25 +91,6 @@ function read({ name, facts }) {
       expected: tags(marked('[data-expect-reply]')),
       actual: tags(R.replies(document)),
     };
-  if (has('blocks')) out.blocksIn = listed('[data-expect-block]', R.blocksIn);
-  if (has('previewItems'))
-    out.previewItemsIn = listed('[data-expect-preview-item]', R.previewItemsIn);
-  // Markdown columns: by rule, every [data-markdown-text-style="assistant-message"] element (no
-  // mark of their own).
-  if (has('columns')) {
-    const COLUMN = '[data-markdown-text-style="assistant-message"]';
-    out.columnsIn = listed(COLUMN, R.columnsIn);
-    out.firstColumn = [document, ...turns].map((scope) => ({
-      scope: tag(scope),
-      expected: tag(marked(COLUMN, scope)[0]),
-      actual: tag(R.firstColumn(scope)),
-    }));
-    out.hasAnswer = turns.map((turn) => ({
-      turn: tag(turn),
-      expected: marked(COLUMN, turn).length > 0,
-      actual: R.hasAnswer(turn),
-    }));
-  }
   // Every text node: what each of the adapter's per-node facts gives follows from the marks
   // around it.
   if (!['answers', 'paragraphs', 'replies', 'looseTurns'].some(has)) return out;
@@ -167,9 +128,6 @@ function read({ name, facts }) {
   return out;
 }
 
-const sameLists = (rows) => {
-  for (const row of rows) assert.deepEqual(row.actual, row.expected, row.scope);
-};
 // Each fact's checks, written once: name -> (result of read) -> assertions.
 const CHECKS = {
   identity: {
@@ -202,24 +160,6 @@ const CHECKS = {
   replies: {
     'replies: exactly the marked replies, in order': (r) =>
       assert.deepEqual(r.replies.actual, r.replies.expected),
-  },
-  blocks: {
-    'blocksIn: exactly the marked blocks, in order, in the document and each turn': (r) =>
-      sameLists(r.blocksIn),
-  },
-  previewItems: {
-    'previewItemsIn: exactly the marked preview items, in order, in the document and each turn': (
-      r,
-    ) => sameLists(r.previewItemsIn),
-  },
-  columns: {
-    'columnsIn, firstColumn and hasAnswer: the markdown roots, in the document and each turn': (
-      r,
-    ) => {
-      sameLists(r.columnsIn);
-      for (const c of r.firstColumn) assert.equal(c.actual, c.expected, c.scope);
-      for (const t of r.hasAnswer) assert.equal(t.actual, t.expected, t.turn);
-    },
   },
 };
 const PER_NODE = ['answers', 'paragraphs', 'replies', 'looseTurns'];

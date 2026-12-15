@@ -44,7 +44,7 @@ export async function prepareFixture(x) {
     turns = s.turns;
   }
   x.report(`fixture history: ${turns} turns, ${rounds} rounds, stable ${stable >= 4}`);
-  // Back to the end, then re-pin there with wheel notches (seek-pin-live.mjs's re-pin).
+  // Back to the end, then re-pin there with wheel notches.
   for (let i = 0; i < 6; i++) { await LF(page, () => window.__lf.toEnd()); await pause(700); }
   await LF(page, () => { const s = window.__lf.sc; s.scrollTop = s.scrollHeight - s.clientHeight - 300; });
   for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 400); await pause(150); }

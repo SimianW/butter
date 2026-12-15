@@ -7,8 +7,8 @@
 //                 least 400 px, so the notch can move), a write to 0, then the chat must stay within
 //                 HOLD_PX of the top for HOLD_MS (3000; a pinned write to 0 was pulled about 1.0 s
 //                 later, other positions up to about 3 s).
-//   end-pinned    at the end with the pin set, as seek-pin-live.mjs sets it: a write 300 px above the
-//                 end, three wheel notches down, 1.5 s; then within AT_END px of the end, and never
+//   end-pinned    at the end with the pin set: a write 300 px above the end, three wheel
+//                 notches down, 1.5 s; then within AT_END px of the end, and never
 //                 a viewport away from it for 1 s.
 // A start that does not hold after TRIES attempts (3) is a setup error for that jump. The pin is read
 // through React's fiber hooks (`__railJumpLive.pin()`); null when unreadable, which never fails a

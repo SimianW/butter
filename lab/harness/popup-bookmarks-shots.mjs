@@ -113,7 +113,7 @@ try {
     for (const lang of ['en', 'zh']) {
       await page.emulateMedia({ colorScheme: panel.dark ? 'dark' : 'light', reducedMotion: 'reduce' });
       await seed(panel.bookmarks ?? 12);
-      const butter = { enabled: true, lang, ...panel.butter, opts: { rail: true, bookmark: true, older: true, seek: true, ...panel.butter?.opts } };
+      const butter = { enabled: true, lang, ...panel.butter, opts: { rail: true, bookmark: true, ...panel.butter?.opts } };
       await page.evaluate(async (butter) => {
         for (const st of Object.values(stores)) {
           clearTimeout(st.timer);

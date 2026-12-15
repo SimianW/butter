@@ -1,11 +1,10 @@
 // Isolated world. The card's DOM adapter (`ButterRailCard`): the panel a tick or the three dots
 // shows. The rail presentation model (rail/model.js) decides what the card shows (`hover`,
-// `seekCard`, `refill`, `cardKey`); this module privately owns the card's elements and patches them
-// from it: the question tooltip, a row per bookmark, the seek preview, its place (`--cy` on the
-// host), the 200 ms grace before a bookmark card left by the pointer goes, and its keys.
+// `refill`, `cardKey`); this module privately owns the card's elements and patches them from it:
+// the question tooltip, a row per bookmark, its place (`--cy` on the host), the 200 ms grace
+// before a bookmark card left by the pointer goes, and its keys.
 // rail/rail.js builds it once the rail's shadow root exists, with `els`: the host, the rail (only
 // to tell whether focus moved there) and the card's own elements; and `view`, the rail's side:
-// - `seek()`: the model says a seek preview owns the card: the rail shows it (calling `seek(s)`);
 // - `jumpTo(id, b, keyboard)`: a row was clicked: jump to bookmark `b` under `id` (a question id
 //   or EARLIER);
 // - `remove(id, b)`: a row's × was clicked;
@@ -92,7 +91,6 @@
     const show = (i) => {
       const c = model.hover(i);
       if (!c) return;
-      if (c.seek) return view.seek();
       card.inert = c.inert;
       if (c.hide) return void card.classList.remove('show');
       // Slide between ticks; appear in place.
@@ -164,27 +162,7 @@
         show(i);
         bmc.querySelector('.go')?.focus();
       },
-      // The card half of a seek preview `s` (the model's `seekCard()`): instant, inert, its text.
-      seek(s) {
-        card.classList.remove('qb', 'bare');
-        card.setAttribute('role', 'tooltip');
-        card.removeAttribute('aria-label');
-        card.inert = true;
-        card.classList.add('show', 'seek-card');
-        cardPos.classList.add('instant');
-        meta.hidden = false;
-        meta.textContent = s.meta;
-        if (s.loading) {
-          const spinner = document.createElement('span');
-          spinner.className = 'spin';
-          meta.prepend(spinner);
-        }
-        text.textContent = s.text;
-        host.style.setProperty('--cy', `${s.cy}px`);
-      },
-      // The seek preview ended: the card loses its seek look.
-      unseek: () => card.classList.remove('seek-card'),
-      // Takes the card off screen without telling the model (the rail hidden, a seek preview gone).
+      // Takes the card off screen without telling the model (the rail hidden).
       hide: () => card.classList.remove('show'),
       // The card open on the three dots or a tick follows its bookmarks, keeping keyboard focus on
       // the same row.

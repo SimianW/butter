@@ -2,8 +2,8 @@
 // EXT=/snap-readable/dev/butter loads exactly that extension; EXT= is the native control.
 // LAB_ID=2 FIXTURES=math9,math12 OUT=<numeric-results.json> LABEL=head SMOOTHER=off
 // RECORD=1 records first failing examples via x11grab (private MP4s in /tmp).
-// With the extension it turns the rail on (Experimental, off on a new install) and puts the stored
-// options back as found. Each jump starts from a named start state (rail-jump-start.mjs):
+// With the extension it turns the rail on and puts the stored options back as found. Each jump
+// starts from a named start state (rail-jump-start.mjs):
 // `top-unpinned`, `end-pinned` (`top` and `bottom` are their aliases), `previous` (where the last jump
 // ended) or a question's index. Per fixture, after loading earlier history, a control writes
 // scrollTop to question 0 with the end pin set and no rail jump: `REPORT control <fixture> pulled|held`.
@@ -259,7 +259,7 @@ try {
     const opts = process.env.OPTS ? JSON.parse(process.env.OPTS) : custom ? { container: false, cv: false, throttle: false } : {};
     const base = custom ? { container: true, cv: true, throttle: true } : {};
     summary.opts = opts;
-    await worker.evaluate(async ({ opts, base }) => { const { butter = {} } = await chrome.storage.local.get('butter'); await chrome.storage.local.set({ butter: { ...butter, opts: { ...butter.opts, ...base, rail: true, older: true, seek: true, ...opts } } }); }, { opts, base });
+    await worker.evaluate(async ({ opts, base }) => { const { butter = {} } = await chrome.storage.local.get('butter'); await chrome.storage.local.set({ butter: { ...butter, opts: { ...butter.opts, ...base, rail: true, ...opts } } }); }, { opts, base });
   }
   page = context.pages().find(p => p !== worker) || await context.newPage();
   for (const other of context.pages()) if (other !== page && other !== worker) await other.close();

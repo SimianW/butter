@@ -1,8 +1,8 @@
 // A small DOM stand-in for dev/sources.js tests: elements with attributes, classes, rects and a
-// computed content-visibility, the selectors the diagnostics snippets and page/reader-main.js use
-// (compound simple selectors, `:is()`, `:not()` and `:has()` of a selector list, comma lists,
-// `A > B`, `A B`), and a log of every layout and style read, so a test can check that memory was
-// copied before the first one.
+// computed content-visibility, the selectors the diagnostics snippets use (compound simple
+// selectors, `:is()`, `:not()` and `:has()` of a selector list, comma lists, `A > B`, `A B`), and a
+// log of every layout and style read, so a test can check that memory was copied before the first
+// one.
 const reads = [];
 // `s` cut at each character `at(ch)` accepts outside brackets and parentheses.
 const split = (s, at) => {

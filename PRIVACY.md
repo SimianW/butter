@@ -18,8 +18,8 @@ The raw ids are never written to disk, and neither is chat text, except the up t
 each bookmark you make; what is written is listed under "What Butter saves". Nothing is sent.
 
 - **The conversation on screen.** Question and answer text, and message and conversation ids, from
-  the page and from the responses ChatGPT already loads. Butter uses them to draw the question rail,
-  show previews on hover, and show a preview while you drag the scrollbar.
+  the page and from the responses ChatGPT already loads. Butter uses them to draw the question rail
+  and show previews on hover.
 - **Your ChatGPT user id,** from a response ChatGPT already loads. Butter uses it only to keep the
   bookmarks of different ChatGPT accounts apart. It is turned into a one-way hash right away (see
   below), and the id itself is never saved.
@@ -29,11 +29,8 @@ each bookmark you make; what is written is listed under "What Butter saves". Not
 - **The paragraph or text you bookmark.** When you bookmark, Butter reads where the bookmark is
   (the answer, the paragraph and the selected range) and its first three lines (see "Bookmarks"
   below).
-- **Key presses, clicks and scrollbar holds on ChatGPT.** Butter reacts to Enter and the send button
-  to adjust scrolling before a question is sent, and to scrollbar holds to delay loading earlier
-  messages. To tell whether the scrollbar preview works, it keeps a short rolling list of recent
-  scrollbar drags in the tab's memory: when you pressed and let go, where the pointer was, and how the
-  drag ended. This list is never saved or sent, and it is gone when the tab closes.
+- **Key presses, clicks and scrolling on ChatGPT.** Butter reacts to its shortcuts, and stops a
+  jump of the question rail when you scroll. None of this is saved or sent.
 
 Butter never reads passwords, sign-in tokens, cookies or payment details, and it does not run on any
 other website.
@@ -111,9 +108,8 @@ extension, not on the site.
 
 ## What Butter sends
 
-Nothing. Butter makes no network requests of its own and has no analytics, tracking or ads. The only
-request it touches is ChatGPT's own request for earlier messages: Butter asks for smaller pages and
-waits while you hold the scrollbar. It never changes your messages. It sends a message only when you
+Nothing. Butter makes no network requests of its own, changes none of ChatGPT's, and has no
+analytics, tracking or ads. It never changes your messages. It sends a message only when you
 use Ask in branch, and then through ChatGPT's own menu and send button in the new branch, never in
 your original chat.
 

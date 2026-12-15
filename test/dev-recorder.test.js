@@ -23,45 +23,45 @@ const meta = (now, extra = {}) => ({
 
 test('events older than the 30 s window are not in the snapshot', () => {
   const rec = createRecorder();
-  rec.record('press', { kind: 'classic' }, 1_000);
-  rec.record('seek', { top: 500 }, 20_000);
-  rec.record('release', { reason: 'pointerup' }, 40_000);
+  rec.record('rail-jump', { jump: 1, path: 'glide' }, 1_000);
+  rec.record('rail-try', { jump: 1, try: 1 }, 20_000);
+  rec.record('rail-end', { jump: 1, outcome: 'landed' }, 40_000);
   const snap = rec.snapshot(meta(50_000));
   assert.deepEqual(
     snap.events.map((e) => e.type),
-    ['seek', 'release'],
+    ['rail-try', 'rail-end'],
   );
 });
 
 test('the count cap holds under a flood and keeps the newest events', () => {
   const rec = createRecorder({ maxEvents: 2_000 });
-  for (let i = 0; i < 10_000; i++) rec.record('seek', { top: i }, 1_000 + i);
+  for (let i = 0; i < 10_000; i++) rec.record('rail-try', { jump: i }, 1_000 + i);
   const snap = rec.snapshot(meta(11_000));
   assert.equal(snap.events.length, 2_000);
-  assert.equal(snap.events[0].top, 8_000);
-  assert.equal(snap.events.at(-1).top, 9_999);
+  assert.equal(snap.events[0].jump, 8_000);
+  assert.equal(snap.events.at(-1).jump, 9_999);
 });
 
 test('the byte cap holds under a flood and keeps the newest events', () => {
   const rec = createRecorder({ maxEvents: 100_000, maxBytes: 10_000 });
   for (let i = 0; i < 10_000; i++)
-    rec.record('seek', { top: i, turn: 3, offset: 120, layout: true, items: 14 }, 1_000 + i);
+    rec.record('rail-try', { jump: i, try: 3, estimate: 120, live: true, frames: 14 }, 1_000 + i);
   const snap = rec.snapshot(meta(11_000));
   assert.ok(JSON.stringify(snap.events).length <= 10_000);
   assert.ok(snap.events.length > 50, `kept ${snap.events.length}`);
-  assert.equal(snap.events.at(-1).top, 9_999);
+  assert.equal(snap.events.at(-1).jump, 9_999);
 });
 
 test('snapshot events come oldest first with t in ms relative to the save', () => {
   const rec = createRecorder();
-  rec.record('press', { kind: 'overlay' }, 10_000.4);
-  rec.record('seek', { top: 800, turn: 2 }, 10_250.6);
-  rec.record('release', { reason: 'pointerup', commit: true }, 12_000);
+  rec.record('rail-jump', { jump: 2, path: 'trip' }, 10_000.4);
+  rec.record('rail-try', { jump: 2, try: 1 }, 10_250.6);
+  rec.record('rail-end', { jump: 2, outcome: 'landed', expired: false }, 12_000);
   const snap = rec.snapshot(meta(13_500));
   assert.deepEqual(snap.events, [
-    { type: 'press', t: -3500, kind: 'overlay' },
-    { type: 'seek', t: -3249, top: 800, turn: 2 },
-    { type: 'release', t: -1500, reason: 'pointerup', commit: true },
+    { type: 'rail-jump', t: -3500, jump: 2, path: 'trip' },
+    { type: 'rail-try', t: -3249, jump: 2, try: 1 },
+    { type: 'rail-end', t: -1500, jump: 2, outcome: 'landed', expired: false },
   ]);
 });
 
@@ -73,7 +73,7 @@ test('the snapshot carries the #32 top-level fields', () => {
       date,
       bug: 4,
       round: 2,
-      sources: { pointerHeld: () => true, settings: () => ({ enabled: true }) },
+      sources: { settings: () => ({ enabled: true }) },
     }),
   );
   assert.equal(snap.kind, 'butter-diag');
@@ -83,7 +83,6 @@ test('the snapshot carries the #32 top-level fields', () => {
   assert.equal(snap.savedAt, '2026-11-08T13:14:03.250Z');
   assert.equal(snap.version, '0.1.0-alpha.15+dev.1');
   assert.equal(snap.trigger, 'shortcut');
-  assert.equal(snap.pointerHeld, true);
   assert.deepEqual(snap.settings, { enabled: true });
   assert.deepEqual(snap.events, []);
   assert.equal(snap.redacted, 0);
@@ -95,31 +94,31 @@ test('the snapshot carries the #32 top-level fields', () => {
     'savedAt',
     'version',
     'trigger',
-    'pointerHeld',
+    'settings',
   ]);
 });
 
 test('a source that throws becomes unavailable and the rest of the snapshot still saves', () => {
   const rec = createRecorder();
-  rec.record('press', { kind: 'classic' }, 900);
+  rec.record('rail-end', { jump: 1, outcome: 'landed' }, 900);
   const snap = rec.snapshot(
     meta(1_000, {
       sources: {
-        pointerHeld: () => false,
         settings: () => {
           throw new Error('storage gone: https://chatgpt.com/c/secret');
         },
-        pressDecision: () => ({ schema: 1, sequence: 3 }),
-        failures: () => {
-          throw new TypeError('x');
+        failures: () => ({ streaming: { throttle: true } }),
+        rail: {
+          state: () => {
+            throw new TypeError('x');
+          },
         },
       },
     }),
   );
   assert.deepEqual(snap.settings, { unavailable: 'error' });
-  assert.deepEqual(snap.failures, { unavailable: 'error' });
-  assert.equal(snap.pointerHeld, false);
-  assert.deepEqual(snap.pressDecision, { schema: 1, sequence: 3 });
+  assert.deepEqual(snap.rail, { state: { unavailable: 'error' } });
+  assert.deepEqual(snap.failures, { streaming: { throttle: true } });
   assert.equal(snap.events.length, 1);
   assert.doesNotMatch(JSON.stringify(snap), /secret|storage gone/);
 });
@@ -129,65 +128,46 @@ test('the privacy filter drops text, ID-shaped strings and URLs and counts them 
   const text = 'What is the integral of x squared?',
     id = '6a1f0c2e-8b7d-4c3e-9f10-2d4b6a8c0e12',
     url = 'https://chatgpt.com/c/6a1f0c2e-8b7d-4c3e-9f10-2d4b6a8c0e12';
-  rec.record('press', { kind: 'classic', reason: text }, 900);
-  rec.record('seek', { top: 10, turn: id }, 950);
+  rec.record('rail-cancel', { jump: 1, cause: text }, 900);
+  rec.record('rail-end', { jump: 1, outcome: id }, 950);
   const snap = rec.snapshot(
     meta(1_000, {
       sources: {
-        pointerHeld: () => true,
         settings: () => ({ enabled: true, lang: 'zh', note: 'hello' }),
-        pressDecision: () => ({
-          schema: 1,
-          idsReason: 'ids-from-fallback',
-          phase: url,
-          turns: [
-            { index: 0, layoutReason: 'no-record' },
-            { index: 1, layoutReason: id },
-          ],
-        }),
+        rail: {
+          order: () => ({ questions: 2, missing: [url, 1] }),
+        },
       },
     }),
   );
   const json = JSON.stringify(snap);
   for (const planted of [text, id, url]) assert.ok(!json.includes(planted), planted);
   assert.deepEqual(snap.events, [
-    { type: 'press', t: -100, kind: 'classic' },
-    { type: 'seek', t: -50, top: 10 },
+    { type: 'rail-cancel', t: -100, jump: 1 },
+    { type: 'rail-end', t: -50, jump: 1 },
   ]);
   assert.deepEqual(snap.settings, { enabled: true, lang: 'zh' });
-  assert.deepEqual(snap.pressDecision, {
-    schema: 1,
-    idsReason: 'ids-from-fallback',
-    turns: [{ index: 0, layoutReason: 'no-record' }, { index: 1 }],
-  });
-  // reason text, turn id, settings.note (unknown key), phase url, turns[1] id.
-  assert.equal(snap.redacted, 5);
-});
-
-test('every createActivation rejection reason survives the filter', () => {
-  const rec = createRecorder();
-  const reasons = ['not-held', 'wheel', 'key', 'selection'];
-  reasons.forEach((reason, i) => rec.record('activation-reject', { reason }, 900 + i));
-  const snap = rec.snapshot(meta(1_000));
-  assert.deepEqual(
-    snap.events.map((e) => e.reason),
-    reasons,
-  );
-  assert.equal(snap.redacted, 0);
+  assert.deepEqual(snap.rail.order, { questions: 2, missing: [1] });
+  // cause text, outcome id, settings.note (unknown key), the url in missing.
+  assert.equal(snap.redacted, 4);
 });
 
 test('the privacy filter keeps only allowed value types and drops unknown keys', () => {
   const rec = createRecorder();
-  rec.record('seek', { top: 1, layout: false, offset: null, items: 'fourteen', secretKey: 1 }, 0);
-  rec.record('mystery', { top: 1 }, 0);
-  rec.record('press', { type: 'seek', t: 5, kind: 'overlay' }, 0);
+  rec.record(
+    'rail-try',
+    { jump: 1, live: false, waitMs: null, frames: 'fourteen', secretKey: 1 },
+    0,
+  );
+  rec.record('mystery', { jump: 1 }, 0);
+  rec.record('rail-cancel', { type: 'rail-end', t: 5, cause: 'wheel' }, 0);
   const snap = rec.snapshot(meta(0));
   assert.deepEqual(snap.events, [
-    { t: 0, type: 'seek', top: 1, layout: false, offset: null },
-    { t: 0, type: 'press', kind: 'overlay' },
+    { t: 0, type: 'rail-try', jump: 1, live: false, waitMs: null },
+    { t: 0, type: 'rail-cancel', cause: 'wheel' },
   ]);
-  // items is a string outside the reason codes, secretKey is unknown, the event type is unknown,
-  // and a caller's own type and t fields are not fields.
+  // frames is a string outside the codes, secretKey is unknown, the event type is unknown, and a
+  // caller's own type and t fields are not fields.
   assert.equal(snap.redacted, 5);
 });
 
@@ -216,14 +196,14 @@ test('a version or trigger outside the expected shapes is not copied into the sn
 
 test('a serialized snapshot parses back to itself and puts each event on its own line', () => {
   const rec = createRecorder();
-  rec.record('press', { kind: 'classic' }, 100);
-  rec.record('seek', { top: 5, turn: 1 }, 200);
-  const snap = rec.snapshot(meta(1_000, { sources: { pointerHeld: () => true } }));
+  rec.record('rail-jump', { jump: 1, path: 'glide' }, 100);
+  rec.record('rail-end', { jump: 1, tries: 1 }, 200);
+  const snap = rec.snapshot(meta(1_000, { sources: { settings: () => ({ enabled: true }) } }));
   const text = serialize(snap);
   assert.deepEqual(JSON.parse(text), snap);
   const lines = text.split('\n');
-  assert.ok(lines.includes('    {"t":-900,"type":"press","kind":"classic"},'), text);
-  assert.ok(lines.includes('    {"t":-800,"type":"seek","top":5,"turn":1}'), text);
+  assert.ok(lines.includes('    {"t":-900,"type":"rail-jump","jump":1,"path":"glide"},'), text);
+  assert.ok(lines.includes('    {"t":-800,"type":"rail-end","jump":1,"tries":1}'), text);
   assert.ok(lines.includes('  "kind": "butter-diag",'), text);
   assert.deepEqual(JSON.parse(serialize(rec.snapshot(meta(99_000)))).events, []);
 });
@@ -234,9 +214,8 @@ test('turns is a group: each part is read alone and fails alone', () => {
     meta(1_000, {
       sources: {
         turns: {
-          order: () => ({ count: 2, fiberFound: true }),
-          active: () => {
-            throw new Error('preview gone');
+          order: () => {
+            throw new Error('order gone');
           },
           math: () => [{ index: 0, formulas: 3, withoutKatex: 1 }],
         },
@@ -244,8 +223,7 @@ test('turns is a group: each part is read alone and fails alone', () => {
     }),
   );
   assert.deepEqual(snap.turns, {
-    order: { count: 2, fiberFound: true },
-    active: { unavailable: 'error' },
+    order: { unavailable: 'error' },
     math: [{ index: 0, formulas: 3, withoutKatex: 1 }],
   });
   assert.equal(snap.redacted, 0);
@@ -261,13 +239,8 @@ test('text, IDs and URLs planted in turns are dropped and counted', () => {
     meta(1_000, {
       sources: {
         turns: {
-          order: () => ({ count: 1, idsReason: id }),
-          active: () => ({
-            selection: url,
-            preview: { renderedItems: [{ classes: ['it'], text, textLength: 45 }] },
-            dom: { turn: [{ index: 0, tag: 'div', classes: ['markdown', tex] }] },
-          }),
-          math: () => [{ index: 0, formulas: 1, source: tex }],
+          order: () => ({ count: 1, idsReason: id, mounted: url }),
+          math: () => [{ index: 0, formulas: 1, other: text, source: tex }],
         },
       },
     }),
@@ -276,52 +249,51 @@ test('text, IDs and URLs planted in turns are dropped and counted', () => {
   for (const planted of [text, tex, id, url, 'chatgpt.com'])
     assert.ok(!json.includes(planted), planted);
   assert.deepEqual(snap.turns.order, { count: 1 });
-  assert.deepEqual(snap.turns.active.preview.renderedItems, [{ classes: ['it'], textLength: 45 }]);
-  assert.deepEqual(snap.turns.active.dom.turn, [{ index: 0, tag: 'div', classes: ['markdown'] }]);
-  // idsReason id, selection url, item text, class tex, math source.
-  assert.equal(snap.redacted, 5);
+  assert.deepEqual(snap.turns.math, [{ index: 0, formulas: 1 }]);
+  // idsReason id, mounted url, math other text, math source.
+  assert.equal(snap.redacted, 4);
 });
 
 test('the whole file stays under its cap: oldest events go first, then the largest part', () => {
-  const rows = (n) => Array.from({ length: n }, (_, index) => ({ index, height: 26, top: index }));
+  const rows = (n) => Array.from({ length: n }, (_, index) => ({ index, formulas: 26 }));
   const rec = createRecorder({ maxFileBytes: 20_000 });
-  for (let i = 0; i < 400; i++) rec.record('seek', { top: i, turn: 3, offset: 120 }, 1_000 + i);
+  for (let i = 0; i < 400; i++)
+    rec.record('rail-try', { jump: i, try: 3, estimate: 120 }, 1_000 + i);
   // Small enough with fewer events: only old events are dropped.
   let snap = rec.snapshot(meta(2_000, { sources: { turns: { order: () => ({ count: 3 }) } } }));
   let text = serialize(snap);
   assert.ok(text.length <= 20_000, `${text.length} bytes`);
   assert.ok(snap.eventsDropped > 0 && snap.events.length > 0);
-  assert.equal(snap.events.at(-1).top, 399);
+  assert.equal(snap.events.at(-1).jump, 399);
   assert.equal(snap.events.length + snap.eventsDropped, 400);
   assert.deepEqual(snap.turns.order, { count: 3 });
   // A source part larger than the cap on its own: all events go, then that part.
   snap = rec.snapshot(
     meta(2_000, {
       sources: {
-        turns: { order: () => ({ count: 3 }), active: () => ({ dom: { turn: rows(2_000) } }) },
+        turns: { order: () => ({ count: 3 }), math: () => rows(2_000) },
       },
     }),
   );
   text = serialize(snap);
   assert.ok(text.length <= 20_000, `${text.length} bytes`);
-  assert.deepEqual(snap.turns.active, { unavailable: 'too-large' });
+  assert.deepEqual(snap.turns.math, { unavailable: 'too-large' });
   assert.deepEqual(snap.turns.order, { count: 3 });
   assert.ok(snap.events.length > 0, 'events come back once the large part is gone');
 });
 
 test('a snapshot under the file cap has no eventsDropped field', () => {
   const rec = createRecorder();
-  rec.record('seek', { top: 1 }, 0);
+  rec.record('rail-end', { jump: 1 }, 0);
   assert.equal('eventsDropped' in rec.snapshot(meta(0)), false);
 });
 
-test('serialized turns put each math row and structure node on its own line', () => {
+test('serialized turns put each math row on its own line', () => {
   const rec = createRecorder();
   const snap = rec.snapshot(
     meta(0, {
       sources: {
         turns: {
-          active: () => ({ dom: { mounted: true, turn: [{ index: 0, tag: 'div', classes: [] }] } }),
           math: () => [
             { index: 0, formulas: 2 },
             { index: 1, formulas: 0 },
@@ -335,8 +307,6 @@ test('serialized turns put each math row and structure node on its own line', ()
   const lines = text.split('\n');
   assert.ok(lines.includes('      {"index":0,"formulas":2},'), text);
   assert.ok(lines.includes('      {"index":1,"formulas":0}'), text);
-  assert.ok(lines.includes('          {"index":0,"tag":"div","classes":[]}'), text);
-  assert.ok(lines.includes('        "mounted": true,'), text);
 });
 
 test('the rail trace events are kept, and a key or string off the allowlist is dropped', () => {
@@ -375,18 +345,6 @@ test("a readiness wait's lost field is kept in the bug file", () => {
   assert.deepEqual(
     snap.events.map(({ t: _t, ...e }) => e),
     [{ type: 'rail-wait', ...fields }],
-  );
-  assert.equal(snap.redacted, 0);
-});
-
-test("a seek release's find retarget keeps its kind in the bug file", () => {
-  const rec = createRecorder();
-  const fields = { kind: 'find', to: 195529, error: 2732 };
-  rec.record('retarget', fields, 1_000);
-  const snap = rec.snapshot(meta(2_000));
-  assert.deepEqual(
-    snap.events.map(({ t: _t, ...e }) => e),
-    [{ type: 'retarget', ...fields }],
   );
   assert.equal(snap.redacted, 0);
 });

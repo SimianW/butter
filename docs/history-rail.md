@@ -21,8 +21,6 @@ Chromium without GPU acceleration. Real timing depends on the destination and wh
 load; placeholders keep moving and the clicked tick pulses meanwhile.
 [Benchmark method and ranges →](benchmarks.md)
 
-During a scrollbar preview, the rail follows the previewed questions and its card shows loading
-progress after release. Switching **Question rail** off in the popup hides it; scrollbar preview
-and the send shortcut continue independently.
+Switching **Question rail** off in the popup hides it.
 
 The questions come from the conversation data ChatGPT downloads anyway; the rail sends no requests.

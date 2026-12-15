@@ -18,10 +18,9 @@ const id = await popup.evaluate(() => new Promise(r => chrome.developerPrivate.g
 await popup.goto(`chrome-extension://${id}/popup/popup.html`); await fixture.bringToFront();
 const tabId = await popup.evaluate(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id);
 const status = () => popup.evaluate(id => chrome.tabs.sendMessage(id, { type: 'butter-status' }).then(x => x.states), tabId);
-// Smoother scrolling (older) starts off on a new install: switch it on for its probe.
-await popup.evaluate(async () => { await chrome.storage.local.set({ butter: { opts: { older: true, seek: true } } }); await chrome.storage.session.remove('butterFailures'); });
-const initial = await status(); assert.equal(initial.container, 'ok'); assert.equal(initial.throttle, 'idle'); assert.equal(initial.older, 'idle');
-console.log('PASS: real content script reports unexercised throttle/older as neutral.');
+await popup.evaluate(async () => { await chrome.storage.local.remove('butter'); await chrome.storage.session.remove('butterFailures'); });
+const initial = await status(); assert.equal(initial.container, 'ok'); assert.equal(initial.throttle, 'idle');
+console.log('PASS: real content script reports an unexercised throttle as neutral.');
 await fixture.evaluate(() => document.querySelector('.min-h-full').className = 'changed-selector');
 assert.equal((await status()).container, 'fail');
 console.log('PASS: observed turns with a missing wrapper selector report fail.');
@@ -39,7 +38,7 @@ await fixture.waitForTimeout(3000);
 const later = await status(); assert.equal(later.rail, 'fail'); assert.equal(later.cv, 'ok');
 console.log('PASS: missing conversation data after 5 seconds reports rail fail; marked content reports cv ok.');
 await popup.evaluate(() => chrome.storage.local.set({ butter: { enabled: false } }));
-// Master off lists every switch: nine since Ask in branch, Bookmarks and the seek and layout switches.
+// Master off lists every switch.
 const switches = await popup.evaluate(() => ButterStatus.keys.length);
 await fixture.waitForFunction(n => document.documentElement.getAttribute('data-butter-off')?.split(' ').length === n, switches);
 assert.ok(Object.values(await status()).every(s => s === 'off'));

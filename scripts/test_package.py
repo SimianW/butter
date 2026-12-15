@@ -164,9 +164,6 @@ class PackageTests(unittest.TestCase):
                 main["js"][-4:],
                 ["dev/allowlist.js", "dev/recorder.js", "dev/sources.js", "dev/recorder-main.js"],
             )
-            # The recorder listens to the seek hooks, so it runs after them.
-            self.assertLess(main["js"].index("seek/preview-main.js"), main["js"].index("dev/recorder.js"))
-            self.assertLess(main["js"].index("seek/preview-main.js"), main["js"].index("dev/recorder-main.js"))
             worker = manifest["background"]["service_worker"]
             self.assertEqual(worker, "dev/worker.js")
             for script in [*isolated["js"], *main["js"], worker]:

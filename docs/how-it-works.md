@@ -1,12 +1,11 @@
 # How it works
 
 ChatGPT gets slow in long chats because every streamed update makes Chrome restyle and re-lay out
-the whole conversation. Butter cuts that work in six places, each described in the header comment
-of its file under `extension/`: the thread's size container (`stream/containment.css`), skipping
-off-screen content (`stream/offscreen.js`), the send pre-jump (`rail/pre-jump.js`), the stream
-throttle (`stream/throttle-main.js`), smaller pages of earlier messages
-(`history/conversation-main.js`) and the seek preview (`seek/preview-main.js`). The terms are in
-the [glossary](../GLOSSARY.md), the measured gains in the [benchmarks](benchmarks.md).
+the whole conversation. Butter cuts that work in three places, each described in the header
+comment of its file under `extension/`: the thread's size container (`stream/containment.css`),
+skipping off-screen content (`stream/offscreen.js`) and the stream throttle
+(`stream/throttle-main.js`). The terms are in the [glossary](../GLOSSARY.md), the measured gains in
+the [benchmarks](benchmarks.md).
 
 Removing the size container around the whole conversation is most of the win. Skipping off-screen
 content comes next, and its veil matters because ChatGPT's paint-readiness telemetry reads style
@@ -43,15 +42,6 @@ Where settings, bookmarks and Ask in branch's handoff are stored: [storage](stor
 
 ## Known trade-offs
 
-- Holding mounts during a drag moves ChatGPT's first render of the destination area to the
-  release, where ChatGPT renders the target turn and its never-rendered neighbours in one task. A
-  [drag-release trace](https://github.com/SimianW/butter/blob/b32cdf2985fe6f09f000fd8942aaa0ad8bc78b38/notes/runs/2026-11-04-drag-release/report.md) found that typing right
-  after release could wait about 5 s in a long chat, against about 2 s without the preview; time
-  until the destination was readable was about the same, and the drag itself stayed smooth
-  (held-frame p95 about 30 ms, against 120–1455 ms). In the separate [benchmark](benchmarks.md),
-  release readiness was slower with Butter, whose own scripts take about 70 ms of that task.
-  Every fix we found changes what you see: skipping the neighbours with estimated heights,
-  revealing before they mount, or mounting during the drag.
 - Wide tables and visualizations are sized against the app's main content area instead of the
   thread column: about 10 px wider at a 1600 px window.
 - Ask in branch's new chat ends at the reply you selected, so it leaves out the turns after it. A

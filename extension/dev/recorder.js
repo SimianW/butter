@@ -2,8 +2,8 @@
 // 30 s event buffer, snapshot assembly and the privacy filter. No DOM or chrome.* use, so it runs
 // in the MAIN world, the service worker and node --test alike.
 (() => {
-  // Caps measured in #44 (docs/diagnostics/README.md, "Bug files"): at most one seek event per
-  // frame (120 a second at 120 Hz) plus about 4 other events a second, 185 bytes at most each.
+  // Caps measured in #44 (docs/diagnostics/README.md, "Bug files"): at most one event per frame
+  // (120 a second at 120 Hz) plus about 4 others a second, 185 bytes at most each.
   // The whole file stays under 1,572,840 bytes, the largest whose base64 data: URL fits Chrome's
   // 2 MiB URL constant, with room to spare.
   const WINDOW_MS = 30_000,
@@ -62,7 +62,7 @@
   // Relative to the Downloads folder.
   const downloadPath = (round, bug, date) => `butter-diag/round-${round}/${fileName(bug, date)}`;
 
-  // Two-space JSON in which a list of objects (events, structure nodes) has one
+  // Two-space JSON in which a list of objects (events, math rows, the rail's bars) has one
   // object per line, so an agent can read the file as it is.
   const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
   const format = (value, indent) => {
@@ -193,7 +193,6 @@
           savedAt: date.toISOString(),
           version: VERSION.test(version) ? version : (redacted++, null),
           trigger: TRIGGERS.has(trigger) ? trigger : (redacted++, null),
-          pointerHeld: readNamed('pointerHeld'),
           settings: readNamed('settings'),
           events: entries.map(({ t, event }) => ({ t: Math.round(t - now), ...event })),
         };

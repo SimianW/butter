@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { heldLab, startLab } from './seek-live-page.mjs';
+import { heldLab, startLab } from './live-page.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const L = await import(pathToFileURL(path.join(os.homedir(), '.local/share/chatgpt-lab/lib/lab.mjs')).href);

@@ -11,9 +11,8 @@ importScripts(
   '../commands/keys.js',
   '../commands/worker.js',
 );
-// Install and update (#158): a new install keeps the experimental defaults (the rail and Bookmarks
-// off); the first update to this version keeps an existing user's rail and Bookmarks as they were.
-// ButterStatus.migrate decides, once per install; this writes its answer over the current value.
+// Install and update (#158): ButterStatus.migrate decides, once per install, and this writes its
+// answer over the current value: the settings of removed features go, every other one stays.
 // An install or update also deletes what Remember long-chat layouts left behind: the keys it kept
 // beside `butter`, and, by opening the database, its saved layouts (database(), version 3).
 // Registered at the top level so Chrome finds it when it wakes the worker for the event.

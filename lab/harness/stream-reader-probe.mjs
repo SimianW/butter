@@ -32,15 +32,14 @@
 //   to the next step's). The same frame counts from the frame-start samples are labelled
 //   frame-start: a frame-start sample can show a state that is never drawn.
 // - drag: after the wheel phase (and VEILPROBE's finish), find a press point on the thumb at the
-//   chat's end (pressPoint: clientHeight − 18 from the scroller's top, as seek-pin-live.mjs, then
-//   other offsets; x from thumbAt; each try presses, moves 20 px up and lets go, which also
+//   chat's end (pressPoint: clientHeight − 18 from the scroller's top, then other offsets; x from
+//   thumbAt; each try presses, moves 20 px up and lets go, which also
 //   measures the usable track), then jump to the end, wait 1.5 s, press there, move up 5 px 40
 //   times, one every 100 ms, hold 1 s, release; frames sampled as above (content should move down
 //   or stay). Per move, the scrollTop reached (read just before the next move) against the
 //   scrollTop the thumb's position implies: (1 − travel / usable) × (scrollHeight − clientHeight)
 //   with that moment's scrollHeight; usable = track − thumb, both measured and from ARROW (default
-//   15, as seek-pin-live.mjs: track = clientHeight − 2 × ARROW, thumb = max(20, track ×
-//   clientHeight / scrollHeight)). No scrollbar width (overlay scrollbars), or no press point that
+//   15: track = clientHeight − 2 × ARROW, thumb = max(20, track × clientHeight / scrollHeight)). No scrollbar width (overlay scrollbars), or no press point that
 //   drags: `reader drag: no thumb (…)`.
 // - down (`reader read-down`): the case #131 is about, a reader reading on from the question.
 //   Before the harness's jump to the end (right after completion and the stream window: ChatGPT
@@ -66,7 +65,7 @@
 // unsampled. With VEILPROBE=1 the veil probe's wheel-phase window also covers both new phases.
 // A native run (no extension) has no held blocks: held counts read 0.
 // The samplers call elementsFromPoint 14 times a frame and so force style and layout every frame.
-import { thumbAt } from './seek-live-page.mjs';
+import { thumbAt } from './live-page.mjs';
 
 const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -361,7 +360,7 @@ function searchMove(g, arrow) {
   return Math.max(4, Math.min(20, Math.floor((g.vh * usable) / Math.max(1, g.h - g.vh))));
 }
 
-// A press point on the thumb at the chat's end, from clientHeight − 18 (seek-pin-live.mjs: on a
+// A press point on the thumb at the chat's end, from clientHeight − 18 (on a
 // 20 px thumb with or without 15 px arrow buttons) outwards. Each try jumps to the end, presses
 // (a press on the track or an arrow scrolls by itself: rejected), moves up `move` px (20 for
 // `drag`) and lets go; the first that scrolls up gives the usable track (track − thumb) = move ×

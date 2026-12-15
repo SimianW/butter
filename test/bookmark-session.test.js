@@ -55,28 +55,6 @@ test('a chat switch during a read publishes only the chat in view', async () => 
   assert.deepEqual(t.marks(), { q1: [[there, false, false]] });
 });
 
-test('while seeking nothing is read or published; one read and one publish when it ends', async () => {
-  const t = tab();
-  t.store.put();
-  t.session.seek(true);
-  t.session.setAccount(A);
-  t.session.view('conv-1', ITEMS, true, 1);
-  t.session.refresh();
-  await settle();
-  assert.equal(t.store.reads(), 0);
-  assert.equal(t.published.length, 0);
-  assert.equal(t.session.seeking, true);
-  t.session.seek(false);
-  await settle();
-  assert.equal(t.store.reads(), 1);
-  assert.equal(t.published.length, 1);
-  assert.equal(t.last().revision, 1);
-  t.session.seek(true);
-  t.session.seek(false);
-  await settle();
-  assert.equal(t.published.length, 1, 'a seek that asked for nothing runs nothing');
-});
-
 test("a new bookmark stores its question's time from the listed question (#66)", async () => {
   const t = tab();
   t.page.texts.set('a1', [TEXT]).set('a2', ['Another answer.']);

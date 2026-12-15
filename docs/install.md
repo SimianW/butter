@@ -24,19 +24,18 @@ reload icon on its extension card, then reload ChatGPT. Keep the folder at the s
 ## Settings
 
 Click Butter's toolbar icon to open the popup. **Enable Butter** pauses or resumes the extension.
-Switches control **Smoother streaming**, **Question rail**, **Ask in branch** and **Bookmarks**.
-The **Experimental** row opens the Experimental page, with the unfinished **Smoother scrolling**
-(drag preview and faster loading of earlier messages). It is off until you switch it on; the update
-that moved it there switched it off once.
-Changes apply to all open ChatGPT tabs
+Switches control **Question rail**, **Bookmarks**, **Ask in branch** and **Smoother streaming**.
+Smoother streaming is best effort: when a ChatGPT update stops one of its speed-ups from matching,
+the speed-up just stops, and its row shows no warning. Changes apply to all open ChatGPT tabs
 immediately. Status shows whether Butter is working in this chat, paused, or waiting for a chat.
 A feature warning appears only after a failure is observed; an unused feature has no warning.
 
 Choose **English** or **中文** at the top; the question rail uses the same language. Switch and
 language settings stay in your browser.
 
-Earlier versions could save long-chat layouts; that feature is gone, and updating deletes what it
-saved. See the [privacy policy](../PRIVACY.md).
+Earlier versions could save long-chat layouts and had a Smoother scrolling switch (a preview while
+dragging the scrollbar); both are gone, and updating deletes the saved layouts and the settings of
+both. See the [privacy policy](../PRIVACY.md).
 
 Numeric settings live in `shared/config-main.js` inside the extension folder. After editing it, click the reload icon
 on the extension card and reload the chatgpt.com tab.
