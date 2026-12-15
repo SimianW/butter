@@ -29,11 +29,12 @@
       }),
     );
   };
+  // The switch groups, in the popup's order.
   const groups = {
-    streaming: ['container', 'cv', 'throttle'],
     rail: ['rail'],
-    branch: ['branch'],
     bookmarks: ['bookmark'],
+    branch: ['branch'],
+    streaming: ['container', 'cv', 'throttle'],
   };
   const groupOn = (value, group) => groups[group].every((k) => normalize(value).opts[k]);
   // Bookmarks show on the page only while Butter, the question rail and Bookmarks are all on.

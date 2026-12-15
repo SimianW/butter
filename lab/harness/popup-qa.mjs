@@ -73,8 +73,8 @@ try {
     // English states for the #35 redesign panels.
     ['19-en-rail-fault', { lang: 'en', broken: true }],
     ['21-en-clear-confirm', { lang: 'en', clear: 'confirm', saved: true }],
-    // The worst case: every group that can fail has failed, each on one line, with Bookmarks'
-    // Clear after its fault.
+    // The worst case: every group has failed, each on one line, with Bookmarks' Clear after its
+    // fault; Smoother streaming's row shows none (best effort).
     ['23-en-all-faults', { lang: 'en', saved: true, broken: ['streaming', 'rail', 'branch', 'bookmarks'] }],
     ['24-zh-all-faults', { lang: 'zh', saved: true, broken: ['streaming', 'rail', 'branch', 'bookmarks'] }],
     // Bookmarks on with the rail off says what it needs.
@@ -239,7 +239,7 @@ try {
   await page.getByRole('button', { name: '中文', exact: true }).focus();
   assert.equal(await page.locator('.lang').evaluate(e => getComputedStyle(e).outlineStyle), 'solid');
   await page.evaluate(async () => {
-    await chrome.storage.session.set({ butterFailures: { streaming: { cv: true }, branch: { branch: true } } });
+    await chrome.storage.session.set({ butterFailures: { rail: { rail: true }, branch: { branch: true } } });
     prefs.enabled = true; render();
   });
   // Each broken group explains itself in its own row; nothing is aggregated elsewhere.
@@ -247,9 +247,9 @@ try {
   // Two faults: each row carries the short one-line text.
   const fault = 'Unavailable; resumes on its own.';
   assert.deepEqual(await page.locator('.row.bad').evaluateAll(list => list.map(e => [e.querySelector('[data-switch]').dataset.switch, e.querySelector('.d').textContent, e.querySelector('.d').getAttribute('role')])),
-    [['streaming', fault, 'status'], ['branch', fault, 'status']]);
+    [['rail', fault, 'status'], ['branch', fault, 'status']]);
   await page.evaluate(async () => {
-    const next = await chrome.runtime.sendMessage({ type: 'butter-status-record', states: { cv: 'ok', branch: 'ok' } });
+    const next = await chrome.runtime.sendMessage({ type: 'butter-status-record', states: { rail: 'ok', branch: 'ok' } });
     failures = next; render();
   });
   assert.equal(await page.locator('.row.bad').count(), 0);

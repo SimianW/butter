@@ -17,7 +17,7 @@ test('the popup has one card; the usage bar and the storage line are gone', asyn
   assert.equal([...f.html().matchAll(/<div class="card[ "]/g)].length, 1);
   assert.deepEqual(
     rows(f.html()).map((r) => r.key),
-    ['streaming', 'rail', 'branch', 'bookmarks'],
+    ['rail', 'bookmarks', 'branch', 'streaming'],
   );
   assert.doesNotMatch(f.html(), /class="(?:jar|use)/);
   // The row's label points at its own switch, so the Clear button inside it is not the label's control.

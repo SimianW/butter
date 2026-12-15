@@ -22,12 +22,12 @@ const T = {
     },
     fault: '暂时不可用。ChatGPT 可能更新了页面，恢复后 Butter 会自动继续。',
     faultShort: '暂时不可用，Butter 会自动恢复。',
-    groups: [
-      ['zap', '回答生成时更顺', '长回答输出时页面不卡'],
-      ['list', '问题导航条', '右侧列出你问过的问题，点一下就跳过去'],
-      ['branch', '在分支中问', '选中文字，在新分支里提问'],
-      ['bookmark', '书签', '选中文字，标记位置，随时跳回'],
-    ],
+    groups: {
+      rail: ['list', '问题导航条', '右侧列出你问过的问题，点一下就跳过去'],
+      bookmarks: ['bookmark', '书签', '选中文字，标记位置，随时跳回'],
+      branch: ['branch', '在分支中问', '选中文字，在新分支里提问'],
+      streaming: ['zap', '回答生成时更顺', '长回答输出时少卡一些，尽力而为'],
+    },
     clear: '清除',
     undone: '无法撤销。',
     // A storage row whose feature needs another switch that is off: ButterPopup.storageLine's `needs`.
@@ -48,12 +48,12 @@ const T = {
     },
     fault: 'Unavailable for now. ChatGPT may have changed its page; Butter resumes on its own.',
     faultShort: 'Unavailable; resumes on its own.',
-    groups: [
-      ['zap', 'Smoother streaming', 'Long answers stream without lag'],
-      ['list', 'Question rail', 'Click a question on the right to jump'],
-      ['branch', 'Ask in branch', 'Select text, ask about it in a new branch'],
-      ['bookmark', 'Bookmarks', 'Select text, mark the spot to jump back'],
-    ],
+    groups: {
+      rail: ['list', 'Question rail', 'Click a question on the right to jump'],
+      bookmarks: ['bookmark', 'Bookmarks', 'Select text, mark the spot to jump back'],
+      branch: ['branch', 'Ask in branch', 'Select text, ask about it in a new branch'],
+      streaming: ['zap', 'Smoother streaming', 'Less lag in long answers. Best effort.'],
+    },
     clear: 'Clear',
     undone: "This can't be undone.",
     needs: { rail: 'Needs the question rail' },
@@ -79,6 +79,9 @@ const pat =
   '<svg aria-hidden="true" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg"><defs>    <linearGradient id="t1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6cc"/><stop offset="1" stop-color="#fde487"/></linearGradient>    <linearGradient id="l1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde07a"/><stop offset="1" stop-color="#f4c74a"/></linearGradient>    <linearGradient id="r1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2c23a"/><stop offset="1" stop-color="#e0a227"/></linearGradient>    <clipPath id="c1"><path d="M19.65 37.97 Q14 40 14 46 L14 65 Q14 70 19.6 72.1 L56.4 85.9 Q62 88 67.7 86 L108.3 71.96 Q114 70 114 65 L114 46 Q114 40 108.35 37.97 L69.65 24.03 Q64 22 58.35 24.03 Z"/></clipPath></defs><g transform="translate(0 6)" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="64" cy="90" rx="50" ry="7" fill="rgb(27 23 15 / .12)"/><path d="M19.65 37.97 Q14 40 14 46 L14 65 Q14 70 19.6 72.1 L56.4 85.9 Q62 88 67.7 86 L108.3 71.96 Q114 70 114 65 L114 46 Q114 40 108.35 37.97 L69.65 24.03 Q64 22 58.35 24.03 Z" fill="url(#r1)"/><g clip-path="url(#c1)"><path d="M0 0 L62 0 L62 128 L0 128 Z" fill="url(#l1)"/></g><path d="M19.65 37.97 Q14 40 19.6 42.1 L56.4 55.9 Q62 58 67.7 56 L108.3 41.96 Q114 40 108.35 37.97 L69.65 24.03 Q64 22 58.35 24.03 Z" fill="url(#t1)"/><path d="M21.5 46.5 L55.5 59.5" stroke="#fff" stroke-opacity=".45" stroke-width="2"/><path d="M69 60 L106.5 47" stroke="#fff" stroke-opacity=".35" stroke-width="2"/><path d="M19.6 42.1 L56.4 55.9 Q62 58 67.7 56 L108.3 41.96 M62 59.5 L62 85.5" fill="none" stroke="#1b170f" stroke-width="3"/><path d="M19.65 37.97 Q14 40 14 46 L14 65 Q14 70 19.6 72.1 L56.4 85.9 Q62 88 67.7 86 L108.3 71.96 Q114 70 114 65 L114 46 Q114 40 108.35 37.97 L69.65 24.03 Q64 22 58.35 24.03 Z" fill="none" stroke="#1b170f" stroke-width="5"/><path d="M24 43.75 C27 46.5 28.5 51 29.5 57 C30.5 63 37.5 64 38 58 C38.3 54 39.5 51.5 42 50.75 L42 47.25 L24 40.25 Z" fill="#fde487"/><path d="M24 43.75 C27 46.5 28.5 51 29.5 57 C30.5 63 37.5 64 38 58 C38.3 54 39.5 51.5 42 50.75" fill="none" stroke="#1b170f" stroke-width="3"/><path d="M72 54.54 C74 56 74.5 58.5 75 61 C75.6 64 80.4 64 80.6 60.6 C80.8 57.5 81.2 53.8 83 51.08 L83 47.6 L72 51.2 Z" fill="#fde487"/><path d="M72 54.54 C74 56 74.5 58.5 75 61 C75.6 64 80.4 64 80.6 60.6 C80.8 57.5 81.2 53.8 83 51.08" fill="none" stroke="#1b170f" stroke-width="3"/><path d="M31.5 53 L32.3 57.5" stroke="#fff" stroke-width="2" stroke-opacity=".8"/><path d="M84 80.4 C87 81.5 88.5 84 88.5 89 L88.5 97 A4.75 4.75 0 0 0 98 97 L98 82 C98 78.5 98.8 76 100 74.85 L100 69.85 L84 75.4 Z" fill="#e8ad2e"/><path d="M84 80.4 C87 81.5 88.5 84 88.5 89 L88.5 97 A4.75 4.75 0 0 0 98 97 L98 82 C98 78.5 98.8 76 100 74.85" fill="none" stroke="#1b170f" stroke-width="5"/><path d="M91.6 86 L91.6 95.5" stroke="#fff" stroke-width="2.2" stroke-opacity=".85"/><path d="M25.5 41.2 C24 39.5 26 37.6 29 36.6 L39.5 32.8 C42.5 31.8 44.5 32.6 43.6 34.4 C43 35.6 41.6 36.3 40 36.9 L29.6 40.9 C27.8 41.6 26.4 41.9 25.5 41.2 Z" fill="#fff" fill-opacity=".92"/><circle cx="48" cy="32.2" r="1.9" fill="#fff" fill-opacity=".92"/></g></svg>';
 
 const groupKeys = Object.keys(ButterStatus.groups);
+// Smoother streaming's speed-ups are best effort: one that stops matching ChatGPT's page is lost,
+// not reported, so its row never shows the fault text.
+const bestEffort = 'streaming';
 // The storage rows, each with its usage, whether it could be read, and its own clear machine
 // (ButterPopup.clearFlow). `group` is its switch's group; `count` what its question names.
 const stores = {
@@ -186,7 +189,12 @@ function render() {
     paused = state === 'paused';
   // A row that needs a switch that is off is not broken: it cannot report ok to clear a fault.
   const broken = groupKeys.filter(
-    (k) => failures[k] && ButterStatus.groupOn(prefs, k) && !paused && !stores[storeOf(k)]?.needs(),
+    (k) =>
+      k !== bestEffort &&
+      failures[k] &&
+      ButterStatus.groupOn(prefs, k) &&
+      !paused &&
+      !stores[storeOf(k)]?.needs(),
   );
   document.documentElement.lang = prefs.lang === 'zh' ? 'zh-CN' : 'en';
   // A row is a label wrapping its switch, so a click anywhere on the row toggles that group.
@@ -196,7 +204,7 @@ function render() {
   // Its `for` names the switch: a storage row also holds a Clear button, which must not be the
   // label's control, and a click on Clear does not toggle the row.
   const row = (key) => {
-    const [ic, n, d] = t.groups[groupKeys.indexOf(key)],
+    const [ic, n, d] = t.groups[key],
       bad = broken.includes(key),
       store = storeOf(key);
     if (
