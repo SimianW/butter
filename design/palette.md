@@ -20,16 +20,15 @@ tick 1.92:1. The dark theme keeps the rail's butter, `#e3c766`, 9.68:1 on `#2121
 | Token            | Light                   | Dark                     | Used for                                                                                |
 | ---------------- | ----------------------- | ------------------------ | --------------------------------------------------------------------------------------- |
 | `--paper`        | `#f6f1e3`               | `#1d1914`                | popup background, under the noise texture                                               |
-| `--card`         | `#fffdf6`               | `#26211b`                | features and layouts cards, paused master card, the notice's card                      |
+| `--card`         | `#fffdf6`               | `#26211b`                | features card, paused master card, the notice's card                                   |
 | `--ink`          | `#1b170f`               | `#ece3cf`                | titles, footer links, the clear question                                                |
 | `--ink-2`        | `#5c5240`               | `#b3a78e`                | descriptions, icons, the notice's body and Undo                                         |
 | `--ink-3`        | `#776c58`               | `#948870`                | muted text: version label, paused rows, paused status                                   |
 | `--line`         | `rgb(27 23 15 / .16)`   | `rgb(236 227 207 / .14)` | card borders, the Experimental row's and card's dashed borders, small buttons, segmented control, the notice's card border |
-| `--hair`         | `rgb(27 23 15 / .10)`   | `rgb(236 227 207 / .09)` | dividers between rows and above the layouts card's second line                          |
+| `--hair`         | `rgb(27 23 15 / .10)`   | `rgb(236 227 207 / .09)` | dividers between rows                                                                   |
 | `--edge`         | `#1b170f`               | `#4f4638`                | master card outline and hard shadow, switch on track, selected language segment (light) |
 | `--butter`       | `#fbe07a`               | `#e3c766`                | master card on, switch knob on, selected segment text (light), the notice's Got it     |
 | `--butter-deep`  | `#f2c23a`               | `#c9a53f`                | focus ring, link underlines, dark-theme switch on track                                |
-| `--butter-light` | `#fff4c2`               | `#2f2816`                | the consent note band, and nothing else                                                 |
 | `--on-butter-2`  | `#4d3d10`               | `#3f3312`                | master card status line while on                                                        |
 | `--warn`         | `#b8321a`               | `#f0917a`                | fault text and icon, destructive Clear, the dev build's recording dot                   |
 | `--warn-bg`      | `#ffe3d8`               | `#3d241b`                | destructive Clear background                                                            |
@@ -56,7 +55,6 @@ wordmark is under 18.66 px, so every pair needs 4.5:1 for AA.
 | `--ink-2` on `--card`         | 12 px / 500     | 7.54  | 6.71  | pass |
 | `--ink-3` on `--paper`        | 12 px / 700     | 4.57  | 5.01  | pass |
 | `--ink-3` on `--card`         | 12 px / 500     | 5.07  | 4.57  | pass |
-| `--ink-2` on `--butter-light` | 12 px / 500     | 6.93  | 6.15  | pass |
 | `--warn` on `--card`          | 12 px / 600     | 5.88  | 6.87  | pass |
 | `--warn` on `--warn-bg`       | 12 px / 700     | 4.91  | 6.16  | pass |
 | dark ink on `--butter`        | 11–15 px / 700+ | 13.64 | 10.74 | pass |

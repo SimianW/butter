@@ -38,11 +38,7 @@ try {
     for (const file of [
       'page/reader-main.js',
       'seek/core-main.js',
-      'seek/layout-check-main.js',
-      'seek/layout-codec.js',
-      'seek/layout-persistence-main.js',
-      'seek/layout-lean-main.js',
-      'seek/layout-cache-main.js',
+      'seek/landing-check-main.js',
       'seek/anchor-main.js',
     ]) {
       const content = await fs.readFile(new URL(file, extension), 'utf8');
@@ -54,35 +50,6 @@ try {
       turn.remove();
       row.append(turn);
     });
-    await page.waitForFunction(() => __heightCacheDump().stats.records > 0);
-    const result = await page.evaluate(() => {
-      const e = __butterLayoutCache.get('synthetic');
-      return {
-        blocks: e.blocks.length,
-        items: e.items.length,
-        text: e.items.map((it) => it.text),
-        math: e.items.flatMap((it) => it.math),
-        measured: [...document.querySelectorAll('.katex-display')].map(
-          (el) => el.getBoundingClientRect().height,
-        ),
-      };
-    });
-    assert.equal(
-      result.blocks,
-      20,
-      `${dil ? 'Dil' : 'direct'}: one size per real block except hr/wide`,
-    );
-    assert.equal(result.items, 23, 'question plus every real answer block');
-    assert.equal(result.math.length, 3);
-    assert.deepEqual(
-      result.math.map((m) => m.h),
-      result.measured,
-      'display spans use their own boxes',
-    );
-    assert.ok(result.text.at(-1).includes('paragraph 21'), 'tail survives');
-    console.log(
-      `${dil ? 'Dil' : 'direct'}: ${result.blocks} block sizes, ${result.items} items, math heights ${result.math.map((m) => m.h).join(', ')}`,
-    );
     const audit = await page.evaluate(() => {
       const sc = document.querySelector('.thread-scroll-container');
       const els = [...__butterPageReader.previewItemsIn(sc)];
@@ -103,12 +70,6 @@ try {
     assert.equal(audit.hMatch, 23);
     assert.equal(audit.itemErrMax, 0);
     console.log('anchors: 23 matching block indexes, zero geometry error');
-    // A resize without a text mutation must refresh math geometry too.
-    await page.evaluate(() => (document.querySelector('.katex-display').style.height = '62px'));
-    await page.waitForFunction(
-      () => __butterLayoutCache.get('synthetic')?.items.flatMap((it) => it.math)[0]?.h === 62,
-    );
-    console.log('resize: display height refreshed to 62');
     // Exercise the actual preview content renderer against a legacy mixed-prose record.
     const preview = await fs.readFile(new URL('seek/preview-main.js', extension), 'utf8');
     await page.addScriptTag({

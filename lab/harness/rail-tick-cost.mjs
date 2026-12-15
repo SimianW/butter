@@ -104,7 +104,6 @@ async function run(variant, zoom) {
       chrome.storage.local.set({
         butter: {
           enabled: true,
-          layoutConsent: 'granted',
           opts: {
             container: true,
             cv: true,

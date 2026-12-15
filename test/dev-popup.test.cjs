@@ -156,7 +156,7 @@ const devCard = (html) =>
 
 test('without a dev renderer the slot renders nothing: no DEV tag, no dev card', async () => {
   const p = profile({
-    local: { butter: { layoutConsent: 'granted' }, butterDev: { round: 2, bugs: 3 } },
+    local: { butter: {}, butterDev: { round: 2, bugs: 3 } },
   });
   const popup = openPopup(p, { dev: false });
   await settle();
@@ -172,7 +172,7 @@ test('without a dev renderer the slot renders nothing: no DEV tag, no dev card',
 
 test('the dev renderer puts the DEV tag after the wordmark and the card before the footer', async () => {
   const p = profile({
-    local: { butter: { layoutConsent: 'granted' }, butterDev: { round: 2, bugs: 3 } },
+    local: { butter: {}, butterDev: { round: 2, bugs: 3 } },
   });
   startWorker(p);
   const popup = openPopup(p);
@@ -192,7 +192,7 @@ test('the dev renderer puts the DEV tag after the wordmark and the card before t
 
 test('New round resets the count, survives a popup reopen, and the next button save is bug-01', async () => {
   const p = profile({
-    local: { butter: { layoutConsent: 'granted' }, butterDev: { round: 2, bugs: 3 } },
+    local: { butter: {}, butterDev: { round: 2, bugs: 3 } },
   });
   startWorker(p);
   const first = openPopup(p);
@@ -239,7 +239,7 @@ const stripChildren = (card) => {
 
 test('saving keeps the row shape, so patch() keeps the focused save button', async () => {
   const p = profile({
-    local: { butter: { layoutConsent: 'granted' }, butterDev: { round: 2, bugs: 3 } },
+    local: { butter: {}, butterDev: { round: 2, bugs: 3 } },
   });
   startWorker(p);
   const popup = openPopup(p);
@@ -255,7 +255,7 @@ test('saving keeps the row shape, so patch() keeps the focused save button', asy
 
 test('in Chinese, and with no shortcut bound, the save button shows only its icon', async () => {
   const p = profile({
-    local: { butter: { layoutConsent: 'granted', lang: 'zh' }, butterDev: { round: 2, bugs: 3 } },
+    local: { butter: { lang: 'zh' }, butterDev: { round: 2, bugs: 3 } },
     shortcut: '',
   });
   const popup = openPopup(p);
@@ -268,7 +268,7 @@ test('in Chinese, and with no shortcut bound, the save button shows only its ico
 
 test('off a ChatGPT chat the card says Not recording and the save button is disabled', async () => {
   const p = profile({
-    local: { butter: { layoutConsent: 'granted' }, butterDev: { round: 1, bugs: 0 } },
+    local: { butter: {}, butterDev: { round: 1, bugs: 0 } },
     chat: false,
   });
   const popup = openPopup(p);

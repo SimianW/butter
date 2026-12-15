@@ -10,7 +10,6 @@ const I = {
   scroll: '<path d="M12 2v20"/><path d="m8 18 4 4 4-4"/><path d="m8 6 4-4 4 4"/>',
   list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
   bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
-  db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
   // Lucide flask-conical, chevron-right and chevron-left: the Experimental row and page.
   flask:
     '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>',
@@ -35,13 +34,11 @@ const T = {
       ['list', '问题导航条', '右侧列出你问过的问题，点一下就跳过去'],
       ['branch', '在分支中问', '选中文字，在新分支里提问'],
       ['bookmark', '书签', '选中文字，标记位置，随时跳回'],
-      ['db', '记住长对话的布局', '再次打开时跳转更快'],
     ],
-    note: '打开前不会保存。Butter 只保存布局数字，不保存聊天内容，30 天后自动删除。',
     clear: '清除',
     undone: '无法撤销。',
     // A storage row whose feature needs another switch that is off: ButterPopup.storageLine's `needs`.
-    needs: { rail: '需要先打开问题导航条', scrolling: '需要先打开长对话滚动更顺' },
+    needs: { rail: '需要先打开问题导航条' },
     cancel: '取消',
     cleared: '已清除',
     bad: '暂不可用',
@@ -68,12 +65,10 @@ const T = {
       ['list', 'Question rail', 'Click a question on the right to jump'],
       ['branch', 'Ask in branch', 'Select text, ask about it in a new branch'],
       ['bookmark', 'Bookmarks', 'Select text, mark the spot to jump back'],
-      ['db', 'Remember long-chat layouts', 'Faster jumps when you come back'],
     ],
-    note: 'Off until you turn it on. Butter saves layout numbers only, never chat text, and deletes them after 30 days. ',
     clear: 'Clear',
     undone: "This can't be undone.",
-    needs: { rail: 'Needs the question rail', scrolling: 'Needs Smoother scrolling' },
+    needs: { rail: 'Needs the question rail' },
     cancel: 'Cancel',
     cleared: 'Cleared',
     bad: 'Unavailable',
@@ -107,7 +102,7 @@ const pages = {
   experimental: ButterStatus.experimental,
 };
 let page = 'main';
-// The two storage rows, each with its usage, whether it could be read, and its own clear machine
+// The storage rows, each with its usage, whether it could be read, and its own clear machine
 // (ButterPopup.clearFlow). `group` is its switch's group; `count` what its question names.
 const stores = {
   bookmarks: {
@@ -124,22 +119,6 @@ const stores = {
     needs: () => (prefs.opts.bookmark && !prefs.opts.rail ? 'rail' : ''),
     usageType: 'butter-bookmark-usage',
     clearType: 'butter-bookmark-clear',
-  },
-  layouts: {
-    group: 'layout',
-    usage: { conversations: 0, bytes: 0 },
-    available: true,
-    clear: 'idle',
-    timer: 0,
-    count: (u) => u.conversations || 0,
-    saved: (u, lang) => ButterPopup.formatUsage(u, lang),
-    // Switching layouts off deletes them: usage only while the switch is on. Only the scrollbar
-    // preview reads them, so without Smoother scrolling they are kept but unused, and the row says
-    // what it needs in place of what it holds.
-    shown: () => prefs.opts.layout && prefs.opts.seek,
-    needs: () => (prefs.opts.layout && !prefs.opts.seek ? 'scrolling' : ''),
-    usageType: 'butter-layout-usage',
-    clearType: 'butter-layout-clear',
   },
 };
 const storeOf = (group) => Object.keys(stores).find((k) => stores[k].group === group);
@@ -202,7 +181,7 @@ function storageLine(t, name, description) {
 function askRow(t, name) {
   const st = stores[name],
     busy = st.clear === 'clearing' ? ' disabled' : '';
-  return `<div class="row ask"><div class="t"><div class="n">${ButterPopup.confirmQuestion(name, st.count(st.usage), prefs.lang)}</div><div class="d">${t.undone}</div></div><button type="button" class="btn danger" data-clear="confirm" data-store="${name}"${busy}>${t.clear}</button><button type="button" class="btn" data-clear="cancel" data-store="${name}"${busy}>${t.cancel}</button></div>`;
+  return `<div class="row ask"><div class="t"><div class="n">${ButterPopup.confirmQuestion(st.count(st.usage), prefs.lang)}</div><div class="d">${t.undone}</div></div><button type="button" class="btn danger" data-clear="confirm" data-store="${name}"${busy}>${t.clear}</button><button type="button" class="btn" data-clear="cancel" data-store="${name}"${busy}>${t.cancel}</button></div>`;
 }
 // Preserve nodes so switches animate and keyboard focus survives live polling.
 function patch(old, next) {
@@ -266,16 +245,11 @@ function render() {
     return `<label class="row${bad ? ' bad' : ''}" for="sw-${key}">${svg(ic, 'ic')}<div class="t"><div class="n">${n}</div>${line}</div>${switchButton(key, ButterStatus.groupOn(prefs, key), n)}</label>`;
   };
   const privacy = `<a target="_blank" rel="noopener" href="${repo}/blob/main/${t.policy}">${t.privacy}</a>`;
-  // The consent note closes the card, under the layouts row, while consent is pending.
-  const note =
-    !ButterStatus.groupOn(prefs, 'layout') && prefs.layoutConsent === 'pending'
-      ? `<div class="note">${t.note}${privacy}</div>`
-      : '';
   // Dev build only: dev/popup.js defines ButterDevPopup, and the store package leaves it out, so
   // this passive slot renders nothing there. Its markup goes through patch() like the rest.
   const dev = globalThis.ButterDevPopup?.render(prefs.lang) || {};
   const card = (cls) =>
-    `<div class="card${cls}${paused ? ' paused' : ''}">${pages[page].map(row).join('')}${page === 'experimental' ? note : ''}</div>`;
+    `<div class="card${cls}${paused ? ' paused' : ''}">${pages[page].map(row).join('')}</div>`;
   // The Experimental row counts the experimental switches that are on, paused or not.
   const on = ButterStatus.experimental.filter((k) => ButterStatus.groupOn(prefs, k)).length;
   const main = `<div class="page" data-page="main"><div class="master ${paused ? 'off' : ''}"><div class="t"><div class="k">${t.on}</div><div class="s" role="status">${t.st[state]}</div></div>${switchButton('master', prefs.enabled, t.on)}${drip}</div>
@@ -390,14 +364,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
     settingsRevision++;
     prefs = ButterStatus.normalize(changes.butter.newValue);
     render();
-    refreshUsage('layouts');
   }
   if (area === 'session' && changes.butterFailures) {
     failuresRevision++;
     failures = changes.butterFailures.newValue || {};
     render();
   }
-  if (area === 'local' && changes.butterLayoutCleared) refreshUsage('layouts');
   if (area === 'local' && changes.butterBookmarksCleared) refreshUsage('bookmarks');
 });
 let polling = false;

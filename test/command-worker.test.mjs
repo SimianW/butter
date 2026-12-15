@@ -53,7 +53,7 @@ function worker({
         vm.runInContext(fs.readFileSync(path.resolve(extension, 'storage', file), 'utf8'), ctx),
       ),
   });
-  vm.runInContext(fs.readFileSync(path.join(extension, 'storage/layout-worker.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(extension, 'storage/worker.js'), 'utf8'), ctx);
   const press = (command, tab) => commands.forEach((fn) => fn(command, tab));
   const ask = (message, sender = {}) =>
     new Promise((done) => {

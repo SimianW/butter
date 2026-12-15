@@ -71,7 +71,7 @@ if (EXT) {
     for (let i = 0; i < 100 && !((await chrome.storage.local.get('butter')).butter?.defaultsVersion >= 2); i++) await new Promise((r) => setTimeout(r, 50));
     const { butter } = await chrome.storage.local.get('butter');
     const opts = Object.fromEntries(['container', 'cv', 'throttle', 'older', 'rail', 'seek', 'layout', 'branch', 'bookmark'].map((k) => [k, true]));
-    await chrome.storage.local.set({ butter: { ...butter, enabled: true, layoutConsent: 'granted', opts: { ...butter?.opts, ...opts } } });
+    await chrome.storage.local.set({ butter: { ...butter, enabled: true, opts: { ...butter?.opts, ...opts } } });
     return chrome.runtime.getManifest().version_name;
   });
   await w.close();

@@ -250,7 +250,6 @@ for (const method of methods) {
             chrome.storage.local.set({
               butter: {
                 enabled: true,
-                layoutConsent: 'granted',
                 opts: {
                   container: true,
                   cv: true,

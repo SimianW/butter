@@ -1,8 +1,7 @@
 // Clear from the popup (#108), in the real popup page beside an open chat: the Bookmarks row says
 // what is saved; its Clear asks first naming the count without toggling the row's switch, with focus
 // on the red Clear, and Cancel puts the row back with focus on Clear; the red Clear empties the store
-// for every account, says "Cleared" for 2 s, and the open tab's dots go without a reload. Saved
-// layouts are untouched.
+// for every account, says "Cleared" for 2 s, and the open tab's dots go without a reload.
 import { row } from '../fixture.mjs';
 
 const OTHER = 'b'.repeat(64);
@@ -12,15 +11,9 @@ export default {
   description: 'Clear in the popup: asks first with the count, Cancel, then clears every account, says Cleared, and the open tab’s dots go',
   store: [row(6, 3), row(2, 1), row(4, 2, { account: OTHER })],
   async run(qa) {
-    const { open, check, page, popup, stored, dotCount, allDots, worker } = qa;
+    const { open, check, page, popup, stored, dotCount, allDots } = qa;
     await open('light');
     await dotCount(2);
-    // A saved layout, which the bookmark Clear must leave.
-    await worker.evaluate(async () => {
-      const tx = (await database()).transaction('geometry', 'readwrite');
-      tx.objectStore('geometry').put({ key: 'harness-layout', account: 'x', conv: 'y' });
-      await new Promise((ok, no) => ((tx.oncomplete = ok), (tx.onerror = () => no(tx.error))));
-    });
     const p = await popup();
     const line = () => p.locator('[data-store="bookmarks"]').first().evaluate((el) => el.closest('.row').querySelector('.d').textContent);
     await p.waitForFunction(() => /3 saved/.test(document.querySelector('label[for="sw-bookmarks"] .d')?.textContent));
@@ -50,16 +43,7 @@ export default {
     await p.waitForFunction(() => document.querySelector('label[for="sw-bookmarks"] .d')?.textContent === 'Cleared');
     const at = Date.now();
     const left = await stored();
-    const layouts = await worker.evaluate(
-      async () =>
-        new Promise((ok) => {
-          database().then((db) => {
-            const q = db.transaction('geometry').objectStore('geometry').count();
-            q.onsuccess = () => ok(q.result);
-          });
-        }),
-    );
-    check('the red Clear empties the store for every account and leaves saved layouts', left.length === 0 && layouts === 1, { left: left.length, layouts });
+    check('the red Clear empties the store for every account', left.length === 0, { left: left.length });
     await p.waitForFunction(() => document.querySelector('label[for="sw-bookmarks"] .d')?.textContent === 'Select text, mark the spot to jump back', null, { timeout: 4000 });
     const shown = Date.now() - at;
     check('"Cleared" shows for about 2 s, then the description', shown >= 1700 && shown <= 3200, { shown });

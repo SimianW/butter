@@ -228,44 +228,30 @@ test('a serialized snapshot parses back to itself and puts each event on its own
   assert.deepEqual(JSON.parse(serialize(rec.snapshot(meta(99_000)))).events, []);
 });
 
-test('turns and usage are groups: each part is read alone and fails alone', () => {
+test('turns is a group: each part is read alone and fails alone', () => {
   const rec = createRecorder();
   const snap = rec.snapshot(
     meta(1_000, {
       sources: {
         turns: {
           order: () => ({ count: 2, fiberFound: true }),
-          readiness: () => {
-            throw new Error('cache gone');
+          active: () => {
+            throw new Error('preview gone');
           },
-          active: () => ({ turnIndex: 1, selection: 'last-seek-update' }),
           math: () => [{ index: 0, formulas: 3, withoutKatex: 1 }],
-        },
-        usage: {
-          saved: () => ({ conversations: 4, bytes: 1200 }),
-          store: () => {
-            throw new TypeError('x');
-          },
-          cache: () => ({ records: 7 }),
         },
       },
     }),
   );
   assert.deepEqual(snap.turns, {
     order: { count: 2, fiberFound: true },
-    readiness: { unavailable: 'error' },
-    active: { turnIndex: 1, selection: 'last-seek-update' },
+    active: { unavailable: 'error' },
     math: [{ index: 0, formulas: 3, withoutKatex: 1 }],
-  });
-  assert.deepEqual(snap.usage, {
-    saved: { conversations: 4, bytes: 1200 },
-    store: { unavailable: 'error' },
-    cache: { records: 7 },
   });
   assert.equal(snap.redacted, 0);
 });
 
-test('text, IDs and URLs planted in turns and usage are dropped and counted', () => {
+test('text, IDs and URLs planted in turns are dropped and counted', () => {
   const rec = createRecorder();
   const text = 'Prove that the sum of two odd numbers is even',
     tex = '\\int_0^1 x^2 \\, dx',
@@ -275,28 +261,25 @@ test('text, IDs and URLs planted in turns and usage are dropped and counted', ()
     meta(1_000, {
       sources: {
         turns: {
-          readiness: () => ({ turns: [{ index: 0, layoutReason: id, hasRecord: true }] }),
+          order: () => ({ count: 1, idsReason: id }),
           active: () => ({
             selection: url,
-            memory: { items: [{ index: 0, kind: 'paragraph', text, textLength: 45 }] },
+            preview: { renderedItems: [{ classes: ['it'], text, textLength: 45 }] },
             dom: { turn: [{ index: 0, tag: 'div', classes: ['markdown', tex] }] },
           }),
           math: () => [{ index: 0, formulas: 1, source: tex }],
         },
-        usage: { saved: () => ({ bytes: 10, account: id }), cache: () => ({ records: url }) },
       },
     }),
   );
   const json = JSON.stringify(snap);
   for (const planted of [text, tex, id, url, 'chatgpt.com'])
     assert.ok(!json.includes(planted), planted);
-  assert.deepEqual(snap.turns.readiness, { turns: [{ index: 0, hasRecord: true }] });
-  assert.deepEqual(snap.turns.active.memory.items, [
-    { index: 0, kind: 'paragraph', textLength: 45 },
-  ]);
+  assert.deepEqual(snap.turns.order, { count: 1 });
+  assert.deepEqual(snap.turns.active.preview.renderedItems, [{ classes: ['it'], textLength: 45 }]);
   assert.deepEqual(snap.turns.active.dom.turn, [{ index: 0, tag: 'div', classes: ['markdown'] }]);
-  // layoutReason id, selection url, item text, class tex, math source, account, records url.
-  assert.equal(snap.redacted, 7);
+  // idsReason id, selection url, item text, class tex, math source.
+  assert.equal(snap.redacted, 5);
 });
 
 test('the whole file stays under its cap: oldest events go first, then the largest part', () => {
@@ -332,20 +315,17 @@ test('a snapshot under the file cap has no eventsDropped field', () => {
   assert.equal('eventsDropped' in rec.snapshot(meta(0)), false);
 });
 
-test('serialized turns put each readiness row and structure node on its own line', () => {
+test('serialized turns put each math row and structure node on its own line', () => {
   const rec = createRecorder();
   const snap = rec.snapshot(
     meta(0, {
       sources: {
         turns: {
-          readiness: () => ({
-            currentSw: 900,
-            turns: [
-              { index: 0, hasRecord: true, recorder: { observed: true } },
-              { index: 1, hasRecord: false, recorder: null },
-            ],
-          }),
           active: () => ({ dom: { mounted: true, turn: [{ index: 0, tag: 'div', classes: [] }] } }),
+          math: () => [
+            { index: 0, formulas: 2 },
+            { index: 1, formulas: 0 },
+          ],
         },
       },
     }),
@@ -353,13 +333,10 @@ test('serialized turns put each readiness row and structure node on its own line
   const text = serialize(snap);
   assert.deepEqual(JSON.parse(text), snap);
   const lines = text.split('\n');
-  assert.ok(
-    lines.includes('        {"index":0,"hasRecord":true,"recorder":{"observed":true}},'),
-    text,
-  );
-  assert.ok(lines.includes('        {"index":1,"hasRecord":false,"recorder":null}'), text);
+  assert.ok(lines.includes('      {"index":0,"formulas":2},'), text);
+  assert.ok(lines.includes('      {"index":1,"formulas":0}'), text);
   assert.ok(lines.includes('          {"index":0,"tag":"div","classes":[]}'), text);
-  assert.ok(lines.includes('      "currentSw": 900,'), text);
+  assert.ok(lines.includes('        "mounted": true,'), text);
 });
 
 test('the rail trace events are kept, and a key or string off the allowlist is dropped', () => {

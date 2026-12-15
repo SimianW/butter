@@ -51,7 +51,7 @@ Butter reduces the work ChatGPT repeats as an answer arrives, so long answers st
 
 ### Drag the scrollbar to preview
 
-Experimental, and off until you switch Smoother scrolling on in the popup's Experimental page. Drag ChatGPT's scrollbar to skim a lightweight preview. Butter holds loading while you drag, then loads the destination when you let go. Seen answers use their measured layout; unread ones preview from the question's start.
+Experimental, and off until you switch Smoother scrolling on in the popup's Experimental page. Drag ChatGPT's scrollbar to skim a lightweight preview. Butter holds loading while you drag, then loads the destination when you let go. Each answer previews from its question's start.
 
 ![Scrollbar preview while dragging through a long chat](docs/media/store/screenshot-2-1280x800.png)
 
@@ -74,13 +74,9 @@ Select text in an answer and click **Ask in branch**, or press `Alt+Shift+Q` (`O
 
 Press `Alt+Shift+O` (`Option+Shift+O` on a Mac) to start a new chat where you are: a new chat in the current project, a new Temporary Chat when you are in one, or a normal new chat anywhere else. You can customize Butter's shortcuts in `chrome://extensions/shortcuts`.
 
-### Remember long-chat layouts
-
-Experimental, and off until you switch it on in the popup's Experimental page; switching it on is your consent. It needs Smoother scrolling, whose preview uses the saved layouts. Saved layouts help when you return to a long chat: layout numbers and formatting with one-way hashes, never chat text. They expire after 30 days, take at most 50 MB, and can be cleared in the popup. Turning this off deletes saved layouts and stops saving new ones.
-
 ### The popup and its settings
 
-Click Butter's toolbar icon to pause Butter, switch streaming, the question rail, Ask in branch or bookmarks on and off, see how much is saved and clear bookmarks, or choose English or Chinese. The **Experimental** row opens a page with the unfinished features, Smoother scrolling and saved layouts: switch each on or off there, see how much is saved and clear saved layouts. The row says how many of them are on. Changes apply to open ChatGPT tabs immediately.
+Click Butter's toolbar icon to pause Butter, switch streaming, the question rail, Ask in branch or bookmarks on and off, see how much is saved and clear bookmarks, or choose English or Chinese. The **Experimental** row opens a page with the unfinished Smoother scrolling: switch it on or off there. The row says whether it is on. Changes apply to open ChatGPT tabs immediately.
 
 ![Butter's popup with its feature switches and privacy summary](docs/media/store/screenshot-5-1280x800.png)
 
@@ -90,7 +86,7 @@ Sending while reading earlier messages takes a shortcut toward the end, so ChatG
 
 ## Privacy
 
-Butter runs only on chatgpt.com, makes no network requests of its own, and has no server, analytics, tracking or ads. The only chat text it saves is the first three lines of each bookmark you make, kept in your browser until you delete it. Settings stay in your browser; optional saved layouts contain only layout data and one-way hashes, expire after 30 days, and are capped at 50 MB. Butter never reads passwords, sign-in tokens or cookies.
+Butter runs only on chatgpt.com, makes no network requests of its own, and has no server, analytics, tracking or ads. The only chat text it saves is the first three lines of each bookmark you make, kept in your browser until you delete it. Settings stay in your browser. Butter never reads passwords, sign-in tokens or cookies.
 [Full privacy policy →](PRIVACY.md)
 
 ## FAQ

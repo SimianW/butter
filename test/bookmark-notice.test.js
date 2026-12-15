@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const status = require('../extension/shared/status.js');
-const { workerFixture } = require('./helpers/layout-fixture.cjs');
+const { workerFixture } = require('./helpers/worker-fixture.cjs');
 const {
   settle,
   CONV,
@@ -313,30 +313,19 @@ test('the card sits top right, 8 px left of the rail', async () => {
   assert.equal(tab.host().style.props['--note-right'], `${19 + 52 + 8}px`);
 });
 
-for (const [name, butter] of [
-  ['consent pending', { layoutConsent: 'pending' }],
-  ['consent declined', { layoutConsent: 'declined', opts: { layout: false } }],
-  ['consent granted', { layoutConsent: 'granted', opts: { layout: true } }],
-  ['layouts switched off', { layoutConsent: 'granted', opts: { layout: false } }],
-])
-  test(`the notification works with ${name}`, async () => {
-    const shared = sharedStorage(butter),
-      store = workerFixture({ initialSettings: butter });
-    const tab = noticeTab(shared, store);
-    await settle();
-    await tab.save(mark());
-    assert.equal(tab.shown(), true);
-    await tab.click('undo');
-    assert.equal(await stored(store), 0);
-    await tab.save(mark());
-    await tab.click('ok');
-    assert.equal(shared.value().bookmarkNotice, 'acknowledged');
-    assert.equal(shared.value().layoutConsent, butter.layoutConsent, 'consent is untouched');
-    assert.deepEqual(
-      status.normalize(shared.value()).opts.layout,
-      status.normalize(butter).opts.layout,
-    );
-  });
+test('Got it keeps the other settings', async () => {
+  const butter = { lang: 'zh', opts: { older: true, seek: true, rail: true } },
+    shared = sharedStorage(butter),
+    store = workerFixture({ initialSettings: butter });
+  const tab = noticeTab(shared, store);
+  await settle();
+  await tab.save(mark());
+  assert.equal(tab.shown(), true);
+  await tab.click('ok');
+  assert.equal(shared.value().bookmarkNotice, 'acknowledged');
+  assert.deepEqual(status.normalize(shared.value()).opts, status.normalize(butter).opts);
+  assert.equal(shared.value().lang, 'zh');
+});
 
 // #221: the card takes ChatGPT's theme from <html>'s attributes. ChatGPT's in-place switch changes
 // data-theme but leaves class and data-appearance-mode behind, and a computed style would force a

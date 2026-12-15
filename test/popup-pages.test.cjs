@@ -1,5 +1,5 @@
 // The popup's two pages (#158): the main page with the finished features and the Experimental row,
-// and the Experimental page with Smoother scrolling and Remember long-chat layouts.
+// and the Experimental page with Smoother scrolling.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { popup, rows, descriptions, tick } = require('./helpers/popup-fixture.cjs');
@@ -35,16 +35,13 @@ test('on a fresh install the main page lists the four finished features and a qu
   assert.equal(lead(f.html()), undefined);
   // The Experimental row is a real button, not a switch or a label.
   assert.doesNotMatch(f.html(), /class="exp-row"[^>]*role=/);
-  assert.doesNotMatch(f.html(), /class="note"/, 'the privacy note lives on the Experimental page');
+  assert.doesNotMatch(f.html(), /class="note"/, 'no privacy note on either page');
 });
 
 test('the Experimental row counts the experimental switches that are on, even while paused', async () => {
   const cases = [
-    [{ layoutConsent: 'granted', opts: { older: true, seek: true } }, '2 on'],
-    [{ layoutConsent: 'granted', opts: { older: true, seek: true }, enabled: false }, '2 on'],
     [{ opts: { older: true, seek: true } }, '1 on'],
-    [{ layoutConsent: 'granted' }, '1 on'],
-    [{ layoutConsent: 'declined', opts: { older: true, seek: true } }, '1 on'],
+    [{ opts: { older: true, seek: true }, enabled: false }, '1 on'],
     // Smoother scrolling counts as one switch only with both of its keys on.
     [{ opts: { seek: true } }, ''],
     [{ opts: { rail: true, bookmark: true } }, ''],
@@ -53,18 +50,14 @@ test('the Experimental row counts the experimental switches that are on, even wh
     const f = await started(butter);
     assert.equal(experimentalRow(f.html()).count, count, JSON.stringify(butter));
   }
-  const f = await started({
-    lang: 'zh',
-    layoutConsent: 'granted',
-    opts: { older: true, seek: true },
-  });
-  assert.deepEqual(experimentalRow(f.html()), { text: '实验功能', count: '已开启 2 项' });
+  const f = await started({ lang: 'zh', opts: { older: true, seek: true } });
+  assert.deepEqual(experimentalRow(f.html()), { text: '实验功能', count: '已开启 1 项' });
 });
 
 test('the Experimental row opens the Experimental page and its title goes back, moving focus', async () => {
   const f = await started();
   f.go('experimental');
-  assert.deepEqual(keys(f.html()), ['scrolling', 'layout']);
+  assert.deepEqual(keys(f.html()), ['scrolling']);
   assert.deepEqual(back(f.html()), ['Back to all features', 'Experimental']);
   assert.equal(
     lead(f.html()),
@@ -76,10 +69,10 @@ test('the Experimental row opens the Experimental page and its title goes back, 
   // The header and footer stay.
   assert.match(f.html(), /class="hd".*class="word">Butter<.*class="ver"/s);
   assert.match(f.html(), /class="ft">.*GitHub.*data-lang="zh".*data-lang="en"/s);
-  // Fresh install: both off.
+  // Fresh install: off.
   assert.deepEqual(
     rows(f.html()).map((r) => r.on),
-    [false, false],
+    [false],
   );
   assert.deepEqual(f.focused, ['.back']);
   f.go('main');
@@ -91,52 +84,27 @@ test('the Experimental page stays open through settings, failures, polling and a
   const f = await started();
   f.go('experimental');
   f.changed({ butter: { newValue: { opts: { older: true, seek: true } } } }, 'local');
-  assert.deepEqual(keys(f.html()), ['scrolling', 'layout']);
+  assert.deepEqual(keys(f.html()), ['scrolling']);
   assert.equal(rows(f.html())[0].on, true);
   f.changed({ butterFailures: { newValue: { scrolling: { seek: true } } } }, 'session');
-  assert.deepEqual(keys(f.html()), ['scrolling', 'layout']);
-  f.toggle('layout');
+  assert.deepEqual(keys(f.html()), ['scrolling']);
+  f.toggle('scrolling');
   await tick();
-  assert.equal(f.saved.at(-1).butter.opts.layout, true);
-  assert.deepEqual(keys(f.html()), ['scrolling', 'layout']);
+  assert.equal(f.saved.at(-1).butter.opts.seek, false);
+  assert.deepEqual(keys(f.html()), ['scrolling']);
   f.changed({ butter: { newValue: { lang: 'zh', opts: { seek: true } } } }, 'local');
   assert.deepEqual(back(f.html()), ['返回全部功能', '实验功能']);
   assert.equal(lead(f.html()), '尚未完成的功能。每项在你打开前都保持关闭，可能会出问题。');
   assert.deepEqual(
     rows(f.html()).map((r) => r.name),
-    ['长对话滚动更顺', '记住长对话的布局'],
+    ['长对话滚动更顺'],
   );
   assert.deepEqual(f.focused, ['.back'], 'live updates do not move focus');
-});
-
-test('the privacy note shows under the layouts row while layouts are pending and off', async () => {
-  const f = await started({});
-  f.go('experimental');
-  assert.match(
-    f.html(),
-    /data-switch="layout"[^>]*><\/button><\/label><div class="note">Off until/,
-  );
-  f.toggle('layout');
-  await tick();
-  assert.equal(f.saved.at(-1).butter.layoutConsent, 'granted');
-  assert.doesNotMatch(f.html(), /class="note"/);
-  const g = await started({ layoutConsent: 'declined', opts: { layout: false } });
-  g.go('experimental');
-  assert.doesNotMatch(g.html(), /class="note"/, 'a stored decline shows no note');
-  assert.equal(rows(g.html())[1].on, false);
 });
 
 test('Bookmarks on with the rail off says it needs the rail on the main page', async () => {
   const f = await started({ opts: { rail: false } });
   assert.equal(descriptions(f.html()).bookmarks, 'Needs the question rail');
-});
-
-test('layouts on with Smoother scrolling off says it needs Smoother scrolling on the Experimental page', async () => {
-  const f = await started({ layoutConsent: 'granted' });
-  f.go('experimental');
-  assert.equal(descriptions(f.html()).layout, 'Needs Smoother scrolling');
-  f.toggle('scrolling');
-  assert.equal(descriptions(f.html()).layout, 'Faster jumps when you come back');
 });
 
 test('faults show only in their own row, and the short text counts the broken groups on the page showing', async () => {
@@ -150,16 +118,15 @@ test('faults show only in their own row, and the short text counts the broken gr
   f.go('experimental');
   assert.equal(descriptions(f.html()).scrolling, long);
   assert.match(f.html(), /<label class="row bad" for="sw-scrolling">/);
-  // Two broken groups on the Experimental page: each says it in one line.
+  // Two broken groups on the main page: each says it in one line.
   const g = await started(
-    { layoutConsent: 'granted', opts: { older: true, seek: true } },
-    { butterFailures: { scrolling: { seek: true }, layout: { layout: true } } },
+    {},
+    { butterFailures: { streaming: { throttle: true }, branch: { branch: true } } },
   );
+  assert.equal(descriptions(g.html()).streaming, 'Unavailable; resumes on its own.');
+  assert.equal(descriptions(g.html()).branch, 'Unavailable; resumes on its own.');
   g.go('experimental');
-  assert.equal(descriptions(g.html()).scrolling, 'Unavailable; resumes on its own.');
-  assert.match(descriptions(g.html()).layout, /^Unavailable; resumes on its own\./);
-  g.go('main');
-  assert.equal(descriptions(g.html()).branch, 'Select text, ask about it in a new branch');
+  assert.equal(descriptions(g.html()).scrolling, 'Preview while you drag the scrollbar');
 });
 
 test('paused, the Experimental page card looks paused like the main card', async () => {

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the Remember long-chat layouts switch from the popup's Experimental page. Updating
+  Butter deletes the layouts it saved; your bookmarks and other settings stay as they were.
+
 ## [0.1.0-alpha.24] - 2026-12-14
 
 ### Changed

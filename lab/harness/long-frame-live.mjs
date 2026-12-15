@@ -12,8 +12,7 @@
 // leg; minutes per leg). EXT restarts the lab browser with exactly that extension, every run.
 // OPTS is the complete value stored as `butter` for the run (unset: storage as found); the storage
 // (chrome.storage local and sync) is put back as found at the end and its fingerprint checked
-// (options-put-back). Butter's layout store (its IndexedDB) is cleared and NOT put back: run on an
-// extension directory made for the measurement.
+// (options-put-back). Run on an extension directory made for the measurement.
 //
 // Safety: the lab's send guard, every WebSocket closed, the service worker bypassed, the HTTP cache
 // off; the replay answers the send in the page (long-frame-replay.mjs); the saved conversation is
@@ -90,13 +89,9 @@ async function writeStorage({ local, sync }) {
 }
 async function armSetup(opts) {
   if (opts) await chrome.storage.local.set({ butter: opts });
-  const ask = (m) => chrome.runtime.sendMessage({ version: 1, ...m });
-  const held = await ask({ type: 'butter-layout-usage' }).catch((e) => ({ error: String(e).slice(0, 80) }));
-  const cleared = await ask({ type: 'butter-layout-clear', requestId: crypto.randomUUID() }).catch((e) => ({ error: String(e).slice(0, 80) }));
-  const after = await ask({ type: 'butter-layout-usage' }).catch(() => null);
   const stored = (await chrome.storage.local.get('butter')).butter ?? null;
   const s = ButterStatus.normalize(stored); // popup.html loads shared/status.js (ButterStatus)
-  return { held, cleared, after, stored, effective: { enabled: s.enabled, opts: s.opts, layoutConsent: s.layoutConsent }, off: ButterStatus.keys.filter((k) => !s.enabled || !s.opts[k]).join(' '), build: chrome.runtime.getManifest().version_name };
+  return { stored, effective: { enabled: s.enabled, opts: s.opts }, off: ButterStatus.keys.filter((k) => !s.enabled || !s.opts[k]).join(' '), build: chrome.runtime.getManifest().version_name };
 }
 
 let browser, context, page, extUrl = null, found = null, fp0 = null;
@@ -132,7 +127,6 @@ try {
     const disk = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version_name;
     record(arm.build === disk, 'extension-build', `the browser runs ${arm.build}, ${EXT} holds ${disk}`);
     report(`storage before the run: sha256 ${fp0.sha256}, local keys [${fp0.localKeys}]; OPTS ${OPTS ? 'given' : 'none (as found)'}`);
-    report(`layout store, cleared for the run and NOT put back: held ${JSON.stringify(arm.held)}, clear ${JSON.stringify(arm.cleared)}, after ${JSON.stringify(arm.after)}`);
     report(`options stored ${JSON.stringify(arm.stored)}; effective ${JSON.stringify(arm.effective)}; off "${arm.off}"`);
   } else report('extension-build: not judged (no extension)');
 
@@ -182,7 +176,7 @@ try {
   if (page) await page.goto('about:blank').catch(() => {});
   if (found && context) {
     try {
-      // Twice: putting `butter` back can make the layout worker write butterLayoutCleared again.
+      // Twice: a write the first put-back sets off can land after it.
       await inExt(writeStorage, found);
       await pause(1500);
       await inExt(writeStorage, found);

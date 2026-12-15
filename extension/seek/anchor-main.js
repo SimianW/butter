@@ -49,7 +49,7 @@
       if (seen.has(needle)) continue;
       seen.add(needle);
       for (const r of boxes(el, needle))
-        if (__butterLayoutCheck.visibleRect(r, box, viewport)) {
+        if (__butterLandingCheck.visibleRect(r, box, viewport)) {
           out.push({ needle, y: r.top });
           break;
         }

@@ -1,9 +1,7 @@
-// Loaded by the service worker (storage/layout-worker.js, which defines `database`, `request` and
-// the `serial` queue). Bookmarks live in the extension-origin database that saved layouts use, in
-// their own object store, keyed by ButterBookmarks.key and indexed by account and hashed
-// conversation. They share nothing else with layouts: no "Remember long-chat layouts" switch, no
-// consent, no expiry, no byte cap or eviction; the layout Clear never touches them and the
-// bookmark Clear never touches layouts.
+// Loaded by the service worker (storage/worker.js, which defines `database`, `request` and the
+// `serial` queue). Bookmarks live in the extension-origin database, in their own object store,
+// keyed by ButterBookmarks.key and indexed by account and hashed conversation, with no expiry,
+// byte cap or eviction.
 // The popup's usage and Clear cover the whole store (every account and conversation), so they
 // are taken only from extension pages (no tab, or Butter's own URL), never from a content script.
 (() => {

@@ -1,4 +1,4 @@
-// Command keys, worker side (#126). Loaded by the service worker (storage/layout-worker.js) after
+// Command keys, worker side (#126). Loaded by the service worker (storage/worker.js) after
 // commands/keys.js, whose closed list (ButterCommandKeys.COMMANDS) it serves:
 // - a pressed command in the list is relayed to the tab it was pressed in as
 //   `{ version: 1, type: 'butter-command', command }`; a tab with no content script to answer

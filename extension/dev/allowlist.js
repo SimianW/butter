@@ -4,7 +4,7 @@
 // dev/sources.js keeps only its tag, class and data-attribute names. Loaded before both.
 (() => {
   // Keys from the event fields below, settings (shared/status.js), session failures, and the
-  // press-decision summary in seek/preview-main.js (and its cache decisions).
+  // press-decision summary in seek/preview-main.js.
   const KEYS = new Set([
     // event fields (the event's own type is not a field)
     'kind',
@@ -38,7 +38,6 @@
     'layout',
     'branch',
     'lang',
-    'layoutConsent',
     'streaming',
     'scrolling',
     // press decision
@@ -56,19 +55,14 @@
     'sw',
     'clientHeight',
     'scrollHeight',
-    'recordCount',
-    'storedTurns',
     'mountedTurns',
     'turns',
     'index',
     'mounted',
     'rowHeightAtPrepare',
     'measuredHeight',
-    'rowH',
-    'recordSw',
     'items',
     'blocks',
-    'fromStorage',
     'modelTop',
     'modelHeight',
     'layoutReason',
@@ -87,7 +81,7 @@
     'insetTop',
     'previewTop',
     'releasePrepare',
-    // event fields added by #44 (preview, commit, retarget, reveal, layout-cache events)
+    // event fields added by #44 (preview, commit, retarget, reveal)
     'mode',
     'estimate',
     'from',
@@ -101,51 +95,19 @@
     'approx',
     // the conversation event's per-page ordinal
     'conversation',
-    // turns: order, readiness (capture-record-readiness.js)
+    // turns: order, the active turn and pending math
     'order',
-    'readiness',
     'active',
     'math',
     'count',
-    'rejectionDiagnosticsAvailable',
-    'currentSw',
-    'recorder',
-    'observed',
-    'generating',
-    'queued',
-    'measuring',
-    'attempted',
-    'lastRejection',
-    'recordValidation',
-    'rowHeightNow',
-    'rowHeightDelta',
-    // turns.active (capture-preview-record.js)
+    // turns.active: the seek preview's active turn
     'selection',
     'preview',
     'updateTurnIndex',
     'estimateVisible',
     'renderedItems',
-    'memory',
-    'source',
-    'ready',
-    'removed',
     'height',
-    'rowHeight',
-    'turnOffset',
-    'turnHeight',
-    'width',
-    'viewportWidth',
-    'scrollerWidth',
-    'recordedAt',
-    'measurementCount',
-    'blockHeights',
-    'kindInferred',
-    'left',
     'textLength',
-    'sourceBlockIndex',
-    'start',
-    'end',
-    'display',
     'flags',
     'tallerThan300',
     'zeroTextLength',
@@ -172,28 +134,6 @@
     'other',
     'missingInsideCvBlock',
     'displayMissing',
-    // usage: saved layouts, the layout store bridge and the height cache's counters
-    'saved',
-    'store',
-    'conversations',
-    'bytes',
-    'loads',
-    'hits',
-    'writes',
-    'errors',
-    'entries',
-    'pending',
-    'rejected',
-    'records',
-    'refreshes',
-    'restored',
-    'blocksRestored',
-    'restoreMisses',
-    'recordMs',
-    'recordMax',
-    'parked',
-    'released',
-    'adopted',
     // the rail trace's events (dev/rail-trace.js)
     'jump',
     'target',
@@ -215,6 +155,7 @@
     'lastWrapperBottom',
     'lastWrapperInline',
     'live',
+    'pending',
     'wait',
     'lost',
     'cause',
@@ -241,6 +182,7 @@
     'scaleX',
     'scaleY',
     'opacity',
+    'width',
     'tickTop',
     'tickHeight',
     // a whole-file cap that left part of the snapshot out
@@ -258,9 +200,6 @@
     'commit',
     'retarget',
     'reveal',
-    'record',
-    'rejection',
-    'restore',
     'conversation',
     // the rail trace (dev/rail-trace.js)
     'rail-jump',
@@ -291,7 +230,6 @@
     ...['data-message-id', 'data-message-model-slug', 'data-start', 'data-end'],
     ...['data-math-source', 'data-user-message-bubble', 'data-markdown-text-style'],
     ...['data-talvt-turn-state', 'data-butter-seen', 'data-butter-unrendered', 'data-butter-veil'],
-    ...['data-butter-restored'],
     ...['data-chatgpt-selection-message-id', 'data-is-last-node', 'data-is-only-node'],
     ...['data-scroll-anchor', 'data-state'],
   ];
@@ -364,41 +302,12 @@
     'bad-item',
     'math-height',
     'estimated',
-    // core.canRestore misses
-    'no-entry',
-    'not-removed',
-    'conv',
-    'width',
-    'identity',
-    'block-count',
-    // layout store rejections (layout-check-main.js acceptStored, layout-persistence-main.js)
-    'schema',
-    'turn',
-    'msg',
-    'digest',
-    'expired',
-    'geometry',
-    'unsupported-media-or-citations',
-    'mutation-invalidated',
-    // readiness snippet layout reasons, and turn order without the virtualizer
-    'width-mismatch',
-    'unmeasured-row',
-    'row-height-mismatch',
+    // turn order without the virtualizer
     'ids-from-dom',
-    // turns.active selection and record sources
+    // turns.active selection
     'active-preview-update',
     'last-seek-update',
     'none',
-    'measured',
-    'restored',
-    // inferred item kinds
-    'user',
-    'display-math',
-    'heading',
-    'paragraph',
-    'list',
-    'separator',
-    'block',
     // structure: tags, computed content-visibility, known classes and data-attribute names
     ...TAGS,
     'other',
@@ -409,11 +318,9 @@
     // settings
     'en',
     'zh',
-    'pending',
-    'granted',
-    'declined',
     // the rail trace: jump paths and directions, readiness waits, cancel causes (the user's
-    // input, or the rail's reason) and jump outcomes ('expired' and 'error' are listed elsewhere)
+    // input, or the rail's reason) and jump outcomes ('error' is listed elsewhere)
+    'expired',
     'glide',
     'trip',
     'takeover',

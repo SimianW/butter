@@ -7,7 +7,7 @@
 (() => {
   const core = globalThis.__butterSeekCore,
     page = globalThis.__butterPageReader,
-    layoutCheck = globalThis.__butterLayoutCheck,
+    landingCheck = globalThis.__butterLandingCheck,
     textsOf = globalThis.__butterPreviewTexts,
     landingOf = globalThis.__butterSeekLanding,
     diagnosticsOf = globalThis.__butterSeekDiagnostics,
@@ -137,8 +137,7 @@
   function prepare(s, phase = 'press') {
     const t0 = performance.now(),
       tx = texts(),
-      fib = measured(s),
-      cache = globalThis.__butterLayoutCache;
+      fib = measured(s);
     const ids = fib?.ids || Object.keys(tx.byId);
     const threadScrollers = [...document.querySelectorAll('.thread-scroll-container')],
       threadScroller = threadScrollers.find((sc) => sc.clientHeight > 0),
@@ -179,10 +178,8 @@
         if (g >= 0 && g < 64) gap = g;
       }
     }
-    const { records, storedTurns, decisions } = cache?.prepare(s, ids) || {
-      records: {},
-      storedTurns: 0,
-    };
+    // No recorded geometry: every turn is estimated or unseen.
+    const records = {};
     const sw = s.clientWidth;
     // A mounted row's live height is the truth; ChatGPT's height map can hold a stale value for it
     // (macOS: 266 for a settled 1896 row). Unmounted turns still use the virtualizer heights.
@@ -199,43 +196,30 @@
       sw,
     });
     decision.scroller.sw = sw;
-    decision.recordCount = Object.keys(records).length;
-    decision.storedTurns = storedTurns;
     decision.mountedTurns = rows.length;
     decision.turns = model.map((t, index) => {
-      const r = records[t.id],
-        measuredHeight = fib?.heights[t.id] || 0,
-        cacheDecision = decisions?.[index],
+      const measuredHeight = fib?.heights[t.id] || 0,
         number = (value) => (Number.isFinite(value) ? value : null);
       return {
         index,
         mounted: rowHeights.has(t.id),
         rowHeightAtPrepare: number(rowHeights.get(t.id)),
         measuredHeight: number(measuredHeight),
-        rowH: number(r?.rowH),
-        recordSw: number(r?.sw),
-        items: r?.items?.length ?? 0,
-        fromStorage: !!r?.fromStorage,
         modelTop: number(t.top),
         modelHeight: number(t.h),
         layout: t.layout,
-        layoutReason: cacheDecision?.reason || core.layoutReason(r, heights[t.id] || 0, sw),
-        cache: cacheDecision ?? null,
+        layoutReason: core.layoutReason(undefined, heights[t.id] || 0, sw),
       };
     });
     const previewModel = core.buildPreviewModel(model, records, gap);
     const flat = core.flatten(previewModel);
-    const column = Object.values(records)
-      .flatMap((r) => r.items)
-      .find((it) => !it.user);
-    const colLeft = column?.left ?? Math.max(24, (s.clientWidth - 768) / 2);
-    const colWidth = column?.w ?? Math.max(0, Math.min(768, s.clientWidth - 2 * colLeft));
+    const colLeft = Math.max(24, (s.clientWidth - 768) / 2);
+    const colWidth = Math.max(0, Math.min(768, s.clientWidth - 2 * colLeft));
     return {
       decision,
       model,
       previewModel,
       flat,
-      storedTurns,
       maxTop: s.scrollHeight - s.clientHeight,
       hasPrev: tx.hasPrev,
       gap,
@@ -321,7 +305,7 @@
     };
     a.dark = theme.dark();
     host.toggleAttribute('data-dark', a.dark);
-    const md = globalThis.__butterLayoutCache?.column?.(s) || page.firstColumn(s);
+    const md = page.firstColumn(s);
     const fg = md ? getComputedStyle(md).color : getComputedStyle(document.body).color,
       bg = opaque(s);
     host.style.cssText += `;left:${a.hostRect.x}px;top:${a.hostRect.y}px;width:${a.hostRect.width}px;height:${a.hostRect.height}px;background:${bg};color:${fg}`;
@@ -890,7 +874,7 @@
   // The landing after the commit (find, retargets, reveal): seek/landing-main.js.
   const land = landingOf({
     core,
-    layoutCheck,
+    landingCheck,
     event,
     emit,
     hide,
@@ -975,9 +959,6 @@
         a.sc.scrollTop = a.destination.top;
         currentTop = a.sc.scrollTop;
       }
-      // A long hold can retire the fingerprint via RO/font events without changing its value.
-      // Refresh before React sees the destination; the native width hook itself stays layout-free.
-      if (question.layout) globalThis.__butterLayoutCache?.refreshLayout(a.sc);
       pendingCommit = null;
       a.sc.dispatchEvent(new Event('scroll'));
       a.dispatched = performance.now();
@@ -1028,30 +1009,6 @@
       scriptMsMax: q(js, 1),
       eventToPaintMsP95: q(lat, 0.95),
       eventToPaintMsMax: q(lat, 1),
-      storage: globalThis.__butterLayoutCache?.dump(),
-      cache: window.__heightCacheDump?.().stats
-        ? (({
-            observed,
-            records,
-            refreshes,
-            rejected,
-            restored,
-            blocksRestored,
-            restoreMisses,
-            recordMs,
-            recordMax,
-          }) => ({
-            observed,
-            records,
-            refreshes,
-            rejected,
-            restored,
-            blocksRestored,
-            restoreMisses,
-            recordMs: Math.round(recordMs),
-            recordMax: Math.round(recordMax),
-          }))(window.__heightCacheDump().stats)
-        : null,
       scroller: (() => {
         const s = [...document.querySelectorAll('.thread-scroll-container')].find(
           (s) => s.clientHeight > 0,
@@ -1123,10 +1080,8 @@
     const ids = (s && measured(s)?.ids) || [];
     return {
       ids: ids.length,
-      ...(globalThis.__butterLayoutCache?.coverage(ids) ?? {
-        covered: [],
-        missing: ids.map((id) => ({ id, why: 'no-cache-module' })),
-      }),
+      covered: [],
+      missing: ids.map((id) => ({ id, why: 'no-cache-module' })),
     };
   };
   document.addEventListener('butter-settings', () => {

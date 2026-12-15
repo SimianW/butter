@@ -65,7 +65,7 @@ test('seek follows the master and seek switches independently of the rail and ot
     ctx,
   );
   await Promise.resolve();
-  assert.equal(attrs.get('data-butter-off'), 'rail layout');
+  assert.equal(attrs.get('data-butter-off'), 'rail');
   assert.equal(attrs.has('data-butter-disabled'), false);
   changed({ butter: { newValue: { enabled: false } } }, 'local');
   assert.equal(attrs.has('data-butter-disabled'), true);
@@ -84,7 +84,6 @@ test('seek follows the master and seek switches independently of the rail and ot
 test('seek off marker prevents a trusted thumb press from preparing preview', () => {
   const events = {},
     attrs = new Map([['data-butter-off', 'seek']]);
-  let preparations = 0;
   class Element {}
   const sc = new Element();
   Object.assign(sc, {
@@ -100,7 +99,7 @@ test('seek off marker prevents a trusted thumb press from preparing preview', ()
   const ctx = vm.createContext({
     __butterPageReader: pageReader,
     __butterSeekCore: { createActivation: () => ({ cancel() {} }) },
-    __butterLayoutCheck: {},
+    __butterLandingCheck: {},
     document: {
       documentElement: { hasAttribute: () => false, getAttribute: (key) => attrs.get(key) },
       addEventListener: (key, fn) => (events[key] ||= []).push(fn),
@@ -122,12 +121,6 @@ test('seek off marker prevents a trusted thumb press from preparing preview', ()
     clearTimeout() {},
     requestAnimationFrame: () => 1,
     getComputedStyle: () => ({ direction: 'ltr' }),
-    __butterLayoutCache: {
-      dump: () => ({}),
-      prepare: () => {
-        preparations++;
-      },
-    },
   });
   // Evaluate the actual bootstrap and deliver its registered press listeners.
   loadPreview(ctx);
@@ -140,7 +133,7 @@ test('seek off marker prevents a trusted thumb press from preparing preview', ()
       target: sc,
       composedPath: () => [sc],
     });
-  assert.equal(preparations, 0);
+  assert.equal(ctx.window.__seekDump.pressDecision, null, 'no preview was prepared');
   assert.equal(ctx.__butterSeeking(), false);
   assert.equal(ctx.window.__seekDump().presses.length, 0);
   attrs.delete('data-butter-off');

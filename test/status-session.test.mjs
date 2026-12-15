@@ -35,7 +35,7 @@ function worker(session) {
         vm.runInContext(fs.readFileSync(path.resolve(extension, 'storage', file), 'utf8'), ctx),
       ),
   });
-  vm.runInContext(fs.readFileSync(path.join(extension, 'storage/layout-worker.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(extension, 'storage/worker.js'), 'utf8'), ctx);
   return (states, id = 'test') =>
     new Promise((resolve) => {
       let handled = false;
@@ -102,7 +102,7 @@ test('settings probes merge seek and layout failures into their groups and clear
       storage: {
         local: {
           get: async () => ({
-            butter: { layoutConsent: 'granted', opts: { older: true, seek: true } },
+            butter: { opts: { older: true, seek: true } },
           }),
         },
         onChanged: { addListener() {} },
@@ -117,15 +117,15 @@ test('settings probes merge seek and layout failures into their groups and clear
   const probe = () => new Promise((resolve) => receive({ type: 'butter-status' }, {}, resolve));
   await probe();
   assert.deepEqual(session.butterFailures, {});
-  facts = { seek: { exercised: true, failed: true }, layout: { exercised: true, failed: true } };
+  facts = { seek: { exercised: true, failed: true }, older: { exercised: true, failed: true } };
   const bad = await probe();
   assert.equal(bad.states.seek, 'fail');
-  assert.equal(bad.states.layout, 'fail');
-  assert.deepEqual(session.butterFailures, { scrolling: { seek: true }, layout: { layout: true } });
+  assert.equal(bad.states.older, 'fail');
+  assert.deepEqual(session.butterFailures, { scrolling: { seek: true, older: true } });
   facts = {};
   await probe();
-  assert.deepEqual(session.butterFailures, { scrolling: { seek: true }, layout: { layout: true } });
-  facts = { seek: { exercised: true, engaged: true }, layout: { exercised: true, engaged: true } };
+  assert.deepEqual(session.butterFailures, { scrolling: { seek: true, older: true } });
+  facts = { seek: { exercised: true, engaged: true }, older: { exercised: true, engaged: true } };
   await probe();
   assert.deepEqual(session.butterFailures, {});
 });

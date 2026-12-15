@@ -41,7 +41,7 @@ export async function launchNewChat({ defer, keys, launch = launchButter }) {
     return route.fulfill({ contentType: 'text/html', body: fixtureHtml(url) });
   });
   const settings = (value) =>
-    worker.evaluate((butter) => chrome.storage.local.set({ butter }), { enabled: true, lang: 'en', layoutConsent: 'declined', ...value });
+    worker.evaluate((butter) => chrome.storage.local.set({ butter }), { enabled: true, lang: 'en', ...value });
 
   async function start(scenario, check) {
     await freshPage(context);

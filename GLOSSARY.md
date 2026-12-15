@@ -8,8 +8,8 @@ term.
 ## Conversation
 
 **Conversation**:
-One ChatGPT chat, identified by its `/c/<id>`; its messages, bookmarks and layout records are kept
-per conversation.
+One ChatGPT chat, identified by its `/c/<id>`; its messages and bookmarks are kept per
+conversation.
 _Avoid_: chat thread, session
 _Where_: `rail/conversations.js`, `branch/logic.js`
 
@@ -74,8 +74,8 @@ _Avoid_: disabled
 _Where_: `popup/popup.js`
 
 **Experimental page**:
-The popup's second page, with the unfinished features: Smoother scrolling and Remember long-chat
-layouts (`ButterStatus.experimental`), each off until the user switches it on.
+The popup's second page, with the unfinished feature Smoother scrolling
+(`ButterStatus.experimental`), off until the user switches it on.
 _Avoid_: settings page, advanced page
 _Where_: `shared/status.js` (`experimental`, `migrate`), `popup/popup.js`
 
@@ -86,8 +86,7 @@ _Where_: `popup/popup.js`
 
 **Storage row**:
 A popup row whose second line says what a store holds, then its Clear: Bookmarks ("12 saved, about
-7 KB"), on the main page, and Remember long-chat layouts ("14 chats, about 3.4 MB"), on the
-Experimental page.
+7 KB"), on the main page.
 _Avoid_: storage line, usage bar (the separate line and bar it replaced)
 _Where_: `popup/popup.js`, `popup/model.js`
 
@@ -95,7 +94,7 @@ _Where_: `popup/popup.js`, `popup/model.js`
 A storage row's text button that empties its whole store, every account, after asking with the count
 ("Clear 12 bookmarks?").
 _Avoid_: reset, delete all
-_Where_: `popup/popup.js`, `bookmarks/worker.js`, `storage/layout-worker.js`
+_Where_: `popup/popup.js`, `bookmarks/worker.js`
 
 ## Streaming
 
@@ -341,7 +340,7 @@ _Where_: `bookmarks/content.js`, `bookmarks/wash.js`
 **Seek preview**:
 The light text preview drawn in place of the real turns while you drag the native scrollbar thumb.
 _Avoid_: scrub, fast scroll
-_Where_: `seek/preview-main.js`; conversation markdown for turns without a layout record
+_Where_: `seek/preview-main.js`; the conversation markdown it previews from
 `seek/preview-texts-main.js`
 
 **Candidate**:
@@ -352,7 +351,7 @@ _Where_: `seek/preview-main.js`, `seek/core-main.js`
 **Release**:
 Letting go of the thumb: the last movement is coalesced, ChatGPT gets one destination scroll (the
 commit), and the real chat is revealed once the target is ready.
-_Where_: `seek/preview-main.js`, `seek/landing-main.js`, `seek/layout-check-main.js` (`findTurn`,
+_Where_: `seek/preview-main.js`, `seek/landing-main.js`, `seek/landing-check-main.js` (`findTurn`,
 `finder`)
 
 **Landing**:
@@ -362,34 +361,15 @@ corrections, then the reveal and the seek outcome.
 _Where_: `seek/landing-main.js`
 
 **Layout record**:
-A turn's measured geometry, taken only from a complete, typeset, fully rendered snapshot; a
-skipped, partial or still-streaming snapshot never replaces it.
+A turn's measured geometry, which the seek model can place exactly. Nothing records one since the
+layout cache was removed, so every turn is estimated; the model still takes them (`records`).
 _Avoid_: estimate, cache entry
-_Where_: `seek/layout-cache-main.js`; stored ones `seek/layout-persistence-main.js`
-
-**Warm**:
-A layout record measured in this tab, as opposed to a stored one loaded from the extension's
-database.
-_Where_: `seek/layout-cache-main.js`
+_Where_: `seek/core-main.js`
 
 **Lean text**:
 A preview item's text as the seek preview draws it: TeX source for math, list bullets, no buttons,
 SVG or images, capped at 4000 characters.
-_Where_: `seek/layout-lean-main.js`
-
-**Fingerprint**:
-The width, font, theme and other facts a stored layout record must match before it is reused.
-_Where_: `seek/layout-check-main.js`
-
-**Generation**:
-A durable counter bumped by each clear, so delayed writes from other tabs cannot repopulate cleared
-data.
-_Where_: `storage/layout-worker.js`
-
-**Write epoch**:
-A per-conversation counter that keeps stale responses and hashes from reviving a record after the
-conversation changed.
-_Where_: `seek/layout-persistence-main.js`
+_Where_: `seek/core-main.js`, `seek/preview-main.js`
 
 ## Selection and Ask in branch
 

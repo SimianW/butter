@@ -13,7 +13,7 @@ import { chatgptEndPin } from './helpers/chatgpt-end-pin.mjs';
 import { fakeEvents } from './helpers/rail-dom.mjs';
 import pageReader from '../extension/page/reader-main.js';
 import seekCore from '../extension/seek/core-main.js';
-import layoutCheck from '../extension/seek/layout-check-main.js';
+import landingCheck from '../extension/seek/landing-check-main.js';
 
 const read = (name) => fs.readFileSync(new URL(`../extension/${name}.js`, import.meta.url), 'utf8');
 
@@ -50,7 +50,7 @@ function page({ seeking }) {
   const ctx = {
     __butterPageReader: pageReader,
     __butterSeekCore: seekCore,
-    __butterLayoutCheck: layoutCheck,
+    __butterLandingCheck: landingCheck,
     document: {
       documentElement: {
         hasAttribute: () => false,

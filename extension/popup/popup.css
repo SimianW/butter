@@ -23,7 +23,6 @@
   --edge: #1b170f;
   --butter: #fbe07a;
   --butter-deep: #f2c23a;
-  --butter-light: #fff4c2;
   --on-butter-2: #4d3d10;
   --warn: #b8321a;
   --warn-bg: #ffe3d8;
@@ -47,7 +46,6 @@
   --edge: #4f4638;
   --butter: #e3c766;
   --butter-deep: #c9a53f;
-  --butter-light: #2f2816;
   --on-butter-2: #3f3312;
   --warn: #f0917a;
   --warn-bg: #3d241b;
@@ -67,7 +65,7 @@ html {
   scrollbar-width: none;
 }
 /* Every state is --popup-height tall: the page follows the header, and the free space falls above
-   the footer, so the footer stays put across page swaps, notes and faults. */
+   the footer, so the footer stays put across page swaps and faults. */
 .popup > div {
   display: flex;
   flex-direction: column;
@@ -218,8 +216,7 @@ button {
   padding: 9px 14px;
   cursor: pointer;
 }
-.row + .row,
-.note {
+.row + .row {
   border-top: 1px solid var(--hair);
 }
 .ic {
@@ -310,24 +307,7 @@ button {
   }
 }
 
-/* Pending consent: the note under the layouts row, the popup's only light butter surface. */
-.note {
-  padding: 9px 14px 10px 44px;
-  background: var(--butter-light);
-  font-size: 12px;
-  color: var(--ink-2);
-  line-height: 1.4;
-}
-.note a {
-  font-weight: 700;
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--butter-deep);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 2px;
-}
-
-/* Storage rows (Bookmarks, layouts): Clear after the saved line, styled as the note's link but a
+/* Storage rows (Bookmarks): Clear after the saved line, styled as an underlined link but a
    real button; the confirm row replaces the whole row with its question and two pills 8 px apart. */
 .lk {
   margin-left: 8px;

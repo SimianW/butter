@@ -17,7 +17,6 @@
       "js": [
         "shared/status.js",
         "shared/theme.js",
-        "storage/layout-bridge.js",
         "shared/settings.js",
         "consent/card.js",
         "seek/seek-meta.js",
@@ -66,12 +65,8 @@
         "history/conversation-main.js",
         "page/reader-main.js",
         "seek/core-main.js",
-        "seek/layout-check-main.js",
+        "seek/landing-check-main.js",
         "seek/anchor-main.js",
-        "seek/layout-codec.js",
-        "seek/layout-persistence-main.js",
-        "seek/layout-lean-main.js",
-        "seek/layout-cache-main.js",
         "seek/preview-texts-main.js",
         "seek/landing-main.js",
         "seek/seek-diagnostics-main.js",
@@ -105,7 +100,7 @@
     }
   },
   "background": {
-    "service_worker": "storage/layout-worker.js"
+    "service_worker": "storage/worker.js"
   },
   "web_accessible_resources": [
     {

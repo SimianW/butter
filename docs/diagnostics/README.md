@@ -10,48 +10,18 @@ not an extension's isolated context), paste the whole file and press Enter. If t
 the paste, type `allow pasting` first, as its warning says. Paste the clipboard JSON into a local
 file or your reply; share only that JSON, not a full console export or screenshot.
 
-Use [capture-preview-record.js](capture-preview-record.js) **before reloading, clearing saved
-layouts, or changing Butter settings**. With no preview active it arms: within two minutes, drag
-the scrollbar thumb until the bad box appears and **keep holding it still for at least one
-second**. Each of its two storage requests can take up to ten seconds. A capture arms once; paste
-the snippet again for another attempt. If a viewport straddles two answers, set `TURN_INDEX` at
-its top to the answer with the bad box (zero-based: rail question 3 is 2). Do not enable layout
-storage just for this capture.
-
-Reading it: `source: restored` means hydrated from storage, not that the recorder's private
-remount set holds the element. The `preview` items may include neighbouring answers. DOM rect
-reads can force layout of skipped blocks, so the DOM sizes are a fresh observation, not proof of
-what the recorder saw earlier. Lab validation and commands:
-[run report](https://github.com/SimianW/butter/blob/b32cdf2985fe6f09f000fd8942aaa0ad8bc78b38/notes/runs/2026-11-05-preview-record-capture/report.md).
-
-## A viewed answer still says unseen
-
-Use [capture-record-readiness.js](capture-record-readiness.js) **while not seeking**, before
-reloading or changing settings. On the affected Mac, let scrolling stop briefly, run it once,
-scroll through the whole answer, wait about a second, and run it again. Then hold the scrollbar
-to check the notice. If it persists, take the preview capture above too: the readiness report
-describes the current cache, while the seek model is frozen when the scrollbar is pressed.
-
-Its `recordValidation` reruns validation on the accepted record's geometry, so it cannot
-reconstruct a rejected snapshot. An attempt interrupted by a mutation or skip does not replace the
-recorder's previous outcome.
-
-## Readiness says layout true, but pressing still shows unseen
+## A seek preview shows the wrong place
 
 Use [capture-press-decision.js](capture-press-decision.js) on a build with the press-decision
 hook. Open the affected chat, scroll through the answer, **press and drag the scrollbar slightly,
-then release it once**, then run it. Share it with the readiness capture taken just before
-pressing, and do not reload or clear layouts between the two. A `render: null` means the candidate
-never rendered a preview: drag slightly while holding the thumb. The capture is a past decision,
-so its geometry can differ from the live page after release.
+then release it once**, then run it. A `render: null` means the candidate never rendered a
+preview: drag slightly while holding the thumb. The capture is a past decision, so its geometry
+can differ from the live page after release.
 
-## Readiness says `math-pending`
+## Formulas look unrendered
 
 Use [capture-math-pending.js](capture-math-pending.js). Zero formulas without `.katex` means
-page-level math readiness is not the cause. Up to `0.1.0-alpha.13+unseen-notice.8`, the recorder
-also reported `math-pending` for a long answer whose skipped display-math blocks had no geometry
-measured while on screen; from `+unseen-notice.9` such blocks get a flagged formula estimate
-instead (see the [run report](https://github.com/SimianW/butter/blob/b32cdf2985fe6f09f000fd8942aaa0ad8bc78b38/notes/runs/2026-11-06-math-pending-long-answer/report.md)).
+page-level math readiness is not the cause.
 
 ## Scrolling freezes for a moment
 
@@ -65,12 +35,11 @@ a live ChatGPT page.
 
 ## Bug files from the dev build
 
-The dev build saves what the first four snippets report, except the saved layout variants
-(`persisted`), plus the last 30 s of seek, press and preview decisions and of rail jumps, as one
-JSON file per bug, so a dev-build tester does not paste those four. The scroll-freeze capture is
-the exception: the bug file holds no long frames yet (#192). The snippets stay for store builds.
-Use [capture-preview-record.js](capture-preview-record.js) when the saved variants themselves are
-needed.
+The dev build saves what the press-decision and pending-math snippets report, the turn order and
+the seek preview's active turn, plus the last 30 s of seek, press and preview decisions and of rail
+jumps, as one JSON file per bug, so a dev-build tester does not paste those snippets. The
+scroll-freeze capture is the exception: the bug file holds no long frames yet (#192). The snippets
+stay for store builds.
 
 To install it: unzip the `python3 scripts/package.py --dev` zip, turn on Developer mode in
 `chrome://extensions`, remove any other Butter install, and load the unzipped `butter/` folder

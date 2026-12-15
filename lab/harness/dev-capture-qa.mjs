@@ -146,7 +146,7 @@ const worker =
 assert.equal(new URL(worker.url()).pathname, '/dev/worker.js');
 // After the install event's own settings write (its marker, #158), so it cannot land over ours.
 await installed(worker);
-await worker.evaluate(() => chrome.storage.local.set({ butter: { enabled: true, lang: 'en', layoutConsent: 'declined', opts: { rail: true, bookmark: true, older: true, seek: true }, defaultsVersion: 2 } }));
+await worker.evaluate(() => chrome.storage.local.set({ butter: { enabled: true, lang: 'en', opts: { rail: true, bookmark: true, older: true, seek: true }, defaultsVersion: 3 } }));
 const commands = await worker.evaluate(() => chrome.commands.getAll());
 assert.equal(commands.find((c) => c.name === 'save-bug')?.shortcut, 'Alt+Shift+B');
 
@@ -583,7 +583,6 @@ await sameDrag(); // warm-up
 for (let i = 0; i < 3; i++) runs.on.push(await sameDrag());
 await page.evaluate(() => {
   window.__seekDump.tap = null;
-  window.__butterLayoutCache.tap = null;
 });
 for (let i = 0; i < 3; i++) runs.off.push(await sameDrag());
 // Where a drag ends varies by a step or two of mouse input from run to run, in either mode. What

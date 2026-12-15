@@ -22,7 +22,7 @@
   // The element that carries an answer's message id. Older chats wrap the answer in
   // [data-message-author-role="assistant"][data-message-id]; live chats (checked on 2026-11-08,
   // notes/runs/2026-11-08-bookmarks-live) have neither, and the answer's ancestor carries
-  // data-chatgpt-selection-message-id instead (as seek/layout-cache-main.js reads it).
+  // data-chatgpt-selection-message-id instead (as page/reader-main.js reads it).
   const MESSAGE =
     '[data-message-author-role="assistant"][data-message-id], [data-chatgpt-selection-message-id]';
   // A turn: ChatGPT's block of one question and its answer, keyed by the question's message id.

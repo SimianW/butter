@@ -1,24 +1,17 @@
-// Test helper: `workerFixture` runs the real storage/layout-worker.js (and the bookmark store it
-// imports) in a vm with an in-memory IndexedDB and chrome.storage, with counters and failure
-// injection; `attachStorage` wires a page context's layout requests to that worker.
+// Test helper: `workerFixture` runs the real storage/worker.js (and the bookmark store it imports)
+// in a vm with an in-memory IndexedDB and chrome.storage, with counters and failure injection.
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
-const codec = require('../../extension/seek/layout-codec.js');
 const crypto = require('node:crypto').webcrypto;
-function workerFixture({
-  cap,
-  now = Date.now(),
-  initialLayout = true,
-  initialSettings = { layoutConsent: 'granted', opts: { layout: initialLayout } },
-} = {}) {
-  const disk = new Map(),
-    state = new Map(),
+// `local` holds chrome.storage.local keys stored beside `butter`.
+function workerFixture({ now = Date.now(), initialSettings = {}, local = {} } = {}) {
+  const state = new Map(),
     marks = new Map(),
     changes = [],
     events = [],
     // `initialSettings: null` stores no settings at all, as on a new install.
-    settings = initialSettings === null ? {} : { butter: initialSettings };
+    settings = { ...local, ...(initialSettings === null ? {} : { butter: initialSettings }) };
   let changed;
   const listeners = [],
     installListeners = [];
@@ -33,7 +26,7 @@ function workerFixture({
         completion = setImmediate(() => tx.oncomplete?.());
       };
       tx.objectStore = (name) => {
-        const data = name === 'state' ? state : name === 'bookmarks' ? marks : disk;
+        const data = name === 'state' ? state : marks;
         const req = (fn) => {
           const r = {};
           touch();
@@ -96,12 +89,14 @@ function workerFixture({
               'local',
             );
         },
+        remove: async (keys) => {
+          for (const key of [keys].flat()) delete settings[key];
+        },
       },
       onChanged: { addListener: (fn) => (changed = fn) },
     },
   };
   const ctx = {
-    ButterLayoutCodec: codec,
     ButterStatus: require('../../extension/shared/status.js'),
     crypto,
     chrome,
@@ -120,11 +115,7 @@ function workerFixture({
       },
     },
   };
-  let source = fs.readFileSync(
-    path.join(__dirname, '../../extension/storage/layout-worker.js'),
-    'utf8',
-  );
-  if (cap) source = source.replace('50_000_000', String(cap));
+  const source = fs.readFileSync(path.join(__dirname, '../../extension/storage/worker.js'), 'utf8');
   // The worker's imports are globals here, except the bookmark store, which runs in the worker.
   const boot = (c) => {
     vm.createContext(c);
@@ -140,7 +131,6 @@ function workerFixture({
   };
   boot(ctx);
   return {
-    disk,
     state,
     marks,
     restart: () => {
@@ -164,10 +154,6 @@ function workerFixture({
         const handled = listeners.map((fn) => fn(m, sender, respond)).some((x) => x === true);
         if (!handled && !responded) resolve(undefined);
       }),
-    setting: (layout) => {
-      settings.butter = { layoutConsent: 'granted', opts: { layout } };
-      changed({ butter: { newValue: settings.butter } }, 'local');
-    },
     changeSettings: (butter) => {
       settings.butter = butter;
       changed({ butter: { newValue: butter } }, 'local');
@@ -182,32 +168,4 @@ function workerFixture({
     failStorageWrites: (n = 1) => (storageFailures = n),
   };
 }
-function attachStorage(ctx, events, worker = workerFixture()) {
-  ctx.ButterLayoutCodec = codec;
-  ctx.CustomEvent = class {
-    constructor(type, options = {}) {
-      this.type = type;
-      this.detail = options.detail;
-    }
-  };
-  const event = (name, detail) => {
-    for (const fn of events[name] || []) fn({ detail });
-  };
-  ctx.document.dispatchEvent = (e) => event(e.type, e.detail);
-  (events['butter-layout-request'] ||= []).push(async (e) => {
-    const m = JSON.parse(e.detail);
-    if (m.op === 'state') {
-      event('butter-layout-response', JSON.stringify({ state: true, enabled: true }));
-      return;
-    }
-    const result = await worker.message({ type: 'butter-layout-' + m.op, ...m });
-    event('butter-layout-response', JSON.stringify({ id: m.id, ...result }));
-  });
-  worker.events.push((changes) => {
-    if (changes.butterLayoutCleared)
-      event('butter-layout-response', JSON.stringify({ cleared: true }));
-  });
-  ctx.queueMicrotask ||= queueMicrotask;
-  return { worker, event, account: () => event('butter-account', 'a'.repeat(64)) };
-}
-module.exports = { workerFixture, attachStorage };
+module.exports = { workerFixture };

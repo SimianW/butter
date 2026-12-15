@@ -36,8 +36,7 @@ test('individual and master switches override engagement and failure', () => {
 test('partial and missing storage values keep all defaults; English is default', () => {
   assert.deepEqual(status.normalize(), {
     enabled: true,
-    opts: Object.fromEntries(status.keys.map((k) => [k, !['older', 'seek', 'layout'].includes(k)])),
-    layoutConsent: 'pending',
+    opts: Object.fromEntries(status.keys.map((k) => [k, !['older', 'seek'].includes(k)])),
     lang: 'en',
   });
   assert.equal(status.normalize({ lang: 'fr', opts: { rail: false } }).lang, 'en');
@@ -56,7 +55,6 @@ test('groups preserve old option values, default seek off, and toggle all keys t
       throttle: true,
       older: false,
       rail: false,
-      layout: false,
       branch: false,
       future: false,
     },
@@ -73,7 +71,6 @@ test('groups preserve old option values, default seek off, and toggle all keys t
     rail: ['rail'],
     branch: ['branch'],
     bookmarks: ['bookmark'],
-    layout: ['layout'],
   });
   for (const group of Object.keys(status.groups)) {
     // Keys missing from old values (such as branch) default on; start every group from off.
@@ -94,7 +91,6 @@ test('groups preserve old option values, default seek off, and toggle all keys t
     throttle: true,
     older: false,
     rail: false,
-    layout: false,
     branch: false,
     future: false,
   });
@@ -154,10 +150,10 @@ test('Bookmarks default on, keep an explicit off, survive unknown values, and to
   assert.equal(status.normalize({ opts: { bookmark: 'no' } }).opts.bookmark, true);
   assert.equal(status.normalize({ opts: { bookmark: false } }).opts.bookmark, false);
   assert.equal(status.groupOn({}, 'bookmarks'), true);
-  const off = status.toggleGroup({ lang: 'zh', layoutConsent: 'pending' }, 'bookmarks');
+  const off = status.toggleGroup({ lang: 'zh' }, 'bookmarks');
   assert.equal(off.opts.bookmark, false);
   assert.equal(off.opts.rail, true);
-  assert.equal(off.layoutConsent, 'pending', 'no consent of their own');
+  assert.equal(off.lang, 'zh');
   assert.equal(status.classify({}, off).bookmark, 'off');
   assert.equal(status.toggleGroup(off, 'bookmarks').opts.bookmark, true);
 });
@@ -177,33 +173,28 @@ test('with no health facts reported, the bookmark key is never recorded as a fai
   assert.deepEqual(status.updateFailures({}, states), { rail: { rail: true } });
 });
 
-test('Smoother scrolling and layouts read off unless switched on; every other feature reads on', () => {
+test('Smoother scrolling reads off unless switched on; every other feature reads on', () => {
   for (const value of [
     undefined,
     {},
     { opts: {} },
     { opts: { older: 'yes', seek: 1 } },
     { opts: { older: null, seek: undefined } },
-    { layoutConsent: 'pending', opts: { layout: true } },
   ]) {
     const s = status.normalize(value);
     assert.equal(s.opts.older, false, JSON.stringify(value));
     assert.equal(s.opts.seek, false, JSON.stringify(value));
-    assert.equal(s.opts.layout, false, JSON.stringify(value));
     for (const key of ['container', 'cv', 'throttle', 'rail', 'branch', 'bookmark'])
       assert.equal(s.opts[key], true, `${key} in ${JSON.stringify(value)}`);
   }
-  const on = status.normalize({ layoutConsent: 'granted', opts: { older: true, seek: true } });
-  assert.deepEqual([on.opts.older, on.opts.seek, on.opts.layout], [true, true, true]);
-  const off = status.normalize({
-    layoutConsent: 'granted',
-    opts: { rail: false, bookmark: false, layout: false },
-  });
-  assert.deepEqual([off.opts.rail, off.opts.bookmark, off.opts.layout], [false, false, false]);
+  const on = status.normalize({ opts: { older: true, seek: true } });
+  assert.deepEqual([on.opts.older, on.opts.seek], [true, true]);
+  const off = status.normalize({ opts: { rail: false, bookmark: false } });
+  assert.deepEqual([off.opts.rail, off.opts.bookmark], [false, false]);
 });
 
-test('the experimental groups are Smoother scrolling and layouts, in that order, and each is a group', () => {
-  assert.deepEqual(status.experimental, ['scrolling', 'layout']);
+test('the experimental group is Smoother scrolling', () => {
+  assert.deepEqual(status.experimental, ['scrolling']);
   for (const group of status.experimental) assert.ok(status.groups[group], group);
 });
 
@@ -213,25 +204,28 @@ test('the settings marker survives normalizing', () => {
   assert.ok(marked.defaultsVersion >= 1);
 });
 
-test('install stamps defaults version 2: the rail and Bookmarks read on, scrolling and layouts off', () => {
+test('install stamps defaults version 3: the rail and Bookmarks read on, scrolling off', () => {
   for (const value of [undefined, {}, { lang: 'zh', bookmarkNotice: 'acknowledged' }]) {
     const next = status.migrate(value, 'install');
-    assert.deepEqual(next, { ...value, defaultsVersion: 2 });
+    assert.deepEqual(next, { ...value, defaultsVersion: 3 });
     const s = status.normalize(next);
     assert.deepEqual(
-      [s.opts.rail, s.opts.bookmark, s.opts.older, s.opts.seek, s.opts.layout],
-      [true, true, false, false, false],
+      [s.opts.rail, s.opts.bookmark, s.opts.older, s.opts.seek],
+      [true, true, false, false],
     );
     assert.equal(status.migrate(next, 'update'), undefined, 'a later update changes nothing');
   }
 });
 
-// What the update to defaults version 2 must keep: every field but older, seek and the marker.
+// What an update from before defaults version 2 must keep: every field but older, seek, the
+// layouts' consent and switch, and the marker.
 const without = (v) => {
   const copy = structuredClone(v || {});
   delete copy.defaultsVersion;
+  delete copy.layoutConsent;
   delete copy.opts?.older;
   delete copy.opts?.seek;
+  delete copy.opts?.layout;
   if (copy.opts && !Object.keys(copy.opts).length) delete copy.opts;
   return copy;
 };
@@ -255,16 +249,15 @@ test('the update switches Smoother scrolling off once, from alpha.22 storage, ke
     const before = structuredClone(value);
     const next = status.migrate(value, 'update');
     assert.deepEqual(value, before, 'the old value is not changed in place');
-    assert.equal(next.defaultsVersion, 2);
+    assert.equal(next.defaultsVersion, 3);
     assert.equal(next.opts.older, false, JSON.stringify(value));
     assert.equal(next.opts.seek, false, JSON.stringify(value));
     const s = status.normalize(next),
       was = status.normalize(value);
-    for (const key of ['rail', 'bookmark', 'layout', 'container', 'cv', 'throttle', 'branch'])
+    for (const key of ['rail', 'bookmark', 'container', 'cv', 'throttle', 'branch'])
       assert.equal(s.opts[key], was.opts[key], `${key} in ${JSON.stringify(value)}`);
     assert.equal(s.opts.rail, value?.opts?.rail !== false, 'the rail as alpha.22 read it');
     assert.equal(s.opts.bookmark, value?.opts?.bookmark !== false, 'Bookmarks as alpha.22 read it');
-    assert.equal(s.layoutConsent, was.layoutConsent);
     assert.deepEqual(without(next), without(value));
     assert.equal(status.migrate(next, 'update'), undefined, 'it runs once');
   }
@@ -279,7 +272,7 @@ test('the update switches Smoother scrolling off from defaults version 1 storage
     { defaultsVersion: 1, layoutConsent: 'granted', opts: { layout: true, seek: true } },
   ]) {
     const next = status.migrate(value, 'update');
-    assert.equal(next.defaultsVersion, 2);
+    assert.equal(next.defaultsVersion, 3);
     assert.deepEqual([next.opts.older, next.opts.seek], [false, false]);
     assert.deepEqual(without(next), without(value));
     const s = status.normalize(next);
@@ -293,7 +286,60 @@ test('Smoother scrolling switched back on after the update stays on through late
   const switched = status.toggleGroup(updated, 'scrolling');
   assert.equal(status.groupOn(switched, 'scrolling'), true);
   assert.equal(status.migrate(switched, 'update'), undefined);
-  assert.equal(status.migrate({ ...switched, defaultsVersion: 3 }, 'update'), undefined);
+  assert.equal(status.migrate({ ...switched, defaultsVersion: 4 }, 'update'), undefined);
+});
+
+// Remember long-chat layouts is gone (P1): the update to defaults version 3 deletes its consent and
+// its switch, from any earlier version, and keeps every other setting as stored. From version 2 it
+// leaves Smoother scrolling as the user set it.
+test('the update to version 3 deletes the layouts consent and switch and keeps everything else', () => {
+  const v2 = {
+    defaultsVersion: 2,
+    enabled: false,
+    lang: 'zh',
+    bookmarkNotice: 'acknowledged',
+    layoutConsent: 'granted',
+    opts: { layout: true, older: true, seek: true, rail: false, bookmark: true, cv: false },
+  };
+  const before = structuredClone(v2);
+  assert.deepEqual(status.migrate(v2, 'update'), {
+    defaultsVersion: 3,
+    enabled: false,
+    lang: 'zh',
+    bookmarkNotice: 'acknowledged',
+    opts: { older: true, seek: true, rail: false, bookmark: true, cv: false },
+  });
+  assert.deepEqual(v2, before, 'the old value is not changed in place');
+  for (const value of [
+    { layoutConsent: 'declined', opts: { layout: false, branch: false } },
+    { defaultsVersion: 1, layoutConsent: 'pending' },
+    { defaultsVersion: 2, layoutConsent: 'declined' },
+  ]) {
+    const next = status.migrate(value, 'update');
+    assert.equal(next.defaultsVersion, 3);
+    assert.equal('layoutConsent' in next, false, JSON.stringify(value));
+    assert.equal(next.opts?.layout, undefined, JSON.stringify(value));
+    assert.equal(status.migrate(next, 'update'), undefined, 'it runs once');
+  }
+  assert.equal(
+    status.migrate({ defaultsVersion: 2, opts: { branch: false } }, 'update').opts.branch,
+    false,
+  );
+  // Chrome can report a reinstall over kept settings as an install: it deletes them too, and
+  // leaves Smoother scrolling and the rest as stored.
+  assert.deepEqual(
+    status.migrate(
+      {
+        defaultsVersion: 2,
+        layoutConsent: 'granted',
+        opts: { layout: true, seek: true, rail: false },
+      },
+      'install',
+    ),
+    { defaultsVersion: 3, opts: { seek: true, rail: false } },
+  );
+  assert.equal(status.keys.includes('layout'), false);
+  assert.deepEqual(status.retiredKeys, ['butterLayoutCleared', 'butterLayoutMigrated']);
 });
 
 test('an update after the marker, and any other reason, changes nothing', () => {

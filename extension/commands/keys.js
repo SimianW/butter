@@ -1,6 +1,6 @@
 // Command keys (#126): Butter's Chrome commands, the keys a reader presses and can rebind in
 // Chrome's shortcut settings. Loaded twice: as a content script (ISOLATED world), where it is the
-// page side, and by the service worker (storage/layout-worker.js) for the closed list, which
+// page side, and by the service worker (storage/worker.js) for the closed list, which
 // commands/worker.js relays. Version-1 messages (docs/runtime-api.md, "Command keys"):
 // - worker → tab: `{ version: 1, type: 'butter-command', command }` when the command's key is
 //   pressed in that tab; `on(command, fn)` runs `fn` for it;

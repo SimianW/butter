@@ -29,8 +29,6 @@ globalThis.__butterPreviewTexts = ({ conv, event, finish, seekOutcome, active, p
       msgs = msgs.filter((m) => !have.has(m.id)).concat(old.messages);
     }
     conversations.set(c, { messages: msgs, hasPrev: !!j.page_info?.has_previous_page });
-    const source = texts(c).byId;
-    queueMicrotask(() => globalThis.__butterLayoutCache?.setTexts(c, source));
     while (conversations.size > 2) conversations.delete(conversations.keys().next().value);
     if (active()?.conv === c) {
       event('data-during-hold', { before });
@@ -55,15 +53,13 @@ globalThis.__butterPreviewTexts = ({ conv, event, finish, seekOutcome, active, p
     if (parent >= 0) data.messages = data.messages.slice(0, parent + 1);
     data.messages.push({ id: m.item.id, role: 'user', text: m.item.q || '' });
   });
-  // The layout store asks for the open chat's texts again: its account became known, or its setup
-  // was retired by a reopen or a clear. Only what this cache still holds is sent, read when the
-  // microtask runs: an account change or page write in between has emptied it.
-  document.addEventListener('butter-layout-texts-request', () => {
-    const c = conv();
-    if (conversations.has(c))
-      queueMicrotask(() => globalThis.__butterLayoutCache?.setTexts(c, texts(c).byId));
-  });
-  document.addEventListener('butter-layout-account-change', () => {
+  // A newly identified account (history/conversation-main.js) must never reuse the previous
+  // account's texts. The first one identified is not a change.
+  let account = null;
+  document.addEventListener('butter-account', (e) => {
+    const previous = account;
+    account = e.detail || null;
+    if (!previous || account === previous) return;
     seekOutcome({});
     conversations.clear();
     if (active() || pendingCommit()) finish('account-invalidation', false);

@@ -5,7 +5,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const core = require('../extension/seek/core-main.js');
 const { el, getComputedStyle } = require('./helpers/fake-dom.cjs');
 
 // The page's dev scripts, in manifest order after the page reader they read turns through, run in
@@ -17,7 +16,7 @@ const SCRIPTS = [
 const CONV_A = '6a1f0c2e-8b7d-4c3e-9f10-2d4b6a8c0e12',
   CONV_B = 'f0e1d2c3-b4a5-4697-8879-6a5b4c3d2e1f';
 
-// A chat with `count` turns, all mounted, each record `height` px tall.
+// A chat with `count` turns, all mounted, each `height` px tall.
 function chat(prefix, count, height) {
   const keys = Array.from({ length: count }, (_, i) => `${prefix}-turn-${i}`);
   const turns = keys.map((key, i) =>
@@ -38,10 +37,7 @@ function chat(prefix, count, height) {
     },
     turns.map((t, i) => el('div', { rect: { top: i * 300, height: height + 20 } }, [t])),
   );
-  const records = Object.fromEntries(
-    keys.map((key) => [key, { ready: true, h: height, rowH: height + 20, sw: 900, items: [] }]),
-  );
-  return { root: el('html', {}, [el('body', {}, [sc])]), records };
+  return { root: el('html', {}, [el('body', {}, [sc])]) };
 }
 
 // Loads recorder-main.js against a page on conversation A, and returns controls for the test.
@@ -60,11 +56,6 @@ function load() {
     get: () => vm.runInContext('JSON', context).parse(JSON.stringify(pressDecision)),
   });
   Object.defineProperty(dump, 'tap', { set: (fn) => (dump.listen = fn) });
-  const cache = {
-    get: (key) => page().records[key] ?? null,
-    diagnostics: () => null,
-    dump: () => ({ ready: true, rejected: {} }),
-  };
   const document = {
     querySelector: (s) => page().root.querySelector(s),
     querySelectorAll: (s) => page().root.querySelectorAll(s),
@@ -75,9 +66,6 @@ function load() {
   };
   const context = vm.createContext({
     __seekDump: dump,
-    __butterLayoutCache: cache,
-    __butterSeekCore: core,
-    __heightCacheDump: () => ({ stats: {} }),
     __butterSeeking: () => false,
     document,
     getComputedStyle,
@@ -115,7 +103,7 @@ function load() {
         schema: 1,
         sequence,
         phase: 'press',
-        modelLength: Object.keys(page().records).length,
+        modelLength: page().root.querySelectorAll('[data-turn-key]').length,
       };
       dump.listen('press', { kind: 'classic', sequence });
     },
@@ -139,7 +127,7 @@ test('a seek in the same conversation is the active turn', () => {
   const { json } = p.save();
   assert.equal(json.turns.active.selection, 'last-seek-update');
   assert.equal(json.turns.active.turnIndex, 5);
-  assert.equal(json.turns.active.memory.height, 111);
+  assert.equal(json.turns.active.dom.turn[0].height, 111);
   assert.equal(json.pressDecision.sequence, 1);
   assert.ok(!json.events.some((e) => e.type === 'conversation'));
 });
@@ -177,7 +165,7 @@ test('the switch is recorded before the next event, even between interval checks
   );
   assert.equal(json.turns.active.selection, 'last-seek-update');
   assert.equal(json.turns.active.turnIndex, 9);
-  assert.equal(json.turns.active.memory.height, 258);
+  assert.equal(json.turns.active.dom.turn[0].height, 258);
   assert.equal(json.pressDecision.sequence, 2);
 });
 

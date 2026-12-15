@@ -153,7 +153,6 @@
       },
       older: main.older,
       seek: main.seek,
-      layout: main.layout,
       rail: {
         exercised: railExpected && now - chatSince > 5000,
         engaged: !!main.rail?.parsed && railReady,

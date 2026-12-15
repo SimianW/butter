@@ -8,9 +8,8 @@
 // replaced card's Undo does nothing. The card never takes focus and is announced politely.
 // The first save ever (#56) shows the card expanded with what Butter keeps, the privacy link and
 // Got it, until Got it, which is kept in settings as `bookmarkNotice: 'acknowledged'`, once per
-// browser profile. Undo leaves it unacknowledged, so the next save expands again. Independent of
-// the layout switch and `layoutConsent`; shown only while bookmarks are on (Butter, the rail and
-// Bookmarks).
+// browser profile. Undo leaves it unacknowledged, so the next save expands again. Shown only while
+// bookmarks are on (Butter, the rail and Bookmarks).
 // The card is consent/card.js's shell, placed top right.
 (() => {
   const T = {

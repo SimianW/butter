@@ -71,7 +71,7 @@ test('the popup’s Clear token in local storage reaches the cleared listener, n
   let calls = 0;
   c.store.cleared(() => calls++);
   c.change('local', { butterBookmarksCleared: { newValue: 'token' } });
-  c.change('local', { butterLayoutCleared: { newValue: 'token' } });
+  c.change('local', { butter: { newValue: {} } });
   c.change('session', { butterBookmarksCleared: { newValue: 'token' } });
   assert.equal(calls, 1);
 });
