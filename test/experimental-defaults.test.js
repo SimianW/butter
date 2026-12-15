@@ -1,13 +1,13 @@
 // The service worker applies the defaults once per install: a new install starts with Smoother
-// scrolling and layouts off and the rail and Bookmarks on; the first update to defaults version 2
+// scrolling off and the rail and Bookmarks on; the first update to defaults version 2
 // switches Smoother scrolling off once and keeps everything else as stored.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const status = require('../extension/shared/status.js');
-const { workerFixture } = require('./helpers/layout-fixture.cjs');
+const { workerFixture } = require('./helpers/worker-fixture.cjs');
 // The worker runs in its own realm: compare plain copies.
 const plain = (x) => JSON.parse(JSON.stringify(x));
-// The settings writes only (the worker also writes its own tokens, such as a layouts clear).
+// The settings writes only (the worker also writes its own tokens, such as a bookmarks clear).
 const writes = (w) => plain(w.changes.filter((c) => 'butter' in c));
 const settled = async () => {
   for (let i = 0; i < 5; i++) await new Promise(setImmediate);
@@ -20,15 +20,15 @@ test('the worker listens for the install event at its top level, once', () => {
   assert.equal(w.installListeners.length, 1, 'a restarted worker registers it again, at start');
 });
 
-test('a new install writes the marker; scrolling and layouts read off, the rail and Bookmarks on', async () => {
+test('a new install writes the marker; scrolling reads off, the rail and Bookmarks on', async () => {
   const w = workerFixture({ initialSettings: null });
   w.installed('install');
   await settled();
   assert.deepEqual(writes(w), [{ butter: status.migrate(undefined, 'install') }]);
   const s = status.normalize(w.settings.butter);
   assert.deepEqual(
-    [s.opts.older, s.opts.seek, s.opts.layout, s.opts.rail, s.opts.bookmark],
-    [false, false, false, true, true],
+    [s.opts.older, s.opts.seek, s.opts.rail, s.opts.bookmark],
+    [false, false, true, true],
   );
   // A later update keeps the new defaults.
   w.installed('update', '0.1.0.23');

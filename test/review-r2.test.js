@@ -1,6 +1,5 @@
 // Regressions from review round 2: F5, the first account discovery in history/conversation-main.js
-// keeps conversation publications in flight; F7, the layout codec accepts a computed normal
-// line-height. Unit seam, the scripts in a vm.
+// keeps conversation publications in flight. Unit seam, the scripts in a vm.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -60,47 +59,4 @@ test('F5 initial account discovery preserves in-flight conversation publications
   console.log('Initial same-account conversation publications:', count, '(expected 1)');
   assert.equal(count, 1);
   assert.equal(emitted.filter((e) => e.type === 'butter-nav').length, 1);
-});
-test('F7 computed normal line-height is accepted with strict font validation', () => {
-  const codec = require(repo + '/extension/seek/layout-codec.js');
-  const x = codec.pack({
-    account: 'a'.repeat(64),
-    conv: 'b'.repeat(64),
-    turn: 'c'.repeat(64),
-    msg: 'd'.repeat(64),
-    digest: 'e'.repeat(64),
-    layout: 'f'.repeat(64),
-    time: Date.now(),
-    h: 500,
-    rowH: 520,
-    turnOffset: 8,
-    turnH: 480,
-    w: 768,
-    vw: 1440,
-    sw: 1258,
-    blocks: [26],
-    items: [
-      {
-        top: 20,
-        h: 26,
-        left: 0,
-        w: 768,
-        user: false,
-        css: 'font:normal 400 16px/normal system-ui;padding:0px 0px 0px 0px;border-radius:0px;background:rgba(0, 0, 0, 0);color:rgb(0, 0, 0);text-align:right',
-        source: 0,
-        math: [],
-      },
-    ],
-  });
-  console.log('Computed font with /normal accepted:', codec.valid(x));
-  assert.equal(codec.valid(x), true);
-  for (const value of ['26px', '1.5', 'normal']) {
-    x.styles[0] = x.styles[0].replace(/\/(?:normal|26px|1.5)/, '/' + value);
-    assert.equal(codec.valid(x), true);
-  }
-  for (const value of ['normality', 'Normal', 'normal extra', 'var(--line)', 'url(secret)']) {
-    const bad = structuredClone(x);
-    bad.styles[0] = bad.styles[0].replace('/normal', '/' + value);
-    assert.equal(codec.valid(bad), false, value);
-  }
 });

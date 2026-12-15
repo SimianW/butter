@@ -52,9 +52,9 @@ const watch = (p) =>
 context.pages().forEach(watch);
 context.on('page', watch);
 const worker =
-  context.serviceWorkers().find((worker) => worker.url().endsWith('/storage/layout-worker.js')) ||
+  context.serviceWorkers().find((worker) => worker.url().endsWith('/storage/worker.js')) ||
   (await context.waitForEvent('serviceworker', {
-    predicate: (worker) => worker.url().endsWith('/storage/layout-worker.js'),
+    predicate: (worker) => worker.url().endsWith('/storage/worker.js'),
   }));
 const count = () =>
   worker.evaluate(async () => {
@@ -125,7 +125,7 @@ try {
 }
 try {
   await worker.evaluate(() =>
-    chrome.storage.local.set({ butter: { enabled: true, lang: 'en', layoutConsent: 'declined', opts: { rail: true, bookmark: true } } }),
+    chrome.storage.local.set({ butter: { enabled: true, lang: 'en', opts: { rail: true, bookmark: true } } }),
   );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(L.fixture(lab, 'math12'), { waitUntil: 'domcontentloaded' });

@@ -5,23 +5,14 @@
     bytes >= 100_000
       ? `${(bytes / 1_000_000).toFixed(1)} MB`
       : `${bytes > 0 ? Math.max(1, Math.round(bytes / 1000)) : 0} KB`;
-  // Saved layouts: "14 chats, about 3.4 MB".
-  const formatUsage = ({ conversations = 0, bytes = 0 } = {}, lang = 'en') =>
-    lang === 'zh'
-      ? `${conversations} 个对话，约 ${formatSize(bytes)}`
-      : `${conversations} ${conversations === 1 ? 'chat' : 'chats'}, about ${formatSize(bytes)}`;
   // Bookmarks: "12 saved, about 4 KB".
   const formatBookmarks = ({ count = 0, bytes = 0 } = {}, lang = 'en') =>
     lang === 'zh'
       ? `已保存 ${count} 个，约 ${formatSize(bytes)}`
       : `${count} saved, about ${formatSize(bytes)}`;
-  // The confirm row's question for `store` ('bookmarks' or 'layouts'); `n` is chats for layouts.
-  const confirmQuestion = (store, n, lang = 'en') => {
-    if (lang === 'zh')
-      return store === 'bookmarks' ? `清除 ${n} 个书签？` : `清除 ${n} 个对话的已保存布局？`;
-    const noun = store === 'bookmarks' ? 'bookmark' : 'saved layout';
-    return `Clear ${n} ${noun}${n === 1 ? '' : 's'}?`;
-  };
+  // The bookmarks row's Clear question, for `n` bookmarks.
+  const confirmQuestion = (n, lang = 'en') =>
+    lang === 'zh' ? `清除 ${n} 个书签？` : `Clear ${n} bookmark${n === 1 ? '' : 's'}?`;
   // What a storage row shows, in priority order: the question while it asks; "Cleared" for 2 s
   // after a clear; "Unavailable" when usage can't be read or the clear failed; the saved line
   // and Clear; what it needs (`needs` names the switch this row's feature needs while that switch
@@ -62,7 +53,6 @@
     }
   }
   globalThis.ButterPopup = {
-    formatUsage,
     formatBookmarks,
     confirmQuestion,
     storageLine,

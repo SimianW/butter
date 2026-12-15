@@ -1,9 +1,9 @@
-// The bookmark store in the layout worker (bookmarks/worker.js via storage/layout-worker.js):
-// create, read back, delete, partitions by account, rejected input, usage, Clear and its retries,
-// and its independence from the layout store. Unit seam over test/helpers/layout-fixture.cjs.
+// The bookmark store in the service worker (bookmarks/worker.js via storage/worker.js): create,
+// read back, delete, partitions by account, rejected input, usage, Clear and its retries.
+// Unit seam over test/helpers/worker-fixture.cjs.
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const { workerFixture } = require('./helpers/layout-fixture.cjs');
+const { workerFixture } = require('./helpers/worker-fixture.cjs');
 
 const h = (c) => c.repeat(64);
 const mark = (o = {}) => ({
@@ -118,44 +118,14 @@ test('only the allowlisted fields and the hashed ids reach the store', async () 
 });
 
 for (const [name, initialSettings] of [
-  ['consent pending', { layoutConsent: 'pending' }],
-  ['consent declined', { layoutConsent: 'declined', opts: { layout: false } }],
-  ['layouts switched off', { layoutConsent: 'granted', opts: { layout: false } }],
-  ['Butter paused', { enabled: false, layoutConsent: 'granted' }],
+  ['the default settings', {}],
+  ['Butter paused', { enabled: false }],
 ])
   test(`bookmarks are saved and read with ${name}`, async () => {
     const f = workerFixture({ initialSettings });
     await create(f, mark());
     assert.deepEqual(await excerpts(f), [mark().excerpt]);
   });
-
-test('layout Clear, switching layouts off and declining consent keep bookmarks', async () => {
-  const f = workerFixture();
-  await create(f, mark());
-  assert.deepEqual(await send(f, { type: 'butter-layout-clear', requestId: crypto.randomUUID() }), {
-    conversations: 0,
-    bytes: 0,
-  });
-  f.setting(false);
-  f.changeSettings({ layoutConsent: 'declined', opts: { layout: false } });
-  await f.message({ type: 'butter-layout-usage' });
-  assert.deepEqual(await excerpts(f), [mark().excerpt]);
-});
-
-test('bookmarks never expire and are not evicted by the layout byte cap', async () => {
-  const f = workerFixture({ cap: 10 });
-  await create(f, mark({ time: f.advance(0) }));
-  f.advance(400 * 24 * 60 * 60 * 1000);
-  await f.message({
-    type: 'butter-layout-put',
-    account: h('a'),
-    conv: h('c'),
-    generation: 0,
-    records: [],
-  });
-  await f.message({ type: 'butter-layout-usage' });
-  assert.deepEqual(await excerpts(f), [mark().excerpt]);
-});
 
 test('bookmarks survive a worker restart', async () => {
   const f = workerFixture();
@@ -193,22 +163,6 @@ test('clear empties the store for every account, returns zero usage and writes t
   const tokens = f.changes.filter((c) => 'butterBookmarksCleared' in c);
   assert.equal(tokens.length, 1);
   assert.match(tokens[0].butterBookmarksCleared, /^[a-f0-9-]{36}$/);
-  assert.equal(
-    f.changes.some((c) => 'butterLayoutCleared' in c),
-    false,
-  );
-});
-
-test('bookmark clear leaves saved layouts; layout clear leaves bookmarks', async () => {
-  const f = workerFixture();
-  f.disk.set('layout-row', { key: 'layout-row' });
-  await create(f, mark());
-  await clearAll(f);
-  assert.equal(f.disk.has('layout-row'), true);
-  await create(f, mark());
-  await send(f, { type: 'butter-layout-clear', requestId: crypto.randomUUID() });
-  assert.equal(f.disk.size, 0);
-  assert.deepEqual(await excerpts(f), [mark().excerpt]);
 });
 
 test('a retried clear with the same request id deletes nothing saved since', async () => {

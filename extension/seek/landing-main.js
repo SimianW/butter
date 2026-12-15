@@ -5,7 +5,7 @@
 // which calls the factory once with its live state as getters, then once per release for `ready`.
 globalThis.__butterSeekLanding = ({
   core,
-  layoutCheck,
+  landingCheck,
   event,
   emit,
   hide,
@@ -31,9 +31,9 @@ globalThis.__butterSeekLanding = ({
       lastTop = NaN;
     a.retargets = [];
     a.finds = [];
-    const find = layoutCheck.finder({ limit: 4 });
-    // findTurn's input (layoutCheck.findInput): the search aims at the target's top, by own rows.
-    const look = () => layoutCheck.findInput(a);
+    const find = landingCheck.finder({ limit: 4 });
+    // findTurn's input (landingCheck.findInput): the search aims at the target's top, by own rows.
+    const look = () => landingCheck.findInput(a);
     const rowTop = (el) =>
       el.parentElement.getBoundingClientRect().top -
       a.sc.getBoundingClientRect().top +
@@ -93,7 +93,7 @@ globalThis.__butterSeekLanding = ({
         if (y != null) {
           sem.matched = true;
           sem.lastError = y - sem.previewY;
-          const r = layoutCheck.semanticTarget({
+          const r = landingCheck.semanticTarget({
             scrollTop: a.sc.scrollTop,
             realY: y,
             previewY: sem.previewY,
@@ -120,7 +120,7 @@ globalThis.__butterSeekLanding = ({
             sem.matched = false;
             sem.fallback = true;
             sem.lastError = y - a.hostRect.y;
-            const r = layoutCheck.semanticTarget({
+            const r = landingCheck.semanticTarget({
               scrollTop: a.sc.scrollTop,
               realY: y,
               previewY: a.hostRect.y,

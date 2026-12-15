@@ -50,7 +50,7 @@
 
   // The manifest's version_name, optionally with a +<tag>.<N> build tag.
   // Top-level fields whose parts are read, filtered and capped one by one.
-  const GROUPS = new Set(['turns', 'rail', 'usage']);
+  const GROUPS = new Set(['turns', 'rail']);
 
   const VERSION = /^\d+\.\d+\.\d+(?:-alpha(?:\.\d+)?)?(?:\+[a-z0-9-]+\.\d+)?$/,
     TRIGGERS = new Set(['shortcut', 'button']);
@@ -62,7 +62,7 @@
   // Relative to the Downloads folder.
   const downloadPath = (round, bug, date) => `butter-diag/round-${round}/${fileName(bug, date)}`;
 
-  // Two-space JSON in which a list of objects (events, readiness rows, structure nodes) has one
+  // Two-space JSON in which a list of objects (events, structure nodes) has one
   // object per line, so an agent can read the file as it is.
   const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
   const format = (value, indent) => {
@@ -171,7 +171,7 @@
           redacted += dropped;
           return kept === undefined ? { unavailable: 'redacted' } : kept;
         };
-        // A group (turns, rail, usage) is a plain object of sources, each read on its own.
+        // A group (turns, rail) is a plain object of sources, each read on its own.
         const readNamed = (name) => {
           const source = sources[name];
           if (!GROUPS.has(name) || !source || typeof source !== 'object') return read(source);

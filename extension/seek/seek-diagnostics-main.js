@@ -48,7 +48,6 @@ globalThis.__butterSeekDiagnostics = () => {
         layout: a.destination.layout,
       },
       model: {
-        stored: a.prep.storedTurns,
         turns: a.prep.model.length,
         known: a.prep.knownTurns,
         layout: a.prep.layoutTurns,

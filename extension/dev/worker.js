@@ -2,7 +2,7 @@
 // handles the save-bug shortcut: ask the active ChatGPT chat for a snapshot and download it to
 // Downloads/butter-diag/round-<N>/bug-<NN>_<HH-MM-SS>.json with no Save As prompt.
 // importScripts paths resolve against this file, which sits at the same depth as storage/.
-importScripts('../storage/layout-worker.js', 'allowlist.js', 'recorder.js');
+importScripts('../storage/worker.js', 'allowlist.js', 'recorder.js');
 (() => {
   // Round state survives popup closes, tab switches and browser restarts.
   const KEY = 'butterDev';
@@ -17,16 +17,6 @@ importScripts('../storage/layout-worker.js', 'allowlist.js', 'recorder.js');
   const read = async (area, key, shape = (value) => value) => {
     try {
       return shape((await chrome.storage[area].get(key))[key]);
-    } catch {
-      return { unavailable: 'error' };
-    }
-  };
-  // Saved-layout usage across accounts, as the popup shows it: the store worker's own
-  // butter-layout-usage handler, on its queue (it prunes expired rows, as a popup open does).
-  const savedUsage = async () => {
-    try {
-      const usage = await serial(() => handle({ version: 1, type: 'butter-layout-usage' }));
-      return { conversations: usage.conversations, bytes: usage.bytes };
     } catch {
       return { unavailable: 'error' };
     }
@@ -73,7 +63,6 @@ importScripts('../storage/layout-worker.js', 'allowlist.js', 'recorder.js');
       version: chrome.runtime.getManifest().version_name,
       settings: await read('local', 'butter', ButterStatus.normalize),
       failures: await read('session', 'butterFailures', (value) => value || {}),
-      usage: await savedUsage(),
     };
     let reply;
     try {

@@ -1,5 +1,5 @@
-// MAIN world. The page reader for seek's MAIN-world scripts (seek/layout-cache-main.js,
-// seek/anchor-main.js, seek/preview-main.js): the same contract as the isolated-world
+// MAIN world. The page reader for seek's MAIN-world scripts (seek/anchor-main.js,
+// seek/preview-main.js): the same contract as the isolated-world
 // page/reader.js (ButterPageReader), for the facts seek reads. Callers ask for facts; no selector
 // leaves this file. Each function runs the same queries on the element it is given as seek ran
 // inline before (one querySelector or querySelectorAll; turnMessageId up to two), so seek's DOM

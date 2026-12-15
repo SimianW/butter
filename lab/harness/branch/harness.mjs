@@ -58,7 +58,6 @@ export async function launchBranch({ shots, defer, keys = false, verbose = !!pro
     worker.evaluate((butter) => chrome.storage.local.set({ butter }), {
       enabled: true,
       lang: 'en',
-      layoutConsent: 'declined',
       ...value,
       // The pill's Bookmark action and the scenarios assume the rail and Bookmarks on (their
       // defaults) unless they say otherwise; stated, so a stored value cannot turn them off.

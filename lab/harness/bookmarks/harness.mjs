@@ -70,7 +70,6 @@ export async function launchBookmarks({ markup, shots, defer, verbose = !!proces
     worker.evaluate((butter) => chrome.storage.local.set({ butter }), {
       enabled: true,
       lang: 'en',
-      layoutConsent: 'declined',
       bookmarkNotice: 'acknowledged',
       ...butter,
       // These scenarios need the rail and Bookmarks on (their defaults) unless they say otherwise;

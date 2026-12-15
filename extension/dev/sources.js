@@ -1,9 +1,8 @@
-// Dev build only. The bug file's `turns` and `usage`: what the four DevTools snippets in
-// docs/diagnostics/ report (preview record, record readiness, pending math; the press decision
-// is read separately), from the page in the MAIN world. collect() copies Butter's memory state
-// first (cache records, recorder status, counters) and returns the DOM reads as functions, so
-// the recorder runs them afterwards, one by one: a failing part becomes {unavailable}. Like the
-// snippets it never calls prepare(), flushes measurements, hydrates or clears storage.
+// Dev build only. The bug file's `turns`: the seek preview's active turn and what the pending-math
+// snippet in docs/diagnostics/ reports, from the page in the MAIN world (the press decision is
+// read separately). collect() reads the turn order first and returns the DOM reads as functions,
+// so the recorder runs them afterwards, one by one: a failing part becomes {unavailable}. It never
+// calls prepare().
 // Page objects are passed in, so node --test runs it against planted state. A turn's preview
 // items come from the MAIN page reader (page/reader-main.js), as seek's, so Dil-rendered answers
 // count their blocks (#223).
@@ -22,9 +21,6 @@
     zeroTextLength: textLength === 0,
     textLengthUnavailable: textLength === null,
   });
-  const counts = (map) =>
-    Object.entries(map || {}).map(([reason, count]) => ({ reason, count: num(count) }));
-
   const scrollerOf = (document) =>
     [...document.querySelectorAll('.thread-scroll-container')].find((s) => s.clientHeight > 0);
   // ChatGPT's virtualizer: turn order and measured row heights, the read-only lookup the seek code
@@ -55,63 +51,6 @@
     return { ids: mounted.map((m) => m.dataset.turnKey), heights: {}, mounted, fiberFound: false };
   }
 
-  // capture-preview-record.js's record(): numbers, booleans and lengths, never the text.
-  const kind = (item, element) => {
-    if (item.user) return 'user';
-    if (item.math?.length === 1 && item.math[0].display) return 'display-math';
-    const tag = element?.localName;
-    if (/^h[1-6]$/.test(tag)) return 'heading';
-    return (
-      { p: 'paragraph', pre: 'code', table: 'table', ul: 'list', ol: 'list', hr: 'separator' }[
-        tag
-      ] || 'block'
-    );
-  };
-  function memoryRecord(entry, elements, now) {
-    if (!entry) return null;
-    const source = entry.fromStorage ? 'restored' : 'measured';
-    return {
-      source,
-      ready: !!entry.ready,
-      fromStorage: !!entry.fromStorage,
-      removed: !!entry.removed,
-      height: num(entry.h),
-      rowHeight: num(entry.rowH),
-      turnOffset: num(entry.turnOffset),
-      turnHeight: num(entry.turnH),
-      width: num(entry.w),
-      viewportWidth: num(entry.vw),
-      scrollerWidth: num(entry.sw),
-      // ms before the save, on the events' clock; stored records were never measured here.
-      recordedAt: entry.recordedAt > 0 ? Math.round(entry.recordedAt - now) : null,
-      measurementCount: num(entry.records),
-      blockHeights: (entry.blocks || []).map(num),
-      items: (entry.items || []).map((item, index) => {
-        const textLength = typeof item.text === 'string' ? item.text.length : null;
-        return {
-          index,
-          kind: kind(item, elements[index]),
-          kindInferred: true,
-          source,
-          height: num(item.h),
-          top: num(item.top),
-          left: num(item.left),
-          width: num(item.w),
-          textLength,
-          sourceBlockIndex: num(item.source),
-          fallback: false,
-          estimate: false,
-          math: (item.math || []).map((m) => ({
-            start: num(m.start),
-            end: num(m.end),
-            display: !!m.display,
-            height: num(m.h),
-          })),
-          flags: flags(item.h, textLength),
-        };
-      }),
-    };
-  }
   // Names only, and only known ones: tags, classes, data-attribute names. Computed
   // content-visibility for every node first, then rects (a rect read can lay out skipped content).
   function structure(root, getComputedStyle) {
@@ -222,18 +161,11 @@
   };
 
   function collect(env) {
-    const { document, getComputedStyle, now, cache, core } = env;
+    const { document, getComputedStyle } = env;
     // ---- memory, before any layout or style read ----
     const scroller = attempt(() => scrollerOf(document) || null);
     const sc = scroller.value;
     const order = attempt(() => sc && turnOrder(sc));
-    // cache.get(id) is the readiness snippet's read: it may refresh the layout fingerprint.
-    const records = attempt(() =>
-      Object.fromEntries(take(order).ids.map((id) => [id, cache.get(id)])),
-    );
-    const states = attempt(
-      () => new Map(take(order).mounted.map((t) => [t.dataset.turnKey, cache.diagnostics?.(t)])),
-    );
     const seek = env.lastSeek,
       active = attempt(() => {
         const { ids, mounted } = take(order);
@@ -243,41 +175,8 @@
         const key = index === null ? undefined : ids[index];
         const turn = key === undefined ? null : mounted.find((t) => t.dataset.turnKey === key);
         const elements = turn ? [...reader.previewItemsIn(turn)] : [];
-        const entry = key === undefined ? null : take(records)[key];
-        return { index, selection, turn, elements, record: memoryRecord(entry, elements, now) };
+        return { index, selection, turn, elements };
       });
-    const store = attempt(() => {
-      const d = cache.dump();
-      return {
-        ready: !!d.ready,
-        loads: num(d.loads),
-        hits: num(d.hits),
-        writes: num(d.writes),
-        bytes: num(d.bytes),
-        errors: num(d.errors),
-        entries: num(d.entries),
-        pending: num(d.pending),
-        rejected: counts(d.rejected),
-      };
-    });
-    const counters = attempt(() => {
-      const S = env.heightCache().stats;
-      return {
-        observed: num(S.observed),
-        records: num(S.records),
-        refreshes: num(S.refreshes),
-        restored: num(S.restored),
-        blocksRestored: num(S.blocksRestored),
-        recordMs: Math.round(S.recordMs * 10) / 10,
-        recordMax: Math.round(S.recordMax * 10) / 10,
-        parked: num(S.parked),
-        released: num(S.released),
-        adopted: num(S.adopted) ?? 0,
-        approx: num(S.approx) ?? 0,
-        rejected: counts(S.rejected),
-        restoreMisses: counts(S.restoreMisses),
-      };
-    });
     // No visible conversation scroller: nothing to read (a failed lookup throws instead).
     const noScroller = () => (take(scroller) ? null : { unavailable: 'no-scroller' });
 
@@ -326,69 +225,12 @@
                 };
               }),
             },
-            memory: a.record,
             dom: {
               mounted: !!a.turn,
               itemCount: a.elements.length,
               ...(dom.truncated && { truncated: true }),
               turn: dom.nodes,
             },
-          };
-        },
-        readiness: () => {
-          if (noScroller()) return noScroller();
-          const { ids, heights, mounted } = take(order),
-            recordsById = take(records),
-            status = take(states);
-          const currentSw = sc.clientWidth;
-          const model = core.buildModel({
-            ids,
-            measured: heights,
-            records: recordsById,
-            texts: {},
-            scrollHeight: sc.scrollHeight,
-            gap: 12,
-            sw: currentSw,
-          });
-          return {
-            rejectionDiagnosticsAvailable: typeof cache.diagnostics === 'function',
-            currentSw,
-            turns: ids.map((id, index) => {
-              const r = recordsById[id],
-                t = mounted.find((m) => m.dataset.turnKey === id),
-                measured = heights[id] || 0;
-              return {
-                index,
-                mounted: !!t,
-                hasRecord: !!r,
-                items: r?.items?.length ?? 0,
-                blocks: r?.blocks?.length ?? 0,
-                recorder: status.get(id) ?? null,
-                recordValidation: r
-                  ? core.validateSnapshot({ ...r, complete: true, mathReady: true })
-                  : null,
-                rowH: num(r?.rowH),
-                measuredHeight: num(measured),
-                rowHeightNow: t ? px(t.parentElement.getBoundingClientRect().height) : null,
-                rowHeightDelta: r && measured ? num(r.rowH - measured) : null,
-                sw: num(r?.sw),
-                fromStorage: !!r?.fromStorage,
-                layout: model[index].layout,
-                layoutReason: !r
-                  ? 'no-record'
-                  : !r.items?.length
-                    ? 'no-items'
-                    : r.sw !== currentSw
-                      ? 'width-mismatch'
-                      : r.fromStorage
-                        ? null
-                        : !measured
-                          ? 'unmeasured-row'
-                          : Math.abs(r.rowH - measured) > 2
-                            ? 'row-height-mismatch'
-                            : null,
-              };
-            }),
           };
         },
         math: () => {
@@ -400,7 +242,6 @@
           });
         },
       },
-      usage: { store: () => take(store), cache: () => take(counters) },
     };
   }
 

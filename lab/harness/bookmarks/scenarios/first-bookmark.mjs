@@ -1,15 +1,14 @@
 // The first bookmark ever (#56, #77): the notification expanded with the privacy text at top right
 // (12 px below the header, 8 px left of the rail, 300 px, Butter's font), staying past 4 s, with
-// no layout consent card beside it while consent is pending (#158 removed that card); Undo deletes the bookmark and its dot,
-// and the next save expands it again (light and dark, English and Chinese, with layout consent
-// pending, declined, granted and switched off). Got it leaves only the small card on a third save
-// and after a reload; the pointer on the card holds it.
+// no consent card beside it (#158 removed the layout consent card); Undo deletes the bookmark and
+// its dot, and the next save expands it again (light and dark, English and Chinese). Got it leaves
+// only the small card on a third save and after a reload; the pointer on the card holds it.
 const TURN = 6,
   PARA = 3;
 
 export default {
   name: 'first-bookmark',
-  description: 'The first bookmark ever (#56, #77): the expanded card, no consent card while pending (#158), Undo, Got it, then the small card',
+  description: 'The first bookmark ever (#56, #77): the expanded card, no consent card (#158), Undo, Got it, then the small card',
   settings: { bookmarkNotice: undefined },
   async run(qa) {
     const { open, stored, rail, page, shots, check, waitNote, noteCard, pressNote, worker, settings, bookmark } = qa;
@@ -33,12 +32,12 @@ export default {
       },
     };
     for (const [i, run] of [
-      { theme: 'light', lang: 'en', butter: {}, consent: 'declined' },
-      { theme: 'dark', lang: 'en', butter: { layoutConsent: 'pending' }, consent: 'pending' },
-      { theme: 'light', lang: 'zh', butter: { lang: 'zh', layoutConsent: 'granted', opts: { layout: true } }, consent: 'granted' },
-      { theme: 'dark', lang: 'zh', butter: { lang: 'zh', layoutConsent: 'granted', opts: { layout: false } }, consent: 'layouts off' },
+      { theme: 'light', lang: 'en', butter: {} },
+      { theme: 'dark', lang: 'en', butter: {} },
+      { theme: 'light', lang: 'zh', butter: { lang: 'zh' } },
+      { theme: 'dark', lang: 'zh', butter: { lang: 'zh' } },
     ].entries()) {
-      const name = `${run.theme} ${run.lang}, consent ${run.consent}`;
+      const name = `${run.theme} ${run.lang}`;
       await settings({ ...run.butter, bookmarkNotice: undefined });
       await open(run.theme);
       const save = await bookmark(TURN, PARA);
@@ -56,7 +55,7 @@ export default {
         n.width === 300 && Math.round(n.top) === 64 && Math.round(1400 - n.right) === n.railInset + 60 && n.z === '19' &&
           n.font.includes('ButterConsentNunito'),
         { top: n.top, right: 1400 - n.right, railInset: n.railInset, width: n.width, z: n.z });
-      if (run.consent === 'pending') {
+      if (i === 1) {
         // The removed card showed 1 s after load.
         await page.waitForTimeout(1400);
         const hosts = await consentHosts();

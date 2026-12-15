@@ -1,18 +1,8 @@
 // Shared, pure settings normalization and probe classification. No browser APIs here.
 (() => {
-  const keys = [
-    'container',
-    'cv',
-    'throttle',
-    'older',
-    'rail',
-    'seek',
-    'layout',
-    'branch',
-    'bookmark',
-  ];
-  // The experimental switch Smoother scrolling (older and seek) is on only when stored as true;
-  // layouts also need consent. Every other switch is on unless stored false.
+  const keys = ['container', 'cv', 'throttle', 'older', 'rail', 'seek', 'branch', 'bookmark'];
+  // The experimental switch Smoother scrolling (older and seek) is on only when stored as true.
+  // Every other switch is on unless stored false.
   const optIn = ['older', 'seek'];
   const normalize = (value) => ({
     ...value,
@@ -25,12 +15,8 @@
           optIn.includes(k) ? value?.opts?.[k] === true : value?.opts?.[k] !== false,
         ]),
       ),
-      layout: value?.layoutConsent === 'granted' && value?.opts?.layout !== false,
     },
     lang: value?.lang === 'zh' ? 'zh' : 'en',
-    layoutConsent: ['granted', 'declined'].includes(value?.layoutConsent)
-      ? value.layoutConsent
-      : 'pending',
   });
   const classify = (facts = {}, value) => {
     const settings = normalize(value);
@@ -56,10 +42,9 @@
     rail: ['rail'],
     branch: ['branch'],
     bookmarks: ['bookmark'],
-    layout: ['layout'],
   };
   // The groups on the popup's Experimental page, in display order.
-  const experimental = ['scrolling', 'layout'];
+  const experimental = ['scrolling'];
   const groupOn = (value, group) => groups[group].every((k) => normalize(value).opts[k]);
   // Bookmarks show on the page only while Butter, the question rail and Bookmarks are all on.
   // Off hides them; the saved ones are kept.
@@ -71,7 +56,6 @@
     const next = normalize(value),
       on = !groupOn(value, group);
     for (const key of groups[group]) next.opts[key] = on;
-    if (group === 'layout' && on) next.layoutConsent = 'granted';
     return next;
   };
   // Once per install, from the service worker's install event: `value` is the stored settings,

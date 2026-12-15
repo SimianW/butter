@@ -1,9 +1,9 @@
-// The popup's Bookmarks and layouts rows (#108), shot from the real extension: one PNG per panel of
+// The popup's Bookmarks row (#108), shot from the real extension: one PNG per panel of
 // the approved mockup (mockups/popup-bookmarks.html, panels `after*`), at 360 px in the panel's
 // theme, plus the popup's height in English and in Chinese for every panel (Chrome caps a popup at
 // 600 px). Storage is seeded for each state through the extension's own worker: 12 bookmarks
-// (synthetic fixture rows, no chat text) and 14 chats of saved layouts (synthetic geometry, about
-// 3.4 MB); the popup asks the worker for usage and clears as it would for the reader. The active
+// (synthetic fixture rows, no chat text); the popup asks the worker for usage and clears as it
+// would for the reader. The active
 // tab is faked as a ChatGPT chat, so the master line says "Working in this chat" as in the mockup.
 //
 // Run: npm ci && node lab/harness/popup-bookmarks-shots.mjs
@@ -13,10 +13,7 @@
 // card, card, rows, second lines, Clear, pills, note, footer; relative to the popup) with the
 // mockup's at zoom 1, and fails on a difference over 1 px.
 // Fails when a state is over 600 px or a row's text overflows it.
-// Bookmarks is on the popup's main page and layouts on its Experimental page (with Smoother
-// scrolling, which they need, switched on here): each panel shows the page of the row it is about
-// (`page`, main unless it says experimental). The #108 mockup draws both rows on one page, so its
-// box comparison no longer matches.
+// The #108 mockup also draws the removed layouts row, so its box comparison no longer matches.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { launchButter, repo } from './runner/chromium.mjs';
@@ -37,23 +34,15 @@ const geometry = (root) => {
 };
 const defer = (fn) => cleanups.push(fn);
 
-// Each panel: its state over the defaults (light, Butter on, every switch on, layout consent
-// granted, both stores holding data), and a step taken in the popup before the shot.
+// Each panel: its state over the defaults (light, Butter on, every switch on, bookmarks saved), and
+// a step taken in the popup before the shot.
 const PANELS = [
-  { id: 'after', state: 'Everything on; 12 bookmarks and 14 chats of layouts saved' },
-  { id: 'after-empty', state: 'Everything on; nothing saved', bookmarks: 0, layouts: 0 },
+  { id: 'after', state: 'Everything on; 12 bookmarks saved' },
+  { id: 'after-empty', state: 'Everything on; nothing saved', bookmarks: 0 },
   { id: 'after-confirm', state: 'Clear on Bookmarks clicked: the question', step: 'ask-bookmarks' },
-  { id: 'after-confirm-layouts', state: 'Clear on layouts clicked: the question', step: 'ask-layouts', page: 'experimental' },
   { id: 'after-cleared', state: 'Bookmarks just cleared (held at "Cleared")', step: 'clear-bookmarks' },
   { id: 'after-off', state: 'Bookmarks switched off, 12 still saved', butter: { opts: { bookmark: false } } },
   { id: 'after-dark', state: 'As `after`, dark theme', dark: true },
-  {
-    id: 'after-tallest',
-    state: 'Layout consent pending (its note shows), 12 bookmarks saved',
-    butter: { layoutConsent: 'pending' },
-    layouts: 0,
-    page: 'experimental',
-  },
   // States the mockup does not draw (no box comparison): the spec's paused card and the rail note.
   { id: 'extra-paused', state: 'Butter paused: the whole card greys, Clear and switches still usable', butter: { enabled: false }, extra: true },
   { id: 'extra-needs-rail', state: 'Question rail off, Bookmarks on, nothing saved', butter: { opts: { rail: false } }, bookmarks: 0, extra: true },
@@ -65,7 +54,7 @@ try {
   let mockup = null;
   const { context, worker, errors } = await launchButter({ defer, name: 'butter-popup-shots', viewport: { width: 360, height: 900 } });
   const page = await context.newPage();
-  await page.goto(worker.url().replace('/storage/layout-worker.js', '/popup/popup.html'));
+  await page.goto(worker.url().replace('/storage/worker.js', '/popup/popup.html'));
   await page.waitForSelector('#sw-bookmarks');
   await page.evaluate(() => document.fonts.ready);
   if (process.env.MOCKUP) {
@@ -85,18 +74,15 @@ try {
     chrome.tabs.sendMessage = async () => ({ states: {} });
   });
 
-  // Synthetic store contents: 12 bookmarks over two fixture accounts, and `chats` saved layouts
-  // (valid geometry rows) sized so the popup reads "about 3.4 MB" for 14.
-  const seed = (bookmarks, chats) =>
+  // Synthetic store contents: `bookmarks` bookmarks over two fixture accounts.
+  const seed = (bookmarks) =>
     worker.evaluate(
-      async ([bookmarks, chats]) => {
+      async (bookmarks) => {
         const h = (c, i = 0) => (c + i.toString(16)).padEnd(64, c).slice(0, 64);
         const db = await database();
-        const tx = db.transaction(['bookmarks', 'geometry'], 'readwrite');
-        const marks = tx.objectStore('bookmarks'),
-          geometry = tx.objectStore('geometry');
+        const tx = db.transaction(['bookmarks'], 'readwrite');
+        const marks = tx.objectStore('bookmarks');
         marks.clear();
-        geometry.clear();
         for (let i = 0; i < bookmarks; i++) {
           const b = ButterBookmarks.clean({
             account: h(i < 8 ? 'a' : 'b'),
@@ -111,32 +97,9 @@ try {
           });
           marks.put({ ...b, key: ButterBookmarks.key(b) });
         }
-        const now = Date.now(),
-          perChat = 3_400_000 / 14;
-        // Two turns per chat: a row holds at most 20,000 blocks of at most 10,000,000.
-        for (let i = 0; i < chats; i++)
-          for (const turn of [0, 1]) {
-            const row = (n) => ({
-              schema: 4,
-              account: h('e'),
-              conv: h('f', i),
-              turn: h('1', turn),
-              msg: h('2', i * 2 + turn),
-              digest: h('3'),
-              layout: h('4'),
-              time: now,
-              metrics: [0, 0, 0, 0, 0, 0, 0],
-              blocks: Array.from({ length: n }, (_, k) => 9_000_000 + k + 0.125),
-              styles: [],
-              items: [],
-            });
-            const base = ButterLayoutCodec.bytes(ButterLayoutCodec.clean(row(1)));
-            const x = ButterLayoutCodec.clean(row(Math.round((perChat / 2 - base) / 12) + 1));
-            geometry.put({ ...x, key: ButterLayoutCodec.key(x), used: now, bytes: 0 });
-          }
         await new Promise((ok, no) => ((tx.oncomplete = ok), (tx.onerror = () => no(tx.error))));
       },
-      [bookmarks, chats],
+      bookmarks,
     );
   const measure = () =>
     page.evaluate(() => ({
@@ -149,8 +112,8 @@ try {
     const row = { id: panel.id, state: panel.state };
     for (const lang of ['en', 'zh']) {
       await page.emulateMedia({ colorScheme: panel.dark ? 'dark' : 'light', reducedMotion: 'reduce' });
-      await seed(panel.bookmarks ?? 12, panel.layouts ?? 14);
-      const butter = { enabled: true, lang, layoutConsent: 'granted', ...panel.butter, opts: { layout: true, rail: true, bookmark: true, older: true, seek: true, ...panel.butter?.opts } };
+      await seed(panel.bookmarks ?? 12);
+      const butter = { enabled: true, lang, ...panel.butter, opts: { rail: true, bookmark: true, older: true, seek: true, ...panel.butter?.opts } };
       await page.evaluate(async (butter) => {
         for (const st of Object.values(stores)) {
           clearTimeout(st.timer);
@@ -163,7 +126,6 @@ try {
       }, butter);
       await page.evaluate((next) => { if (document.querySelector('.page').dataset.page !== next) go(next); }, panel.page || 'main');
       if (panel.step === 'ask-bookmarks') await page.locator('button.lk[data-store="bookmarks"]').click();
-      if (panel.step === 'ask-layouts') await page.locator('button.lk[data-store="layouts"]').click();
       if (panel.step === 'clear-bookmarks') {
         await page.locator('button.lk[data-store="bookmarks"]').click();
         await page.locator('[data-store="bookmarks"][data-clear="confirm"]').click();

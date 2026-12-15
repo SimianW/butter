@@ -23,7 +23,6 @@ function popup(answers = {}, { reducedMotion = false } = {}) {
     animate: (keyframes, options) => animations.push([selector, keyframes, options]),
   });
   const usage = {
-    'butter-layout-usage': { conversations: 0, bytes: 0 },
     'butter-bookmark-usage': { count: 0, bytes: 0 },
     ...answers,
   };
@@ -95,7 +94,7 @@ function popup(answers = {}, { reducedMotion = false } = {}) {
     toggle: (key) => click({ target: { closest: () => ({ dataset: { switch: key } }) } }),
     // A footer language button ('en' or 'zh').
     language: (lang) => click({ target: { closest: () => ({ dataset: { lang } }) } }),
-    // A Clear, red Clear or Cancel button of a storage row ('bookmarks' or 'layouts').
+    // A Clear, red Clear or Cancel button of a storage row ('bookmarks').
     clear: (store, step) =>
       click({ target: { closest: () => ({ dataset: { clear: step, store } }) } }),
     read: (expression) => JSON.parse(vm.runInContext(`JSON.stringify(${expression})`, context)),

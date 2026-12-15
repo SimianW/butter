@@ -8,7 +8,7 @@ const { popup, rows, descriptions, tick } = require('./helpers/popup-fixture.cjs
 test('a stale startup session read cannot bring back a failure that was already cleared', async () => {
   const f = popup();
   f.changed({ butterFailures: { newValue: {} } }, 'session');
-  f.finish({ butter: { layoutConsent: 'granted' } }, { butterFailures: { rail: { rail: true } } });
+  f.finish({ butter: {} }, { butterFailures: { rail: { rail: true } } });
   await tick();
   assert.deepEqual(f.read('failures'), {});
   assert.doesNotMatch(f.html(), /class="row bad"|Unavailable for now/);
@@ -16,7 +16,7 @@ test('a stale startup session read cannot bring back a failure that was already 
 
 test('rows are labels wrapping their switches, in order on each page, with the copy in both languages', async () => {
   const f = popup();
-  f.finish({ butter: { layoutConsent: 'granted' } }, {});
+  f.finish({ butter: {} }, {});
   await tick();
   assert.deepEqual(rows(f.html()), [
     {
@@ -52,18 +52,11 @@ test('rows are labels wrapping their switches, in order on each page, with the c
       description: 'Preview while you drag the scrollbar',
       on: false,
     },
-    {
-      key: 'layout',
-      name: 'Remember long-chat layouts',
-      description: 'Needs Smoother scrolling',
-      on: true,
-    },
   ]);
   f.changed(
     {
       butter: {
         newValue: {
-          layoutConsent: 'granted',
           lang: 'zh',
           opts: { branch: false, rail: false, older: true, seek: true },
         },
@@ -78,7 +71,6 @@ test('rows are labels wrapping their switches, in order on each page, with the c
       description: '拖动滚动条先看预览，松手再加载',
       on: true,
     },
-    { key: 'layout', name: '记住长对话的布局', description: '再次打开时跳转更快', on: true },
   ]);
   f.go('main');
   assert.deepEqual(rows(f.html()), [
@@ -96,7 +88,7 @@ test('rows are labels wrapping their switches, in order on each page, with the c
 
 test('the header shows version_name as written and the footer links GitHub and the privacy policy for the language', async () => {
   const f = popup();
-  f.finish({ butter: { layoutConsent: 'granted' } }, {});
+  f.finish({ butter: {} }, {});
   await tick();
   const links = (html) =>
     [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)].map(([, href, text]) => ({
@@ -111,7 +103,7 @@ test('the header shows version_name as written and the footer links GitHub and t
     { href: 'https://github.com/SimianW/butter', text: 'GitHub' },
     { href: 'https://github.com/SimianW/butter/blob/main/PRIVACY.md', text: 'Privacy policy' },
   ]);
-  f.changed({ butter: { newValue: { layoutConsent: 'granted', lang: 'zh' } } }, 'local');
+  f.changed({ butter: { newValue: { lang: 'zh' } } }, 'local');
   assert.deepEqual(links(f.html()).slice(1), [
     { href: 'https://github.com/SimianW/butter', text: 'GitHub' },
     { href: 'https://github.com/SimianW/butter/blob/main/PRIVACY.zh-CN.md', text: '隐私政策' },
@@ -120,36 +112,9 @@ test('the header shows version_name as written and the footer links GitHub and t
   assert.match(f.html(), /PRIVACY\.zh-CN\.md"[^>]*>隐私政策<\/a>.*data-lang="zh".*data-lang="en"/s);
 });
 
-test('pending consent shows the note with the privacy link for the language, and the switch grants consent', async () => {
-  const f = popup();
-  f.finish({ butter: { lang: 'en', opts: { layout: true } } }, {});
-  await tick();
-  f.go('experimental');
-  // The note follows the layouts row's label and closes the card.
-  const note = (html) =>
-    html.match(
-      /data-switch="layout"[^>]*><\/button><\/label><div class="note">(.*?)<\/div><\/div>/,
-    )?.[1];
-  assert.equal(
-    note(f.html()),
-    'Off until you turn it on. Butter saves layout numbers only, never chat text, and deletes them after 30 days. <a target="_blank" rel="noopener" href="https://github.com/SimianW/butter/blob/main/PRIVACY.md">Privacy policy</a>',
-  );
-  assert.doesNotMatch(f.html(), /class="pend"|class="use/);
-  f.changed({ butter: { newValue: { lang: 'zh', opts: { layout: true } } } }, 'local');
-  assert.equal(
-    note(f.html()),
-    '打开前不会保存。Butter 只保存布局数字，不保存聊天内容，30 天后自动删除。<a target="_blank" rel="noopener" href="https://github.com/SimianW/butter/blob/main/PRIVACY.zh-CN.md">隐私政策</a>',
-  );
-  f.toggle('layout');
-  await tick();
-  assert.equal(f.saved.at(-1).butter.layoutConsent, 'granted');
-  assert.equal(f.saved.at(-1).butter.opts.layout, true);
-  assert.doesNotMatch(f.html(), /class="note"/);
-});
-
 test('the branch switch writes only the branch setting', async () => {
   const f = popup();
-  f.finish({ butter: { layoutConsent: 'granted', opts: { rail: false } } }, {});
+  f.finish({ butter: { opts: { rail: false } } }, {});
   await tick();
   f.toggle('branch');
   await tick();
@@ -165,7 +130,6 @@ test('switch and language clicks before the startup settings read are ignored, s
   const f = popup();
   const stored = {
     defaultsVersion: 2,
-    layoutConsent: 'granted',
     opts: { rail: false, older: true, seek: true },
   };
   f.toggle('branch');
@@ -201,10 +165,7 @@ const faulted = (html) =>
 
 test('a recorded failure replaces its row description with the fault text, in place of a warning card or chip', async () => {
   const f = popup();
-  f.finish(
-    { butter: { layoutConsent: 'granted' } },
-    { butterFailures: { branch: { branch: true } } },
-  );
+  f.finish({ butter: {} }, { butterFailures: { branch: { branch: true } } });
   await tick();
   assert.deepEqual(faulted(f.html()), ['branch']);
   assert.equal(descriptions(f.html()).branch, faultEn);
@@ -212,13 +173,10 @@ test('a recorded failure replaces its row description with the fault text, in pl
   // The description is a live region, so the fault text is announced when it appears.
   assert.match(f.html(), /<div class="d" role="status">Unavailable for now\./);
   assert.doesNotMatch(f.html(), /class="(?:warn|chip|warning-slot)"|<b>/);
-  f.changed({ butter: { newValue: { layoutConsent: 'granted', lang: 'zh' } } }, 'local');
+  f.changed({ butter: { newValue: { lang: 'zh' } } }, 'local');
   assert.equal(descriptions(f.html()).branch, faultZh);
   // Turning the group off clears its fault display.
-  f.changed(
-    { butter: { newValue: { layoutConsent: 'granted', opts: { branch: false } } } },
-    'local',
-  );
+  f.changed({ butter: { newValue: { opts: { branch: false } } } }, 'local');
   assert.deepEqual(faulted(f.html()), []);
   assert.equal(descriptions(f.html()).branch, 'Select text, ask about it in a new branch');
 });
@@ -226,7 +184,7 @@ test('a recorded failure replaces its row description with the fault text, in pl
 test('with two or more broken groups, each faulted row shows the short one-line fault text', async () => {
   const f = popup();
   f.finish(
-    { butter: { layoutConsent: 'granted' } },
+    { butter: {} },
     { butterFailures: { streaming: { cv: true }, branch: { branch: true } } },
   );
   await tick();
@@ -235,7 +193,7 @@ test('with two or more broken groups, each faulted row shows the short one-line 
   assert.equal(descriptions(f.html()).branch, 'Unavailable; resumes on its own.');
   assert.equal(descriptions(f.html()).rail, 'Click a question on the right to jump');
   assert.match(f.html(), /<div class="d" role="status">Unavailable; resumes/);
-  f.changed({ butter: { newValue: { layoutConsent: 'granted', lang: 'zh' } } }, 'local');
+  f.changed({ butter: { newValue: { lang: 'zh' } } }, 'local');
   assert.equal(descriptions(f.html()).streaming, '暂时不可用，Butter 会自动恢复。');
   assert.equal(descriptions(f.html()).branch, '暂时不可用，Butter 会自动恢复。');
   // Back to one broken group: its row shows the full text again.
@@ -243,7 +201,6 @@ test('with two or more broken groups, each faulted row shows the short one-line 
     {
       butter: {
         newValue: {
-          layoutConsent: 'granted',
           lang: 'zh',
           opts: { container: false, cv: false, throttle: false },
         },
@@ -258,7 +215,7 @@ test('with two or more broken groups, each faulted row shows the short one-line 
 test('paused marks the features card paused, keeps every switch as set, and shows no faults', async () => {
   const f = popup();
   f.finish(
-    { butter: { layoutConsent: 'granted', enabled: false, opts: { rail: false } } },
+    { butter: { enabled: false, opts: { rail: false } } },
     { butterFailures: { branch: { branch: true } } },
   );
   await tick();

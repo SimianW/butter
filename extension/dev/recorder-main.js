@@ -1,10 +1,9 @@
 // Dev build only. MAIN world, after seek/preview-main.js, dev/recorder.js and dev/sources.js:
-// records the seek and layout-cache hooks' summaries and the rail trace's events
+// records the seek hooks' summaries and the rail trace's events
 // (dev/rail-trace.js) for 30 s, and builds a snapshot when dev/content.js asks. Reads only Butter's own diagnostics and the page structure the
 // diagnostics snippets read; no page text, no requests.
 (() => {
-  const dump = globalThis.__seekDump,
-    cache = globalThis.__butterLayoutCache;
+  const dump = globalThis.__seekDump;
   const recorder = ButterDevRecorder.createRecorder();
 
   // Which conversation the page is on, as a per-page ordinal (0 for the one it loaded on). The
@@ -37,7 +36,7 @@
   let lastSeek = null,
     lastPress = null;
 
-  // Layout-cache hooks name a turn by its key; the file has its index in the turn order instead.
+  // Hooks name a turn by its key; the file has its index in the turn order instead.
   // The order is looked up again when a key is missing from it, at most once a second.
   let order = new Map(),
     orderAt = -Infinity;
@@ -62,7 +61,6 @@
     recorder.record(type, key === undefined ? fields : { ...fields, turn: turnIndex(key) }, t);
   };
   if (dump) dump.tap = listen;
-  if (cache) cache.tap = listen;
   // The rail trace's events, from the isolated world (dev/rail-trace.js).
   document.addEventListener('butter-dev-rail', (e) => {
     let m;
@@ -127,22 +125,18 @@
     const current = currentConversation();
     const now = performance.now(),
       date = new Date();
-    // Butter's memory is copied here, before any of the DOM reads the snapshot runs below.
+    // The turn order is read here, before any of the DOM reads the snapshot runs below.
     let page;
     try {
       page = ButterDevSources.collect({
         document,
         getComputedStyle,
-        now,
-        cache,
-        core: globalThis.__butterSeekCore,
-        heightCache: globalThis.__heightCacheDump,
         seeking: globalThis.__butterSeeking,
         lastSeek: lastSeek?.conversation === current ? lastSeek.fields : null,
         previewRoot: () => document.querySelector('butter-seek-preview')?.shadowRoot,
       });
     } catch {
-      page = { turns: { unavailable: 'error' }, usage: {} };
+      page = { turns: { unavailable: 'error' } };
     }
     const snapshot = recorder.snapshot({
       now,
@@ -165,7 +159,6 @@
         turns: page.turns,
         rail: railPart(),
         failures: () => request.failures,
-        usage: { saved: () => request.usage, ...page.usage },
       },
     });
     document.dispatchEvent(

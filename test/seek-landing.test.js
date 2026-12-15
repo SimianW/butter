@@ -1,6 +1,6 @@
-// The seek preview's landing on stored layouts (seek/preview-main.js, layout-check-main.js, the
-// layout store over the worker fixture): queued and adopted geometry, invalidation, the render
-// before rail state, and valid scroll destinations. Unit seam, the MAIN-world scripts in a vm.
+// The seek preview's render and landing (seek/preview-main.js, landing-check-main.js): the render
+// before rail state, ink checks, excerpts, and valid scroll destinations. Unit seam, the MAIN-world
+// scripts in a vm.
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   status = require('../extension/shared/status.js');
@@ -12,13 +12,12 @@ const seek = require(
       ? process.env.REVIEW_SOURCE + '/seek/core-main.js'
       : '../extension/seek/core-main.js',
   ),
-  layoutCheck = require(
+  landingCheck = require(
     process.env.REVIEW_SOURCE
-      ? process.env.REVIEW_SOURCE + '/seek/layout-check-main.js'
-      : '../extension/seek/layout-check-main.js',
+      ? process.env.REVIEW_SOURCE + '/seek/landing-check-main.js'
+      : '../extension/seek/landing-check-main.js',
   );
 const conv = '00000000-0000-0000-0000-000000000000';
-const texts = { t: { q: 'question', answer: 'answer', msg: 'm', ids: ['m'] } };
 const record = {
   conv,
   ready: true,
@@ -35,12 +34,8 @@ const record = {
 function fixture() {
   const events = {},
     resizeObservers = [];
-  let restoring = false,
-    prematureReads = 0,
-    turnObserver = null; // the layout cache's document observer
   class Element {
     get clientWidth() {
-      if (restoring && block.style.containIntrinsicSize !== 'auto 26px') prematureReads++;
       return 1258;
     }
   }
@@ -52,7 +47,7 @@ function fixture() {
     querySelector: () => turn,
     querySelectorAll: () => [turn],
   });
-  const block = { style: {}, setAttribute() {}, removeAttribute() {} }; // restore() marks it
+  const block = { style: {}, setAttribute() {}, removeAttribute() {} };
   const turn = {
     ...block,
     nodeType: 1,
@@ -86,7 +81,7 @@ function fixture() {
     devicePixelRatio: 1,
     Element,
     performance: { now: () => 1 },
-    __butterLayoutCheck: layoutCheck,
+    __butterLandingCheck: landingCheck,
     __butterSeekCore: seek,
     TextEncoder,
     crypto,
@@ -103,156 +98,35 @@ function fixture() {
       observe() {}
       unobserve() {}
     },
-    MutationObserver: function (fn) {
-      this.observe = (target) => target === document && (turnObserver = fn);
+    MutationObserver: function () {
+      this.observe = () => {};
     },
     getComputedStyle: () => ({ font: '16px system-ui' }),
   };
-  const storage = require('./helpers/layout-fixture.cjs').attachStorage(ctx, events);
+  ctx.document.dispatchEvent = () => {};
   const own = require('node:path').join(__dirname, '../extension');
   vm.createContext(Object.assign(ctx, { window: ctx }));
   // REVIEW_SOURCE may point at an older tree; load the scripts it lacks from this repo's extension/.
   const sourceOf = (name) => {
     const file = `${process.env.REVIEW_SOURCE || own}/${name}.js`;
-    return name !== 'seek/layout-cache-main' && !fs.existsSync(file) ? `${own}/${name}.js` : file;
+    return !fs.existsSync(file) ? `${own}/${name}.js` : file;
   };
   const load = (name) => vm.runInContext(fs.readFileSync(sourceOf(name), 'utf8'), ctx);
-  const main = 'layout-persistence layout-lean layout-cache preview-texts landing seek-diagnostics';
+  const main = 'preview-texts landing seek-diagnostics';
   const shared = ['shared/theme-main', 'shared/leave-gesture-main', 'page/reader-main']; // manifest order
   [...shared, ...main.split(' ').map((n) => `seek/${n}-main`)].forEach(load);
-  storage.account();
   return {
     ctx,
     sc,
     turn,
     block,
-    disk: storage.worker.disk,
     load,
     resizeObservers,
-    get prematureReads() {
-      return prematureReads;
-    },
-    store: ctx.__butterLayoutCache,
-    cache: ctx.__butterLayoutCache,
     event: (name, detail) => {
       for (const fn of events[name] || []) fn({ detail });
     },
-    // ChatGPT mounts the turn again: the cache's observer restores it, before any layout read.
-    restore() {
-      restoring = true;
-      turnObserver([{ target: {}, addedNodes: [turn], removedNodes: [] }]);
-      restoring = false;
-    },
   };
 }
-test('S1 queued geometry keeps its measurement content and layout identity', async () => {
-  for (const change of ['font', 'content']) {
-    const f = fixture();
-    await f.store.setTexts(conv, texts);
-    f.store.record('t', record);
-    if (change === 'font') f.ctx.getComputedStyle = () => ({ font: '18px system-ui' });
-    else await f.store.setTexts(conv, { t: { ...texts.t, answer: 'edited answer' } });
-    await f.store.flush();
-    assert.equal(
-      f.disk.size,
-      0,
-      `${change}: stale queued geometry must not be persisted under the new identity`,
-    );
-    assert.equal(Object.keys(f.store.records(f.sc)).length, 0);
-  }
-});
-test('S2 adopted geometry is revalidated before preview reads and remount restore', async (t) => {
-  for (const change of ['theme', 'font', 'digest', 'expiry'])
-    for (const use of ['preview', 'restore']) {
-      const f = fixture();
-      await f.store.setTexts(conv, texts);
-      f.store.record('t', record);
-      await f.store.flush();
-      f.cache.adopt(f.store.records(f.sc), f.sc);
-      assert.ok(f.cache.get('t'));
-      if (change === 'theme') f.ctx.document.documentElement.className = 'dark';
-      if (change === 'font') f.ctx.getComputedStyle = () => ({ font: '18px system-ui' });
-      if (change === 'digest')
-        await f.store.setTexts(conv, { t: { ...texts.t, answer: 'edited answer' } });
-      if (change === 'expiry') {
-        const now = Date.now();
-        t.mock.method(Date, 'now', () => now + layoutCheck.TTL + 1);
-      }
-      assert.equal(
-        Object.keys(f.store.records(f.sc)).length,
-        0,
-        `${change}: storage must reject the record`,
-      );
-      if (use === 'preview')
-        assert.equal(
-          f.cache.get('t'),
-          null,
-          `${change}: preview must retire stale adopted geometry`,
-        );
-      else {
-        f.restore();
-        assert.equal(
-          f.block.style.containIntrinsicSize,
-          undefined,
-          `${change}: stale block height must not be restored`,
-        );
-      }
-      assert.equal(
-        f.ctx.__heightCacheDump().entries.length,
-        0,
-        'Rejected adopted entries must be removed',
-      );
-      t.mock.restoreAll();
-    }
-});
-test('S3 warm layouts prepare after write invalidation without fetched source', async () => {
-  const f = fixture();
-  // Expose the real preparation closure only in this VM; production has no extra API.
-  const source = fs.readFileSync(
-    `${process.env.REVIEW_SOURCE || require('node:path').join(__dirname, '../extension')}/seek/preview-main.js`,
-    'utf8',
-  );
-  vm.runInContext(
-    source.replace(/\}\)\(\);\s*$/, 'globalThis.prepareForTest = prepare;})();'),
-    f.ctx,
-  );
-  await f.store.setTexts(conv, texts);
-  f.store.record('t', record);
-  await f.store.flush();
-  f.event('butter-seek-data', { conv, before: false, j: { messages: [] } });
-  await new Promise(setImmediate);
-  f.event('butter-seek-write', { conv });
-  // The document recorder runs after the send, even though the SSE answer is not fetched source.
-  f.cache.adopt({ t: record }, f.sc);
-  const prep = f.ctx.prepareForTest(f.sc);
-  assert.ok(prep, 'Fresh warm layouts must prepare without another history GET');
-  assert.equal(prep.layoutTurns, 1);
-  assert.equal(prep.flat.find((x) => !x.estimate).it.text, 'answer');
-  assert.equal(prep.storedTurns, 0);
-  assert.equal(
-    Object.keys(f.store.records(f.sc)).length,
-    0,
-    'Stored invalidation must remain intact',
-  );
-});
-test('S5 stored heights install as the turn mounts, before any native layout read', async () => {
-  const f = fixture();
-  await f.store.setTexts(conv, texts);
-  f.store.record('t', record);
-  await f.store.flush();
-  f.cache.adopt(f.store.records(f.sc), f.sc);
-  f.restore();
-  assert.equal(
-    f.block.style.containIntrinsicSize,
-    'auto 26px',
-    'The fixture must exercise actual stored restoration',
-  );
-  assert.equal(
-    f.prematureReads,
-    0,
-    'Validation must not read native clientWidth before heights are installed',
-  );
-});
 test('the product render completes before publishing rail state for a known preview', () => {
   const f = fixture();
   f.ctx.NodeFilter = { SHOW_TEXT: 4 };
@@ -312,23 +186,6 @@ test('the product render completes before publishing rail state for a known prev
   assert.equal(decision.render.layout, true);
   assert.equal(decision.render.unseen, false);
   assert.equal(decision.render.modelLength, 1);
-});
-test('S5 resize and font events retire the fingerprint without reading layout inside restore', async () => {
-  for (const event of ['resize', 'loading', 'loadingdone']) {
-    const f = fixture();
-    await f.store.setTexts(conv, texts);
-    f.store.record('t', record);
-    await f.store.flush();
-    f.cache.adopt(f.store.records(f.sc), f.sc);
-    f.event(event);
-    f.restore();
-    assert.equal(
-      f.block.style.containIntrinsicSize,
-      undefined,
-      event + ' must prevent stale restoration',
-    );
-    assert.equal(f.prematureReads, 0, 'Rejecting a stale record reads no layout');
-  }
 });
 test('a nested math or answer box is not proof of ink when its text is clipped away', () => {
   const f = fixture(),
@@ -406,35 +263,6 @@ test('a nested math or answer box is not proof of ink when its text is clipped a
     'Intersecting child element boxes must not hide the absence of visible text',
   );
 });
-test('S1 rendered column resize invalidates adopted geometry before restore', async () => {
-  const f = fixture();
-  let width = 768;
-  const column = { getBoundingClientRect: () => ({ width }) };
-  f.sc.querySelector = () => column;
-  await f.store.setTexts(conv, texts);
-  f.store.record('t', record);
-  await f.store.flush();
-  f.cache.adopt(f.store.records(f.sc), f.sc);
-  const before = f.store.refreshLayout(f.sc);
-  width = 600;
-  for (const observer of f.resizeObservers) observer([{ target: column, contentRect: { width } }]);
-  f.restore();
-  assert.equal(
-    f.block.style.containIntrinsicSize,
-    undefined,
-    'Column resize must reject adopted restore before another fingerprint read',
-  );
-  assert.notEqual(f.store.refreshLayout(f.sc), before, 'Only the rendered column changed');
-  assert.equal(Object.keys(f.store.records(f.sc)).length, 0);
-  assert.equal(JSON.parse(f.store.refreshLayout(f.sc)).column, 600);
-  f.sc.querySelector = () => null;
-  assert.equal(
-    JSON.parse(f.store.refreshLayout(f.sc)).column,
-    null,
-    'An unavailable column must not guess a reusable rendered width',
-  );
-});
-
 test('S3 fallback excerpts begin with visible text after leading blank lines', () => {
   const result = seek.previewExcerpt(
     { h: 1000, q: '', answer: '\n'.repeat(100) + 'visible text' },
@@ -450,191 +278,6 @@ test('S3 fallback excerpts begin with visible text after leading blank lines', (
     'The whitespace-only selected slice must also trim its tail fallback',
   );
   assert.ok(seek.previewExcerpt({ h: 1000, q: '  ', answer: '\n'.repeat(3000) }, 0).text.trim());
-});
-
-test('S4 preparation and storage flush reuse one fingerprint per batch', async () => {
-  const f = fixture();
-  let styles = 0,
-    scripts = 0;
-  f.ctx.getComputedStyle = () => {
-    styles++;
-    return { font: '16px system-ui' };
-  };
-  Object.defineProperty(f.ctx.document, 'scripts', {
-    get() {
-      scripts++;
-      return [];
-    },
-  });
-  const rows = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['t' + i, texts.t]));
-  await f.store.setTexts(conv, rows);
-  for (const id of Object.keys(rows)) f.store.record(id, record);
-  styles = scripts = 0;
-  await f.store.flush();
-  assert.equal(styles, 1, 'A storage flush computes its current identity once');
-  assert.equal(scripts, 1);
-  f.cache.adopt(Object.fromEntries(Object.keys(rows).map((id) => [id, record])), f.sc);
-  styles = scripts = 0;
-  for (const id of Object.keys(rows)) assert.ok(f.cache.get(id));
-  assert.equal(styles, 0, 'Warm cache lookups do not need a stored-layout fingerprint');
-  assert.equal(scripts, 0);
-  f.load('seek/preview-main');
-  const source = fs.readFileSync(
-    require('node:path').join(
-      process.env.REVIEW_SOURCE || require('node:path').join(__dirname, '../extension'),
-      'seek/preview-main.js',
-    ),
-    'utf8',
-  );
-  vm.runInContext(
-    source.replace(/\}\)\(\);\s*$/, 'globalThis.prepareForTest=prepare;})();'),
-    f.ctx,
-  );
-  styles = scripts = 0;
-  f.ctx.prepareForTest(f.sc);
-  assert.equal(
-    styles,
-    1,
-    'Preparation shares its fingerprint across cache lookups and stored reads',
-  );
-  assert.equal(scripts, 1);
-});
-
-test('WARM dispatch refreshes invalidated stored fingerprints before restore and precedes semantic work', async () => {
-  for (const { stored, error = 0, unstable = false } of [
-    { stored: false },
-    { stored: true },
-    { stored: true, error: 40 },
-    { stored: true, error: 40, unstable: true },
-  ]) {
-    const f = fixture(),
-      frames = [];
-    let now = 0,
-      dispatched = false,
-      selections = 0,
-      lookups = 0;
-    if (stored) {
-      await f.store.setTexts(conv, texts);
-      f.store.record('t', record);
-      await f.store.flush();
-      f.cache.adopt(f.store.records(f.sc), f.sc);
-      // During a long native hold, RO may retire an otherwise unchanged column fingerprint.
-      for (const observer of f.resizeObservers)
-        observer([{ target: f.sc, contentRect: { width: 1258 } }]);
-    }
-    Object.assign(f.ctx, {
-      Event: class {},
-      CustomEvent: class {},
-      CSS: { escape: (x) => x },
-      clearInterval() {},
-      matchMedia: () => ({ matches: true }),
-      requestAnimationFrame: (fn) => frames.push(fn),
-      __butterAnchorVisibleNeedles: () => {
-        assert.ok(dispatched, 'Anchor selection must follow destination dispatch');
-        selections++;
-        return [{ needle: 'visible text', y: 52 }];
-      },
-      __butterAnchorTextBoxes: () => {
-        lookups++;
-        return [{ top: 52 + error - (unstable ? 0 : f.sc.scrollTop - 100) }];
-      },
-      __butterAnchorVisibleSwap: () => ({ items: 0 }),
-    });
-    f.ctx.performance.now = () => now;
-    let probeFacts = {};
-    f.ctx.CustomEvent = class {
-      constructor(type, options = {}) {
-        this.type = type;
-        this.detail = options.detail;
-      }
-    };
-    f.ctx.document.dispatchEvent = (e) => {
-      if (e.type === 'butter-status-response') Object.assign(probeFacts, JSON.parse(e.detail));
-    };
-    f.sc.isConnected = true;
-    f.sc.dispatchEvent = () => {
-      dispatched = true;
-      if (stored) {
-        f.restore();
-        assert.equal(
-          f.block.style.containIntrinsicSize,
-          'auto 26px',
-          'Stored restore must survive fingerprint invalidation during a long hold',
-        );
-        assert.equal(
-          f.prematureReads,
-          0,
-          'Refresh occurs before dispatch, never inside clientWidth restore',
-        );
-      }
-    };
-    f.sc.scrollTop = 100;
-    f.turn.parentElement.getBoundingClientRect = () => ({ top: -16, bottom: 504 });
-    const model = [
-      {
-        id: 't',
-        index: 0,
-        top: 84,
-        h: 1000,
-        litTop: 0,
-        litH: 1000,
-        known: true,
-        layout: true,
-        stored,
-        items: [],
-      },
-    ];
-    f.ctx.testActive = {
-      sc: f.sc,
-      conv,
-      prep: { model, previewModel: [{ ...model[0], top: 0 }], flat: [], maxTop: 4300 },
-      startTop: 0,
-      lastTop: 100,
-      previewTop: 16,
-      insetTop: 52,
-      hostRect: { x: 0, y: 52, width: 768, height: 500 },
-      rendered: new Map([[0, {}]]),
-    };
-    f.ctx.testActive.prep.flat = [{ turn: 0 }];
-    f.ctx.testEst = { hidden: true };
-    const source = fs.readFileSync(
-      require('node:path').join(
-        process.env.REVIEW_SOURCE || require('node:path').join(__dirname, '../extension'),
-        'seek/preview-main.js',
-      ),
-      'utf8',
-    );
-    vm.runInContext(
-      source.replace(
-        /\}\)\(\);\s*$/,
-        'active=testActive;revealOwner=active;est=testEst;globalThis.finishForTest=finish;})();',
-      ),
-      f.ctx,
-    );
-    f.ctx.finishForTest('pointerup');
-    for (let i = 0; frames.length && i < 20; i++) {
-      now += 16;
-      frames.shift()();
-    }
-    assert.ok(f.ctx.testActive.readable, 'Readiness still completes');
-    f.event('butter-status-request');
-    assert.equal(
-      status.classify(probeFacts, { opts: { seek: true } }).seek,
-      unstable ? 'fail' : 'ok',
-      'A normal release engages seek only when its landing succeeds',
-    );
-    assert.equal(selections, 1, 'Warm and stored landings both select a visible anchor');
-    assert.equal(
-      lookups,
-      unstable ? 4 : error ? 2 : 1,
-      'Alignment or exhausted passes must stop repeated text/range traversal',
-    );
-    assert.equal(
-      f.sc.scrollTop,
-      100 + (unstable ? 3 * error : error),
-      'The bounded correction keeps the same landing',
-    );
-  }
 });
 
 test('F6 first-question and semantic landings validate the achievable scroll destination', () => {

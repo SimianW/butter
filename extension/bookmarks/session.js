@@ -14,7 +14,7 @@
 //
 // Adapters:
 // - `store(type, fields)`: resolves to the worker's response (bookmarks/client.js `send`).
-// - `hash(string)`: resolves to its SHA-256 hex digest, as layouts hash ids.
+// - `hash(string)`: resolves to its SHA-256 hex digest.
 // - `page.answers()`: the answers rendered now, `[{ id, paragraphs() }]` by raw message id;
 //   `paragraphs()` gives their texts, or undefined once the answer left the page.
 //   `page.answered(questionId)`: that question's turn is mounted with an answer in it.

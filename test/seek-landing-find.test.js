@@ -118,7 +118,7 @@ function release({ model, target, offset = 100, layout = false, parent = 'own', 
   ctx.window = ctx;
   for (const f of [
     'seek/core-main.js',
-    'seek/layout-check-main.js',
+    'seek/landing-check-main.js',
     'seek/preview-texts-main.js',
     'seek/landing-main.js',
     'seek/seek-diagnostics-main.js',
@@ -263,7 +263,7 @@ test('a release whose found turn never mounts ends at the commit position', () =
 // Review N3: a search whose answer is not a number (a model with no top for the turn after the
 // last mounted one) moves nowhere.
 test('the release search ignores a search answer that is not a number', () => {
-  const { finder } = require(`${tree}/seek/layout-check-main.js`);
+  const { finder } = require(`${tree}/seek/landing-check-main.js`);
   const find = finder({ limit: 4 }),
     look = () => ({
       index: 1,
@@ -275,12 +275,12 @@ test('the release search ignores a search answer that is not a number', () => {
   for (let t = 0; t <= 2000; t += 16) assert.equal(find(t, 0, look), null, `at ${t} ms`);
 });
 
-// layoutCheck.finder's timing rule, directly: a search is due once scrollTop has stayed put for 5
+// landingCheck.finder's timing rule, directly: a search is due once scrollTop has stayed put for 5
 // unmounted frames and 250 ms; a scrollTop change, a frame with the target mounted (scrollTop NaN)
 // or a search starts the stillness over; at most `limit` searches; findTurn's input is read only
 // when one is due.
 test('the release search waits 5 still frames and 250 ms, restarts on a scroll, and stops at its limit', () => {
-  const { finder } = require(`${tree}/seek/layout-check-main.js`);
+  const { finder } = require(`${tree}/seek/landing-check-main.js`);
   let reads = 0;
   // Turn 0 mounted; the target, turn 1, starts after it; the destination's offset is -52 (an
   // estimated question below the header): findTurn says 1000 - 52.

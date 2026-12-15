@@ -8,14 +8,10 @@ export const maxLines = 500;
 export const maxLinesCaps = {
   'extension/bookmarks/content.js': 549,
   'extension/seek/core-main.js': 570,
-  'extension/seek/layout-cache-main.js': 798,
-  'extension/seek/preview-main.js': 1142,
-  'lab/harness/dev-capture-qa.mjs': 799,
-  'lab/harness/popup-qa.mjs': 510,
-  'test/dev-sources.test.js': 517,
-  'test/height-cache-dom.test.js': 1303,
-  'test/layout-storage.test.js': 530,
-  'test/seek-landing.test.js': 914,
+  'extension/seek/preview-main.js': 1097,
+  'lab/harness/dev-capture-qa.mjs': 798,
+  'lab/harness/popup-qa.mjs': 506,
+  'test/seek-landing.test.js': 557,
 };
 
 const rules = {
@@ -47,7 +43,7 @@ export default [
   {
     files: ['extension/**/*.js'],
     ignores: [
-      'extension/storage/layout-worker.js',
+      'extension/storage/worker.js',
       'extension/branch/worker.js',
       'extension/dev/worker.js',
     ],
@@ -60,7 +56,7 @@ export default [
   // The service worker gets worker globals instead of window globals.
   {
     files: [
-      'extension/storage/layout-worker.js',
+      'extension/storage/worker.js',
       'extension/branch/worker.js',
       'extension/dev/worker.js',
     ],
@@ -75,12 +71,10 @@ export default [
   // earlier one (in manifest.json, popup.html or importScripts order) defines.
   {
     files: [
-      'extension/storage/layout-bridge.js',
       'extension/shared/settings.js',
-      'extension/consent/layout-consent.js',
       'extension/bookmarks/notice.js',
       'extension/popup/popup.js',
-      'extension/storage/layout-worker.js',
+      'extension/storage/worker.js',
     ],
     languageOptions: { globals: { ButterStatus: 'readonly' } }, // defined in shared/status.js
   },
@@ -96,7 +90,7 @@ export default [
     languageOptions: { globals: { ButterTheme: 'readonly' } }, // defined in shared/theme.js
   },
   {
-    files: ['extension/consent/layout-consent.js', 'extension/bookmarks/notice.js'],
+    files: ['extension/bookmarks/notice.js'],
     languageOptions: { globals: { ButterCard: 'readonly' } }, // defined in consent/card.js
   },
   {
@@ -167,7 +161,7 @@ export default [
   },
   {
     // Command keys (commands/keys.js): content scripts after it in manifest order, and the worker
-    // side, which storage/layout-worker.js loads after it.
+    // side, which storage/worker.js loads after it.
     files: [
       'extension/bookmarks/content.js',
       'extension/branch/content.js',
@@ -176,7 +170,7 @@ export default [
     languageOptions: { globals: { ButterCommandKeys: 'readonly' } },
   },
   {
-    // Loaded by storage/layout-worker.js, which defines the database, its requests and the queue.
+    // Loaded by storage/worker.js, which defines the database, its requests and the queue.
     files: ['extension/bookmarks/worker.js'],
     languageOptions: {
       globals: {
@@ -193,16 +187,8 @@ export default [
     languageOptions: { globals: { ButterPopup: 'readonly' } }, // defined in popup/model.js
   },
   {
-    files: [
-      'extension/seek/anchor-main.js',
-      'extension/seek/layout-cache-main.js',
-      'extension/seek/layout-persistence-main.js',
-    ],
-    languageOptions: { globals: { __butterLayoutCheck: 'readonly' } }, // defined in seek/layout-check-main.js
-  },
-  {
-    files: ['extension/seek/layout-persistence-main.js', 'extension/storage/layout-worker.js'],
-    languageOptions: { globals: { ButterLayoutCodec: 'readonly' } }, // defined in seek/layout-codec.js
+    files: ['extension/seek/anchor-main.js'],
+    languageOptions: { globals: { __butterLandingCheck: 'readonly' } }, // seek/landing-check-main.js
   },
   {
     // Ask in branch: classic scripts in manifest order (logic, run, page, ui, content).
@@ -249,11 +235,6 @@ export default [
       },
     },
   },
-  {
-    // The store worker's queue and message handler, which dev/worker.js imports.
-    files: ['extension/dev/worker.js'],
-    languageOptions: { globals: { serial: 'readonly', handle: 'readonly' } },
-  },
   // Files that also export themselves for node --test, behind a `typeof module` check.
   {
     files: [
@@ -262,8 +243,7 @@ export default [
       'extension/shared/leave-gesture.js',
       'extension/shared/leave-gesture-main.js',
       'extension/seek/seek-meta.js',
-      'extension/seek/layout-codec.js',
-      'extension/seek/layout-check-main.js',
+      'extension/seek/landing-check-main.js',
       'extension/seek/core-main.js',
       'extension/branch/logic.js',
       'extension/branch/run.js',

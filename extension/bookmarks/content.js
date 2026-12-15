@@ -20,8 +20,8 @@
     /(^| )(rail|bookmark)( |$)/.test(document.documentElement?.getAttribute('data-butter-off'));
   const convOfPath = () => /\/c\/([0-9a-f-]{36})/.exec(location.pathname)?.[1] ?? null;
 
-  // ---- The session, over the store client, the page reader and the DOM below. Ids are hashed as
-  // layouts hash them.
+  // ---- The session, over the store client, the page reader and the DOM below. Ids are hashed
+  // (SHA-256 hex).
   const sha256 = (s) =>
     crypto.subtle
       .digest('SHA-256', new TextEncoder().encode(s))

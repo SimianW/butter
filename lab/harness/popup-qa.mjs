@@ -11,7 +11,7 @@ import os from 'node:os';
 import { repo } from './runner/chromium.mjs';
 import { evidenceShot } from './runner/shot.mjs';
 import { liveRegions, mockupComparer } from './popup/mockup.mjs';
-import { POPUP_HEIGHT, checkFixedHeight, checkFooterStill, checkFreshInstall, checkExperimentalCard, checkLayoutsLive, checkPages, checkScrollsInside, experimentalCases, experimentalPanels, seedStores } from './popup/experimental.mjs';
+import { POPUP_HEIGHT, checkFixedHeight, checkFooterStill, checkFreshInstall, checkExperimentalCard, checkPages, checkScrollsInside, experimentalCases, experimentalPanels, seedStores } from './popup/experimental.mjs';
 const shots = process.env.BUTTER_SHOTS || '/tmp/butter-popup-build';
 await fs.mkdir(shots, { recursive: true });
 const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'butter-popup-qa-'));
@@ -32,7 +32,7 @@ const redesignMockup = process.env.BUTTER_REDESIGN_MOCKUP, redesignSide = proces
 assert.ok(['before', 'after'].includes(redesignSide), `BUTTER_REDESIGN_SIDE must be before or after, not ${redesignSide}`);
 const redesignStates = {
   default: '13-en-branch-on-light', paused: '10-en-paused-light', 'rail-fault': '19-en-rail-fault-light',
-  'layouts-pending': '20-en-layouts-pending-light', 'clear-confirm': '21-en-clear-confirm-light',
+  'clear-confirm': '21-en-clear-confirm-light',
   'branch-off': '14-en-branch-off-light', 'branch-fault': '15-en-branch-failed-light',
   dark: '13-en-branch-on-dark', zh: '16-zh-branch-on-light',
 };
@@ -44,7 +44,7 @@ const redesignExcluded = {};
 const experimentalMockup = process.env.BUTTER_EXPERIMENTAL_MOCKUP;
 try {
   const worker = browser.serviceWorkers()[0] || await browser.waitForEvent('serviceworker');
-  const popupUrl = worker.url().replace('/storage/layout-worker.js', '/popup/popup.html');
+  const popupUrl = worker.url().replace('/storage/worker.js', '/popup/popup.html');
   const page = await browser.newPage();
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => requests.push(r.url()));
@@ -57,35 +57,33 @@ try {
       return { states: {} };
     };
   });
-  // A fresh profile is a real install: the rail and Bookmarks start on, Smoother scrolling and
-  // layouts off, and no consent card shows.
+  // A fresh profile is a real install: the rail and Bookmarks start on, Smoother scrolling off, and
+  // no consent card shows.
   const fresh = await checkFreshInstall(browser, worker);
   // Initialize the database through its public API before seeding.
   await page.evaluate(async () => {
-    await chrome.storage.local.set({ butter: { layoutConsent: 'granted' } });
+    await chrome.storage.local.set({ butter: {} });
     await refreshAll();
   });
   let cases = [
     // A state's `page` is the popup page it shows (main unless it says experimental, #158);
     // Smoother scrolling is on unless it is `fresh` or its `opts` say otherwise.
     ['01-normal', {}], ['02-problem', { broken: true }], ['03-away', { away: true }],
-    ['04-paused', { paused: true }], ['05-confirm', { clear: 'confirm', page: 'experimental' }], ['06-cleared', { clear: 'done', page: 'experimental' }],
-    ['07-normal', {}], ['08-problem', { broken: true }], ['09-en-memory-off', { lang: 'en', memory: false, page: 'experimental' }],
+    ['04-paused', { paused: true }], ['05-confirm', { clear: 'confirm', saved: true }], ['06-cleared', { clear: 'done', saved: true }],
+    ['07-normal', {}], ['08-problem', { broken: true }], ['09-en-experimental', { lang: 'en', page: 'experimental' }],
     ['10-en-paused', { lang: 'en', paused: true }], ['11-melt', { animation: true }], ['12-melt', { animation: true }],
     // Ask in branch (#30): on, off and failed in both languages; refs are panels of the approved mockup.
     ['13-en-branch-on', { lang: 'en' }], ['14-en-branch-off', { lang: 'en', branch: false }],
     ['15-en-branch-failed', { lang: 'en', broken: 'branch' }], ['16-zh-branch-on', { lang: 'zh' }],
     ['17-zh-branch-off', { lang: 'zh', branch: false }], ['18-zh-branch-failed', { lang: 'zh', broken: 'branch' }],
     // English states for the #35 redesign panels.
-    ['19-en-rail-fault', { lang: 'en', broken: true }], ['20-en-layouts-pending', { lang: 'en', consent: 'pending', page: 'experimental' }],
-    ['21-en-clear-confirm', { lang: 'en', clear: 'confirm', page: 'experimental' }],
-    // The consent note in Chinese, for the fixed height (05 covers the Chinese clear confirmation).
-    ['22-zh-layouts-pending', { lang: 'zh', consent: 'pending', page: 'experimental' }],
+    ['19-en-rail-fault', { lang: 'en', broken: true }],
+    ['21-en-clear-confirm', { lang: 'en', clear: 'confirm', saved: true }],
     // The main page's worst case: every group on it that can fail has failed, each on one line,
     // with Bookmarks' Clear after its fault (Smoother scrolling's fault shows on the Experimental
     // page; its worst cases are 31 and 51).
-    ['23-en-all-faults-pending', { lang: 'en', consent: 'pending', saved: true, broken: ['streaming', 'rail', 'branch', 'bookmarks'] }],
-    ['24-zh-all-faults-pending', { lang: 'zh', consent: 'pending', saved: true, broken: ['streaming', 'rail', 'branch', 'bookmarks'] }],
+    ['23-en-all-faults', { lang: 'en', saved: true, broken: ['streaming', 'rail', 'branch', 'bookmarks'] }],
+    ['24-zh-all-faults', { lang: 'zh', saved: true, broken: ['streaming', 'rail', 'branch', 'bookmarks'] }],
     // The Experimental row and page (#158), in both languages.
     ...experimentalCases,
   ];
@@ -107,7 +105,7 @@ try {
     await page.evaluate(async config => {
       for (const st of Object.values(stores)) { clearTimeout(st.timer); st.clear = 'idle'; }
       fixtureConnected = !config.away;
-      const value = ButterStatus.normalize({ layoutConsent: config.fresh ? undefined : config.consent || 'granted', enabled: !config.paused && !config.animation, lang: config.lang || 'zh', opts: { layout: config.memory !== false, branch: config.branch !== false, older: !config.fresh, seek: !config.fresh, ...config.opts } });
+      const value = ButterStatus.normalize({ enabled: !config.paused && !config.animation, lang: config.lang || 'zh', opts: { branch: config.branch !== false, older: !config.fresh, seek: !config.fresh, ...config.opts } });
       const broken = config.broken === true ? ['rail'] : [config.broken || []].flat();
       await chrome.storage.session.set({ butterFailures: Object.fromEntries(broken.map(k => [k, { [k]: true }])) });
       await chrome.storage.local.set({ butter: value });
@@ -117,23 +115,23 @@ try {
       document.activeElement?.blur();
     }, config);
     if (config.clear) {
-      await page.locator(`[data-store="${config.store || 'layouts'}"][data-clear="ask"]`).click();
+      await page.locator('[data-store="bookmarks"][data-clear="ask"]').click();
       if (config.clear === 'done') {
-        await page.locator('[data-store="layouts"][data-clear="confirm"]').click();
-        await page.waitForFunction(() => stores.layouts.clear === 'done');
+        await page.locator('[data-store="bookmarks"][data-clear="confirm"]').click();
+        await page.waitForFunction(() => stores.bookmarks.clear === 'done');
         // Hold the transient success state only for its design screenshot. The live smoke checks the real 2s timeout.
-        await page.evaluate(() => clearTimeout(stores.layouts.timer));
-        assert.equal((await page.evaluate(() => chrome.runtime.sendMessage({ version: 1, type: 'butter-layout-usage' })) ).bytes, 0);
+        await page.evaluate(() => clearTimeout(stores.bookmarks.timer));
+        assert.equal((await page.evaluate(() => chrome.runtime.sendMessage({ version: 1, type: 'butter-bookmark-usage' })) ).count, 0);
       }
     }
     await page.waitForTimeout(350);
     await page.evaluate(() => document.getAnimations().forEach(a => a.finish()));
     await page.evaluate(() => document.activeElement?.blur());
     assert.equal(await page.locator('body').evaluate(e => e.scrollWidth), 360);
-    // The main page: the master and four rows; the Experimental page: two rows. The question
+    // The main page: the master and four rows; the Experimental page: one row. The question
     // replaces its row.
     const main = (config.page || 'main') === 'main';
-    assert.equal(await page.locator('[role="switch"]').count(), (main ? 5 : 2) - (config.clear === 'confirm' ? 1 : 0));
+    assert.equal(await page.locator('[role="switch"]').count(), (main ? 5 : 1) - (config.clear === 'confirm' ? 1 : 0));
     assert.equal(await page.locator('.page').getAttribute('data-page'), config.page || 'main');
     // The store popup has no dev script, so its slot renders nothing.
     assert.equal(await page.locator('.devtag, .card.dev').count(), 0, `${name}-${color} shows the dev card`);
@@ -152,7 +150,7 @@ try {
       return [r.toString(), new Set([...r.getClientRects()].map(x => Math.round(x.top))).size];
     })))
       assert.equal(lines, 1, `${name}-${color}: "${text}" wraps to ${lines} lines`);
-    const metrics = () => ['.hd', '.master', '.card', '.row', '.note', '.ft'].map(selector => {
+    const metrics = () => ['.hd', '.master', '.card', '.row', '.ft'].map(selector => {
       const e = document.querySelector(selector), r = e?.getBoundingClientRect();
       return { selector, top: r?.top, height: r?.height, font: e && getComputedStyle(e).font, lineHeight: e && getComputedStyle(e).lineHeight };
     });
@@ -188,7 +186,7 @@ try {
       await evidenceShot(ref, reference, { target: ref.locator('.popup').first() });
       const referenceMetrics = await ref.locator('.popup').first().evaluate(el => {
         const base = el.getBoundingClientRect().top;
-        return ['.hd', '.master', '.card', '.row', '.note', '.ft'].map(selector => {
+        return ['.hd', '.master', '.card', '.row', '.ft'].map(selector => {
           const e = el.querySelector(selector), r = e?.getBoundingClientRect();
           return { selector, top: r ? r.top - base : undefined, height: r?.height, font: e && getComputedStyle(e).font, lineHeight: e && getComputedStyle(e).lineHeight };
         });
@@ -212,7 +210,7 @@ try {
   // The last case may leave the clear flow open; the live checks start from idle, on the main page.
   await page.evaluate(async () => {
     for (const st of Object.values(stores)) { clearTimeout(st.timer); st.clear = 'idle'; }
-    await chrome.storage.local.set({ butter: ButterStatus.normalize({ layoutConsent: 'granted', lang: 'en', opts: { rail: true, bookmark: true } }) });
+    await chrome.storage.local.set({ butter: ButterStatus.normalize({ lang: 'en', opts: { rail: true, bookmark: true } }) });
     go('main');
   });
   await page.locator('[data-switch="branch"]').click();
@@ -282,11 +280,9 @@ try {
   await page.evaluate(() => document.activeElement?.blur());
   await checkPages(page);
   const footerTop = await checkFooterStill(page);
-  await checkLayoutsLive(page);
   assert.deepEqual(errors, []);
   assert.deepEqual(requests.filter(url => /^https?:/.test(url)), []);
   await page.evaluate(async () => {
-    await chrome.runtime.sendMessage({ version: 1, type: 'butter-layout-clear', requestId: crypto.randomUUID() });
     await chrome.storage.local.clear(); await chrome.storage.session.clear();
   });
   const dev = process.env.BUTTER_DEV === '0' ? null : await devPopup();
@@ -296,7 +292,7 @@ try {
   // Fail only after every panel has been compared and reported; #35's and #32's are report-only.
   const experimentalMismatched = experimentalRefs.filter(r => r.ok !== true);
   assert.equal(experimentalMismatched.length, 0, `${experimentalMismatched.length} of ${experimentalRefs.length} panels differ from the popup mockup: ${experimentalMismatched.map(r => r.skipped ? `${r.panel} (skipped: ${r.skipped})` : `${r.panel} (${r.built}/${r.reference} px, ${(r.ratio * 100).toFixed(3)}%)`).join('; ')}`);
-  console.log(`PASS: ${files.length} full 360px state screenshots (${cases.length} store states × light/dark${dev ? `, ${dev.states} dev states` : ''}), every one ${POPUP_HEIGHT} px with nothing overflowing but the dev one-fault state, which scrolls inside it (${heights['d7-en-one-fault-light'] ?? '-'} px), the footer at y ${footerTop} on both pages, mid-swap and with the privacy note gone, melt frames, branch switch, pause without layout shift, in-row faults, "Needs Smoother scrolling" and its live switch, a fresh install with the rail and Bookmarks on, Smoother scrolling and layouts off and no card, the Experimental page's swap, focus and motion, ${experimentalRefs.filter(r => r.ok).length} of ${experimentalMockup ? experimentalRefs.length : Object.keys(experimentalPanels).length} popup mockup matches${experimentalMockup ? '' : ' (BUTTER_EXPERIMENTAL_MOCKUP not set)'}, ${redesignRefs.length} redesign-mockup panels compared (historical, report-only)${dev ? `, ${dev.refs.length} dev-mockup panels compared (historical, report-only), dev card actions` : ''}, real worker usage/clear, keyboard, focus, reduced motion; no errors or network requests.`);
+  console.log(`PASS: ${files.length} full 360px state screenshots (${cases.length} store states × light/dark${dev ? `, ${dev.states} dev states` : ''}), every one ${POPUP_HEIGHT} px with nothing overflowing but the dev one-fault state, which scrolls inside it (${heights['d7-en-one-fault-light'] ?? '-'} px), the footer at y ${footerTop} on both pages and mid-swap, melt frames, branch switch, pause without layout shift, in-row faults, a fresh install with the rail and Bookmarks on, Smoother scrolling off and no card, the Experimental page's swap, focus and motion, ${experimentalRefs.filter(r => r.ok).length} of ${experimentalMockup ? experimentalRefs.length : Object.keys(experimentalPanels).length} popup mockup matches${experimentalMockup ? '' : ' (BUTTER_EXPERIMENTAL_MOCKUP not set)'}, ${redesignRefs.length} redesign-mockup panels compared (historical, report-only)${dev ? `, ${dev.refs.length} dev-mockup panels compared (historical, report-only), dev card actions` : ''}, real worker usage/clear, keyboard, focus, reduced motion; no errors or network requests.`);
 } finally {
   await browser.close(); await fs.rm(profile, { recursive: true, force: true });
   for (const dir of cleanup) await fs.rm(dir, { recursive: true, force: true });
@@ -361,14 +357,14 @@ async function devPopup() {
       ['d2-en-saved', { saved: true }, 'light', 'dev-saved-after'],
       ['d3-en-away', { away: true }, 'light', 'dev-away-after'],
       ['d1-en-recording', {}, 'dark', 'dev-dark-after'],
-      ['d4-en-tallest', { consent: 'pending', broken: allFaults }, 'light', 'dev-worst-after'],
+      ['d4-en-tallest', { broken: allFaults }, 'light', 'dev-worst-after'],
       ['d5-zh-recording', { lang: 'zh' }, 'light'],
-      ['d6-zh-tallest', { lang: 'zh', consent: 'pending', broken: allFaults }, 'light'],
+      ['d6-zh-tallest', { lang: 'zh', broken: allFaults }, 'light'],
       // The rest in the other theme too: every dev state stays under the cap in both.
       ['d2-en-saved', { saved: true }, 'dark'], ['d3-en-away', { away: true }, 'dark'],
-      ['d4-en-tallest', { consent: 'pending', broken: allFaults }, 'dark'],
+      ['d4-en-tallest', { broken: allFaults }, 'dark'],
       ['d5-zh-recording', { lang: 'zh' }, 'dark'],
-      ['d6-zh-tallest', { lang: 'zh', consent: 'pending', broken: allFaults }, 'dark'],
+      ['d6-zh-tallest', { lang: 'zh', broken: allFaults }, 'dark'],
       // One fault: its two-line text makes the content taller than the popup (541 px in 509), so
       // it scrolls inside the popup.
       ['d7-en-one-fault', { broken: ['branch'], scrolls: true }, 'light'],
@@ -380,7 +376,7 @@ async function devPopup() {
       await page.emulateMedia({ colorScheme: color, reducedMotion: 'no-preference' });
       await page.evaluate(async config => {
         fixtureConnected = !config.away;
-        const value = ButterStatus.normalize({ layoutConsent: config.consent || 'granted', lang: config.lang || 'en' });
+        const value = ButterStatus.normalize({ lang: config.lang || 'en' });
         await chrome.storage.session.set({ butterFailures: Object.fromEntries((config.broken || []).map(k => [k, { [k]: true }])) });
         await chrome.storage.local.set({ butter: value, butterDev: { round: 2, bugs: 3 } });
         await poll();
@@ -439,7 +435,7 @@ async function devPopup() {
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
     await page.evaluate(async () => {
       fixtureConnected = true;
-      await chrome.storage.local.set({ butter: ButterStatus.normalize({ layoutConsent: 'granted', lang: 'en' }), butterDev: { round: 2, bugs: 3 } });
+      await chrome.storage.local.set({ butter: ButterStatus.normalize({ lang: 'en' }), butterDev: { round: 2, bugs: 3 } });
     });
     const strip = () => page.locator('.strip').innerText().then(t => t.replace(/\s+/g, ' ').trim());
     await page.waitForFunction(() => /Round 2 · 3 bugs/.test(document.querySelector('.strip').textContent));
