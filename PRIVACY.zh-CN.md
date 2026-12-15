@@ -1,6 +1,6 @@
 # 隐私政策
 
-Butter for ChatGPT（下称 Butter）是一个 Chrome 扩展，让 ChatGPT 的长对话在输出、滚动和跳转时更顺。本页说明
+Butter for ChatGPT（下称 Butter）是一个 Chrome 扩展，用问题导航条、书签和在分支中问，帮你在 ChatGPT 长对话里找到要找的地方，并让长回答输出时页面更少卡顿。本页说明
 Butter 读取什么、在你的电脑上保存什么、发送什么。
 
 **简单来说：** Butter 只在 `chatgpt.com` 上运行，所有处理都在你的浏览器里完成。它没有服务器，

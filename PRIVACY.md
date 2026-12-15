@@ -1,7 +1,8 @@
 # Privacy policy
 
-Butter for ChatGPT ("Butter") is a Chrome extension that makes long ChatGPT conversations faster to
-stream, scroll and navigate. This page explains what Butter reads, what it saves on your computer,
+Butter for ChatGPT ("Butter") is a Chrome extension that helps you find your way around long
+ChatGPT conversations, with a question rail, bookmarks and Ask in branch, and makes long answers
+stream with less page lag. This page explains what Butter reads, what it saves on your computer,
 and what it sends.
 
 **In short:** Butter runs only on `chatgpt.com` and works entirely inside your browser. It has no

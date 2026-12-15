@@ -8,7 +8,7 @@ messages carry no version. Each worker file's header comment holds the rest of i
 ## Bookmarks store API
 
 Runtime messages from content scripts to `bookmarks/worker.js`. Ids are SHA-256 hex; the stored
-fields are in [storage.md](storage.md#object-store-bookmarks-database-version-2).
+fields are in [storage.md](storage.md#object-store-bookmarks).
 
 | Request `type` | Fields | Response |
 |---|---|---|

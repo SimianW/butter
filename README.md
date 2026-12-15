@@ -2,7 +2,7 @@
 
 English | [中文](README.zh-CN.md)
 
-Read, navigate, and reuse your ChatGPT conversations.
+Find your way around long ChatGPT chats.
 
 Butter adds these to ChatGPT:
 

@@ -1,7 +1,7 @@
 # Butter
 
-Butter is a Chrome extension that keeps long ChatGPT chats fast and adds a question rail, bookmarks
-and Ask in branch. `_Where_` paths are relative to `extension/` unless they
+Butter is a Chrome extension that adds a question rail, bookmarks, Ask in branch, the selection pill
+and keyboard commands to ChatGPT, and makes long answers stream with less page lag. `_Where_` paths are relative to `extension/` unless they
 begin with `docs/`; the header comments of the files they name describe the behaviour behind each
 term.
 
