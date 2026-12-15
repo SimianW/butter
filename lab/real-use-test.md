@@ -9,7 +9,7 @@ the lab cannot show: how the build feels in use.
 You act in steps that are seconds apart, so you cannot feel a freeze of 0.1 s or see a flash of one
 frame. Do not report "smooth" from screenshots.
 
-- **Freezes** come from a recording: before each scroll step, paste
+- **Freezes** come from a recording: before each step that asks for a capture, paste
   [capture-scroll-freeze.js](../docs/diagnostics/capture-scroll-freeze.js)
   into the DevTools Console and keep its JSON. It records for 60 s; a step that takes longer
   starts another. Each capture prints its number when it starts and its JSON on its own Console
@@ -26,11 +26,15 @@ frame. Do not report "smooth" from screenshots.
 
 - Chat text is private: never copy, quote or save it. Screenshots and recordings stay on the
   MacBook; the report holds times, counts and what you saw, in your own words.
-- Send messages only in a chat made for this test, and at most the one message step 4 names.
+- Send messages only in a chat made for this test, and at most the one message step 6 names.
 - Work only in the Chrome profile named **Butter test**. Open, change and install nothing in any
   other profile: the user's own Butter is there, with their bookmarks and shortcuts, and
   removing or replacing an extension deletes its data for good.
 - Change no ChatGPT setting: the account is the user's own.
+- Butter fixes only the bugs it causes. When a step goes wrong, switch **Enable Butter** off in the
+  popup (Paused), reload the tab, repeat the step, then switch it on and reload. Report both
+  results: what also goes wrong while Paused is ChatGPT's. A fault in the rail, bookmarks or Ask in
+  branch is Butter's, since Paused turns them off. Never repeat step 6's send.
 
 ## Set-up
 
@@ -54,45 +58,60 @@ frame. Do not report "smooth" from screenshots.
    load the unzipped `butter/` folder unpacked. In
    `chrome://extensions/shortcuts`, check that its four commands have their keys (Option+Shift+M,
    Q, O and B) and set any that is empty.
-4. The test build starts with default switches and no bookmarks. Ask the user
-   which Butter switches they have on (they read them from both pages of Butter's popup in their
-   own profile)
-   and set the test build's to match; if they say to use the defaults, keep them.
+4. The test build starts with every switch on and no bookmarks. Ask the user which of the
+   popup's switches they have on in their own profile (**Question rail**, **Bookmarks**, **Ask in
+   branch**, **Smoother streaming**) and set the test build's to match, or keep the defaults.
 5. Open ChatGPT in a new tab, and reload any ChatGPT tab that was already open: a tab keeps the
    scripts it loaded with.
 6. Record Chrome's version, the build's `version_name` from the popup and the commit from step 1.
 
 ## Steps
 
-Run every step with the switches from set-up step 4. Where a step needs a switch that is off (the question rail in
-steps 2, 3 and 6; Bookmarks and Ask in branch in step 6), switch it on for that step and off again
-after it, and say so in the report.
+Run every step with the switches from set-up step 4. Where a step needs a switch that is off
+(Bookmarks also needs the Question rail), switch it on for that step and off after it, and say so.
 
-1. **Scroll a long chat.** Open a chat of ten or more turns with long answers. Scroll up with the
-   trackpad for 30 s in several separate gestures, then back down. Look for a pause as a gesture
-   starts, a blank or flashing area, and the view jumping.
-2. **Scrollbar and rail.** Drag the scrollbar thumb to three places and let go; click three rail
-   ticks, including the first question. The chat must end on the question shown or clicked, and
-   stay there for 10 s.
-3. **Open and reload.** Reload the chat, then open another long chat from the sidebar. Each opens
-   at its end, with the rail filled in.
-4. **A streamed answer.** In the test chat, send one message that asks for a long answer with
+1. **Open, reload and scroll.** Open a chat of ten or more turns with long answers, reload it, then
+   open another from the sidebar. Each opens at its end, with the rail filled in. Start a capture
+   and scroll up and down with the trackpad for 30 s in several gestures. Look for a pause as a
+   gesture starts, a blank or flashing area, and the view jumping.
+2. **Question rail.** Hover three ticks: each card shows its question. Click three ticks, the first
+   question included: the chat must end on the question clicked and stay there for 10 s. If the
+   three dots show above the first tick, click them: the chat travels to the earliest question.
+   Press Tab until a tick has focus, move with ↑ and ↓, and press Enter: the chat goes there.
+3. **Find in page.** Pick a phrase from an answer two or three screens above the end, go back to
+   the end, press Command+F and type it. Chrome must count a match and show it on screen, drawn and
+   not blank. Keep the phrase out of the report.
+4. **Bookmarks.** Select text in an answer and click the pill's **Bookmark selection** cell (a
+   cell's name shows on hover); select other text and press Option+Shift+M. Each shows "Bookmark
+   saved" and a dot by its question's tick. On a tick's card, click a bookmark row: the chat goes
+   to the text and a wash sweeps over it. Remove one with the × on its card. The popup's
+   **Bookmarks** row reads "1 saved" and a size; click **Clear** and confirm: the dots go.
+5. **Ask in branch and new chat.** Select text in a reply and click the pill's **Ask in branch**
+   cell, then do the same with Option+Shift+Q: each opens the question box. Close it with Escape,
+   since sending would be a second message. In a project chat, Option+Shift+O opens a new chat in
+   that project; with no project in the account, press it in a plain chat and say so.
+6. **A streamed answer.** In the test chat, send one message that asks for a long answer with
    formulas. While it streams, scroll up and down and type in the message box. When it finishes,
    scroll up through the whole answer at once, then again 15 s later. Take two captures, which can
-   overlap, and note each one's number against what it covered. Set each one's length first:
-   `window.__butterFreezeSecs = 180` for the one started just before you send (if the answer
-   still streams when it ends, start another), and `= 120` for the one started as the answer
-   finishes, which covers both scrolls. After the step, run `delete window.__butterFreezeSecs`.
-5. **This release's changes.** Try each bullet under `## [Unreleased]` in `CHANGELOG.md` once, as
+   overlap, and note each one's number against what it covered: set `window.__butterFreezeSecs =
+   180` before the one started just before you send (if the answer still streams when it ends,
+   start another), and `= 120` before the one started as it finishes, which covers both scrolls;
+   then run `delete window.__butterFreezeSecs`. Right after Enter, ChatGPT's own script can freeze
+   the page for a moment, with or without Butter; it grows with the chat (about 2.4 s in the lab's
+   long chat), so a new test chat may show little of it. It is not a failure: record its length and
+   whose script filled it.
+7. **The popup.** Switch **Enable Butter** off: the status reads "Paused. ChatGPT runs as is." and
+   the rail goes; on again, it comes back. Switch each of the four switches off and on: the rail
+   and the pill's two cells go and come back, and with the Question rail off the Bookmarks row
+   reads "Needs the question rail". Press Option+Shift+B once in a chat: a bug file downloads and
+   the popup's dev card counts it.
+8. **This release's changes.** Try each bullet under `## [Unreleased]` in `CHANGELOG.md` once, as
    a reader would meet it.
-6. **Everything else once.** The three shortcuts: bookmark (Option+Shift+M), Ask in branch
-   (Option+Shift+Q) and new chat (Option+Shift+O). For Ask in branch, select text in a reply, open
-   the question box and close it with Escape: sending from it would be a second message. Then a
-   bookmark added and removed, and both popup pages.
 
 ## Report
 
-One line per step: passed, or what went wrong, with the recording's file name and the capture's
+One line per step: passed, or what went wrong, with the recording's file name, the capture's
 numbers for that moment (frame length, whether a turn was coming into the page, whose script it
-was). End with the build, Chrome's version and the switches used. Leave the test build in the
-Butter test profile; the next test replaces it.
+was) and the Paused result. Give step 6's Enter freeze even when it passed. End with the build,
+Chrome's version and the switches used. Leave the test build in the Butter test profile; the next
+test replaces it.
