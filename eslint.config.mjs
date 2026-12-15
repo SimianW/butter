@@ -254,6 +254,7 @@ export default [
       'extension/dev/recorder.js',
       'extension/dev/sources.js',
       'extension/dev/rail-trace.js',
+      'extension/storage/legacy-cleanup.js',
     ],
     languageOptions: { globals: { module: 'readonly' } },
   },

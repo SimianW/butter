@@ -10,8 +10,9 @@
 
 ### Removed
 
-- Removed the Remember long-chat layouts switch. Updating Butter deletes the layouts it saved;
-  your bookmarks and other settings stay as they were.
+- Removed the Remember long-chat layouts switch. Updating Butter deletes the layouts it saved,
+  including the cache that versions before 0.1.0-alpha.11 kept in chatgpt.com's own storage; your
+  bookmarks and other settings stay as they were.
 - Removed Smoother scrolling and the popup's Experimental page: dragging the scrollbar no longer
   shows a preview, earlier messages load in ChatGPT's own page size, and sending from far up no
   longer jumps ahead first. Updating Butter deletes its switch; your other settings stay as they
