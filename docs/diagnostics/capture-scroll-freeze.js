@@ -10,7 +10,7 @@
 // It keeps no chat text, no conversation or message id and no address. It reads each script's
 // address to tell whose script it is (for a script written into the page, that is the page's own
 // address) and keeps only "chatgpt", "other" or an extension script's path (such as
-// stream/offscreen.js). The rest is times, counts, pixel distances and Butter's switches that are
+// rail/turns.js). The rest is times, counts, pixel distances and Butter's switches that are
 // off. It sends nothing.
 // Another length: set window.__butterFreezeSecs = 120 before pasting.
 (async () => {
@@ -88,10 +88,7 @@
   const count = (sel) => document.querySelectorAll(sel).length;
   const out = {
     kind: 'butter-scroll-freeze', schema: 1, capture: N, seconds: SECS, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio,
-    butter: { off: html.getAttribute('data-butter-off'), disabled: html.hasAttribute('data-butter-disabled'),
-      seen: count('[data-butter-seen]'), unrendered: count('[data-butter-unrendered]'), veil: count('[data-butter-veil]'),
-      // Turns that remount restore gave their recorded sizes carry them as inline styles.
-      restoredTurns: count('.thread-scroll-container [data-turn-key][style*="content-visibility"]') },
+    butter: { off: html.getAttribute('data-butter-off'), disabled: html.hasAttribute('data-butter-disabled') },
     chat: { height: sc.scrollHeight, turnsMounted: count('.thread-scroll-container [data-turn-key]') },
     wheelEvents: wheels.length, scrollStarts: starts.length, turnMounts: mounts.length, jumps, frames,
   };

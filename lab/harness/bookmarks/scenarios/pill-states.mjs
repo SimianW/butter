@@ -26,7 +26,7 @@ export default {
     // A passage inside paragraph 2 of question 7, in view, as the mockup selects one.
     const passage = async (k = 2) => {
       await scrollTo(TURN);
-      await page.waitForTimeout(1300); // content above settles a second after a scroll (stream/offscreen.js)
+      await page.waitForTimeout(1300); // content above settles after a scroll
       await select(TURN, k, 30, k, 160);
       return bookmark(TURN, k, false, { keep: true });
     };

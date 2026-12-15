@@ -13,7 +13,6 @@ p.on('pageerror', e=>errors.push(e.message));
 await cx.route('http://butter.test/**', r=>r.fulfill({contentType:'text/html',body:`<!doctype html><style>
 body{margin:0}.thread-scroll-container{height:100vh;overflow:auto;overflow-anchor:none}.content{padding:64px 180px 1000px}article{height:1800px}
 </style><div class="thread-scroll-container"><div class="content"><div class="window"></div></div></div>`}));
-const cv = fs.readFileSync(new URL('extension/stream/offscreen.js',repo),'utf8');
 const css = fs.readFileSync(new URL('extension/stream/containment.css',repo),'utf8');
 const deps = railDeps(); // the rail's dependencies, injected before it in manifest order (#89)
 // Historical baselines use the stem recorded in their tree; expose the current protocol.
@@ -32,7 +31,7 @@ async function setup(source, pending=true) {
     sc.scrollTop=2400;
   },pending);
   for(const dep of deps) await p.addScriptTag({content:dep});
-  await p.addScriptTag({content:source}); await p.addScriptTag({content:cv});
+  await p.addScriptTag({content:source}); await p.evaluate(()=>{for(const t of document.querySelectorAll('[data-turn-key]'))t.parentElement.append(t);}); // mounted again after the rail starts: its tracker finds them
   await p.evaluate(()=>document.dispatchEvent(new CustomEvent('butter-nav',{detail:JSON.stringify({type:'page',conv:'00000000-0000-0000-0000-000000000001',hasPrev:false,items:Array.from({length:10},(_,i)=>({id:`t${i}`,q:`question ${i}`}))})})));
   await p.locator('chatgpt-butter-nav[data-on]').waitFor({state:'attached'});await p.waitForTimeout(200);
 }

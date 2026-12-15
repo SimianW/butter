@@ -109,7 +109,7 @@ test('the branch switch writes only the branch setting', async () => {
   await tick();
   assert.equal(f.saved.at(-1).butter.opts.branch, false);
   assert.equal(f.saved.at(-1).butter.opts.rail, false);
-  assert.equal(f.saved.at(-1).butter.opts.cv, true);
+  assert.equal(f.saved.at(-1).butter.opts.throttle, true);
   f.toggle('branch');
   await tick();
   assert.equal(f.saved.at(-1).butter.opts.branch, true);
@@ -227,7 +227,7 @@ test('the Smoother streaming row never shows the fault text; the other rows keep
   assert.deepEqual(faulted(f.html()), []);
   assert.equal(descriptions(f.html()).streaming, 'Less lag in long answers. Best effort.');
   f.changed(
-    { butterFailures: { newValue: { streaming: { cv: true }, rail: { rail: true } } } },
+    { butterFailures: { newValue: { streaming: { container: true }, rail: { rail: true } } } },
     'session',
   );
   assert.deepEqual(faulted(f.html()), ['rail']);

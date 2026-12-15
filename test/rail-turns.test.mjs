@@ -1,7 +1,6 @@
 // The turn tracker (extension/rail/turns.js) driven directly over the fake DOM in
-// test/helpers/rail-dom.mjs: scrollers and turns reported through `butterNavTurn`, observers that
-// record what they observe, a fake model (its questions, box and journey status) and the callbacks
-// counted.
+// test/helpers/rail-dom.mjs: scrollers and turns put into the page, observers that record what
+// they observe, a fake model (its questions, box and journey status) and the callbacks counted.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
@@ -70,6 +69,8 @@ function setup({ count = 10 } = {}) {
     Element: FakeElement,
     ResizeObserver: observers.ResizeObserver,
     IntersectionObserver: observers.IntersectionObserver,
+    MutationObserver: observers.MutationObserver,
+    document: new FakeElement(),
     addEventListener: window.addEventListener.bind(window),
     setTimeout(callback, ms) {
       timers.push({ callback, ms });
@@ -91,11 +92,10 @@ function setup({ count = 10 } = {}) {
   };
   return { turns, model, calls, window, host, ctx, observers, io, timers, runTimers };
 }
-// A visible scroller with turns q0…q(n-1) mounted 100 px apart from 100 px down, as the tracker
-// follows it.
+// A visible scroller, followed, with turns q0…q(n-1) mounted 100 px apart from 100 px down.
 function visible(t, n = 3, s = scroller()) {
   const els = Array.from({ length: n }, (_, i) => turn(s, `q${i}`, 100 + 100 * i));
-  for (const el of els) t.ctx.butterNavTurn(el);
+  for (const el of els) t.observers.insert(el);
   t.observers.resize(s);
   return { s, els };
 }
@@ -103,7 +103,7 @@ function visible(t, n = 3, s = scroller()) {
 const own = (x) => structuredClone(x);
 const ids = (set) => [...set].map((el) => el.getAttribute('data-turn-key'));
 
-test('the tracker follows the visible scroller and measures its box', () => {
+test('the tracker follows the visible scroller, measures its box and finds turns mounted later', () => {
   const t = setup();
   const { s, els } = visible(t);
   assert.equal(t.turns.scroller, s);
@@ -117,14 +117,16 @@ test('the tracker follows the visible scroller and measures its box', () => {
   assert.equal(t.calls.sync, 4, 'each reported turn and the attach check the conversation');
   assert.deepEqual(t.calls.mounted, [], 'no turn mounted in the followed scroller yet');
   const [pos, band] = t.io();
-  assert.equal(pos.options.root, s);
-  assert.equal(band.options.root, s);
+  assert.deepEqual([pos.options.root, band.options.root], [s, s]);
   assert.equal(band.options.rootMargin, '-92px 0px -180px 0px'); // HEADER, COMPOSER and EDGE
   assert.deepEqual(ids(pos.observed), ['q0', 'q1', 'q2']);
   assert.deepEqual(ids(band.observed), ['q0', 'q1', 'q2']);
-  // A turn mounted now is observed at once and reported.
-  const q3 = turn(s, 'q3', 400);
-  t.ctx.butterNavTurn(q3);
+  // A turn ChatGPT mounts now, inside a wrapper next to a text node (a send), is found and reported.
+  const [watch] = t.observers.mutationObservers;
+  assert.ok(watch.target === t.ctx.document && watch.options.childList && watch.options.subtree);
+  const q3 = turn(new FakeElement('section'), 'q3', 400);
+  s.append(q3.parentElement);
+  t.observers.insert({ nodeType: 3 }, q3.parentElement);
   assert.deepEqual(t.calls.mounted, ['q3']);
   assert.ok(pos.observed.has(q3) && band.observed.has(q3));
 });
@@ -137,7 +139,7 @@ test("a hidden copy's scroller shown again takes over, and its mounted turns are
   // ChatGPT kept another chat as a hidden copy with its own scroller and turns.
   const kept = scroller();
   const k = [turn(kept, 'k0', 100), turn(kept, 'k1', 200)];
-  for (const el of k) t.ctx.butterNavTurn(el);
+  for (const el of k) t.observers.insert(el);
   assert.deepEqual(t.calls.mounted, [], 'not mounted in the followed scroller');
   assert.equal(t.turns.el('k0'), null);
   t.observers.resize(kept, 0); // still hidden: no switch
@@ -238,7 +240,7 @@ test('measure records the mounted turns and where the next one starts', () => {
   assert.equal(t.turns.estimate(3), 400, "q3 starts where q2's turn ends");
   const none = setup();
   const other = scroller();
-  none.ctx.butterNavTurn(turn(other, 'x', 100)); // a turn that isn't one of the questions
+  none.observers.insert(turn(other, 'x', 100)); // a turn that isn't one of the questions
   none.observers.resize(other);
   assert.deepEqual(own(none.turns.measure(new Set())), [Infinity, -1]);
 });
@@ -252,7 +254,7 @@ const at = (j) => 50 * j * j;
 function scene(mounted) {
   const t = setup();
   const s = scroller();
-  for (const j of mounted) t.ctx.butterNavTurn(turn(s, j === 'x' ? 'x' : `q${j}`, at(j)));
+  for (const j of mounted) t.observers.insert(turn(s, j === 'x' ? 'x' : `q${j}`, at(j)));
   t.observers.resize(s);
   const [pos] = t.io();
   for (let j = 0; j < 10; j++) {
@@ -309,7 +311,7 @@ test('user scrolling: wheel, touch and the scrollbar on the visible scroller; sc
   els[0].emit('pointerdown', { clientX: 990 });
   assert.equal(t.calls.scrolled, 3, 'the content, or a turn, is no scrollbar');
   const kept = scroller();
-  t.ctx.butterNavTurn(turn(kept, 'k0', 100));
+  t.observers.insert(turn(kept, 'k0', 100));
   kept.emit('pointerdown', { clientX: 990 });
   assert.equal(t.calls.scrolled, 3, "a hidden copy's scrollbar");
   kept.emit('wheel');
@@ -360,7 +362,7 @@ test('reconcile: once per 150 ms after turns mount or the scroller changes, with
   const t = setup();
   const s = scroller();
   const els = [turn(s, 'q2', 300), turn(s, 'q0', 100)];
-  for (const el of els) t.ctx.butterNavTurn(el);
+  for (const el of els) t.observers.insert(el);
   t.observers.resize(s);
   assert.deepEqual(
     t.timers.map((x) => x.ms),
@@ -376,8 +378,8 @@ test('reconcile: once per 150 ms after turns mount or the scroller changes, with
     ],
   ]);
   assert.equal(t.calls.changed, 2, "the box's change and the reconcile's");
-  t.ctx.butterNavTurn(turn(s, 'q1', 200));
-  t.ctx.butterNavTurn(turn(s, 'q3', 400));
+  t.observers.insert(turn(s, 'q1', 200));
+  t.observers.insert(turn(s, 'q3', 400));
   assert.equal(t.timers.length, 1);
   t.model.reconcileResult = false;
   t.runTimers();
@@ -385,11 +387,11 @@ test('reconcile: once per 150 ms after turns mount or the scroller changes, with
   assert.equal(t.calls.changed, 2, 'nothing changed');
   // No box (a hidden copy, or before the first measure) or a scroller gone: nothing reconciled.
   t.model.box = { width: 0 };
-  t.ctx.butterNavTurn(turn(s, 'q4', 500));
+  t.observers.insert(turn(s, 'q4', 500));
   t.runTimers();
   t.model.box = { width: 1000 };
   s.isConnected = false;
-  t.ctx.butterNavTurn(turn(s, 'q5', 600));
+  t.observers.insert(turn(s, 'q5', 600));
   t.runTimers();
   assert.equal(t.model.reconciled.length, 2);
 });
@@ -398,7 +400,7 @@ test('a scroller shown with no new turn reported queues one reconcile of its own
   const t = setup();
   visible(t);
   const kept = scroller();
-  t.ctx.butterNavTurn(turn(kept, 'k0', 100)); // reported while hidden
+  t.observers.insert(turn(kept, 'k0', 100)); // reported while hidden
   t.runTimers();
   assert.equal(t.timers.length, 0);
   t.observers.resize(kept); // shown again: no turn mounts
@@ -412,15 +414,9 @@ test('a scroller shown with no new turn reported queues one reconcile of its own
 
 // ChatGPT unmounts a turn (its virtualizer, or the chat's DOM thrown away): it leaves its scroller
 // and the page.
-const unmount = (el) => {
-  el.remove();
-  el.isConnected = false;
-};
+const unmount = (el) => (el.remove(), (el.isConnected = false));
 // The same element put back without being reported, to see whether the tracker still holds it.
-const putBack = (s, el) => {
-  s.append(el);
-  el.isConnected = true;
-};
+const putBack = (s, el) => (s.append(el), (el.isConnected = true));
 const gone = { boundingClientRect: { top: 0, height: 0 }, rootBounds: { top: 0 } };
 
 test('a turn ChatGPT unmounts is let go: unobserved by both observers and no longer held (#220)', () => {
@@ -436,7 +432,7 @@ test('a turn ChatGPT unmounts is let go: unobserved by both observers and no lon
   // q1 leaves while no observer reports it: the reconcile queued by the next batch of mounts
   // sweeps it.
   unmount(els[1]);
-  t.ctx.butterNavTurn(turn(s, 'q4', 500));
+  t.observers.insert(turn(s, 'q4', 500));
   t.runTimers();
   assert.equal(watched(els[1]), false, 'q1 unobserved after the next batch of mounts');
   // q2 leaves and a reader meets it first.
@@ -457,12 +453,12 @@ test("pruning keeps a hidden kept chat's turns and a turn remounted under the sa
   const { s, els } = visible(t);
   const kept = scroller();
   const k = [turn(kept, 'k0', 100), turn(kept, 'k1', 200)];
-  for (const el of k) t.ctx.butterNavTurn(el);
+  for (const el of k) t.observers.insert(el);
   const [pos, band] = t.io();
   // Off-screen q0 unmounts unreported and a new q0 mounts: the old is let go, a late report kept.
   unmount(els[0]);
   const q0 = turn(s, 'q0', 100);
-  t.ctx.butterNavTurn(q0);
+  t.observers.insert(q0);
   t.runTimers();
   assert.ok(!pos.observed.has(els[0]) && !band.observed.has(els[0]), 'the old q0 let go');
   pos.callback([{ target: els[0], ...gone }]);
@@ -473,7 +469,7 @@ test("pruning keeps a hidden kept chat's turns and a turn remounted under the sa
   t.turns.measure(new Set());
   t.turns.reband();
   t.turns.each(() => {});
-  t.ctx.butterNavTurn(turn(s, 'q3', 400));
+  t.observers.insert(turn(s, 'q3', 400));
   t.observers.resize(kept); // shown again: its turns are still known
   assert.equal(t.turns.el('k1'), k[1]);
   assert.deepEqual(ids(t.io()[0].observed), ['k0', 'k1']);
@@ -490,7 +486,7 @@ test('a batch of mounts checks the mounted turns a number of times linear in the
     t.runTimers();
     let reads = 0;
     const count = (el) => Object.defineProperty(el, 'isConnected', { get: () => (reads++, true) });
-    for (let i = 1; i <= n; i++) t.ctx.butterNavTurn(count(turn(s, `q${i}`, 100 + 100 * i)));
+    for (let i = 1; i <= n; i++) t.observers.insert(count(turn(s, `q${i}`, 100 + 100 * i)));
     t.runTimers();
     return reads;
   };

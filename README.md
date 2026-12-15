@@ -36,7 +36,7 @@ Medians from 5–6 runs per arm in a long math chat on Linux Chromium without GP
 | Slowest 5% of frames while it streams (p95) | 317 ms | 50 ms |
 | Wheel-scrolling the whole chat (p95 frame) | 2.6 s | 0.28 s |
 
-These are lab results, not a promise for every computer. “Frozen” sums blocking time, rather than one continuous freeze. Typing showed no meaningful improvement. The table above was measured at alpha.11; newer builds add features and further reduce the freeze when a long answer finishes streaming (see the [changelog](CHANGELOG.md)).
+These are lab results, not a promise for every computer. “Frozen” sums blocking time, rather than one continuous freeze. Typing showed no meaningful improvement. The table above was measured at alpha.11; later builds removed some of the work behind these numbers (see the [changelog](CHANGELOG.md)), so it does not describe the current build.
 [Full results, method and caveats →](docs/benchmarks.md)
 
 ## Features

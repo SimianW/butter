@@ -4,10 +4,10 @@
 //
 // LAB_ID=2 LAB_OWNER=<owner> EXT=<unpacked dir or empty> LABEL=<name> [FIXTURE=math9]
 //   [REC=~/Dev/butter/lab/harness/recordings/en-t09.json] [OUT=<json>] [NOSEND=1] [PROBE=1]
-//   [PHASES=stream] [OPTS=<settings json>] [TRACE_AT=<ms>] [TRACE_SPAN=<ms>] [TRACE_CATS=<a,b>] [APIPROBE=1] [TAIL_MS=5000] [VEILPROBE=1] [READER=heights,wheel,drag,down,dragfirst] [DOWN_STEPS=30] [ARROW=15] node lab/harness/stream-replay-live.mjs
+//   [PHASES=stream] [OPTS=<settings json>] [TRACE_AT=<ms>] [TRACE_SPAN=<ms>] [TRACE_CATS=<a,b>] [APIPROBE=1] [TAIL_MS=5000] [READER=heights,wheel,drag,down,dragfirst] [DOWN_STEPS=30] [ARROW=15] node lab/harness/stream-replay-live.mjs
 // PHASES=stream skips the wheel phase; OPTS sets Butter's options, put back as found at the end; TRACE_AT
 // traces TRACE_SPAN ms (10 s) around it, with the extra categories in TRACE_CATS; APIPROBE=1 times layout-dependent DOM calls from 100 s on (stream-api-probe.mjs);
-// TAIL_MS (5000 or more) keeps observing after completion, VEILPROBE=1 hit-tests veiled blocks while wheeling (stream-veil-probe.mjs); UX=u1,u2,u3,u4 probes the view around completion (stream-ux-probe.mjs).
+// TAIL_MS (5000 or more) keeps observing after completion (stream-tail-probe.mjs); UX=u1,u2,u3,u4 probes the view around completion (stream-ux-probe.mjs).
 // READER=<list> (#131, stream-reader-probe.mjs): the heights at four moments of the wheel phase; `wheel` adds per-frame content motion while wheeling, `drag` a scrollbar-thumb drag after it (ARROW: the scrollbar's button px);
 // `down` DOWN_STEPS wheel steps down from the question before the jump to the end, blocks still held; `dragfirst` the thumb drag right after the jump to the end, before the wheel-up.
 //
@@ -21,10 +21,10 @@
 // rail-jump-scroll-probe.mjs (MAIN before page scripts, Butter's world before the wheel phase) and
 // reports the wrapped scroll writes during the wheel-up phase, by world and by top stack frame.
 //
-// Checks (verdict lines): replay-hook, replay-streams, in-progress, cv-blocks (Butter),
-// seen-marks (Butter), throttle-matched (Butter), stream-no-jump, wheel-no-jump, rail-new-tick,
-// rail-new-tick-lit (Butter), veil-none-rendered, veil-effective (judged only when blocks were veiled
-// before completion; stream-veil-verdicts.mjs), no-escape, server-unchanged. REPORT lines: buttons,
+// Checks (verdict lines): replay-hook, replay-streams, in-progress, no-skip-marks (no element
+// carries a mark of the content-visibility skipping Butter no longer has, during or after the
+// stream), throttle-matched (Butter), stream-no-jump, wheel-no-jump, rail-new-tick,
+// rail-new-tick-lit (Butter), no-escape, server-unchanged. REPORT lines: buttons,
 // publish intervals, smoother callback sources, view shifts, follow-the-end samples,
 // long animation frames to 5 s past stream complete, per frame (stream-laf-probe/-report.mjs).
 // No chat text leaves the page; button labels are ChatGPT's UI strings.
@@ -39,11 +39,9 @@ import { installScrollProbe } from './rail-jump-scroll-probe.mjs';
 import { startLaf, tailWindow, lafReport } from './stream-laf-report.mjs';
 import { prepareOpts, putBack } from './stream-run-opts.mjs';
 import { streamWindows } from './stream-api-probe.mjs';
-import { veilProbe } from './stream-veil-probe.mjs';
 import { readerProbe } from './stream-reader-probe.mjs';
 import { replayHook } from './stream-replay-hook.mjs';
 import { uxProbe, isStreamDrop } from './stream-ux-probe.mjs';
-import { veilVerdicts } from './stream-veil-verdicts.mjs';
 import { median, q, intervals, shiftStats, fmtShift } from './stream-shift.mjs';
 
 const env = process.env;
@@ -135,11 +133,10 @@ function helpers() {
       return {
         t: performance.now(), y: s.scrollTop, h: s.scrollHeight, vh: s.clientHeight, fromEnd: Math.round(s.scrollHeight - s.clientHeight - s.scrollTop),
         inProgress: inprog.length, turnIdx: turn ? ids.indexOf(turn.getAttribute('data-turn-key')) : null, entries: ids.length,
-        blocks: blocks.length, cvAuto: cv, seen: blocks.filter(b => b.hasAttribute('data-butter-seen')).length, unrendered: blocks.filter(b => b.hasAttribute('data-butter-unrendered')).length,
-        turnSeen: !!turn?.hasAttribute('data-butter-seen'), turnCv: turn ? getComputedStyle(turn).contentVisibility : null,
+        blocks: blocks.length, cvAuto: cv, turnCv: turn ? getComputedStyle(turn).contentVisibility : null,
         turnBottomInView: tr ? tr.bottom - r.top : null, chars: turn?.querySelector(COLUMN)?.textContent.length ?? 0,
         adaptive: s.querySelectorAll('[class*="AdaptiveStreaming"]').length,
-        allSeen: document.querySelectorAll('[data-butter-seen]').length, allUnrendered: document.querySelectorAll('[data-butter-unrendered]').length,
+        skipMarks: document.querySelectorAll('[data-butter-seen], [data-butter-veil], [data-butter-streamed], [data-butter-unrendered]').length,
       };
     },
     rail() {
@@ -314,17 +311,14 @@ try {
     verdict(streamed.length > 0, 'in-progress', 'no sample saw [data-talvt-turn-state="in_progress"]');
     if (streamed.length) {
       const mid = streamed[streamed.length >> 1];
-      report(`in_progress in ${streamed.length}/${samples.length} samples; mid-stream: turn ${mid.turnIdx}/${mid.entries}, ${mid.blocks} blocks, ${mid.cvAuto} computed content-visibility auto, seen ${mid.seen}, unrendered ${mid.unrendered}, AdaptiveStreaming ${mid.adaptive}, turn cv ${mid.turnCv}`);
-      report(`streaming turn blocks over time (blocks/cvAuto/seen/unrendered): ${streamed.filter((_, i) => i % Math.max(1, Math.floor(streamed.length / 8)) === 0).map(x => `${x.blocks}/${x.cvAuto}/${x.seen}/${x.unrendered}`).join(' ')}`);
+      report(`in_progress in ${streamed.length}/${samples.length} samples; mid-stream: turn ${mid.turnIdx}/${mid.entries}, ${mid.blocks} blocks, ${mid.cvAuto} computed content-visibility auto, AdaptiveStreaming ${mid.adaptive}, turn cv ${mid.turnCv}`);
+      report(`streaming turn blocks over time (blocks/cvAuto): ${streamed.filter((_, i) => i % Math.max(1, Math.floor(streamed.length / 8)) === 0).map(x => `${x.blocks}/${x.cvAuto}`).join(' ')}`);
     }
     const fin = after.s;
-    report(`after completion: turn ${fin.turnIdx}/${fin.entries}, in_progress ${fin.inProgress}, ${fin.blocks} blocks, cv auto ${fin.cvAuto}, seen ${fin.seen}, unrendered ${fin.unrendered}, answer ${fin.chars} chars, scrollTop ${fin.y} of ${fin.h} (fromEnd ${fin.fromEnd})`);
+    report(`after completion: turn ${fin.turnIdx}/${fin.entries}, in_progress ${fin.inProgress}, ${fin.blocks} blocks, cv auto ${fin.cvAuto}, answer ${fin.chars} chars, scrollTop ${fin.y} of ${fin.h} (fromEnd ${fin.fromEnd})`);
+    const skipMarks = Math.max(fin.skipMarks, ...samples.map(x => x.skipMarks));
+    verdict(skipMarks === 0, 'no-skip-marks', `${skipMarks} elements carry data-butter-seen, -veil, -streamed or -unrendered`);
     if (extDir) {
-      const maxCv = Math.max(0, ...streamed.map(x => x.cvAuto));
-      verdict(maxCv > 0, 'cv-blocks', `no block of the streaming answer computed content-visibility auto (max blocks ${Math.max(0, ...streamed.map(x => x.blocks))})`);
-      const marks = Math.max(fin.seen + fin.unrendered, ...samples.map(x => x.seen + x.unrendered));
-      verdict(marks > 0, 'seen-marks', 'no data-butter-seen or data-butter-unrendered mark on the streamed answer\'s blocks');
-      report(`marks on the streamed answer: max during stream seen ${Math.max(0, ...streamed.map(x => x.seen))}, unrendered ${Math.max(0, ...streamed.map(x => x.unrendered))}; after: seen ${fin.seen}, unrendered ${fin.unrendered}`);
       const bs = after.state.butterStats;
       verdict(!!bs && bs.smootherFrames > 0, 'throttle-matched', `__butterStats ${JSON.stringify(bs)}: the smoother callback never matched`);
       report(`__butterStats ${JSON.stringify(bs)}`);
@@ -352,7 +346,6 @@ try {
 
     // ---- wheel up through the streamed answer and back down, view shift per step ----
     if (env.PHASES === 'stream') report('PHASES=stream: wheel phase skipped'); else {
-    const vp = await veilProbe(page, env, summary);
     await rd?.beforeEnd();
     for (let i = 0; i < 3; i++) { await page.evaluate(() => window.__rp.toEnd()); await pause(600); }
     await pause(1500);
@@ -403,7 +396,6 @@ try {
     const gEnd = await page.evaluate(() => window.__rp.geo());
     await rd?.afterDown();
     summary.wheel = { upSteps, up, down, wheelDrops, end: gEnd };
-    if (vp) for (const l of await vp.finish()) report(l);
     await rd?.drag();
     const su = shiftStats(up), sd = shiftStats(down);
     const inLast = rows => shiftStats(rows.filter(r => r?.inLast));
@@ -411,7 +403,6 @@ try {
     report(`view shift down (${down.length} steps, ended fromEnd ${gEnd.fromEnd}): ${fmtShift(sd)}; in the streamed answer: ${fmtShift(inLast(down))}`);
     verdict(wheelDrops.length === 0, 'wheel-no-jump', `scrollTop fell by more than a viewport while wheeling down: ${wheelDrops.slice(0, 3).map(d => `${d[0]} → ${d[1]} at step ${d[2]}`).join(', ')}`);
     }
-    for (const v of veilVerdicts(summary)) v.check ? verdict(v.ok, v.check, v.why) : report(v.line); // stream-veil-verdicts.mjs
     await ed.click().catch(() => {}); await page.keyboard.press('Control+A'); await page.keyboard.press('Backspace');
   }
 

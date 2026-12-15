@@ -11,9 +11,7 @@
 // from the last question; `"reload": true` runs the step right after the reload, before earlier
 // history loads. HOLD_MS (3000) is how long a top start must hold.
 // Verdict lines: `PASS jump <fixture> <start>→<to>`, `FAIL jump ...: <why>` (a failed or visibly
-// detoured jump), `PASS anchoring (<n> wheel unpins with cv on)` or `FAIL anchoring ...` (with
-// Butter's `cv` setting on, the chat's scroll anchoring on at a wheel unpin's check, each such check
-// also a `REPORT anchoring on` line; no line when no check ran with `cv` on), and
+// detoured jump), and
 // `PASS control (<k> of <n> pulled)` or `FAIL control ...` when no fixture's control was pulled (the
 // run could not see the end pull). A fixture whose control held only gets a REPORT: its end-pinned
 // PASS lines are not evidence there. Exit 1 on any FAIL; 2 on a setup error, including a start that will not hold
@@ -38,7 +36,7 @@ for (const { from } of ONLY ?? []) if (!STATES.includes(startName(from)) && from
 const borrowed = !!process.env.LAB_OWNER;
 const lab = borrowed ? { ...L.getLab(process.env.LAB_ID || 2), owner: process.env.LAB_OWNER }
   : L.acquire(process.env.LAB_ID || 'auto', { owner: `rail-jump-live-${process.pid}`, needsFixture: fixtures[0], wait: 1800, perf: true });
-const summary = { label, at: new Date().toISOString(), lab: lab.id, fixtures: [], jumps: [], controls: [], setupErrors: [], guard: { enabled: true, sendAttempts: 0, blockedMutations: 0 }, cleanup: {}, unpinChecks: [] };
+const summary = { label, at: new Date().toISOString(), lab: lab.id, fixtures: [], jumps: [], controls: [], setupErrors: [], guard: { enabled: true, sendAttempts: 0, blockedMutations: 0 }, cleanup: {} };
 let browser, context, page, ff, worker, previousSettings, cdp, fails = 0;
 const worlds = new Map();
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -108,31 +106,10 @@ async function open(name, settle = 0, earlier = true) {
   if (settle) await page.waitForTimeout(settle);
   return prepare();
 }
-// The browser's scroll anchoring on the chat's content (stream/containment.css): whether Butter's
-// `cv` setting is on (`data-butter-off` on <html> does not hold it), and each of the scroller's
-// children: whether it holds the turns and its computed overflow-anchor. ChatGPT's own non-turn
-// child computes none with or without Butter.
-const anchoring = () => page.evaluate(() => {
-  const s = [...document.querySelectorAll('.thread-scroll-container')].find(s => s.clientHeight);
-  return { cv: !(document.documentElement.getAttribute('data-butter-off') || '').split(/\s+/).includes('cv'),
-    children: [...s.children].map(c => ({ turns: !!c.querySelector('[data-turn-key]'), overflowAnchor: getComputedStyle(c).overflowAnchor })) };
-});
-// With `cv` on, every child of the scroller computes none (the rule names them all); with `cv` off
-// the check only reports (null).
-const anchoringOff = a => a.cv ? a.children.every(c => c.overflowAnchor === 'none') : null;
 async function unpin() {
-  const before = worker && await anchoring();
   // Wheel in the chat (not the rail) cancels any completed jump's following observer.
   await page.mouse.move(1000, 420); await page.mouse.wheel(0, 1);
   await page.waitForTimeout(50);
-  if (!worker) return;
-  // Pinned (before the wheel) and unpinned (after it), with `cv` on the browser's scroll anchoring
-  // stays off for the chat's content.
-  const check = { before, ...await anchoring() };
-  const off = [before, check].map(anchoringOff);
-  check.ok = off.includes(false) ? false : off[1];
-  summary.unpinChecks.push(check);
-  if (check.ok === false) console.log(`REPORT anchoring on with cv at a wheel unpin: ${JSON.stringify(check)}`);
 }
 const pinText = p => p == null ? 'null' : String(p);
 async function jump(name, from, to, phase) {
@@ -256,8 +233,8 @@ try {
     // The fixtures load earlier history: Smoother scrolling (off on a new install and after the
     // update to defaults version 2) is switched on with the rail; OPTS or SMOOTHER set the rest.
     previousSettings = await worker.evaluate(async () => (await chrome.storage.local.get('butter')).butter ?? null);
-    const opts = process.env.OPTS ? JSON.parse(process.env.OPTS) : custom ? { container: false, cv: false, throttle: false } : {};
-    const base = custom ? { container: true, cv: true, throttle: true } : {};
+    const opts = process.env.OPTS ? JSON.parse(process.env.OPTS) : custom ? { container: false, throttle: false } : {};
+    const base = custom ? { container: true, throttle: true } : {};
     summary.opts = opts;
     await worker.evaluate(async ({ opts, base }) => { const { butter = {} } = await chrome.storage.local.get('butter'); await chrome.storage.local.set({ butter: { ...butter, opts: { ...butter.opts, ...base, rail: true, ...opts } } }); }, { opts, base });
   }
@@ -285,12 +262,10 @@ try {
     await run(name, (ONLY ?? sequence(meta.questions)).filter(s => !s.reload), meta.questions, k => k === 0 ? 'reload-setup' : 'settled');
     await unpin(); // the last jump's pin ends too
   }
-  const cvChecks = summary.unpinChecks.filter(c => c.ok !== null), anchoringOn = cvChecks.filter(c => c.ok === false).length;
-  if (cvChecks.length) verdict(!anchoringOn, `anchoring (${cvChecks.length} wheel unpins with cv on)`, `the chat's scroll anchoring was on at ${anchoringOn} of them (REPORT anchoring lines)`);
   const ran = summary.controls.filter(c => c.ok), pulled = summary.controls.filter(c => c.pulled);
   if (ran.length) verdict(pulled.length > 0, `control (${pulled.length} of ${ran.length} pulled)`, 'no fixture\'s control was pulled (no pin or no growth after the write): this run cannot see the end pull');
   summary.counts = Object.fromEntries(fixtures.map(name => [name, Object.fromEntries(['clean', 'detour', 'failed', 'native'].map(c => [c, summary.jumps.filter(j => j.case === name && j.class === c).length]))]));
-  summary.metrics = { jumps: summary.jumps.length, failed: summary.jumps.filter(j=>j.failed).length, visibleDetour: summary.jumps.filter(j=>j.detour).length, native: summary.jumps.filter(j=>j.class === 'native').length, gated: summary.jumps.filter(j=>!['clean','native'].includes(j.class)).length, postCompletion: summary.jumps.filter(j=>j.postCompletion.length).length, postCompletionEventMoves: summary.jumps.filter(j=>j.postEndMoves.length).length, afterLanding: summary.jumps.filter(j=>j.afterLanding.length).length, rawReversal: summary.jumps.filter(j=>j.reversals.length).length, rawReversalCount: summary.jumps.reduce((n,j)=>n+j.reversals.length,0), unpinChecks: summary.unpinChecks.length, anchoringOn: summary.unpinChecks.filter(c => c.ok === false).length, cvOff: summary.unpinChecks.filter(c => c.ok === null).length,
+  summary.metrics = { jumps: summary.jumps.length, failed: summary.jumps.filter(j=>j.failed).length, visibleDetour: summary.jumps.filter(j=>j.detour).length, native: summary.jumps.filter(j=>j.class === 'native').length, gated: summary.jumps.filter(j=>!['clean','native'].includes(j.class)).length, postCompletion: summary.jumps.filter(j=>j.postCompletion.length).length, postCompletionEventMoves: summary.jumps.filter(j=>j.postEndMoves.length).length, afterLanding: summary.jumps.filter(j=>j.afterLanding.length).length, rawReversal: summary.jumps.filter(j=>j.reversals.length).length, rawReversalCount: summary.jumps.reduce((n,j)=>n+j.reversals.length,0),
     starts: Object.fromEntries(['top-unpinned', 'end-pinned', 'previous'].map(s => [s, summary.jumps.filter(j => j.from === s).length])), pinUnread: summary.jumps.filter(j => j.startState.pin == null).length,
     controls: summary.controls.length, controlsPulled: summary.controls.filter(c => c.pulled).length, setupErrors: summary.setupErrors.length, fails };
   console.log(`SUMMARY ${JSON.stringify(summary.metrics)}`);

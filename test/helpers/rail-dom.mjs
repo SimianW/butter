@@ -29,6 +29,7 @@ export class FakeElement {
     };
     this.isConnected = true;
     this.textContent = '';
+    this.nodeType = 1;
   }
   // Web Animations, recorded in `animations`: each call's keyframes and options, whether it was
   // cancelled; it finishes at once.
@@ -96,6 +97,12 @@ export class FakeElement {
   }
   get firstChild() {
     return this.children[0];
+  }
+  get firstElementChild() {
+    return this.children[0] ?? null;
+  }
+  matches(selector) {
+    return selector === '[data-turn-key]' && this.hasAttribute('data-turn-key');
   }
   remove() {
     this.parentElement.children = this.parentElement.children.filter((x) => x !== this);
@@ -196,12 +203,22 @@ export function fakeEvents() {
   return { Event, PointerEvent };
 }
 
-// ResizeObserver and IntersectionObserver stand-ins. Each instance records its callback, options
-// and observed elements; `resize(target)` calls every ResizeObserver watching `target`, and
+// ResizeObserver, IntersectionObserver and MutationObserver stand-ins. Each instance records its
+// callback, options and observed elements; `resize(target)` calls every ResizeObserver watching
+// `target`, `insert(...nodes)` every MutationObserver watching for children, and
 // `intersect(observer, entries)` calls one IntersectionObserver.
 export function fakeObservers() {
   const resizeObservers = [],
-    intersectionObservers = [];
+    intersectionObservers = [],
+    mutationObservers = []; // { observer, target, options }, one per observe()
+  class MutationObserver {
+    constructor(callback) {
+      this.callback = callback;
+    }
+    observe(target, options) {
+      mutationObservers.push({ observer: this, target, options });
+    }
+  }
   class ResizeObserver {
     constructor(callback) {
       this.callback = callback;
@@ -243,11 +260,18 @@ export function fakeObservers() {
   return {
     ResizeObserver,
     IntersectionObserver,
+    MutationObserver,
     resizeObservers,
     intersectionObservers,
+    mutationObservers,
     resize(target, width = 1000) {
       for (const observer of [...resizeObservers])
         if (observer.observed.has(target)) observer.callback([{ target, contentRect: { width } }]);
+    },
+    // ChatGPT puts `nodes` into the page: every MutationObserver watching for children is told.
+    insert(...nodes) {
+      for (const { observer, options } of [...mutationObservers])
+        if (options?.childList) observer.callback([{ type: 'childList', addedNodes: nodes }]);
     },
   };
 }

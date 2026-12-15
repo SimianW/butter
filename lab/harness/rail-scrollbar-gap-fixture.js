@@ -27,8 +27,9 @@ globalThis.installRailFixture = async ({ source, deps = [], width = 1280, gutter
     script.textContent = content;
     doc.body.append(script);
   }
-  for (const turn of doc.querySelectorAll('[data-turn-key]')) frame.contentWindow.butterNavTurn(turn);
   const sc = doc.querySelector('main');
+  // Mount the turns again, as ChatGPT does after the rail starts: its tracker finds them as they come in.
+  sc.append(...sc.querySelectorAll('[data-turn-key]'));
   sc.scrollTop = 1000;
   globalThis.railFixture = { frame, doc, sc, presses: [] };
   doc.addEventListener('pointerdown', e => railFixture.presses.push({

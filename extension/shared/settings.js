@@ -8,8 +8,7 @@
     streamSince = 0,
     streamLength = -1,
     streamGrewAt = 0,
-    polledAt = 0,
-    cvSince = 0;
+    polledAt = 0;
   const apply = () => {
     const html = document.documentElement;
     if (!html) return;
@@ -70,7 +69,7 @@
     const now = performance.now();
     if (path !== location.pathname) {
       path = location.pathname;
-      chatSince = streamSince = cvSince = 0;
+      chatSince = streamSince = 0;
       streamLength = -1;
     }
     const visible = (el) => {
@@ -86,24 +85,6 @@
     const wrapper = [
       ...scope.querySelectorAll('div.\\[container-type\\:inline-size\\].min-h-full'),
     ].find(visible);
-    // The elements stream/containment.css skips, with its selectors: the markdown root's children
-    // except the Dil source wrapper, and a Dil response root's children (data-butter-dil-root, set
-    // by stream/offscreen.js); a streaming answer's blocks by data-butter-streamed, set there too.
-    const column = '[data-markdown-text-style="assistant-message"]';
-    const keep = ':not([data-wide-block]):not([class*="TableFrame-"])';
-    const blocks = [
-      `${column} > :not([data-dil-source-message-id])`,
-      `${column} [data-butter-dil-root] > *`,
-    ];
-    const cv = scope.querySelector(
-      [
-        '[data-turn-key][data-butter-seen]',
-        ...blocks.map((b) => `${b}[data-butter-seen]${keep}`),
-        ...blocks.map(
-          (b) => `[data-talvt-turn-state="in_progress"] ${b}[data-butter-streamed]${keep}`,
-        ),
-      ].join(', '),
-    );
     // ChatGPT's smoother, which the throttle matches, runs only while answer text arrives. A turn
     // is also in progress while the model thinks or runs a tool, with no text or none new, and that
     // says nothing about the throttle. So the throttle counts as exercised only while the streaming
@@ -121,6 +102,7 @@
     }
     polledAt = now;
     const busy = scope.querySelector('[data-talvt-turn-state="in_progress"]');
+    const column = '[data-markdown-text-style="assistant-message"]';
     const length = busy
       ? [...busy.querySelectorAll(column)].reduce((n, el) => n + el.textContent.length, 0)
       : -1;
@@ -130,7 +112,6 @@
     streamSince = writing ? streamSince || now : 0;
     streamLength = length;
     chatSince = turns.length ? chatSince || now : 0;
-    cvSince = turns.length ? cvSince || now : 0;
     const main = mainFacts();
     const host = document.querySelector('chatgpt-butter-nav');
     const railReady = !!host?.shadowRoot?.querySelector('.tick');
@@ -140,11 +121,6 @@
         exercised: turns.length > 0,
         engaged: !!wrapper && getComputedStyle(wrapper).containerType === 'normal',
         failed: !wrapper || getComputedStyle(wrapper).containerType !== 'normal',
-      },
-      cv: {
-        exercised: !!cvSince && now - cvSince > 3000,
-        engaged: !!cv && getComputedStyle(cv).contentVisibility === 'auto',
-        failed: true,
       },
       throttle: {
         exercised: !!streamSince && streamGrewAt - streamSince > 2000 && main.throttle?.configured,

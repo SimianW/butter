@@ -127,7 +127,7 @@ test('CPU samples from two profiles that reuse node ids are kept apart and class
       '0x1',
       [
         node(1, undefined, '(root)'),
-        node(2, 1, 'burn', `${EXT}/stream/offscreen.js`),
+        node(2, 1, 'burn', `${EXT}/rail/turns.js`),
         node(3, 2, 'readThen', ASSET),
       ],
       [2, 2, 3],
@@ -140,13 +140,13 @@ test('CPU samples from two profiles that reuse node ids are kept apart and class
   assert.deepEqual(w.profile.selfMs, { butter: 2, chatgpt: 1, gc: 1 });
   assert.equal(w.profile.samples, 5);
   assert.equal(w.profile.butterInclusiveMs, 3);
-  assert.deepEqual(w.profile.butterByFile, { 'butter:stream/offscreen.js': 2 });
-  assert.deepEqual(w.profile.butterFns, [{ fn: 'burn@butter:stream/offscreen.js', ms: 2 }]);
+  assert.deepEqual(w.profile.butterByFile, { 'butter:rail/turns.js': 2 });
+  assert.deepEqual(w.profile.butterFns, [{ fn: 'burn@butter:rail/turns.js', ms: 2 }]);
   assert.deepEqual(w.tasks[0].profile, {
     samples: 3,
     selfMs: { butter: 2, chatgpt: 1 },
     butterInclusiveMs: 3,
-    butterFns: [{ fn: 'burn@butter:stream/offscreen.js', ms: 2 }],
+    butterFns: [{ fn: 'burn@butter:rail/turns.js', ms: 2 }],
   });
 });
 
@@ -245,7 +245,7 @@ test('a task cut by the end of the trace is kept and flagged as clipped', () => 
 });
 
 test('URLs reduce to their source class and never keep a host, query or UUID', () => {
-  assert.equal(reduceUrl(`${EXT}/stream/offscreen.js?v=1`), 'butter:stream/offscreen.js');
+  assert.equal(reduceUrl(`${EXT}/rail/turns.js?v=1`), 'butter:rail/turns.js');
   assert.equal(
     reduceUrl('https://cdn.oaistatic.com/assets/617936-3f9a1b2c.js'),
     'chatgpt:617936-3f9a1b2c.js',

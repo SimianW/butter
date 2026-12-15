@@ -10,18 +10,18 @@ const railOn = { opts: { rail: true } };
 test('missing selector after observing turns fails; unexercised hooks stay neutral', () => {
   const states = status.classify({ container: { exercised: true, failed: true } });
   assert.equal(states.container, 'fail');
-  for (const key of ['cv', 'throttle', 'rail']) assert.equal(states[key], 'idle');
+  for (const key of ['throttle', 'rail']) assert.equal(states[key], 'idle');
 });
 test('confirmed engagement works; ambiguous exercise stays neutral', () => {
-  assert.equal(status.classify({ cv: { engaged: true } }).cv, 'ok');
+  assert.equal(status.classify({ container: { engaged: true } }).container, 'ok');
   assert.equal(status.classify({ throttle: { exercised: true } }).throttle, 'idle');
 });
 test('individual and master switches override engagement and failure', () => {
   const facts = Object.fromEntries(
     status.keys.map((k) => [k, { engaged: true, exercised: true, failed: true }]),
   );
-  assert.equal(status.classify(facts, { opts: { cv: false } }).cv, 'off');
-  assert.equal(status.classify(facts).cv, 'ok');
+  assert.equal(status.classify(facts, { opts: { throttle: false } }).throttle, 'off');
+  assert.equal(status.classify(facts).throttle, 'ok');
   assert.deepEqual(
     Object.values(status.classify(facts, { enabled: false })),
     status.keys.map(() => 'off'),
@@ -57,7 +57,7 @@ test('groups preserve old option values, default a missing key on, and toggle al
   assert.equal(migrated.opts.future, false);
   assert.equal(status.groupOn(migrated, 'streaming'), false);
   assert.deepEqual(status.groups, {
-    streaming: ['container', 'cv', 'throttle'],
+    streaming: ['container', 'throttle'],
     rail: ['rail'],
     branch: ['branch'],
     bookmarks: ['bookmark'],
@@ -100,19 +100,19 @@ test('only exercised failures persist; chat changes, unrelated successes and off
     status.classify(
       {
         rail: { exercised: true, failed: true },
-        cv: { exercised: true, failed: true },
+        throttle: { exercised: true, failed: true },
       },
       railOn,
     ),
   );
-  assert.deepEqual(failed, { streaming: { cv: true }, rail: { rail: true } });
+  assert.deepEqual(failed, { streaming: { throttle: true }, rail: { rail: true } });
   assert.deepEqual(status.updateFailures(failed, status.classify()), failed);
   assert.deepEqual(status.updateFailures(failed, status.classify({}, { enabled: false })), failed);
   assert.deepEqual(status.updateFailures(failed, { container: 'ok' }), failed);
-  const recovered = status.updateFailures(failed, { cv: 'ok' });
+  const recovered = status.updateFailures(failed, { throttle: 'ok' });
   assert.deepEqual(recovered, { rail: { rail: true } });
   assert.deepEqual(status.updateFailures(recovered, { rail: 'ok' }), {});
-  assert.deepEqual(failed, { streaming: { cv: true }, rail: { rail: true } });
+  assert.deepEqual(failed, { streaming: { throttle: true }, rail: { rail: true } });
 });
 test('Ask in branch defaults on, keeps an explicit off, and toggles as its own group', () => {
   assert.equal(status.normalize().opts.branch, true);
@@ -177,10 +177,10 @@ test('the settings marker survives normalizing', () => {
   assert.ok(marked.defaultsVersion >= 1);
 });
 
-test('install stamps defaults version 4: the rail and Bookmarks read on', () => {
+test('install stamps defaults version 5: the rail and Bookmarks read on', () => {
   for (const value of [undefined, {}, { lang: 'zh', bookmarkNotice: 'acknowledged' }]) {
     const next = status.migrate(value, 'install');
-    assert.deepEqual(next, { ...value, defaultsVersion: 4 });
+    assert.deepEqual(next, { ...value, defaultsVersion: 5 });
     const s = status.normalize(next);
     assert.deepEqual([s.opts.rail, s.opts.bookmark], [true, true]);
     assert.equal(status.migrate(next, 'update'), undefined, 'a later update changes nothing');
@@ -188,20 +188,20 @@ test('install stamps defaults version 4: the rail and Bookmarks read on', () => 
 });
 
 // What an update must keep: every field but the removed features' settings (Smoother scrolling's
-// older and seek, the layouts' consent and switch) and the marker.
+// older and seek, the layouts' consent and switch, Smoother streaming's cv) and the marker.
 const without = (v) => {
   const copy = structuredClone(v || {});
   delete copy.defaultsVersion;
   delete copy.layoutConsent;
-  for (const key of ['older', 'seek', 'layout']) delete copy.opts?.[key];
+  for (const key of ['older', 'seek', 'layout', 'cv']) delete copy.opts?.[key];
   if (copy.opts && !Object.keys(copy.opts).length) delete copy.opts;
   return copy;
 };
 
-test("an update from any earlier version drops Smoother scrolling's and the layouts' settings and keeps the rest", () => {
+test("an update from any earlier version drops the removed features' settings and keeps the rest", () => {
   // v0.1.0-alpha.22 and earlier store no defaultsVersion; their rail and Bookmarks were on unless
   // stored false, as they read now. Builds of main since #164 stamped 1, alpha.23 and alpha.24 2,
-  // and builds with Remember long-chat layouts removed 3.
+  // builds with Remember long-chat layouts removed 3, and builds with Smoother scrolling removed 4.
   for (const value of [
     undefined,
     {},
@@ -216,13 +216,14 @@ test("an update from any earlier version drops Smoother scrolling's and the layo
     { defaultsVersion: 2, opts: { older: true, seek: true, rail: false } },
     { defaultsVersion: 2, layoutConsent: 'declined', opts: { layout: false } },
     { defaultsVersion: 3, opts: { older: false, seek: true, branch: false } },
+    { defaultsVersion: 4, opts: { cv: true, throttle: false } },
   ]) {
     const before = structuredClone(value);
     const next = status.migrate(value, 'update');
     assert.deepEqual(value, before, 'the old value is not changed in place');
-    assert.equal(next.defaultsVersion, 4);
+    assert.equal(next.defaultsVersion, 5);
     assert.equal('layoutConsent' in next, false, JSON.stringify(value));
-    for (const key of ['older', 'seek', 'layout'])
+    for (const key of ['older', 'seek', 'layout', 'cv'])
       assert.equal(key in (next.opts ?? {}), false, `${key} in ${JSON.stringify(value)}`);
     assert.deepEqual(without(next), without(value));
     const s = status.normalize(next),
@@ -235,34 +236,35 @@ test("an update from any earlier version drops Smoother scrolling's and the layo
   }
 });
 
-test('the update to version 4 keeps every other setting as stored', () => {
-  const v3 = {
-    defaultsVersion: 3,
+test('the update to version 5 keeps every other setting as stored', () => {
+  const v4 = {
+    defaultsVersion: 4,
     enabled: false,
     lang: 'zh',
     bookmarkNotice: 'acknowledged',
     opts: { older: true, seek: true, rail: false, bookmark: true, cv: false, future: 1 },
   };
-  assert.deepEqual(status.migrate(v3, 'update'), {
-    defaultsVersion: 4,
+  assert.deepEqual(status.migrate(v4, 'update'), {
+    defaultsVersion: 5,
     enabled: false,
     lang: 'zh',
     bookmarkNotice: 'acknowledged',
-    opts: { rail: false, bookmark: true, cv: false, future: 1 },
+    opts: { rail: false, bookmark: true, future: 1 },
   });
   // Chrome can report a reinstall over kept settings as an install: it deletes them too.
   assert.deepEqual(
     status.migrate(
       {
-        defaultsVersion: 4,
+        defaultsVersion: 5,
         layoutConsent: 'granted',
-        opts: { layout: true, seek: true, rail: false },
+        opts: { layout: true, seek: true, cv: true, rail: false },
       },
       'install',
     ),
-    { defaultsVersion: 4, opts: { rail: false } },
+    { defaultsVersion: 5, opts: { rail: false } },
   );
-  for (const key of ['older', 'seek', 'layout']) assert.equal(status.keys.includes(key), false);
+  for (const key of ['older', 'seek', 'layout', 'cv'])
+    assert.equal(status.keys.includes(key), false);
   assert.deepEqual(status.retiredKeys, ['butterLayoutCleared', 'butterLayoutMigrated']);
 });
 

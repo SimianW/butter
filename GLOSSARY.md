@@ -58,11 +58,6 @@ The element whose children are an answer's blocks: the markdown root, or the nes
 root in ChatGPT's Dil renderer; the wrappers around it are not blocks.
 _Where_: `page/reader.js`
 
-**Dil source wrapper**:
-The one child of a Dil answer's markdown root, marked `data-dil-source-message-id`, holding the
-wrapper layers around the Dil response root; it is never a block, so it is never skipped.
-_Where_: `stream/containment.css`, `stream/offscreen.js`
-
 **Page reader**:
 How Butter reads ChatGPT's answer structure, under a contract tested against hand-written pages.
 _Avoid_: page adapter (Ask in branch's run's page, `branch/page.js`)
@@ -87,40 +82,16 @@ _Where_: `popup/popup.js`, `bookmarks/worker.js`
 
 ## Streaming
 
-**Seen block**:
-A turn or answer block that has rendered once and so may be skipped off-screen without its height
-jumping.
-_Where_: `stream/offscreen.js`
+**Container rule**:
+Smoother streaming's CSS rule that turns the size container around the whole thread into a plain
+box (`container-type: normal`), so a streamed update no longer restyles the whole conversation.
+_Where_: `stream/containment.css`
 
-**Streamed block**:
-An answer block of a turn that is streaming (`data-talvt-turn-state` `in_progress`), marked
-`data-butter-streamed` as it comes in or as its turn starts streaming, while cv is on; skipped from
-its first frame. The mark stays after the answer completes, and goes when cv goes off.
-_Where_: `stream/offscreen.js`, `stream/containment.css`
-
-**Never-rendered block**:
-A streamed block still skipped at the flush, so never drawn; it stays skipped until it comes into
-view.
-_Avoid_: unseen
-_Where_: `stream/offscreen.js`
-
-**Veil**:
-The `opacity: 0` that a streamed answer block computes while it is skipped and has never rendered,
-so that ChatGPT's paint-readiness telemetry does not read into it. A block is **veiled** or not.
-_Where_: `stream/offscreen.js`, `stream/containment.css`
-
-**Placeholder**:
-The height a skipped block that has never rendered takes: the `contain-intrinsic-size` that
-`stream/containment.css` gives answer blocks (and turns), the one place it is set.
-`stream/offscreen.js` reads it from a veiled block's computed style when a height report comes for
-a block with no element child to ask: a height other than the placeholder means the block renders.
-_Where_: `stream/containment.css`, `stream/offscreen.js`
-
-**Pre-layout**:
-Laying out a completed answer's held never-rendered blocks in idle time, a few per idle callback
-(on a page that is never idle, a few every 50 ms), without rendering them: they stay skipped, held and veiled, and the page neither grows nor moves.
-_Avoid_: late hydration (which renders the blocks and moved the page)
-_Where_: `stream/offscreen.js`
+**Stream throttle**:
+Smoother streaming's wrapper around `requestAnimationFrame` that lets ChatGPT's stream smoother
+publish at most once per 250 ms; any other callback, or a smoother it does not match, passes
+untouched.
+_Where_: `stream/throttle-main.js`
 
 ## History rail
 

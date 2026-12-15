@@ -80,7 +80,7 @@
           for (let p = el.parentElement; p && p !== sc(); p = p.parentElement) ro.observe(p);
       };
       const ro = new ResizeObserver((entries) => {
-        // A remount gets observed by butterNavTurn; retain the logical id, not the old element.
+        // A remount gets observed by the turn tracker (rail/turns.js); retain the logical id, not the old element.
         for (const e of entries) if (!e.target.isConnected) ro.unobserve(e.target);
         // While the slide-in runs, a write would stop its smooth scroll short (#160); see `arrive` below.
         if (tok !== jumpTok || !model.pinned || anchor.sliding) return;

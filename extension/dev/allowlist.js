@@ -9,7 +9,6 @@
     'enabled',
     'opts',
     'container',
-    'cv',
     'throttle',
     'rail',
     'branch',

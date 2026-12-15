@@ -1,6 +1,6 @@
 // Live popup switches: in an existing ChatGPT chat in the shared lab browser (CDP 9222), flips each
-// popup setting through chrome.storage and checks the page follows it live (container, off-screen
-// content, rail and language, stream throttle, master switch). Sends no ChatGPT message; exits 0
+// popup setting through chrome.storage and checks the page follows it live (container, rail and
+// language, stream throttle, master switch). Sends no ChatGPT message; exits 0
 // with no checks when the sidebar lists no chat. Needs Butter loaded in the lab browser and the lab
 // lock (lab/README.md).
 // Run: node lab/harness/popup-live.mjs
@@ -21,7 +21,7 @@ const id = await popup.evaluate(() => new Promise(r => chrome.developerPrivate.g
 await popup.goto(`chrome-extension://${id}/popup/popup.html`);
 await chat.bringToFront();
 const tabId = await popup.evaluate(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id);
-const defaults = { enabled: true, opts: { container: true, cv: true, throttle: true, rail: true, branch: true, bookmark: true }, lang: 'en' };
+const defaults = { enabled: true, opts: { container: true, throttle: true, rail: true, branch: true, bookmark: true }, lang: 'en' };
 const store = value => popup.evaluate(value => chrome.storage.local.set({ butter: value }), value);
 const status = () => popup.evaluate(id => chrome.tabs.sendMessage(id, { type: 'butter-status' }), tabId);
 await store(defaults);
@@ -33,12 +33,6 @@ await store({ ...defaults, opts: { ...defaults.opts, container: false } });
 await chat.waitForFunction(() => document.documentElement.getAttribute('data-butter-off')?.includes('container'));
 assert.notEqual(await wrapper.evaluate(e => getComputedStyle(e).containerType), 'normal');
 console.log('PASS: container switch changes computed container-type live.');
-await store({ ...defaults, opts: { ...defaults.opts, cv: false } });
-await chat.waitForFunction(() => document.documentElement.getAttribute('data-butter-off') === 'cv');
-assert.equal(await chat.locator('[data-turn-key]').filter({ visible: true }).first().evaluate(e => getComputedStyle(e).contentVisibility), 'visible');
-await store(defaults);
-await chat.waitForFunction(() => [...document.querySelectorAll('[data-turn-key][data-butter-seen]')].some(e => getComputedStyle(e).contentVisibility === 'auto'));
-console.log('PASS: off-screen content switch changes computed content-visibility live.');
 await store({ ...defaults, opts: { ...defaults.opts, rail: false } });
 await chat.waitForFunction(() => document.querySelector('chatgpt-butter-nav')?.style.display === 'none');
 assert.equal(await chat.locator('chatgpt-butter-nav').evaluate(e => e.inert), true);
