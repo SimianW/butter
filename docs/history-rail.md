@@ -16,10 +16,8 @@ Jumps also work when ChatGPT has unloaded that part of the chat (it keeps only a
 the page). A far jump plays as one continuous fast scroll: the chat scrolls off, placeholder lines
 stream past while ChatGPT renders the target, and the chat scrolls in and stops on it.
 
-In the latest lab benchmark, an early-question click took a median 3.3 s with alpha.11 on Linux
-Chromium without GPU acceleration. Real timing depends on the destination and what ChatGPT must
-load; placeholders keep moving and the clicked tick pulses meanwhile.
-[Benchmark method and ranges →](benchmarks.md)
+How long a far jump takes depends on the destination and what ChatGPT must load; placeholders
+keep moving and the clicked tick pulses meanwhile.
 
 Switching **Question rail** off in the popup hides it.
 
