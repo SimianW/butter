@@ -38,7 +38,8 @@ Left: ChatGPT as is. Right: with Butter. Same chat, same answer, same input.
 
 Measured on Linux Chromium without GPU acceleration, in a nine-question math chat, with one
 recorded GPT-6.2 answer replayed into it. Each cell is the median of 3 runs per arm, with the range
-in brackets:
+in brackets. "With Butter" is the code after #272, which ships in the release after
+0.1.0-alpha.24; alpha.24 still has the older speed-ups:
 
 | | ChatGPT as is | With Butter |
 |---|---|---|
