@@ -1,7 +1,7 @@
 # Test lab
 
 Tools used to measure Butter for ChatGPT. Current method and results are in
-[benchmarks](../docs/benchmarks.md); the [original report](../docs/REPORT.md) is historical. Each
+[benchmarks](../docs/benchmarks.md). Each
 harness script's role, run command, options and verdicts are in its header comment.
 
 ## Browser (`lab`)

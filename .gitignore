@@ -1,7 +1,6 @@
 dist/
 node_modules/
-# Raw harness output: screenshots of the account, Chrome traces, chat/project ids. lab/summarize.py
-# turns it into the tables under results/.
+# Raw harness output: screenshots of the account, Chrome traces, chat/project ids.
 lab/harness/results/
 lab/harness/recordings/
 lab/harness/logs/

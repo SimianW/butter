@@ -544,4 +544,4 @@
 - Removed the size container around the conversation.
 - Skipped rendering of off-screen turns and answer blocks after their first layout.
 - Limited ChatGPT's stream smoother to one update every 250 ms.
-- Measured the effect in [docs/REPORT.md](docs/REPORT.md) (internal name there: v5).
+- Measured the effect in [docs/REPORT.md](https://github.com/SimianW/butter/blob/pre-pstack/docs/REPORT.md) (internal name there: v5).

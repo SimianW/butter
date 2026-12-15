@@ -10,7 +10,7 @@ You act in steps that are seconds apart, so you cannot feel a freeze of 0.1 s or
 frame. Do not report "smooth" from screenshots.
 
 - **Freezes** come from a recording: before each scroll step, paste
-  [capture-scroll-freeze.js](../diagnostics/capture-scroll-freeze.js)
+  [capture-scroll-freeze.js](../docs/diagnostics/capture-scroll-freeze.js)
   into the DevTools Console and keep its JSON. It records for 60 s; a step that takes longer
   starts another. Each capture prints its number when it starts and its JSON on its own Console
   line when it ends: take each JSON from its Console line (the clipboard holds only the last
