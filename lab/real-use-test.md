@@ -96,8 +96,10 @@ Run every step with the switches from set-up step 4. Where a step needs a switch
    overlap, and note each one's number against what it covered: set `window.__butterFreezeSecs =
    180` before the one started just before you send (if the answer still streams when it ends,
    start another), and `= 120` before the one started as it finishes, which covers both scrolls;
-   then run `delete window.__butterFreezeSecs`. Expect a freeze of about 2.4 s right after Enter in
-   a long chat, as in ChatGPT without Butter: record its length and whose script filled it.
+   then run `delete window.__butterFreezeSecs`. Right after Enter, ChatGPT's own script can freeze
+   the page for a moment, with or without Butter; it grows with the chat (about 2.4 s in the lab's
+   long chat), so a new test chat may show little of it. It is not a failure: record its length and
+   whose script filled it.
 7. **The popup.** Switch **Enable Butter** off: the status reads "Paused. ChatGPT runs as is." and
    the rail goes; on again, it comes back. Switch each of the four switches off and on: the rail
    and the pill's two cells go and come back, and with the Question rail off the Bookmarks row
