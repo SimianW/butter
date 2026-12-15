@@ -1,19 +1,17 @@
 # How it works
 
 ChatGPT gets slow in long chats because every streamed update makes Chrome restyle and re-lay out
-the whole conversation. Butter cuts that work in three places, each described in the header
-comment of its file under `extension/`: the thread's size container (`stream/containment.css`),
-skipping off-screen content (`stream/offscreen.js`) and the stream throttle
-(`stream/throttle-main.js`). The terms are in the [glossary](../GLOSSARY.md), the measured gains in
-the [benchmarks](benchmarks.md).
+the whole conversation. Smoother streaming cuts that work in two places, each described in the
+header comment of its file under `extension/`: the container rule (`stream/containment.css`) and
+the stream throttle (`stream/throttle-main.js`). The terms are in the [glossary](../GLOSSARY.md).
 
-Removing the size container around the whole conversation is most of the win. Skipping off-screen
-content comes next, and its veil matters because ChatGPT's paint-readiness telemetry reads style
-inside every block it walks: inside a skipped block each read forced style and layout, which made
-the freeze at the end of a long answer more than twice as long, and left the first find in page on
-a long math answer about 0.9 s of deferred work. The walk stops at an element computing opacity
-`"0"`, so the gain depends on that check in ChatGPT's code: if it changes, nothing breaks, but the
-end of a long answer freezes again for about 1.9 s.
+The container rule is most of the win: the thread's inner wrapper stops being a size container,
+so Chrome no longer interleaves style and layout for the whole conversation on every update. The
+stream throttle lets ChatGPT's stream smoother publish at most once every 250 ms; the smoother
+reveals text by elapsed time, so the text arrives in bigger steps, not later. Both are best effort:
+each does nothing when it cannot find what it looks for in ChatGPT's page. Neither skips
+off-screen content, so pressing Enter in a long chat still costs the one long frame ChatGPT spends
+laying out the previous answer.
 
 Ask in branch drives ChatGPT's own branch menu; ChatGPT then calls its `new_branch` backend itself.
 It branches from the reply your selection is in, not the latest one, so the new chat ends at that

@@ -17,6 +17,13 @@
   longer jumps ahead first. Updating Butter deletes its switch; your other settings stay as they
   were.
 
+### Performance
+
+- Made Smoother streaming lighter: it no longer skips drawing the parts of a long chat that are off
+  screen, and keeps only the two speed-ups that do nothing when a ChatGPT update moves what they
+  look for. Pressing Enter in a long chat can pause longer as a result: about 2.4 s instead of
+  0.7 s in our lab.
+
 ## [0.1.0-alpha.24] - 2026-12-14
 
 ### Changed
