@@ -15,9 +15,17 @@ preview, bookmarks and Ask in branch. `extension/` holds the extension, `test/` 
   branches there, even when a brief says to. Work in a worktree, or stop and report.
 - This repo is public. Never commit lab outputs (`.log`, `.json`, screenshots, recordings). A
   screenshot or GIF you share shows no account name, chat title, URL or real chat text.
-- For a bug, first reproduce it in the lab with Butter and without it (`EXT=` empty, see
-  [lab/README.md](lab/README.md)). If it happens without Butter, it is ChatGPT's bug: stop and tell
-  the user.
+- Butter fixes the bugs it causes. It also keeps its own features working when a ChatGPT change
+  breaks them: the question rail, bookmarks, Ask in branch, the selection pill and the keyboard
+  commands. It does not fix ChatGPT. For a bug, first reproduce it in the lab with Butter and
+  without it (`EXT=` empty, see [lab/README.md](lab/README.md)). If it happens without Butter, it
+  is ChatGPT's bug: say so on the issue, label it `wontfix`, close it and tell the user.
+- The Smoother streaming speed-ups are best effort. Each one does nothing when the thing it looks
+  for is missing from ChatGPT's page. When a ChatGPT update makes one stop matching, accept the
+  loss and do not study the new page to win it back. Fix a speed-up only when it breaks the page,
+  such as missing text, a broken layout, lost input, or a view jump that ChatGPT does not have
+  without Butter. Remove a speed-up that no longer matches. A new speed-up must also do nothing
+  when its target is missing.
 - Write `Closes #N` only when the fix was seen working on real ChatGPT (a live-lab run, or the user
   on a test build); otherwise write `Refs #N`.
 - Name things with [GLOSSARY.md](GLOSSARY.md)'s terms, and add a term there when you coin one.
