@@ -1,6 +1,6 @@
 // What a class change and an answer's completion cost in style work with Butter's real
-// stream/containment.css and stream/offscreen.js, in headless Chromium (Playwright), with Butter
-// switched off by its master switch and with every option on. The page is synthetic: completed
+// stream/containment.css, in headless Chromium (Playwright), with Butter switched off by its master
+// switch and with every option on. The page is synthetic: completed
 // history turns that alternate classic and Dil answers and one Dil answer still streaming, inside
 // an inline-size container as on chatgpt.com. The test toggles a class on an element with a large
 // subtree (the streaming answer's markdown root, a history turn, the container), or completes the
@@ -60,6 +60,7 @@ function build({ turns, blocks, streamed }) {
       body { margin: 0 } p { margin: 0 0 16px; line-height: 24px }
       .thread-scroll-container { height: 700px; overflow: auto; width: 768px }
       .\\[container-type\\:inline-size\\] { container-type: inline-size }
+      .butter-test-toggle { outline-offset: 1px }
     </style>
     <main><div class="thread-scroll-container"><div class="[container-type:inline-size] min-h-full"><div>${Array.from(
       { length: turns },
@@ -70,7 +71,8 @@ function build({ turns, blocks, streamed }) {
 }
 
 // In the page: the element `target` names, its class toggled `n` times, each change followed by a
-// forced style pass. Returns the size of its subtree.
+// forced style pass. The page's own rule for the class restyles the element itself. Returns the
+// size of its subtree.
 function toggle({ target, n }) {
   const el = {
     markdown: () =>
@@ -102,10 +104,8 @@ function complete() {
 }
 
 // Elements restyled by `measure` (a function run in the page, with `arg`), in a fresh page with
-// Butter's stylesheet and marker and `off` as <html>'s data-butter-off (none: every option on).
-// `switchOff` starts with every option on and then switches Butter off by its master switch, as
-// shared/settings.js does (data-butter-off, then the butter-settings event), before measuring.
-async function restyled({ off, measure, arg, switchOff }) {
+// Butter's stylesheet and `off` as <html>'s data-butter-off (none: every option on).
+async function restyled({ off, measure, arg }) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
   try {
     await page.route('**/*', (route) =>
@@ -121,19 +121,8 @@ async function restyled({ off, measure, arg, switchOff }) {
       }, off);
     }
     await page.addStyleTag({ content: read('stream/containment.css') });
-    await page.addScriptTag({ content: read('stream/offscreen.js') });
     await page.evaluate(build, SHAPE);
-    // With cv on, the marker marks the history blocks seen at its flush; let it pass, and the
-    // streaming answer's, so none lands inside the measured window.
-    await page.waitForTimeout(off ? 300 : 2500);
-    if (switchOff) {
-      await page.evaluate((v) => {
-        document.documentElement.setAttribute('data-butter-off', v);
-        document.documentElement.setAttribute('data-butter-disabled', '');
-        document.dispatchEvent(new CustomEvent('butter-settings'));
-      }, MASTER_OFF);
-      await page.waitForTimeout(300);
-    }
+    await page.waitForTimeout(300);
     await browser.startTracing(page, { categories: ['devtools.timeline'] });
     const result = await page.evaluate(measure, arg);
     const trace = JSON.parse(await browser.stopTracing());
@@ -165,42 +154,22 @@ for (const [mode, off] of [
       assert.ok(perChange <= LIMIT, `${perChange} elements restyled per change (limit ${LIMIT})`);
     });
 
-// The answer completing restyles a handful of elements with Butter off, and with cv on at most one
-// per block of the answer (they leave the streaming rule: each stays skipped under another), plus
-// a handful. A stylesheet whose rule for a streaming answer's blocks had a compound Chromium
-// cannot narrow (`> :not(...)`) under [data-talvt-turn-state="in_progress"] made the change restyle
-// the turn's whole subtree, whether or not the rule could match: live, about 1 s of style work
-// inside ChatGPT's completion layout with Butter off (#202).
-for (const [mode, off, perBlock] of [
-  ['Butter off by its master switch', MASTER_OFF, 0],
-  ['every option on', null, 1],
+// The answer completing restyles a handful of elements, with Butter off or on. A stylesheet whose
+// rule for a streaming answer's blocks had a compound Chromium cannot narrow (`> :not(...)`) under
+// [data-talvt-turn-state="in_progress"] made the change restyle the turn's whole subtree, whether
+// or not the rule could match: live, about 1 s of style work inside ChatGPT's completion layout
+// with Butter off (#202).
+for (const [mode, off] of [
+  ['Butter off by its master switch', MASTER_OFF],
+  ['every option on', null],
 ])
-  test(`${mode}: the answer completing restyles ${perBlock ? 'about one element per block' : 'a handful of elements'}, not the turn`, async () => {
+  test(`${mode}: the answer completing restyles a handful of elements, not the turn`, async () => {
     const {
       elements,
       result: { subtree, blocks },
     } = await restyled({ off, measure: complete });
-    const limit = perBlock * blocks + LIMIT;
     console.log(
       `${mode}, completion (${subtree} elements, ${blocks} blocks): ${elements} restyled`,
     );
-    // With Butter off nothing needs restyling, and 0 is the expected count; the class changes
-    // above show that the trace's counts are read.
-    if (perBlock) assert.ok(elements >= 1, 'no UpdateLayoutTree element counts in the trace');
-    assert.ok(elements <= limit, `${elements} elements restyled (limit ${limit})`);
+    assert.ok(elements <= LIMIT, `${elements} elements restyled (limit ${LIMIT})`);
   });
-
-// Switched off after the streaming answer's blocks were marked (mid-answer, or before a Regenerate
-// or Continue streams into the same elements), Butter costs the completion no more than it does
-// when it starts off: a block still marked data-butter-streamed would match the streaming rules'
-// rightmost compound, so the completion would restyle each marked block (#202 review).
-test('Butter switched off by its master switch mid-answer: the answer completing restyles a handful of elements', async () => {
-  const {
-    elements,
-    result: { subtree, blocks },
-  } = await restyled({ off: null, switchOff: true, measure: complete });
-  console.log(
-    `switched off mid-answer, completion (${subtree} elements, ${blocks} blocks): ${elements} restyled`,
-  );
-  assert.ok(elements <= LIMIT, `${elements} elements restyled (limit ${LIMIT})`);
-});

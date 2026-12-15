@@ -252,7 +252,6 @@ for (const method of methods) {
                 enabled: true,
                 opts: {
                   container: true,
-                  cv: true,
                   throttle: true,
                   rail: true,
                   branch: true,

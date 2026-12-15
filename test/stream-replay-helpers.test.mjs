@@ -6,11 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import vm from 'node:vm';
 import { tailWindow } from '../lab/harness/stream-laf-report.mjs';
 import { traceWindow, TRACE_CATS } from '../lab/harness/stream-run-opts.mjs';
 import { fontRows, isStreamDrop, u2DelayMs } from '../lab/harness/stream-ux-probe.mjs';
-import { veilProbe } from '../lab/harness/stream-veil-probe.mjs';
 
 // A clock that only moves when the code under test pauses (and 5 ms per tick, as a page call would).
 function fakeClock() {
@@ -131,119 +129,4 @@ test('traceWindow: extra categories are traced on top of the default ones', asyn
   assert.deepEqual(cats, [...TRACE_CATS, 'x.extra']);
   await tw.finish();
   fs.rmSync(dir, { recursive: true, force: true });
-});
-
-// A page whose evaluate runs the probe's in-page code in a vm context with a controlled
-// animation-frame queue. evaluate() runs frames until a returned promise settles (at most 1000).
-// A MessageChannel whose message arrives on the next turn of the event loop (Node's own would
-// keep the process alive once onmessage is set).
-class FakeChannel {
-  constructor() {
-    this.port1 = { onmessage: null };
-    this.port2 = { postMessage: () => setImmediate(() => this.port1.onmessage?.({ data: 0 })) };
-  }
-}
-
-// leak: every tested point is on a block that window.__veilCheck finds rendered at opacity 0.
-function fakePage({ column = true, leak = false } = {}) {
-  let id = 0;
-  let queue = [];
-  const rect = { top: 0, bottom: 800, left: 0, right: 800, width: 800, height: 800 };
-  const turn = { getBoundingClientRect: () => ({ ...rect, top: -4000, height: 9000 }) };
-  const sc = {
-    clientHeight: 800,
-    scrollTop: 5000,
-    getBoundingClientRect: () => rect,
-    querySelectorAll: () => [turn],
-  };
-  const col = { getBoundingClientRect: () => rect };
-  const document = {
-    body: {},
-    querySelectorAll: (q) => (q === '.thread-scroll-container' ? [sc] : column ? [col] : []),
-    elementFromPoint: () => (leak ? block : null),
-  };
-  const block = {
-    parentElement: { matches: () => true },
-    matches: () => false,
-    hasAttribute: () => false,
-  };
-  const ctx = vm.createContext({
-    document,
-    performance: { now: () => 0 },
-    addEventListener: () => {},
-    getComputedStyle: () => ({ opacity: '1' }),
-    MessageChannel: FakeChannel,
-    requestAnimationFrame: (cb) => {
-      queue.push([++id, cb]);
-      return id;
-    },
-    cancelAnimationFrame: (n) => {
-      queue = queue.filter(([k]) => k !== n);
-    },
-  });
-  ctx.window = ctx;
-  ctx.__veilCheck = { leaking: (b) => b === block };
-  const page = {
-    frames: 0,
-    frame() {
-      const run = queue;
-      queue = [];
-      page.frames++;
-      for (const [, cb] of run) cb();
-    },
-    async evaluate(x) {
-      const r = vm.runInContext(typeof x === 'string' ? x : `(${x.toString()})()`, ctx);
-      if (!(r instanceof Promise) && !(r && typeof r.then === 'function')) return r;
-      let done = false;
-      let value;
-      r.then((v) => {
-        done = true;
-        value = v;
-      });
-      for (let n = 0; n < 1000 && !done; n++) {
-        await new Promise((res) => setImmediate(res));
-        if (!done) page.frame();
-      }
-      await new Promise((res) => setImmediate(res));
-      assert.ok(done, 'the page call did not settle within 1000 frames');
-      return value;
-    },
-  };
-  return page;
-}
-
-test('veil probe: after the wheel phase stops, the jump to the middle samples once per frame', async () => {
-  const page = fakePage();
-  const summary = {};
-  const vp = await veilProbe(page, { VEILPROBE: '1' }, summary);
-  for (let i = 0; i < 5; i++) page.frame();
-  page.frames = 0;
-  await vp.finish();
-  assert.equal(summary.veilProbe.wheel.n, 5);
-  assert.equal(summary.veilProbe.mid.n, 30);
-  assert.equal(page.frames, 30, `${page.frames} frames gave ${summary.veilProbe.mid.n} samples`);
-});
-
-test('veil probe: without an answer column the jump to the middle gives up after 300 frames', async () => {
-  const page = fakePage({ column: false });
-  const summary = {};
-  const vp = await veilProbe(page, { VEILPROBE: '1' }, summary);
-  page.frames = 0;
-  await vp.finish();
-  assert.equal(summary.veilProbe.mid.n, 0);
-  assert.equal(page.frames, 300);
-});
-
-test("veil probe: a rendered block at opacity 0 under a point counts at the frame's start and after drawing", async () => {
-  const page = fakePage({ leak: true });
-  const summary = {};
-  const vp = await veilProbe(page, { VEILPROBE: '1' }, summary);
-  for (let i = 0; i < 4; i++) {
-    page.frame();
-    await new Promise((res) => setImmediate(res));
-  }
-  await vp.finish();
-  const w = summary.veilProbe.wheel;
-  assert.deepEqual([w.n, w.leakStart, w.leakDrawn], [4, 4, 4]);
-  assert.equal(summary.veilProbe.mid.leakStart, summary.veilProbe.mid.n);
 });

@@ -41,7 +41,6 @@
         "selection/pill.js",
         "bookmarks/content.js",
         "bookmarks/notice.js",
-        "stream/offscreen.js",
         "branch/logic.js",
         "branch/run.js",
         "branch/page.js",

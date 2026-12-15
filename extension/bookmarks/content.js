@@ -204,8 +204,7 @@
     return s;
   };
   // With nothing selected: the first answer paragraph whose top is at or below ChatGPT's header.
-  // Turns off screen skip layout (stream/containment.css), so their blocks' boxes are stale: only
-  // the turns showing below the header are read, and only their answers' blocks measured.
+  // Only the turns showing below the header are read, and only their answers' blocks measured.
   const topBlock = () => {
     const turns = R.turns(),
       boxes = turns.map((t) => t.getBoundingClientRect()),

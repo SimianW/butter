@@ -35,8 +35,8 @@ await more();
 assert.equal((await status()).throttle, 'fail');
 console.log('PASS: answer text that grows for over 2 seconds without a matching smoother reports fail.');
 await fixture.waitForTimeout(3000);
-const later = await status(); assert.equal(later.rail, 'fail'); assert.equal(later.cv, 'ok');
-console.log('PASS: missing conversation data after 5 seconds reports rail fail; marked content reports cv ok.');
+const later = await status(); assert.equal(later.rail, 'fail');
+console.log('PASS: missing conversation data after 5 seconds reports rail fail.');
 await popup.evaluate(() => chrome.storage.local.set({ butter: { enabled: false } }));
 // Master off lists every switch.
 const switches = await popup.evaluate(() => ButterStatus.keys.length);

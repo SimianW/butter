@@ -6,7 +6,7 @@ export const maxLines = 500;
 
 // Prefer splitting a file along a seam to raising its cap.
 export const maxLinesCaps = {
-  'extension/bookmarks/content.js': 535,
+  'extension/bookmarks/content.js': 534,
 };
 
 const rules = {

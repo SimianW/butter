@@ -159,7 +159,7 @@ test('a negative profile delta never gives a sample a negative weight', () => {
             {
               id: 2,
               parent: 1,
-              callFrame: { functionName: 'burn', url: `${EXT}/stream/offscreen.js` },
+              callFrame: { functionName: 'burn', url: `${EXT}/rail/turns.js` },
             },
           ],
           samples: [2, 2, 2, 2],

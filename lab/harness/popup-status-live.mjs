@@ -1,5 +1,5 @@
 // What the popup's status poll says on live ChatGPT, once a second, with the page facts behind the
-// three Smoother streaming probes (container, cv, throttle; shared/settings.js). Read-only: the
+// two Smoother streaming probes (container, throttle; shared/settings.js). Read-only: the
 // send guard is on, nothing is typed or clicked on ChatGPT's page. On a lock you hold.
 //
 // LAB_ID=2 LAB_OWNER=<owner> [EXT=<unpacked build>] [FIXTURE=ats12] [SECONDS=15] [ATTACH=1]
@@ -47,7 +47,6 @@ function facts() {
     turns: turns.length,
     wrappers: wrappers.length,
     containerType: wrapper ? getComputedStyle(wrapper).containerType : null,
-    seenTurns: scope.querySelectorAll('[data-turn-key][data-butter-seen]').length,
     busy: !!busy,
     // Text in the streaming answer: none while the model is still thinking.
     busyBlocks: busy ? busy.querySelectorAll(`${column} > *`).length : 0,
@@ -109,7 +108,7 @@ try {
   for (let i = 0; i <= SECONDS; i++) {
     const [s, f] = await Promise.all([status(), page.evaluate(facts).catch(() => null)]);
     const st = s?.states || {};
-    const line = `states container=${st.container} cv=${st.cv} throttle=${st.throttle} failures=${JSON.stringify(s?.failures?.streaming || {})} facts=${JSON.stringify(f)}${s?.error ? ' error=' + s.error : ''}`;
+    const line = `states container=${st.container} throttle=${st.throttle} failures=${JSON.stringify(s?.failures?.streaming || {})} facts=${JSON.stringify(f)}${s?.error ? ' error=' + s.error : ''}`;
     if (s?.failures?.streaming) failed++;
     if (s?.states && f?.turns > 0) answered++;
     // A line per change, and one every tenth second, keeps a long stream readable.

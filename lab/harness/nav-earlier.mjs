@@ -6,7 +6,6 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { railDeps } from './rail-scripts.mjs';
 const source = fs.readFileSync(process.env.NAV_SOURCE ?? new URL('../../extension/rail/rail.js', import.meta.url), 'utf8');
-const cv = fs.readFileSync(new URL('../../extension/stream/offscreen.js', import.meta.url), 'utf8');
 const css = fs.readFileSync(new URL('../../extension/stream/containment.css', import.meta.url), 'utf8');
 // The rail's dependencies, injected before it in manifest order (#89).
 const deps = railDeps();
@@ -72,7 +71,7 @@ async function setup(earlier, slow = false) {
     };
   }, { earlier, slow });
   for (const dep of deps) await p.addScriptTag({ content: dep });
-  await p.addScriptTag({ content: source }); await p.addScriptTag({ content: cv });
+  await p.addScriptTag({ content: source }); await p.evaluate(() => { for (const t of document.querySelectorAll('[data-turn-key]')) t.parentElement.append(t); }); // mounted again after the rail starts: its tracker finds them
   await p.evaluate(() => fixture.emit());
   await p.locator('chatgpt-butter-nav[data-on]').waitFor({ state: 'attached' });
   await p.waitForTimeout(200);

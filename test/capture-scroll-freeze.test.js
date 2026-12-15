@@ -124,7 +124,7 @@ test('the scroll-freeze capture prints and copies its JSON, reads no address or 
             forcedStyleAndLayoutDuration: 90,
           },
           {
-            sourceURL: `chrome-extension://${'a'.repeat(32)}/stream/offscreen.js`,
+            sourceURL: `chrome-extension://${'a'.repeat(32)}/rail/turns.js`,
             duration: 10,
           },
         ],
@@ -157,7 +157,7 @@ test('the scroll-freeze capture prints and copies its JSON, reads no address or 
     { ...out.frames[0].scripts },
     {
       chatgpt: 120,
-      'extension:stream/offscreen.js': 10,
+      'extension:rail/turns.js': 10,
     },
   );
   for (const privateValue of ['http', 'oaistatic', '00000000', 'a'.repeat(32)])
