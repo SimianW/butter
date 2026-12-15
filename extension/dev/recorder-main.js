@@ -31,7 +31,7 @@
   // ChatGPT switches chats without a page load; the seek code polls for that as well.
   setInterval(currentConversation, 250);
 
-  // The last seek update, for the active turn (capture-preview-record.js uses __seekDump's), and
+  // The last seek update, for the active turn, and
   // the conversation of the last qualifying press. Neither is used once the conversation changes.
   let lastSeek = null,
     lastPress = null;

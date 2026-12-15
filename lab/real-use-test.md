@@ -28,8 +28,8 @@ frame. Do not report "smooth" from screenshots.
   MacBook; the report holds times, counts and what you saw, in your own words.
 - Send messages only in a chat made for this test, and at most the one message step 4 names.
 - Work only in the Chrome profile named **Butter test**. Open, change and install nothing in any
-  other profile: the user's own Butter is there, with their bookmarks, saved layouts and
-  shortcuts, and removing or replacing an extension deletes its data for good.
+  other profile: the user's own Butter is there, with their bookmarks and shortcuts, and
+  removing or replacing an extension deletes its data for good.
 - Change no ChatGPT setting: the account is the user's own.
 
 ## Set-up
@@ -54,7 +54,7 @@ frame. Do not report "smooth" from screenshots.
    load the unzipped `butter/` folder unpacked. In
    `chrome://extensions/shortcuts`, check that its four commands have their keys (Option+Shift+M,
    Q, O and B) and set any that is empty.
-4. The test build starts with default switches and no bookmarks or saved layouts. Ask the user
+4. The test build starts with default switches and no bookmarks. Ask the user
    which Butter switches they have on (they read them from both pages of Butter's popup in their
    own profile)
    and set the test build's to match; if they say to use the defaults, keep them.

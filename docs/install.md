@@ -25,10 +25,9 @@ reload icon on its extension card, then reload ChatGPT. Keep the folder at the s
 
 Click Butter's toolbar icon to open the popup. **Enable Butter** pauses or resumes the extension.
 Switches control **Smoother streaming**, **Question rail**, **Ask in branch** and **Bookmarks**.
-The **Experimental** row opens the Experimental page, with the unfinished features: **Smoother
-scrolling** (drag preview and faster loading of earlier messages) and **Remember long-chat
-layouts**, which needs Smoother scrolling. Both are off until you switch them on; the update that
-moved Smoother scrolling there switched it off once.
+The **Experimental** row opens the Experimental page, with the unfinished **Smoother scrolling**
+(drag preview and faster loading of earlier messages). It is off until you switch it on; the update
+that moved it there switched it off once.
 Changes apply to all open ChatGPT tabs
 immediately. Status shows whether Butter is working in this chat, paused, or waiting for a chat.
 A feature warning appears only after a failure is observed; an unused feature has no warning.
@@ -36,12 +35,8 @@ A feature warning appears only after a failure is observed; an unused feature ha
 Choose **English** or **中文** at the top; the question rail uses the same language. Switch and
 language settings stay in your browser.
 
-Saved layouts are optional: nothing is saved until you switch **Remember long-chat layouts** on in
-the popup's Experimental page, which is your consent. You can switch it off there again. Layout data contains numbers, formatting and one-way hashes,
-never chat text; it expires after 30 days and is capped at 50 MB. The popup shows storage use and
-an inline-confirmed **Clear** action. Clear deletes saved layouts for all accounts; new ones can
-save again while the option is on. Turning the option off deletes saved layouts and stops saving.
-See the [privacy policy](../PRIVACY.md).
+Earlier versions could save long-chat layouts; that feature is gone, and updating deletes what it
+saved. See the [privacy policy](../PRIVACY.md).
 
 Numeric settings live in `shared/config-main.js` inside the extension folder. After editing it, click the reload icon
 on the extension card and reload the chatgpt.com tab.

@@ -16,11 +16,6 @@ a long math answer about 0.9 s of deferred work. The walk stops at an element co
 `"0"`, so the gain depends on that check in ChatGPT's code: if it changes, nothing breaks, but the
 end of a long answer freezes again for about 1.9 s.
 
-The layout cache measures nothing while an answer is generated: the measure that used to land
-just after a send (about 0.4 s) left every later style recalc of that stream about 30% slower.
-Width and font are read from a rendered answer column, because reading one inside a skipped turn
-cost about 0.6 s on a long math answer, after every wheel burst and window refocus.
-
 Ask in branch drives ChatGPT's own branch menu; ChatGPT then calls its `new_branch` backend itself.
 It branches from the reply your selection is in, not the latest one, so the new chat ends at that
 reply. The job the original tab hands over holds the original chat's id, the quote, the question,
@@ -43,9 +38,8 @@ project page Butter goes to. On arrival ChatGPT focuses the message box and keep
 of the chat you left as that chat's draft. The bookmark landing wash blends with `multiply` in the
 light theme and `lighten` in the dark one, so the text under it keeps its own colour.
 
-Where settings, layouts and Ask in branch's handoff are stored: [layout storage data](layout-storage-data.md),
-[runtime API](runtime-api.md#layout-storage-api), [backend and permission rationale](layout-storage-design.md)
-and the [privacy policy](../PRIVACY.md#what-butter-saves-on-your-computer).
+Where settings, bookmarks and Ask in branch's handoff are stored: [storage](storage.md), the
+[runtime API](runtime-api.md) and the [privacy policy](../PRIVACY.md#what-butter-saves-on-your-computer).
 
 ## Known trade-offs
 

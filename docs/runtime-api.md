@@ -1,30 +1,14 @@
 # Runtime API
 
-The extension's internal contracts: the runtime messages to the service worker. Layout storage,
-bookmarks and command-key requests carry `version: 1`, and another version gets that API's
+The extension's internal contracts: the runtime messages to the service worker. Bookmarks and
+command-key requests carry `version: 1`, and another version gets that API's
 protocol error; the Ask in branch, dev-build and popup status record (`butter-status-record`)
 messages carry no version. Each worker file's header comment holds the rest of its behaviour.
 
-## Layout storage API
-
-Runtime messages to `storage/layout-worker.js`, never page events; an external extension cannot
-call them.
-
-| Request `type` | Additional fields | Successful response |
-|---|---|---|
-| `butter-layout-usage` | None | `{ conversations, bytes }` |
-| `butter-layout-clear` | `requestId`: random UUID, reused on retry | `{ conversations: 0, bytes: 0 }` for that operation |
-| `butter-layout-load` | `account`, `conv`: SHA-256 hashes | `{ generation, records }` for that partition |
-| `butter-layout-put` | Same hashes, `generation` from load, compact `records` | `{ conversations, bytes }`; `{}` when an old generation is fenced |
-
-Failures return `{ error: 'layout-storage' }` (retry the same request, the same clear `requestId`
-included, up to three times, then show an unavailable state) or `{ error: 'layout-protocol' }`.
-
 ## Bookmarks store API
 
-Runtime messages from content scripts to `bookmarks/worker.js`. Ids are SHA-256 hex, as layouts
-hash them; the stored fields are in
-[layout-storage-data.md](layout-storage-data.md#object-store-bookmarks-database-version-2).
+Runtime messages from content scripts to `bookmarks/worker.js`. Ids are SHA-256 hex; the stored
+fields are in [storage.md](storage.md#object-store-bookmarks-database-version-2).
 
 | Request `type` | Fields | Response |
 |---|---|---|
