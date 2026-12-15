@@ -13,8 +13,8 @@
 
 ### Fixed
 
-- Fixed Find in page (Ctrl+F, Command+F on a Mac) missing text in the parts of a long chat that
-  were off screen.
+- Fixed Find in page (Ctrl+F, Command+F on a Mac) missing text a few screens away from where you
+  are in a long chat.
 
 ### Removed
 
