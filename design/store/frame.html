@@ -1,0 +1,157 @@
+<!doctype html>
+<!-- The Chrome Web Store popup screenshot (docs/media/store/screenshot-5-1280x800.png): the 1280×800
+     frame around the real popup, which the iframe loads with a stub chrome.* API. shoot.mjs serves
+     this file and extension/ and saves the PNG. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Butter store screenshot: popup</title>
+    <style>
+      @font-face {
+        font-family: 'Bagel Fat One';
+        src: url('../../extension/popup/fonts/bagel-wordmark.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Nunito';
+        src: url('../../extension/popup/fonts/nunito-latin.woff2') format('woff2');
+        font-weight: 500 900;
+      }
+      :root {
+        --paper: #f6f1e3;
+        --ink: #1b170f;
+        --butter: #fbe07a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        position: relative;
+        width: 1280px;
+        height: 800px;
+        overflow: hidden;
+        color: var(--ink);
+        font-family: 'Nunito', sans-serif;
+        background: var(--paper)
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Crect width='2' height='2' fill='%23e5dfd2'/%3E%3C/svg%3E");
+      }
+      .band {
+        position: absolute;
+        inset: 0 0 auto;
+      }
+      h1 {
+        position: absolute;
+        left: 72px;
+        top: 58px;
+        margin: 0;
+        font-size: 46px;
+        line-height: 50px;
+        font-weight: 900;
+        letter-spacing: -0.2px;
+      }
+      ul {
+        position: absolute;
+        left: 72px;
+        top: 231px;
+        width: 500px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      li {
+        display: flex;
+        gap: 14px;
+        font-size: 20px;
+        line-height: 30px;
+        font-weight: 800;
+      }
+      li svg {
+        flex: none;
+        width: 36px;
+        height: 36px;
+      }
+      li span {
+        padding-top: 3px;
+      }
+      .brand {
+        position: absolute;
+        left: 72px;
+        top: 691px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .brand img {
+        width: 52px;
+      }
+      .brand span {
+        font-family: 'Bagel Fat One', sans-serif;
+        font-size: 34px;
+        line-height: 1;
+      }
+      /* The popup at 1.2 times its size, as large as the old alpha-12 shot's taller popup. */
+      .popup {
+        --scale: 1.2;
+        position: absolute;
+        right: 194px;
+        top: 100px;
+        width: calc(360px * var(--scale) + 6px);
+        height: calc(463px * var(--scale) + 6px);
+        border: 3px solid var(--ink);
+        border-radius: 16px;
+        box-shadow: 0 10px 0 var(--ink);
+        overflow: hidden;
+      }
+      .popup iframe {
+        display: block;
+        width: 360px;
+        height: 463px;
+        border: 0;
+        transform: scale(var(--scale));
+        transform-origin: 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="band" width="1280" height="80" viewBox="0 0 1280 80" aria-hidden="true">
+      <path id="edge" fill="#fbe07a" stroke="#1b170f" stroke-width="4" stroke-linejoin="round" />
+    </svg>
+    <h1>Nothing leaves your<br />computer.</h1>
+    <ul>
+      <li>The only chat text saved to disk is<br />your bookmarks' first lines.</li>
+      <li>Bookmarks stay on this computer<br />until you delete them.</li>
+      <li>No server, no analytics, no tracking.</li>
+      <li>Turn each part on or off from the popup.</li>
+    </ul>
+    <div class="brand"><img src="../icon/butter-icon-final.svg" alt="" /><span>Butter</span></div>
+    <div class="popup">
+      <iframe src="../../extension/popup/popup.html" title="Butter popup"></iframe>
+    </div>
+    <script>
+      // The band's bottom edge, with a drip at each [x, depth, half width].
+      const y = 34;
+      const drips = [
+        [155, 30, 22],
+        [422, 16, 16],
+        [820, 40, 22],
+        [1112, 26, 18],
+      ];
+      let d = `M -4 0 L -4 ${y}`;
+      for (const [x, depth, w] of drips)
+        d +=
+          ` L ${x - w} ${y} C ${x - w * 0.4} ${y} ${x - w * 0.55} ${y + depth} ${x} ${y + depth}` +
+          ` C ${x + w * 0.55} ${y + depth} ${x + w * 0.4} ${y} ${x + w} ${y}`;
+      document.getElementById('edge').setAttribute('d', `${d} L 1284 ${y} L 1284 0 Z`);
+      const check =
+        '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1.5" y="1.5" width="33" height="33" rx="8" fill="#fbe07a" stroke="#1b170f" stroke-width="3"/><path d="M14 18.5l3 3.5 5.5-8" fill="none" stroke="#1b170f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      for (const li of document.querySelectorAll('li'))
+        li.innerHTML = `${check}<span>${li.innerHTML}</span>`;
+    </script>
+  </body>
+</html>
