@@ -12,7 +12,7 @@ const started = async (butter = inUse, answers = saved) => {
   await tick();
   return f;
 };
-test('each page has one card; the usage bar and the storage line are gone', async () => {
+test('the popup has one card; the usage bar and the storage line are gone', async () => {
   const f = await started();
   assert.equal([...f.html().matchAll(/<div class="card[ "]/g)].length, 1);
   assert.deepEqual(
@@ -25,13 +25,6 @@ test('each page has one card; the usage bar and the storage line are gone', asyn
     f.html(),
     /<label class="row" for="sw-bookmarks">(?:(?!<\/label>).)*id="sw-bookmarks"/,
   );
-  f.go('experimental');
-  assert.equal([...f.html().matchAll(/<div class="card[ "]/g)].length, 1);
-  assert.deepEqual(
-    rows(f.html()).map((r) => r.key),
-    ['scrolling'],
-  );
-  assert.doesNotMatch(f.html(), /data-store=/, 'no storage row on the Experimental page');
 });
 
 test('the bookmarks row shows what is saved, then Clear, in both languages', async () => {

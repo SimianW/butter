@@ -1,8 +1,8 @@
 // The rail's DOM adapter (extension/rail/rail.js) over a fake DOM: jump cancellation, and wiring
-// that needs elements (the send pre-jump installed, seek, the dots' fade-out, keyboard focus, the
-// card's grace and Escape). What the rail shows is tested through its model (test/rail-model and
-// rail-card .test.mjs); its modules through their own interfaces (test/rail-turns, rail-trip,
-// rail-jump, rail-card-dom and pre-jump .test.mjs). test/helpers/rail-boot.mjs boots it.
+// that needs elements (the dots' fade-out, keyboard focus, the card's grace and Escape). What the
+// rail shows is tested through its model (test/rail-model and rail-card .test.mjs); its modules
+// through their own interfaces (test/rail-turns, rail-trip, rail-jump and rail-card-dom
+// .test.mjs). test/helpers/rail-boot.mjs boots it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FakeElement } from './helpers/rail-dom.mjs';
@@ -84,59 +84,6 @@ test('a wheel on the chat during a trip ends the trip: the chat and the placehol
   assert.equal(json(warp.animations.at(-1)), '[{"opacity":1},{"opacity":0}]');
   await new Promise((r) => setImmediate(r)); // the placeholder's fade-out finishes
   assert.equal(warp.style.visibility, 'hidden');
-});
-
-// The send pre-jump's rules are in test/pre-jump.test.mjs; here, that the rail installs it on the
-// visible scroller, and that the rail switch doesn't control it.
-test('the rail installs the send pre-jump, which works with the rail switched off', () => {
-  const nav = setup();
-  nav.document.documentElement.setAttribute('data-butter-off', 'rail');
-  nav.document.emit('butter-settings');
-  nav.window.dispatch('keydown', { key: 'Enter', target: nav.composer });
-  assert.equal(nav.scroller.scrollTop, 3200);
-  nav.scroller.scrollTop = 0;
-  nav.window.dispatch('click', { target: nav.sendButton });
-  assert.equal(nav.scroller.scrollTop, 3200);
-});
-
-test('seek state lights only the previewed question and uses the existing instant card and busy tick', () => {
-  const nav = setup();
-  nav.seek({ state: 'dragging', id: 'q1', n: 2, total: 5, unseen: true });
-  nav.flush();
-  assert.equal(nav.select('.meta').textContent, 'Question 2 of 5 · not opened yet');
-  assert.equal(nav.select('.text').textContent, 'Question 1');
-  assert.ok(nav.select('.rail').classList.contains('hot'));
-  assert.ok(nav.select('.cardpos').classList.contains('instant'));
-  assert.deepEqual(
-    nav.geometry().map((x) => x[1]),
-    [0.28, 1, 0.28, 0.28, 0.28],
-  );
-  nav.seek({ state: 'loading', id: 'q1', n: 2, total: 5 });
-  nav.flush();
-  assert.equal(nav.select('.meta').textContent, 'Loading question 2…');
-  assert.equal(nav.select('.meta').firstChild.className, 'spin');
-  assert.ok(nav.ticks()[1].classList.contains('busy'));
-  nav.seek({ state: 'idle' });
-  nav.flush();
-  assert.equal(nav.ticks()[1].classList.contains('busy'), false);
-  nav.advanceClock(1000);
-  nav.runTimers();
-  nav.flush();
-  assert.equal(nav.select('.card').classList.contains('show'), false);
-  assert.equal(nav.select('.rail').classList.contains('hot'), false);
-});
-
-test('seek card follows live language changes and ignores state from a different conversation', () => {
-  const nav = setup();
-  nav.seek({ state: 'dragging', id: 'q2', n: 3, total: 5 });
-  nav.flush();
-  nav.document.documentElement.setAttribute('data-butter-lang', 'zh');
-  nav.document.emit('butter-settings');
-  nav.flush();
-  assert.equal(nav.select('.meta').textContent, '第 3 / 5 个问题');
-  nav.seek({ conv: 'other', state: 'loading', id: 'q0', n: 1, total: 5 });
-  nav.flush();
-  assert.equal(nav.select('.meta').textContent, '第 3 / 5 个问题');
 });
 
 // The adapter applies what the model returns: CSS values, names, the three dots, the card's
@@ -275,8 +222,8 @@ test('a remounted target stays pinned: the turn tracker hands new turns to the j
   assert.equal(nav.scroller.scrollTop, 500 - 64);
 });
 
-// The rail's side of the card: a leftward move keeps it within its height (`spans`), a seek's end
-// hands the card back to the tick under the pointer, and the page's Escape before the rail exists.
+// The rail's side of the card: a leftward move keeps it within its height (`spans`), and the page's
+// Escape before the rail exists.
 test("heading left to a bookmark card: within the card's height it stays; outside, the tick's card shows", () => {
   const nav = setup({ count: 4 });
   nav.setMarks({ q1: [false] });
@@ -291,28 +238,6 @@ test("heading left to a bookmark card: within the card's height it stays; outsid
   assert.equal(text(), 'Question 1', 'the bookmark card stays');
   rail.emit('pointermove', { clientX: 10, clientY: y(3) }); // left, below it
   assert.equal(text(), 'Question 3');
-});
-
-test('a seek ending with the pointer on the rail: the seek look goes and the tick under it shows', () => {
-  const nav = setup({ count: 4 });
-  const rail = nav.select('.rail'),
-    card = nav.select('.card');
-  nav.seek({ state: 'dragging', id: 'q0', n: 1, total: 4 });
-  nav.seek({ state: 'idle' });
-  rail.emit('pointerenter'); // the pointer comes onto tick 2 in the settled second
-  rail.emit('pointermove', { clientX: 5, clientY: 368 + 10 + 2.5 * 14 });
-  assert.ok(card.classList.contains('seek-card'));
-  nav.advanceClock(1000);
-  nav.runTimers();
-  assert.equal(card.classList.contains('seek-card'), false);
-  assert.deepEqual(
-    [
-      card.classList.contains('show'),
-      nav.select('.meta').textContent,
-      nav.select('.text').textContent,
-    ],
-    [true, '3 / 4', 'Question 2'],
-  );
 });
 
 test("the page's Escape before the rail is built does nothing", () => {

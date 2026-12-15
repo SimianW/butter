@@ -56,8 +56,6 @@ new machine. Off this Linux box (Windows or macOS), start Chrome with
 
 - `rail-jump-live.mjs`: a fixture whose control held (no pin pull) gives no evidence from its
   `end-pinned` PASS lines. The full sequence has not been timed since the start states were added.
-- `seek-pin-live.mjs`: a pull needs growth after the jump; on `math12`, aim at about 0.62–0.72 or
-  0.05.
 - `stream-replay-live.mjs`: a failed `veil-effective` is the sign that ChatGPT changed its
   paint-readiness telemetry. A stream-only run takes about 3 minutes.
 - `long-frame-live.mjs`: a run with all three phases takes about 5 minutes.

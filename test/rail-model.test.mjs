@@ -1,6 +1,6 @@
 // The rail presentation model (extension/rail/model.js) through its interface: geometry, the
-// hover wave and what lights a tick, and the bookmark dots and names. The card, its keys, seek and
-// the earlier wait are in test/rail-card.test.mjs. Browser facts (focus, hit-testing, pixels) stay
+// hover wave and what lights a tick, and the bookmark dots and names. The card, its keys and the
+// earlier wait are in test/rail-card.test.mjs. Browser facts (focus, hit-testing, pixels) stay
 // in lab/harness/bookmarks-qa.mjs.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -23,8 +23,7 @@ test('the rail inset keeps overlay scrollbars clear and follows a gutter that co
     assert.equal(inset(), `${gutter ? 200 + gutter + 4 : 212}px`);
     assert.equal(r.m.inset(1200), parseFloat(inset()));
     r.point(2);
-    r.m.seek({ state: 'dragging', id: 'q1', n: 2, total: 5 });
-    assert.equal(inset(), `${gutter ? 200 + gutter + 4 : 212}px`, 'hover and seek keep it');
+    assert.equal(inset(), `${gutter ? 200 + gutter + 4 : 212}px`, 'hover keeps it');
     r.m.measure(box(900, 15));
     assert.equal(inset(), '219px');
     r.m.measure(box(900, 0));
@@ -110,7 +109,7 @@ test('history prepended during a wave keeps each tick with its question; new one
   assert.equal(r.m.index('q2'), 4);
 });
 
-test('what lights a tick: seek over opening over a flying jump over the lit band and the pinned question', () => {
+test('what lights a tick: opening over a flying jump over the lit band and the pinned question', () => {
   const r = rail();
   const show = (ids) => (r.kick(ids), r.settle(), r.lit());
   assert.deepEqual(show(['q1']), [1], 'the band');
@@ -121,13 +120,6 @@ test('what lights a tick: seek over opening over a flying jump over the lit band
   assert.deepEqual(show(['q1']), [3], 'flying: its target alone');
   r.m.opening(true);
   assert.deepEqual(show(['q1']), [4], 'opening: the latest question');
-  r.m.seek({ state: 'dragging', id: 'q2', n: 3, total: 5 });
-  assert.deepEqual(show(['q1']), [2], 'seek: the previewed question');
-  r.m.seek({ state: 'dragging', id: 'q2', lit: ['q0', 'q2'], n: 3, total: 5 });
-  assert.deepEqual(show(['q1']), [0, 2], 'seek: every turn in the preview band');
-  r.m.seek({ state: 'idle' });
-  assert.deepEqual(show(['q1']), [0, 2], 'settled: still the preview');
-  assert.equal(r.m.seekEnd(), null);
   r.m.opening(false);
   r.m.journey({ flying: false, pinned: false });
   assert.deepEqual(show(['q1']), [1]);
@@ -360,13 +352,11 @@ test('geometry: the ticks take 85% of the free height when they are dense, in wh
   assert.notEqual(406 - (20 + 60 * pitch) / 2, Math.round(406 - (20 + 60 * pitch) / 2));
 });
 
-test('opening another chat forgets the seek preview and the active question', () => {
+test('opening another chat forgets the active question', () => {
   const r = rail();
   r.m.journey({ pinned: true });
   r.m.setActive('q2');
-  r.m.seek({ state: 'dragging', id: 'q1', n: 2, total: 5 });
   r.m.open('other');
-  assert.equal(r.m.seeking, false);
   assert.equal(r.m.setActive('q2'), true, 'no active tick any more');
   const s = rail();
   s.m.journey({ pinned: true });

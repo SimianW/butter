@@ -1,5 +1,5 @@
-// dev/sources.js: the bug file's turns, read from planted page state (a fake DOM and the seek
-// preview's state), through the real recorder and its privacy filter.
+// dev/sources.js: the bug file's turns, read from planted page state (a fake DOM), through the real
+// recorder and its privacy filter.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRecorder, serialize } = require('../extension/dev/recorder.js');
@@ -76,25 +76,9 @@ function page({ fiber = true, mutate = () => {} } = {}) {
         },
       },
     };
-  const shadow = el('div', {}, [
-    el('div', { classes: ['est'], props: { hidden: true } }),
-    el('div', { classes: ['it'], text: ANSWER, style: { top: '160px' }, rect: { height: 52 } }),
-    el('div', {
-      classes: ['it', 'math', 'display'],
-      text: TEX,
-      style: { top: '220px' },
-      rect: { height: 60 },
-    }),
-  ]);
   const document = el('html', {}, [el('body', {}, [sc])]);
-  const env = {
-    document,
-    getComputedStyle,
-    seeking: () => true,
-    lastSeek: { turn: 1, offset: 40, layout: true, known: true, textFallback: false },
-    previewRoot: () => shadow,
-  };
-  mutate(env, { sc, turns, shadow });
+  const env = { document, getComputedStyle };
+  mutate(env, { sc, turns });
   return env;
 }
 const snapshot = (sources) =>
@@ -110,7 +94,7 @@ const snapshot = (sources) =>
 
 test('turns carry the documented fields from planted page state', () => {
   const snap = snapshot(collect(page()));
-  const { order, active, math } = snap.turns;
+  const { order, math } = snap.turns;
   assert.deepEqual(order, {
     count: 3,
     mounted: 2,
@@ -118,48 +102,6 @@ test('turns carry the documented fields from planted page state', () => {
     idsFromFallback: false,
     idsReason: null,
   });
-
-  assert.equal(active.turnIndex, 1);
-  assert.equal(active.selection, 'active-preview-update');
-  assert.deepEqual(
-    { ...active.preview, renderedItems: active.preview.renderedItems.length },
-    {
-      active: true,
-      updateTurnIndex: 1,
-      offset: 40,
-      layout: true,
-      known: true,
-      textFallback: false,
-      estimateVisible: false,
-      renderedItems: 2,
-    },
-  );
-  assert.deepEqual(active.preview.renderedItems[1], {
-    classes: ['it', 'math', 'display'],
-    height: 60,
-    top: 220,
-    textLength: TEX.length,
-    flags: { tallerThan300: false, zeroTextLength: false, textLengthUnavailable: false },
-  });
-  assert.equal(active.dom.mounted, true);
-  assert.equal(active.dom.itemCount, 5); // bubble, p, a, typeset formula, raw formula
-  const root = active.dom.turn[0];
-  assert.deepEqual(root.dataAttributeNames, ['data-turn-key', 'data-testid']);
-  assert.equal(root.tag, 'article');
-  assert.equal(root.parent, null);
-  assert.equal(root.height, 560);
-  const column = active.dom.turn.find((n) =>
-    n.dataAttributeNames?.includes('data-markdown-text-style'),
-  );
-  assert.deepEqual(column.classes, ['markdown', 'prose']);
-  assert.equal(column.classCount, 3);
-  // The KaTeX subtree is one node with a count, not dozens of spans.
-  const formula = active.dom.turn.find((n) => n.classes.includes('katex'));
-  assert.equal(formula.collapsed, 5);
-  assert.equal(
-    active.dom.turn.some((n) => n.tag === 'semantics'),
-    false,
-  );
 
   assert.deepEqual(math, [
     {
@@ -211,13 +153,6 @@ test('collecting reads no layout or style; the snapshot reads them afterwards', 
 
 test('a failing part of turns becomes unavailable and the rest still saves', () => {
   const cases = {
-    'active: the preview root throws': [
-      (env) =>
-        (env.previewRoot = () => {
-          throw new Error();
-        }),
-      ['turns', 'active'],
-    ],
     'math: a formula query throws': [
       (env, { turns }) => {
         for (const t of turns)
@@ -232,7 +167,7 @@ test('a failing part of turns becomes unavailable and the rest still saves', () 
   for (const [name, [mutate, [group, part]]] of Object.entries(cases)) {
     const snap = snapshot(collect(page({ mutate: (env, refs) => mutate(env, refs) })));
     assert.deepEqual(snap[group][part], { unavailable: 'error' }, name);
-    for (const other of ['order', 'active', 'math'])
+    for (const other of ['order', 'math'])
       if (other !== part)
         assert.equal(snap.turns[other].unavailable, undefined, `${name}: turns.${other}`);
     assert.doesNotMatch(serialize(snap), /chatgpt|integral/, name);
@@ -248,38 +183,12 @@ test('without the virtualizer, turn order is the mounted turns, flagged ids-from
     idsFromFallback: true,
     idsReason: 'ids-from-dom',
   });
-  assert.equal(snap.turns.active.turnIndex, 1);
 });
 
 test('no visible conversation scroller: turns parts say so', () => {
   const env = page();
   env.document = el('html', {}, [el('body')]);
   const snap = snapshot(collect(env));
-  for (const part of ['order', 'active', 'math'])
+  for (const part of ['order', 'math'])
     assert.deepEqual(snap.turns[part], { unavailable: 'no-scroller' }, part);
-});
-
-test('no seek yet: the active part says none and reads no turn', () => {
-  const env = page();
-  env.lastSeek = null;
-  env.seeking = () => false;
-  assert.deepEqual(snapshot(collect(env)).turns.active, { turnIndex: null, selection: 'none' });
-  env.lastSeek = { turn: 0, offset: 0, layout: true, known: true, textFallback: false };
-  const active = snapshot(collect(env)).turns.active;
-  assert.equal(active.selection, 'last-seek-update');
-  assert.equal(active.preview.active, false);
-  assert.equal(active.dom.mounted, true);
-});
-
-test('a huge turn structure stops at the node cap and says it was truncated', () => {
-  const env = page({
-    mutate: (env, { turns }) => {
-      const md = turns[1].children[1];
-      for (let i = 0; i < 3_000; i++) md.append(el('p', { text: ANSWER }));
-    },
-  });
-  const { dom } = snapshot(collect(env)).turns.active;
-  assert.equal(dom.truncated, true);
-  assert.equal(dom.turn.length, 1_000);
-  assert.equal(dom.itemCount, 3_005);
 });

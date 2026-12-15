@@ -1,9 +1,8 @@
-// Synthetic browser fixture. Run in a blank page, then call installRailFixture({source, meta, deps, width}):
-// `meta` is seek/seek-meta.js, `deps` the rail's other scripts before rail/rail.js in manifest order
-// (bookmarks/model.js, rail/conversations.js, rail/wave.js, rail/grid.js, rail/model.js, rail/turns.js, rail/trip.js,
-// rail/jump.js, rail/pre-jump.js, rail/style.js, rail/card.js; rail-scripts.mjs lists them) and
+// Synthetic browser fixture. Run in a blank page, then call installRailFixture({source, deps, width}):
+// `deps` the rail's other scripts before rail/rail.js in manifest order (rail-scripts.mjs lists
+// them) and
 // `source` rail/rail.js. Each install gets a fresh iframe so old rail observers/listeners cannot affect the next case.
-globalThis.installRailFixture = async ({ source, meta, deps = [], width = 1280, gutter = false }) => {
+globalThis.installRailFixture = async ({ source, deps = [], width = 1280, gutter = false }) => {
   document.body.style.margin = '0';
   document.querySelector('iframe')?.remove();
   const frame = document.createElement('iframe');
@@ -23,7 +22,7 @@ globalThis.installRailFixture = async ({ source, meta, deps = [], width = 1280, 
   </article>`).join('')}
   </main></body></html>`);
   doc.close();
-  for (const content of [meta, ...deps, source]) {
+  for (const content of [...deps, source]) {
     const script = doc.createElement('script');
     script.textContent = content;
     doc.body.append(script);
@@ -70,13 +69,6 @@ globalThis.measureRailFixture = () => {
   };
 };
 
-globalThis.seekRailFixture = () => {
-  railFixture.doc.dispatchEvent(new railFixture.frame.contentWindow.CustomEvent('butter-seek-state', {
-    detail: JSON.stringify({ conv: null, state: 'dragging', id: 'q2', n: 3, total: 5, unseen: false }),
-  }));
-  return measureRailFixture();
-};
-
 globalThis.checkRailFixture = () => {
   const result = measureRailFixture();
   const check = (ok, message) => { if (!ok) throw new Error(message); };
@@ -87,7 +79,7 @@ globalThis.checkRailFixture = () => {
   check(result.hits.every(h => h.isScroller), 'edge strip intercepts pointer hits');
   if (result.card.shown) {
     check(Math.abs(result.card.gap - 8) < 0.1, 'card must remain 8px beside rail');
-    check(Math.abs(result.card.centerY - result.tick.y) < 0.1, 'card must align with hovered/seek tick');
+    check(Math.abs(result.card.centerY - result.tick.y) < 0.1, 'card must align with the hovered tick');
   }
   return result;
 };

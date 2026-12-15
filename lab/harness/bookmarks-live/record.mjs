@@ -7,8 +7,8 @@
 // one; `onThrow` is the runner's hook for that (runner/index.mjs), so the runner prints and stores
 // the same `phase=… error=…` line instead of the stack and message.
 //
-// Fields, as before the runner: `checks` ({ name, pass, ...numbers }), `drags` and `wash` (the
-// measurements per drag and per wash jump), `cleanup`, `failure`, `skipped` ("<scenario>: <reason>"
+// Fields, as before the runner: `checks` ({ name, pass, ...numbers }), `wash` (the measurements
+// per wash jump), `cleanup`, `failure`, `skipped` ("<scenario>: <reason>"
 // for each scenario whose precondition was unmet), and whatever the scenarios store in `summary`.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -20,7 +20,6 @@ export function createRecord({ out, mode, testedHead, errorFile = '/tmp/butter-b
     platform: 'Linux',
     startedUtc: new Date().toISOString(),
     checks: [],
-    drags: [],
     cleanup: {},
   };
   if (mode === 'wash') summary.wash = [];
@@ -28,7 +27,7 @@ export function createRecord({ out, mode, testedHead, errorFile = '/tmp/butter-b
     stacks = 0;
   const record = {
     summary,
-    // The step the run is in: a scenario's name, or a finer step inside it (`drag-empty-2`).
+    // The step the run is in: a scenario's name, or a finer step inside it.
     phase: 'setup',
     // True once a cleanup step threw: the run then fails.
     cleanupFailed: false,

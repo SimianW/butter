@@ -1,9 +1,7 @@
 // Compares the popup states popup-qa.mjs built with an approved mockup's panels, by pixels and
-// height. Three mockup shapes: `iframes` (each panel an iframe[data-panel] whose srcdoc is the panel,
-// as #35's and #32's mockups), `figures` (each panel a figure[id] whose .fr frame holds a
-// data-state that the mockup's own popup(state) draws, as #158's experimental-page.html) and
-// `shots` (each panel a section.panel[id] whose last figure is a screenshot of the after state, as
-// popup-rail-bookmarks-main.html).
+// height. Two mockup shapes: `iframes` (each panel an iframe[data-panel] whose srcdoc is the panel,
+// as #35's and #32's mockups) and `figures` (each panel a figure[id] whose .fr frame holds a
+// data-state that the mockup's own popup(state) draws, as #158's experimental-page.html).
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { evidenceShot } from '../runner/shot.mjs';
@@ -118,46 +116,5 @@ export function mockupComparer({ browser, shots, profile, heights, liveRects, er
     await mock.close();
     return report(title, rows);
   }
-  // [panel id, built state] for a mockup whose panels are screenshots: each section.panel[id]'s last
-  // figure holds the after state's image, taken at the device scale given by its natural width over
-  // its 360 px width. The built shots must be at the same scale (popup-qa's BUTTER_SCALE). Live
-  // regions are masked as the built state measured them: the screenshot has no DOM to measure.
-  // A panel must match its state's height; the pixel ratio is reported only, because the mockup's
-  // screenshots are lossy WebP taken by headless-shell Chromium, whose glyphs rasterize differently
-  // from this persistent context's (every text line differs at its glyph edges; boxes, icons and
-  // switches do not).
-  async function compareShots(mockupFile, panels, title) {
-    const rows = [];
-    const mock = await browser.newPage({ viewport: { width: 360, height: 900 } });
-    mock.on('pageerror', (e) => errors.push(`mockup: ${e.message}`));
-    await mock.goto(`file://${path.resolve(mockupFile)}`);
-    const builtScale = await mock.evaluate(() => devicePixelRatio);
-    for (const [name, state] of panels) {
-      const row = { panel: name, state };
-      const shot = await mock.evaluate(async (id) => {
-        const img = document.querySelector(`section.panel[id="${id}"] .pair figure:last-of-type img`);
-        if (!img) return null;
-        await img.decode();
-        // The screenshot may be WebP or PNG; hand it back as PNG.
-        const c = document.createElement('canvas');
-        c.width = img.naturalWidth; c.height = img.naturalHeight;
-        c.getContext('2d').drawImage(img, 0, 0);
-        return { src: c.toDataURL('image/png'), width: img.naturalWidth, height: img.naturalHeight, css: img.width };
-      }, name);
-      if (!shot) { rows.push({ ...row, skipped: 'no such panel in the mockup' }); continue; }
-      if (!heights[state]) { rows.push({ ...row, skipped: 'state not captured (BUTTER_CASES)' }); continue; }
-      const scale = shot.width / shot.css;
-      if (scale !== builtScale) { rows.push({ ...row, skipped: `the mockup is at scale ${scale}, the build at ${builtScale} (set BUTTER_SCALE=${scale})` }); continue; }
-      const reference = `${shots}/reference-${name}.png`;
-      await fs.writeFile(reference, Buffer.from(shot.src.replace(/^data:image\/png;base64,/, ''), 'base64'));
-      row.built = heights[state];
-      row.reference = shot.height / scale;
-      row.ratio = await ratio(mock, `${shots}/${state}.png`, reference, row.built, row.reference, liveRects[state], scale);
-      row.ok = row.built === row.reference;
-      rows.push(row);
-    }
-    await mock.close();
-    return report(title, rows);
-  }
-  return { compareMockup, compareFigures, compareShots };
+  return { compareMockup, compareFigures };
 }

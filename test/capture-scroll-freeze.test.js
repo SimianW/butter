@@ -42,7 +42,7 @@ function fakePage() {
     devicePixelRatio: 2,
     performance: { now: () => now },
     document: {
-      documentElement: { getAttribute: () => 'older seek', hasAttribute: () => false },
+      documentElement: { getAttribute: () => 'throttle', hasAttribute: () => false },
       querySelectorAll: (selector) =>
         selector === '.thread-scroll-container' ? [sc] : [{}, {}, {}],
     },

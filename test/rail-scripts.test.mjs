@@ -7,7 +7,6 @@ import { RAIL_SCRIPTS, railScripts } from '../lab/harness/rail-scripts.mjs';
 test("the rail's scripts follow the manifest, a new rail/ script included", () => {
   assert.deepEqual(RAIL_SCRIPTS, [
     'shared/theme.js',
-    'seek/seek-meta.js',
     'bookmarks/model.js',
     'rail/conversations.js',
     'rail/wave.js',
@@ -19,15 +18,14 @@ test("the rail's scripts follow the manifest, a new rail/ script included", () =
     'rail/readiness.js',
     'rail/jump.js',
     'rail/reach.js',
-    'rail/pre-jump.js',
     'rail/style.js',
     'rail/card.js',
     'rail/rail.js',
   ]);
   const manifest = {
     content_scripts: [
-      { js: ['shared/status.js', 'seek/seek-meta.js', 'bookmarks/model.js', 'rail/wave.js'] },
-      { world: 'MAIN', js: ['rail/main-only.js', 'shared/leave-gesture-main.js'] },
+      { js: ['shared/status.js', 'bookmarks/model.js', 'rail/wave.js'] },
+      { world: 'MAIN', js: ['rail/main-only.js'] },
       {
         js: [
           'rail/extra.js',
@@ -40,7 +38,6 @@ test("the rail's scripts follow the manifest, a new rail/ script included", () =
     ],
   };
   assert.deepEqual(railScripts(manifest), [
-    'seek/seek-meta.js',
     'bookmarks/model.js',
     'rail/wave.js',
     'rail/extra.js',
@@ -48,7 +45,8 @@ test("the rail's scripts follow the manifest, a new rail/ script included", () =
     'shared/leave-gesture.js',
     'rail/rail.js',
   ]);
-  // A manifest from before the leave gesture (#171) and the theme check (#201) still reads, for historical baselines.
+  // A manifest from before the leave gesture (#171) and the theme check (#201), with the seek card's
+  // text, still reads, for historical baselines.
   const older = {
     content_scripts: [{ js: ['seek/seek-meta.js', 'bookmarks/model.js', 'rail/rail.js'] }],
   };

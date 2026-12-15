@@ -1,23 +1,16 @@
-// Dev build only. MAIN world, after seek/preview-main.js, dev/recorder.js and dev/sources.js:
-// records the seek hooks' summaries and the rail trace's events
-// (dev/rail-trace.js) for 30 s, and builds a snapshot when dev/content.js asks. Reads only Butter's own diagnostics and the page structure the
-// diagnostics snippets read; no page text, no requests.
+// Dev build only. MAIN world, after dev/recorder.js and dev/sources.js: records the rail trace's
+// events (dev/rail-trace.js) for 30 s, and builds a snapshot when dev/content.js asks. Reads only
+// Butter's own diagnostics and the page structure the diagnostics snippets read; no page text, no
+// requests.
 (() => {
-  const dump = globalThis.__seekDump;
   const recorder = ButterDevRecorder.createRecorder();
 
   // Which conversation the page is on, as a per-page ordinal (0 for the one it loaded on). The
-  // seek code's own detector (__seekDump.conv) says which; its ID is compared here and never
-  // stored. A switch is recorded as a `conversation` event, before any event from the new one.
+  // address says which; its ID is compared here and never stored. A switch is recorded as a
+  // `conversation` event, before any event from the new one.
   let convId = null,
     conversation = 0;
-  const readConv = () => {
-    try {
-      return dump?.conv ?? null;
-    } catch {
-      return null;
-    }
-  };
+  const readConv = () => /\/c\/([0-9a-f-]{36})/.exec(location.pathname)?.[1] ?? null;
   convId = readConv();
   const currentConversation = () => {
     const id = readConv();
@@ -26,41 +19,10 @@
       conversation++;
       recorder.record('conversation', { conversation }, performance.now());
     }
-    return conversation;
   };
-  // ChatGPT switches chats without a page load; the seek code polls for that as well.
+  // ChatGPT switches chats without a page load.
   setInterval(currentConversation, 250);
 
-  // The last seek update, for the active turn, and
-  // the conversation of the last qualifying press. Neither is used once the conversation changes.
-  let lastSeek = null,
-    lastPress = null;
-
-  // Hooks name a turn by its key; the file has its index in the turn order instead.
-  // The order is looked up again when a key is missing from it, at most once a second.
-  let order = new Map(),
-    orderAt = -Infinity;
-  const turnIndex = (key) => {
-    if (typeof key !== 'string') return null;
-    if (!order.has(key) && performance.now() - orderAt > 1000) {
-      orderAt = performance.now();
-      const sc = document
-        .querySelector(`[data-turn-key="${CSS.escape(key)}"]`)
-        ?.closest('.thread-scroll-container');
-      if (sc) order = new Map(ButterDevSources.turnOrder(sc).ids.map((id, i) => [id, i]));
-    }
-    return order.get(key) ?? null;
-  };
-
-  const listen = (type, fields, key) => {
-    const c = currentConversation();
-    if (type === 'seek') lastSeek = { fields: { ...fields }, conversation: c };
-    if (type === 'press' && Number.isInteger(fields?.sequence))
-      lastPress = { sequence: fields.sequence, conversation: c };
-    const t = performance.now();
-    recorder.record(type, key === undefined ? fields : { ...fields, turn: turnIndex(key) }, t);
-  };
-  if (dump) dump.tap = listen;
   // The rail trace's events, from the isolated world (dev/rail-trace.js).
   document.addEventListener('butter-dev-rail', (e) => {
     let m;
@@ -69,7 +31,9 @@
     } catch {
       return;
     }
-    if (typeof m?.type === 'string') listen(m.type, m.fields);
+    if (typeof m?.type !== 'string') return;
+    currentConversation();
+    recorder.record(m.type, m.fields, performance.now());
   });
 
   // The snapshot's `rail` part: the rail trace answers inside this dispatch, once per snapshot
@@ -122,19 +86,13 @@
     } catch {
       return;
     }
-    const current = currentConversation();
+    currentConversation();
     const now = performance.now(),
       date = new Date();
     // The turn order is read here, before any of the DOM reads the snapshot runs below.
     let page;
     try {
-      page = ButterDevSources.collect({
-        document,
-        getComputedStyle,
-        seeking: globalThis.__butterSeeking,
-        lastSeek: lastSeek?.conversation === current ? lastSeek.fields : null,
-        previewRoot: () => document.querySelector('butter-seek-preview')?.shadowRoot,
-      });
+      page = ButterDevSources.collect({ document, getComputedStyle });
     } catch {
       page = { turns: { unavailable: 'error' } };
     }
@@ -146,16 +104,7 @@
       version: request.version,
       trigger: request.trigger,
       sources: {
-        pointerHeld: () => dump.held,
         settings: () => request.settings,
-        pressDecision: () => {
-          const decision = dump.pressDecision;
-          return decision &&
-            decision.sequence === lastPress?.sequence &&
-            lastPress.conversation !== current
-            ? { unavailable: 'conversation-changed' }
-            : decision;
-        },
         turns: page.turns,
         rail: railPart(),
         failures: () => request.failures,

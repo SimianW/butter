@@ -1,5 +1,6 @@
-// dev/recorder-main.js in a planted page: the seek and press it remembers belong to the
-// conversation they happened in, and a chat switch shows in the file as a `conversation` event.
+// dev/recorder-main.js in a planted page: a chat switch shows in the file as a `conversation` event,
+// after the old chat's events and before the new one's, and the rail part compares the rail's
+// questions with the turn order.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,12 +8,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { el, getComputedStyle } = require('./helpers/fake-dom.cjs');
 
-// The page's dev scripts, in manifest order after the page reader they read turns through, run in
-// one realm as they do in the page.
-const SCRIPTS = [
-  'page/reader-main.js',
-  ...['allowlist.js', 'recorder.js', 'sources.js', 'recorder-main.js'].map((n) => `dev/${n}`),
-].map((name) => fs.readFileSync(path.join(__dirname, '../extension', name), 'utf8'));
+// The page's dev scripts, in manifest order, run in one realm as they do in the page.
+const SCRIPTS = ['allowlist.js', 'recorder.js', 'sources.js', 'recorder-main.js'].map((name) =>
+  fs.readFileSync(path.join(__dirname, '../extension/dev', name), 'utf8'),
+);
 const CONV_A = '6a1f0c2e-8b7d-4c3e-9f10-2d4b6a8c0e12',
   CONV_B = 'f0e1d2c3-b4a5-4697-8879-6a5b4c3d2e1f';
 
@@ -44,18 +43,10 @@ function chat(prefix, count, height) {
 function load() {
   const pages = { [CONV_A]: chat('a', 6, 111), [CONV_B]: chat('b', 14, 258) };
   let conv = CONV_A,
-    clock = 1_000,
-    pressDecision = null;
+    clock = 1_000;
   const listeners = {},
     intervals = [];
   const page = () => pages[conv];
-  const dump = { held: false };
-  Object.defineProperty(dump, 'conv', { get: () => conv });
-  Object.defineProperty(dump, 'pressDecision', {
-    // A copy made in the page's realm, as __seekDump's getter makes it.
-    get: () => vm.runInContext('JSON', context).parse(JSON.stringify(pressDecision)),
-  });
-  Object.defineProperty(dump, 'tap', { set: (fn) => (dump.listen = fn) });
   const document = {
     querySelector: (s) => page().root.querySelector(s),
     querySelectorAll: (s) => page().root.querySelectorAll(s),
@@ -65,8 +56,11 @@ function load() {
     dispatchEvent: (e) => (listeners[e.type] || []).forEach((fn) => fn(e)),
   };
   const context = vm.createContext({
-    __seekDump: dump,
-    __butterSeeking: () => false,
+    location: {
+      get pathname() {
+        return `/c/${conv}`;
+      },
+    },
     document,
     getComputedStyle,
     performance: { now: () => clock },
@@ -97,16 +91,6 @@ function load() {
             detail: JSON.stringify(part),
           }),
       ]),
-    seek: (turn) => dump.listen('seek', { top: turn * 300, turn, offset: 12, layout: true }),
-    press: (sequence) => {
-      pressDecision = {
-        schema: 1,
-        sequence,
-        phase: 'press',
-        modelLength: page().root.querySelectorAll('[data-turn-key]').length,
-      };
-      dump.listen('press', { kind: 'classic', sequence });
-    },
     save() {
       let file;
       listeners['butter-dev-snapshot-response'] = [(e) => (file = e.detail)];
@@ -119,65 +103,49 @@ function load() {
   };
 }
 
-test('a seek in the same conversation is the active turn', () => {
+test("a chat switch shows as a conversation event after the old chat's events, with no ID", () => {
   const p = load();
-  p.press(1);
-  p.seek(5);
-  p.tick(500);
-  const { json } = p.save();
-  assert.equal(json.turns.active.selection, 'last-seek-update');
-  assert.equal(json.turns.active.turnIndex, 5);
-  assert.equal(json.turns.active.dom.turn[0].height, 111);
-  assert.equal(json.pressDecision.sequence, 1);
-  assert.ok(!json.events.some((e) => e.type === 'conversation'));
-});
-
-test("after a chat switch, the old chat's seek and press decision are not used", () => {
-  const p = load();
-  p.press(1);
-  p.seek(5);
+  p.railEvent('rail-end', { jump: 1, outcome: 'landed', tries: 1 });
   p.tick(1_000);
   p.switchTo(CONV_B);
   p.tick(250); // the recorder's next check
   p.tick(10_000);
   const { text, json } = p.save();
-  assert.deepEqual(json.turns.active, { turnIndex: null, selection: 'none' });
-  assert.deepEqual(json.pressDecision, { unavailable: 'conversation-changed' });
-  // The switch shows in the events, after everything from conversation A.
-  const types = json.events.map((e) => e.type);
-  assert.deepEqual(types, ['press', 'seek', 'conversation']);
-  const change = json.events[2];
+  assert.deepEqual(
+    json.events.map((e) => e.type),
+    ['rail-end', 'conversation'],
+  );
+  const change = json.events[1];
   assert.equal(change.conversation, 1);
   assert.equal(change.t, -10_000);
+  assert.equal(json.turns.order.count, 14, "the new chat's turns");
   for (const id of [CONV_A, CONV_B]) assert.ok(!text.includes(id), 'no conversation ID');
 });
 
 test('the switch is recorded before the next event, even between interval checks', () => {
   const p = load();
-  p.seek(2);
+  p.railEvent('rail-end', { jump: 1, outcome: 'landed', tries: 1 });
   p.switchTo(CONV_B);
-  p.press(2);
-  p.seek(9);
+  p.railEvent('rail-end', { jump: 2, outcome: 'landed', tries: 1 });
   const { json } = p.save();
   assert.deepEqual(
-    json.events.map((e) => e.type),
-    ['seek', 'conversation', 'press', 'seek'],
+    json.events.map((e) => [e.type, e.jump]),
+    [
+      ['rail-end', 1],
+      ['conversation', undefined],
+      ['rail-end', 2],
+    ],
   );
-  assert.equal(json.turns.active.selection, 'last-seek-update');
-  assert.equal(json.turns.active.turnIndex, 9);
-  assert.equal(json.turns.active.dom.turn[0].height, 258);
-  assert.equal(json.pressDecision.sequence, 2);
 });
 
-test('a switch detected only at save time still drops the old seek', () => {
+test('a switch detected only at save time is recorded too', () => {
   const p = load();
-  p.seek(5);
+  p.railEvent('rail-end', { jump: 1, outcome: 'landed', tries: 1 });
   p.switchTo(CONV_B);
   const { json } = p.save();
-  assert.deepEqual(json.turns.active, { turnIndex: null, selection: 'none' });
   assert.deepEqual(
     json.events.map((e) => e.type),
-    ['seek', 'conversation'],
+    ['rail-end', 'conversation'],
   );
 });
 

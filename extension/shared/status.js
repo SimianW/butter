@@ -1,20 +1,13 @@
 // Shared, pure settings normalization and probe classification. No browser APIs here.
 (() => {
-  const keys = ['container', 'cv', 'throttle', 'older', 'rail', 'seek', 'branch', 'bookmark'];
-  // The experimental switch Smoother scrolling (older and seek) is on only when stored as true.
-  // Every other switch is on unless stored false.
-  const optIn = ['older', 'seek'];
+  const keys = ['container', 'cv', 'throttle', 'rail', 'branch', 'bookmark'];
+  // Every switch is on unless stored false.
   const normalize = (value) => ({
     ...value,
     enabled: value?.enabled !== false,
     opts: {
       ...value?.opts,
-      ...Object.fromEntries(
-        keys.map((k) => [
-          k,
-          optIn.includes(k) ? value?.opts?.[k] === true : value?.opts?.[k] !== false,
-        ]),
-      ),
+      ...Object.fromEntries(keys.map((k) => [k, value?.opts?.[k] !== false])),
     },
     lang: value?.lang === 'zh' ? 'zh' : 'en',
   });
@@ -38,13 +31,10 @@
   };
   const groups = {
     streaming: ['container', 'cv', 'throttle'],
-    scrolling: ['older', 'seek'],
     rail: ['rail'],
     branch: ['branch'],
     bookmarks: ['bookmark'],
   };
-  // The groups on the popup's Experimental page, in display order.
-  const experimental = ['scrolling'];
   const groupOn = (value, group) => groups[group].every((k) => normalize(value).opts[k]);
   // Bookmarks show on the page only while Butter, the question rail and Bookmarks are all on.
   // Off hides them; the saved ones are kept.
@@ -80,7 +70,7 @@
       delete next.opts.layout;
     }
     if (update && !(value?.defaultsVersion >= 2))
-      next.opts = { ...next.opts, ...Object.fromEntries(optIn.map((k) => [k, false])) };
+      next.opts = { ...next.opts, older: false, seek: false };
     return next;
   };
   // The keys beside `butter` that only Remember long-chat layouts read: an install or update
@@ -108,7 +98,6 @@
     classify,
     groupOn,
     bookmarksOn,
-    experimental,
     toggleGroup,
     migrate,
     retiredKeys,

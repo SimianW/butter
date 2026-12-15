@@ -13,7 +13,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
-import { switchOn } from './runner/options.mjs';
 
 const env = process.env;
 const fixtures = (env.FIXTURES || 'ats12').split(',');
@@ -56,7 +55,6 @@ function survey() {
     'question bubble [data-user-message-bubble]': '[data-user-message-bubble]',
     'cv blocks (COLUMN > :not(dil) KEEP)': `${STYLE} > :not([data-dil-source-message-id])${KEEP}`,
     'cv blocks (Dil > KEEP)': `${STYLE} [class*="DilResponseRoot"] > ${KEEP}`,
-    'seek blocks (ANSWER > KEEP:not(hr))': `${ANSWER} > ${KEEP}:not(hr)`,
     '[data-wide-block]': '[data-wide-block]',
     '[class*=TableFrame-]': '[class*="TableFrame-"]',
     'table': 'table',
@@ -93,7 +91,6 @@ function survey() {
     'html.light': 'html.light',
     'chatgpt-butter-nav': 'chatgpt-butter-nav',
     'chatgpt-butter-nav[data-on]': 'chatgpt-butter-nav[data-on]',
-    'butter-seek-preview': 'butter-seek-preview',
     '[data-turn-key][data-butter-seen]': '[data-turn-key][data-butter-seen]',
     '[data-butter-seen]': '[data-butter-seen]',
     '[data-butter-unrendered]': '[data-butter-unrendered]',
@@ -180,7 +177,7 @@ function ensureBrowser() {
   execFileSync(path.join(L.root(), 'bin/lab'), ['restart-browser'], { env: { ...env, LAB_ID: String(lab.id), LAB_EXTENSIONS: env.EXT, LAB_FLAGS: '' }, stdio: 'pipe' });
 }
 
-let browser, restoreOptions;
+let browser;
 try {
   ensureBrowser();
   for (let n = 0; n < 60 && !(await L.cdpVersion(lab)); n++) await pause(500);
@@ -190,8 +187,6 @@ try {
   await L.sendGuard(context, lab);
   const page = context.pages()[0] || await context.newPage();
   for (const other of context.pages()) if (other !== page) await other.close();
-  // The survey loads all earlier history: Smoother scrolling is on for the run (it starts off).
-  restoreOptions = await switchOn(L, lab, context);
   const api = [];
   page.on('response', async r => {
     const u = r.url();
@@ -259,11 +254,9 @@ try {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(result, null, 1));
   console.log(`REPORT wrote ${out.replace(process.env.HOME, '~')}`);
-  await restoreOptions?.();
   await browser.close();
 } catch (e) {
   console.error('HARNESS ERROR', e.message);
-  try { await restoreOptions?.(); } catch {}
   try { await browser?.close(); } catch {}
   process.exit(2);
 }

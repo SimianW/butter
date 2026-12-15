@@ -2,8 +2,7 @@
 // the shortcut, the landing wash, and the page facts and user intent the bookmark session
 // (bookmarks/session.js) works from: it owns the store client (bookmarks/client.js), the marks the
 // history rail draws (rail/rail.js) and the notification on every save and remove
-// (bookmarks/notice.js). The rules live in bookmarks/model.js. Nothing here runs while a scrollbar
-// drag is seeking.
+// (bookmarks/notice.js). The rules live in bookmarks/model.js.
 (() => {
   const B = ButterBookmarks,
     // Answer roots, message ids, turns and an answer's paragraphs (its top-level blocks, each item
@@ -62,19 +61,6 @@
   };
   document.addEventListener('pointerover', toRail, { capture: true, passive: true });
   document.addEventListener('focusin', toRail, { capture: true });
-  document.addEventListener('butter-seek-state', (e) => {
-    let m;
-    try {
-      m = JSON.parse(e.detail);
-    } catch {
-      return;
-    }
-    const was = session.seeking,
-      seeking = m.state === 'dragging' || m.state === 'loading';
-    session.seek(seeking); // a read asked for while seeking runs now that it ended
-    if (seeking !== was) pill();
-    if (seeking) unwash(); // a scrollbar drag puts the wash away as it starts
-  });
   // Called by the rail whenever it renders a conversation's questions.
   // `complete`: `items` reach back to the conversation's start (no earlier page left to load).
   // `revision`: the rail's revision of `items`, published back with their marks.
@@ -283,7 +269,7 @@
   }
   // ---- The Bookmark cell of the selection pill (selection/pill.js), beside Ask in branch: shown
   // for a selection the shortcut would bookmark (inside one answer) while bookmarks are on, Butter
-  // enabled, the reader isn't seeking and the tab shows a conversation. It saves that range,
+  // enabled and the tab shows a conversation. It saves that range,
   // clears the selection and the pill. Its label shows the key Chrome reports for the command.
   const ICON =
     '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 2.5h8a.5.5 0 0 1 .5.5v10.6a.3.3 0 0 1-.48.24L8 10.9l-4.02 2.94a.3.3 0 0 1-.48-.24V3a.5.5 0 0 1 .5-.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
@@ -299,7 +285,7 @@
     keys: () => K.keyHint(K.key('bookmark')),
     shortcut: () => K.ariaKeys(K.key('bookmark')),
     wants() {
-      if (!session.signedIn || session.seeking || !convOfPath() || !selection(false)) return false;
+      if (!session.signedIn || !convOfPath() || !selection(false)) return false;
       K.read('bookmark', pill); // read each time the cell shows
       return true;
     },
@@ -430,7 +416,7 @@
   function washAt(turn, raw, b, draw = true) {
     const block = blockIn(turn, raw, b),
       sc = block && scrollerOf(block);
-    if (!sc || bookmarksOff() || session.seeking) return false;
+    if (!sc || bookmarksOff()) return false;
     if (!draw) return true;
     unwash();
     const host = document.createElement('chatgpt-butter-wash'),
@@ -536,7 +522,7 @@
   // ---- The bookmark shortcut (the `bookmark` command, relayed by commands/worker.js): the selection
   // inside one answer, or with nothing selected the paragraph at the top; elsewhere, nothing.
   K.on('bookmark', () => {
-    if (bookmarksOff() || !session.signedIn || session.seeking || !convOfPath()) return;
+    if (bookmarksOff() || !session.signedIn || !convOfPath()) return;
     const s = getSelection();
     if (s && !s.isCollapsed) {
       const range = selection();

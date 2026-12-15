@@ -7,7 +7,7 @@
 // starts or comes in after it, and a streamed Dil answer's blocks must be skipped from the first
 // frame. An element is selected when it computes the block rule's `contain-intrinsic-size: auto
 // 34px`; the expected blocks are the pages' data-expect-block marks (test/fixtures/page/README.md)
-// in an assistant markdown root, and an answer root's <hr> children, which the page reader leaves
+// in an assistant markdown root, and an answer root's <hr> children, which the marks leave
 // out but the stylesheet skips.
 // Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
 import { test, before, after } from 'node:test';

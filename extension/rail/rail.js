@@ -7,9 +7,8 @@
 // geometry, the wave, the lit ticks, the card, the bookmark dots); here the shadow DOM is built
 // (its CSS: rail/style.js) and the rail, its ticks, the three dots and the dots patched from it,
 // frames run only while the model says something moves, and focus runs. It installs the turn
-// tracker (rail/turns.js: the scroller, its turns and the user's scrolling), the send pre-jump
-// (rail/pre-jump.js), the trip (rail/trip.js: a far jump's look), the jump (rail/jump.js: glide,
-// trip, pin), Reach (rail/reach.js: a turn into the page, without a jump's show) and the card
+// tracker (rail/turns.js: the scroller, its turns and the user's scrolling), the trip
+// (rail/trip.js: a far jump's look), the jump (rail/jump.js: glide, trip, pin), Reach (rail/reach.js: a turn into the page, without a jump's show) and the card
 // (rail/card.js: its elements, rows, grace and keys), each holding its own state.
 (() => {
   const model = ButterRailModel();
@@ -34,7 +33,6 @@
       model.leave();
       rail?.classList.remove('hot');
     }
-    if (model.seeking) showSeek();
     changed();
   });
   // The dev build's trace hook (dev/rail-trace.js), which records a jump's steps in its bug file;
@@ -73,8 +71,7 @@
 
   const syncConv = () => {
     const c = convOfPath();
-    if (!model.open(c)) return; // also forgets the marks, the seek preview and the active question
-    clearTimeout(seekTimer);
+    if (!model.open(c)) return; // also forgets the marks and the active question
     turns.forget();
     turns.reband();
     cancelJump('conversation');
@@ -139,10 +136,6 @@
     ignore: (t) => t === host,
   });
   const sc = () => turns.scroller;
-
-  // The send pre-jump (rail/pre-jump.js) belongs to the "smoother scrolling" switch, not to the
-  // rail's: it runs with the rail off.
-  ButterPreJump({ scroller: sc, cancel: () => cancelJump('pre-jump') });
 
   // ---- Rail. Its look: rail/style.js; its card: rail/card.js.
   let host = null,
@@ -253,7 +246,6 @@
         bmc: $('.bmc'),
       },
       {
-        seek: () => showSeek(),
         jumpTo,
         remove: (id, b) => !railOff() && model.mark(id)?.remove(b),
         focusStop: (t) => (t === EARLIER ? more : ticks[t])?.focus(),
@@ -347,45 +339,6 @@
   // Escape puts the dots' card away (rail/card.js).
   addEventListener('keydown', (e) => card?.escape(e), { capture: true });
 
-  let seekTimer;
-  const showSeek = () => {
-    if (!host || railOff()) return;
-    const s = model.seekCard();
-    if (!s) return;
-    rail.classList.add('hot');
-    card.seek(s);
-    ticks.forEach((tick, j) => tick.classList.toggle('busy', j === s.busy));
-    kick();
-  };
-  document.addEventListener('butter-seek-state', (e) => {
-    let m;
-    try {
-      m = JSON.parse(e.detail);
-    } catch {
-      return;
-    }
-    if (m.conv !== convOfPath() || !['idle', 'dragging', 'loading'].includes(m.state)) return;
-    clearTimeout(seekTimer);
-    if (m.state === 'idle') {
-      if (!model.seek(m)) return;
-      showSeek();
-      seekTimer = setTimeout(() => {
-        const y = model.seekEnd();
-        card?.unseek();
-        if (y === null) {
-          rail?.classList.remove('hot');
-          card?.hide();
-        } else card?.show(model.indexAt(y));
-        drawBusy();
-        kick();
-      }, 1000);
-    } else {
-      if (!model.seeking) cancelJump('seek');
-      model.seek(m);
-      showSeek();
-    }
-  });
-
   // Hover wave: each bar eases toward its target width/opacity; runs only while the model says
   // something moves.
   const step = (now) => {
@@ -402,7 +355,7 @@
   const kick = () => {
     if (model.kick(turns.onScreen(), performance.now())) requestAnimationFrame(step);
   };
-  // The ticks' busy classes, from the model's busy tick (a jump's, or seek's).
+  // The ticks' busy classes, from the model's busy tick (a jump's).
   const drawBusy = () => ticks.forEach((b, i) => b.classList.toggle('busy', model.busyAt(i)));
 
   let renderQueued = false;
@@ -423,7 +376,7 @@
       host?.removeAttribute('data-on');
       card?.hide();
       model.hide();
-      if (!model.seeking) card?.show(-2);
+      card?.show(-2);
       return;
     }
     if (!host) {
@@ -453,7 +406,6 @@
     more.hidden = l.moreHidden;
     for (const [name, value] of l.css) host.style.setProperty(name, value);
     host.setAttribute('data-on', '');
-    if (model.seeking) showSeek();
     // The card goes with its tick, or with the three dots once the last earlier page hides them.
     if (model.shown >= n || (model.shown === EARLIER && l.moreHidden)) card.show(-2);
     kick();
@@ -485,8 +437,7 @@
   });
   trace('rail', () => ({ model, turns, host: () => host, bars: () => bars }));
   // Stops a jump in progress and shows the chat again at once. `cause`, for the dev build's trace:
-  // the user's input (rail/turns.js `scrolled`), `off`, `send`, `pre-jump`, `conversation`, `seek`
-  // or `reach`.
+  // the user's input (rail/turns.js `scrolled`), `off`, `send`, `conversation` or `reach`.
   function cancelJump(cause) {
     endOpening();
     jump.cancel(cause);

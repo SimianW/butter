@@ -8,9 +8,8 @@
 (() => {
   // ---- Answers, as bookmarks read them. An answer root is the element whose children are an
   // answer's blocks: the markdown root, or in ChatGPT's Dil renderer the response root nested
-  // inside it behind wrapper layers (one of which can hold an empty sibling). The same rule as
-  // page/reader-main.js ANSWER_ROOT (the MAIN-world copy). stream/offscreen.js selects the same
-  // blocks without :has(), by naming the Dil source wrapper.
+  // inside it behind wrapper layers (one of which can hold an empty sibling). stream/offscreen.js
+  // selects the same blocks without :has(), by naming the Dil source wrapper.
   const STYLE = '[data-markdown-text-style="assistant-message"]';
   const ANSWER = `:is(${STYLE}:not(:has([class*="DilResponseRoot"])), ${STYLE} [class*="DilResponseRoot"])`;
   // A paragraph (a bookmark's `para`, #51): a top-level block of an answer root (paragraph,
@@ -22,7 +21,7 @@
   // The element that carries an answer's message id. Older chats wrap the answer in
   // [data-message-author-role="assistant"][data-message-id]; live chats (checked on 2026-11-08,
   // notes/runs/2026-11-08-bookmarks-live) have neither, and the answer's ancestor carries
-  // data-chatgpt-selection-message-id instead (as page/reader-main.js reads it).
+  // data-chatgpt-selection-message-id instead.
   const MESSAGE =
     '[data-message-author-role="assistant"][data-message-id], [data-chatgpt-selection-message-id]';
   // A turn: ChatGPT's block of one question and its answer, keyed by the question's message id.

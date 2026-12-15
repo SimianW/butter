@@ -1,7 +1,6 @@
 // Synthetic renderer fixture in a separate browser: no shared lab or ChatGPT requests.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
 const extension = new URL('../../extension/', import.meta.url);
 const browser = await chromium.launch({ headless: true });
 try {
@@ -34,56 +33,6 @@ try {
       [data-turn-key]{padding:20px}.katex-display{display:block;height:38px;margin:16px 0}
       annotation{display:none}
     </style><div class="thread-scroll-container"><div><div data-turn-key="synthetic"><div data-talvt-turn-state="complete"><div data-message-author-role="assistant" data-message-id="synthetic"><div data-user-message-bubble>Fixture question</div><div class="MarkdownRoot-rZKhxa" data-markdown-text-style="assistant-message">${answer}</div></div></div></div></div></div>`);
-    // Scripts normally start before ChatGPT inserts the turns.
-    for (const file of [
-      'page/reader-main.js',
-      'seek/core-main.js',
-      'seek/landing-check-main.js',
-      'seek/anchor-main.js',
-    ]) {
-      const content = await fs.readFile(new URL(file, extension), 'utf8');
-      await page.addScriptTag({ content });
-    }
-    await page.evaluate(() => {
-      const turn = document.querySelector('[data-turn-key]');
-      const row = turn.parentElement;
-      turn.remove();
-      row.append(turn);
-    });
-    const audit = await page.evaluate(() => {
-      const sc = document.querySelector('.thread-scroll-container');
-      const els = [...__butterPageReader.previewItemsIn(sc)];
-      const flat = els.map((el, index) => {
-        const r = el.getBoundingClientRect();
-        return { turn: 0, index, abs: r.top - sc.getBoundingClientRect().top, h: r.height };
-      });
-      return __butterAnchorVisibleSwap({
-        sc,
-        hostRect: { x: 0, y: 0, width: 1000, height: 10000 },
-        rendered: new Map(els.map((el, i) => [i, el])),
-        prep: { flat, model: [{ id: 'synthetic' }] },
-        previewTop: 0,
-        lastTop: 0,
-      });
-    });
-    assert.equal(audit.items, 23, 'anchor indexes address every real block');
-    assert.equal(audit.hMatch, 23);
-    assert.equal(audit.itemErrMax, 0);
-    console.log('anchors: 23 matching block indexes, zero geometry error');
-    // Exercise the actual preview content renderer against a legacy mixed-prose record.
-    const preview = await fs.readFile(new URL('seek/preview-main.js', extension), 'utf8');
-    await page.addScriptTag({
-      content: `globalThis.fixtureContent = (() => { const core = __butterSeekCore; ${preview.slice(preview.indexOf('  function content('), preview.indexOf('  function estimatedContent('))} return content; })();`,
-    });
-    const clamped = await page.evaluate(() => {
-      const el = document.createElement('div');
-      fixtureContent(el, 'before x=1 after', [
-        { start: 7, end: 10, display: true, h: 2169.484375 },
-      ]);
-      return el.querySelector('.math.display').style.height;
-    });
-    assert.equal(clamped, '184px', 'mixed-prose preview uses the same per-formula clamp');
-    console.log('preview: legacy mixed-prose display height clamped to 184px');
     await page.addStyleTag({ path: new URL('stream/containment.css', extension).pathname });
     await page.addScriptTag({ path: new URL('stream/offscreen.js', extension).pathname });
     await page.waitForFunction(() => {

@@ -36,8 +36,8 @@ def dev_manifest(manifest):
         raise ValueError("expected the isolated content scripts first, then the MAIN-world ones")
     isolated, main = scripts
     # After the store scripts: the content script relays to the MAIN-world recorder, which
-    # listens to the seek hooks and the rail trace (sources.js reads the turns it saves;
-    # allowlist.js is its privacy filter's lists); the toast confirms a save.
+    # listens to the rail trace (sources.js reads the turns it saves; allowlist.js is its privacy
+    # filter's lists); the toast confirms a save.
     isolated["js"] += [f"{DEV_DIR}/content.js", f"{DEV_DIR}/toast.js"]
     # The rail trace defines the rail's trace hook, which rail/rail.js reads as it starts.
     if "rail/rail.js" not in isolated["js"]:

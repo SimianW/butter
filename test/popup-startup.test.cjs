@@ -14,7 +14,7 @@ test('a stale startup session read cannot bring back a failure that was already 
   assert.doesNotMatch(f.html(), /class="row bad"|Unavailable for now/);
 });
 
-test('rows are labels wrapping their switches, in order on each page, with the copy in both languages', async () => {
+test('rows are labels wrapping their switches, in order, with the copy in both languages', async () => {
   const f = popup();
   f.finish({ butter: {} }, {});
   await tick();
@@ -44,35 +44,17 @@ test('rows are labels wrapping their switches, in order on each page, with the c
       on: true,
     },
   ]);
-  f.go('experimental');
-  assert.deepEqual(rows(f.html()), [
-    {
-      key: 'scrolling',
-      name: 'Smoother scrolling',
-      description: 'Preview while you drag the scrollbar',
-      on: false,
-    },
-  ]);
   f.changed(
     {
       butter: {
         newValue: {
           lang: 'zh',
-          opts: { branch: false, rail: false, older: true, seek: true },
+          opts: { branch: false, rail: false },
         },
       },
     },
     'local',
   );
-  assert.deepEqual(rows(f.html()), [
-    {
-      key: 'scrolling',
-      name: '长对话滚动更顺',
-      description: '拖动滚动条先看预览，松手再加载',
-      on: true,
-    },
-  ]);
-  f.go('main');
   assert.deepEqual(rows(f.html()), [
     { key: 'streaming', name: '回答生成时更顺', description: '长回答输出时页面不卡', on: true },
     {
@@ -130,7 +112,7 @@ test('switch and language clicks before the startup settings read are ignored, s
   const f = popup();
   const stored = {
     defaultsVersion: 2,
-    opts: { rail: false, older: true, seek: true },
+    opts: { rail: false, future: true },
   };
   f.toggle('branch');
   f.toggle('master');
@@ -150,7 +132,10 @@ test('switch and language clicks before the startup settings read are ignored, s
   const { butter } = f.saved.at(-1);
   assert.equal(f.saved.length, 1);
   assert.equal(butter.defaultsVersion, 2);
-  assert.deepEqual([butter.opts.rail, butter.opts.seek, butter.opts.branch], [false, true, false]);
+  assert.deepEqual(
+    [butter.opts.rail, butter.opts.future, butter.opts.branch],
+    [false, true, false],
+  );
   assert.equal(butter.enabled, true);
   assert.equal(butter.lang, 'en');
 });

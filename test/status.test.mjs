@@ -8,19 +8,13 @@ import status from '../extension/shared/status.js';
 const railOn = { opts: { rail: true } };
 
 test('missing selector after observing turns fails; unexercised hooks stay neutral', () => {
-  const states = status.classify(
-    { container: { exercised: true, failed: true } },
-    { opts: { older: true } },
-  );
+  const states = status.classify({ container: { exercised: true, failed: true } });
   assert.equal(states.container, 'fail');
-  for (const key of ['cv', 'throttle', 'older', 'rail']) assert.equal(states[key], 'idle');
+  for (const key of ['cv', 'throttle', 'rail']) assert.equal(states[key], 'idle');
 });
 test('confirmed engagement works; ambiguous exercise stays neutral', () => {
   assert.equal(status.classify({ cv: { engaged: true } }).cv, 'ok');
-  assert.equal(
-    status.classify({ older: { exercised: true } }, { opts: { older: true } }).older,
-    'idle',
-  );
+  assert.equal(status.classify({ throttle: { exercised: true } }).throttle, 'idle');
 });
 test('individual and master switches override engagement and failure', () => {
   const facts = Object.fromEntries(
@@ -36,7 +30,7 @@ test('individual and master switches override engagement and failure', () => {
 test('partial and missing storage values keep all defaults; English is default', () => {
   assert.deepEqual(status.normalize(), {
     enabled: true,
-    opts: Object.fromEntries(status.keys.map((k) => [k, !['older', 'seek'].includes(k)])),
+    opts: Object.fromEntries(status.keys.map((k) => [k, true])),
     lang: 'en',
   });
   assert.equal(status.normalize({ lang: 'fr', opts: { rail: false } }).lang, 'en');
@@ -44,7 +38,7 @@ test('partial and missing storage values keep all defaults; English is default',
   assert.equal(status.normalize({ opts: { rail: false } }).opts.container, true);
 });
 
-test('groups preserve old option values, default seek off, and toggle all keys together', () => {
+test('groups preserve old option values, default a missing key on, and toggle all keys together', () => {
   const old = {
     enabled: false,
     lang: 'zh',
@@ -53,21 +47,17 @@ test('groups preserve old option values, default seek off, and toggle all keys t
       container: false,
       cv: true,
       throttle: true,
-      older: false,
       rail: false,
-      branch: false,
       future: false,
     },
   };
   const migrated = status.normalize(old);
-  assert.equal(migrated.opts.seek, false);
+  assert.equal(migrated.opts.branch, true);
   assert.equal(migrated.custom, 42);
   assert.equal(migrated.opts.future, false);
   assert.equal(status.groupOn(migrated, 'streaming'), false);
-  assert.equal(status.groupOn(migrated, 'scrolling'), false);
   assert.deepEqual(status.groups, {
     streaming: ['container', 'cv', 'throttle'],
-    scrolling: ['older', 'seek'],
     rail: ['rail'],
     branch: ['branch'],
     bookmarks: ['bookmark'],
@@ -89,9 +79,7 @@ test('groups preserve old option values, default seek off, and toggle all keys t
     container: false,
     cv: true,
     throttle: true,
-    older: false,
     rail: false,
-    branch: false,
     future: false,
   });
 });
@@ -173,29 +161,14 @@ test('with no health facts reported, the bookmark key is never recorded as a fai
   assert.deepEqual(status.updateFailures({}, states), { rail: { rail: true } });
 });
 
-test('Smoother scrolling reads off unless switched on; every other feature reads on', () => {
-  for (const value of [
-    undefined,
-    {},
-    { opts: {} },
-    { opts: { older: 'yes', seek: 1 } },
-    { opts: { older: null, seek: undefined } },
-  ]) {
+test('every feature reads on unless stored false', () => {
+  for (const value of [undefined, {}, { opts: {} }, { opts: { rail: 'no', cv: 0 } }]) {
     const s = status.normalize(value);
-    assert.equal(s.opts.older, false, JSON.stringify(value));
-    assert.equal(s.opts.seek, false, JSON.stringify(value));
-    for (const key of ['container', 'cv', 'throttle', 'rail', 'branch', 'bookmark'])
+    for (const key of status.keys)
       assert.equal(s.opts[key], true, `${key} in ${JSON.stringify(value)}`);
   }
-  const on = status.normalize({ opts: { older: true, seek: true } });
-  assert.deepEqual([on.opts.older, on.opts.seek], [true, true]);
   const off = status.normalize({ opts: { rail: false, bookmark: false } });
   assert.deepEqual([off.opts.rail, off.opts.bookmark], [false, false]);
-});
-
-test('the experimental group is Smoother scrolling', () => {
-  assert.deepEqual(status.experimental, ['scrolling']);
-  for (const group of status.experimental) assert.ok(status.groups[group], group);
 });
 
 test('the settings marker survives normalizing', () => {
@@ -204,15 +177,12 @@ test('the settings marker survives normalizing', () => {
   assert.ok(marked.defaultsVersion >= 1);
 });
 
-test('install stamps defaults version 3: the rail and Bookmarks read on, scrolling off', () => {
+test('install stamps defaults version 3: the rail and Bookmarks read on', () => {
   for (const value of [undefined, {}, { lang: 'zh', bookmarkNotice: 'acknowledged' }]) {
     const next = status.migrate(value, 'install');
     assert.deepEqual(next, { ...value, defaultsVersion: 3 });
     const s = status.normalize(next);
-    assert.deepEqual(
-      [s.opts.rail, s.opts.bookmark, s.opts.older, s.opts.seek],
-      [true, true, false, false],
-    );
+    assert.deepEqual([s.opts.rail, s.opts.bookmark], [true, true]);
     assert.equal(status.migrate(next, 'update'), undefined, 'a later update changes nothing');
   }
 });
@@ -279,14 +249,6 @@ test('the update switches Smoother scrolling off from defaults version 1 storage
     assert.equal(s.opts.rail, value.opts?.rail !== false);
     assert.equal(s.opts.bookmark, value.opts?.bookmark !== false);
   }
-});
-
-test('Smoother scrolling switched back on after the update stays on through later updates', () => {
-  const updated = status.migrate({ opts: { older: true, seek: true } }, 'update');
-  const switched = status.toggleGroup(updated, 'scrolling');
-  assert.equal(status.groupOn(switched, 'scrolling'), true);
-  assert.equal(status.migrate(switched, 'update'), undefined);
-  assert.equal(status.migrate({ ...switched, defaultsVersion: 4 }, 'update'), undefined);
 });
 
 // Remember long-chat layouts is gone (P1): the update to defaults version 3 deletes its consent and

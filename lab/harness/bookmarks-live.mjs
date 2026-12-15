@@ -11,9 +11,9 @@
 // is restored after the run either way, since the run restarts its browser with a copy of Butter.
 // Two suites (bookmarks-live/scenarios.mjs), each a list of scenarios on the shared runner:
 // - the matrix (default): the perf lock, LAB_FIXTURE=math12, the Bookmark command bound to
-//   Alt+Shift+M in the lab profile (restored after). Held native scrollbar drags with and without
-//   bookmarks, a paragraph and a selection bookmarked, jumps after and during a drag and into
-//   unloaded earlier history, live resolution after reload, delete, and a list item.
+//   Alt+Shift+M in the lab profile (restored after). A paragraph and a selection bookmarked, jumps
+//   from a question's card and into unloaded earlier history, live resolution after reload, delete,
+//   and a list item.
 // - MODE=wash: the landing wash (#69, #74) in light and dark theme; no perf lock, no shortcut. Run
 //   it with LAB_FIXTURE=demo-en12, whose answers hold long paragraphs and tables.
 // `--list` prints both suites' scenarios with the mode each belongs to; ONLY=<name>[,<name>...]
@@ -22,7 +22,7 @@
 // (`ONLY` with a later scenario alone gives that skip). The output is a FAIL line per failing check,
 // one line per scenario and the cleanup's line; VERBOSE=1 prints every check and the INFO
 // measurements. OUT=<dir> (default lab/harness/results/<today>-bookmarks-live), LAB_FIXTURE, LAB_ROOT,
-// LAB_ID, LAB_OWNER, REPS=3 and TESTED_HEAD (the commit of a copy run on the lab host without its
+// LAB_ID, LAB_OWNER and TESTED_HEAD (the commit of a copy run on the lab host without its
 // .git) are optional.
 //
 // Output is an allowlist of numbers/booleans and public code labels in `<OUT>/summary.json`. No

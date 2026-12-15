@@ -1,11 +1,8 @@
-// The matrix suite's first scenarios (#57, seam 3), in run order: load the fixture, the empty-arm
-// drags, the message ids, the two bookmarks, the bookmarked-arm drags and the jumps after and during
-// a drag. The phases and checks are the single script's.
-import { BOOKMARK_SCRIPTS } from './drag.mjs';
+// The matrix suite's first scenarios (#57, seam 3), in run order: load the fixture, the message
+// ids, the two bookmarks and the jump from a question's card. The phases and checks are the single
+// script's.
 import { all, loaded, stored, target } from './needs.mjs';
 import { requireThat } from './page.mjs';
-
-const reps = () => +(process.env.REPS || 3);
 
 export const loadFixture = {
   name: 'load-fixture',
@@ -46,22 +43,13 @@ export const loadFixture = {
   },
 };
 
-export const dragEmpty = {
-  name: 'drag-empty',
-  description: 'REPS (3) held native scrollbar drags with no bookmarks: no turn mounts, storage reads, bookmark messages or bookmark work',
-  precondition: all(loaded, stored(0)),
-  async run(t) {
-    for (let i = 1; i <= reps(); i++) await t.drag('empty', i);
-  },
-};
-
 export const messageIds = {
   name: 'message-ids',
-  description: "re-picks a mounted target (a seek can virtualize it away); the answers' selection message ids match the conversation API's by SHA-256",
+  description: "re-picks a mounted target (loading history can virtualize it away); the answers' selection message ids match the conversation API's by SHA-256",
   precondition: loaded,
   async run(t) {
     const { page, rec, check, net } = t;
-    // A native seek can virtualize the original answer away. Reacquire a real mounted target.
+    // Loading earlier history can virtualize the original answer away. Reacquire a mounted target.
     rec.summary.target = await t.installTargets();
     await Promise.all([...net.apiPending]);
     const identity = await page.evaluate(
@@ -125,77 +113,16 @@ export const bookmarkSelection = {
   },
 };
 
-export const dragBookmarked = {
-  name: 'drag-bookmarked',
-  description: 'REPS held drags with the two bookmarks, then the matched comparison with the empty arm: the same zero work in both',
-  precondition: all(loaded, stored(2)),
-  async run(t) {
-    for (let i = 1; i <= reps(); i++) await t.drag('bookmarked', i);
-    const { drags } = t.rec.summary;
-    const empty = drags.filter((d) => d.arm === 'empty');
-    const marked = drags.filter((d) => d.arm === 'bookmarked');
-    await t.check(
-      'matched drag comparison with bookmarks versus empty',
-      empty.length === marked.length &&
-        empty.length > 0 &&
-        [...empty, ...marked].every(
-          (d) =>
-            d.held &&
-            d.bookmarkCoverageScripts === BOOKMARK_SCRIPTS.length &&
-            d.mounts === 0 &&
-            d.additions === 0 &&
-            d.storage.reads === 0 &&
-            d.storage.messages === 0 &&
-            Object.values(d.bookmarkWork).every((n) => n === 0),
-        ),
-      {
-        emptyRuns: empty.length,
-        bookmarkedRuns: marked.length,
-        emptyP95FrameMs: empty.map((d) => d.p95FrameMs),
-        bookmarkedP95FrameMs: marked.map((d) => d.p95FrameMs),
-      },
-    );
-  },
-};
-
-export const jumpAfterDrag = {
-  name: 'jump-after-drag',
-  description: "jumps to the selection bookmark from its question's card after a drag: the text lands in view",
+export const jumpFromCard = {
+  name: 'jump-from-card',
+  description: "jumps to the selection bookmark from its question's card: the text lands in view",
   precondition: all(loaded, target, stored(2)),
   async run(t) {
     await t.beginJumpProbe();
     await t.jump(1);
     await t.waitLanding();
-    await t.endJumpProbe('after-drag');
+    await t.endJumpProbe('from-card');
     const after = await t.targetBox(1);
-    await t.check('selection card jump after drag lands on text', after?.inView, after || { mounted: false });
-  },
-};
-
-export const jumpDuringDrag = {
-  name: 'jump-during-drag',
-  description: 'asks for the paragraph bookmark with the keyboard while the native thumb is held: the text is in view after release',
-  precondition: all(loaded, target, stored(2)),
-  async run(t) {
-    const { page } = t;
-    await t.startDrag();
-    const heldBefore = await page.evaluate(() => __seekDump.held);
-    await t.beginJumpProbe();
-    await t.jump(0, true);
-    await page.waitForTimeout(1500);
-    const during = await t.targetBox(0),
-      heldAfterActivation = await page.evaluate(() => __seekDump.held);
-    await page.mouse.up();
-    await t.waitSeekSettled();
-    await t.waitLanding();
-    await t.endJumpProbe('during-drag');
-    const released = await t.targetBox(0);
-    await t.check('paragraph jump requested during native drag lands on text', heldBefore && released?.inView, {
-      heldBefore,
-      heldAfterActivation,
-      visibleWhileHeld: !!during?.inView,
-      visibleAfterRelease: !!released?.inView,
-      textTopAfterRelease: released?.top ?? null,
-    });
+    await t.check('selection card jump lands on text', after?.inView, after || { mounted: false });
   },
 };

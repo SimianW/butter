@@ -4,13 +4,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import seekMeta from '../../extension/seek/seek-meta.js';
 import bookmarks from '../../extension/bookmarks/model.js';
 import { RAIL_SCRIPTS } from '../../lab/harness/rail-scripts.mjs';
 import { FakeElement, fakeEvents, fakeObservers } from './rail-dom.mjs';
 
 // The leave gesture and the rail's scripts under rail/ in manifest order, the adapter last (its
-// other dependencies, seek's card text and the bookmark rules, are given as globals).
+// other dependency, the bookmark rules, is given as a global).
 const sources = [
   'shared/theme.js',
   'shared/leave-gesture.js',
@@ -50,7 +49,6 @@ export function setup({
   const ctx = vm.createContext({
     ...fakeEvents(),
     document,
-    ButterSeekMeta: seekMeta,
     ButterBookmarks: bookmarks, // the manifest loads bookmarks/model.js before the rail
     // The bookmark page's side of the rail: the items revision the rail last rendered.
     ButterBookmarkPage: { sync: (conv, items, all, rev) => (rendered = rev), unwash() {} },
@@ -159,15 +157,6 @@ export function setup({
       assert.ok(values.every(Number.isFinite), `non-finite geometry: ${values}`);
       return values;
     });
-  const form = new FakeElement('form'),
-    composer = new FakeElement(),
-    sendButton = new FakeElement('button');
-  composer.className = 'ProseMirror';
-  composer.textContent = 'New question';
-  sendButton.setAttribute('type', 'submit');
-  sendButton.setAttribute('aria-label', 'Send');
-  form.append(composer);
-  form.append(sendButton);
   // Bookmarks under questions, as the bookmark session publishes them: { id: [stale, …] }, or
   // { stale, key } to give one its key (else `${id}-${k}`); id -1 is earlier history that isn't
   // loaded yet (ButterBookmarks.EARLIER). A jump lands 30 px into its bookmark's turn, 10 px more per
@@ -219,10 +208,6 @@ export function setup({
     document,
     setMarks,
     dots,
-    seek: (message) =>
-      document.emit('butter-seek-state', {
-        detail: JSON.stringify({ conv: conversation, ...message }),
-      }),
     runTimers: () => {
       for (const [id, timer] of [...timers])
         if (timer.at <= now) {
@@ -241,8 +226,6 @@ export function setup({
     turns,
     resize,
     window,
-    composer,
-    sendButton,
     pendingFrames: () => frames.size,
     mount: (el) => ctx.butterNavTurn(el), // stream/offscreen.js reports a mounted turn
     reach: (key) => ctx.ButterRail.reach(key), // the rail's public Reach (rail/reach.js)

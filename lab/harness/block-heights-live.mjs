@@ -7,7 +7,7 @@
 //
 // It never takes or releases a lock (heldLab: exit 2 unless LAB_OWNER holds LAB_ID's), restarts
 // the lab browser with no extension (EXT= must be empty: Butter's skipped blocks would report
-// placeholders), loads each fixture with all its earlier history (seek-live-page.mjs's openFixture)
+// placeholders), loads each fixture with all its earlier history (live-page.mjs's openFixture)
 // and wheels from the top to the end, STEP px (default 0.8 of the view) every STEP_MS (450). ChatGPT
 // keeps only some turns mounted: each turn is collected once, the first time it is mounted with a
 // height and its answer roots measure the same in two samples in a row (three more for a turn with
@@ -34,7 +34,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as L from '/home/simon/.local/share/chatgpt-lab/lib/lab.mjs';
-import { heldLab, startLab, openFixture } from './seek-live-page.mjs';
+import { heldLab, startLab, openFixture } from './live-page.mjs';
 import { quantile, commonHeights } from './placeholder-sim.mjs';
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,7 +51,7 @@ export function blockProbe() {
   const BLOCKS = `${COLUMN} > :not([data-dil-source-message-id])${KEEP}, ${COLUMN} [class*="DilResponseRoot"] > ${KEEP}`;
   const WIDE = '[data-wide-block], [class*="TableFrame-"]';
   const sc = () => [...document.querySelectorAll('.thread-scroll-container')].find((s) => s.clientHeight > 0);
-  // ChatGPT's turn list, as seek-live-page.mjs reads it: the turn keys in chat order.
+  // ChatGPT's turn list, as live-page.mjs reads it: the turn keys in chat order.
   const order = () => {
     const t = sc()?.querySelector('[data-turn-key]');
     let f = t?.[Object.keys(t).find((k) => k.startsWith('__reactFiber$'))];

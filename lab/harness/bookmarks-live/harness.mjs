@@ -4,11 +4,11 @@
 // skipped with its reason, which also goes to the summary's `skipped`.
 //
 // The runner writes no summary here: record.mjs writes it, as the last cleanup, so that it holds
-// the cleanup's results; `report()` is empty, so the run's evidence arrays (`drags`, `wash`) don't
+// the cleanup's results; `report()` is empty, so the run's evidence array (`wash`) doesn't
 // count as errors. A throw goes through `record.onThrow` (its stack to a private file only).
 import { createHash } from 'node:crypto';
 import { runScenarios } from '../runner/index.mjs';
-import { liveDrags } from './drag.mjs';
+import { liveJumpProbe } from './jump-probe.mjs';
 import { liveEarlier } from './earlier.mjs';
 import { launchLive } from './lab.mjs';
 import { livePage } from './page.mjs';
@@ -77,18 +77,18 @@ function watchApi(page) {
 }
 
 // The live lab's `launch` for `mode`: the lab (lab.mjs), then what the scenarios drive: the page
-// helpers with the Butter driver (`butter`), the drags and jump probe, the earlier-history checks,
+// helpers with the Butter driver (`butter`), the jump probe, the earlier-history checks,
 // and per mode the API watcher (matrix: `net`) or the wash's settings and its closing reload.
 export const liveLauncher =
   ({ L, mode, source, fixture, record, labId, owner }) =>
   async (defer) => {
     const live = await launchLive({ L, mode, source, fixture, record, defer, labId, owner });
     const kit = livePage({ ...live, record, fixture });
-    const t = { ...live, ...kit, ...liveDrags({ ...live, ...kit, record }), ...liveEarlier({ page: live.page, record }) };
+    const t = { ...live, ...kit, ...liveJumpProbe({ ...live, ...kit, record }), ...liveEarlier({ page: live.page, record }) };
     if (mode === 'wash') {
       await live.worker.evaluate(() =>
         chrome.storage.local.set({
-          butter: { enabled: true, lang: 'en', bookmarkNotice: 'acknowledged', opts: { rail: true, bookmark: true, older: true, seek: true } },
+          butter: { enabled: true, lang: 'en', bookmarkNotice: 'acknowledged', opts: { rail: true, bookmark: true } },
         }),
       );
       // The theme attribute lives in the page only: a load puts ChatGPT's own theme back.

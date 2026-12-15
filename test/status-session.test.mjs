@@ -1,6 +1,6 @@
 // Feature failures across the session: the worker keeps them in chrome.storage.session through new
-// workers, settings probes merge seek, layout and branch failures into their groups and clear them,
-// and an old probe never replays over a newer one. Unit seam, the worker and settings.js in a vm.
+// workers, branch failures merge into their group and clear, and an old probe never replays over a
+// newer one. Unit seam, the worker and settings.js in a vm.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -47,88 +47,19 @@ function worker(session) {
 test('session failures survive new workers and serialize concurrent chat probes', async () => {
   const session = {},
     first = worker(session);
-  await Promise.all([first({ rail: 'fail' }), first({ older: 'fail' })]);
-  assert.deepEqual(session.butterFailures, { rail: { rail: true }, scrolling: { older: true } });
+  await Promise.all([first({ rail: 'fail' }), first({ throttle: 'fail' })]);
+  assert.deepEqual(session.butterFailures, { rail: { rail: true }, streaming: { throttle: true } });
   const restarted = worker(session);
-  await restarted({ rail: 'idle', older: 'off' });
-  assert.deepEqual(session.butterFailures, { rail: { rail: true }, scrolling: { older: true } });
+  await restarted({ rail: 'idle', throttle: 'off' });
+  assert.deepEqual(session.butterFailures, { rail: { rail: true }, streaming: { throttle: true } });
   await restarted({ rail: 'ok' });
-  assert.deepEqual(session.butterFailures, { scrolling: { older: true } });
-  await restarted({ older: 'ok' });
+  assert.deepEqual(session.butterFailures, { streaming: { throttle: true } });
+  await restarted({ throttle: 'ok' });
   assert.deepEqual(session.butterFailures, {});
   assert.equal(await restarted({ rail: 'fail' }, 'external'), undefined);
   assert.deepEqual(session.butterFailures, {});
 });
 
-test('settings probes merge seek and layout failures into their groups and clear them on success', async () => {
-  const session = {},
-    record = worker(session),
-    listeners = new Map();
-  const status = (await import('../extension/shared/status.js')).default;
-  let facts = {},
-    receive;
-  const root = {
-    toggleAttribute() {},
-    getAttribute: () => null,
-    hasAttribute: () => false,
-    removeAttribute() {},
-    setAttribute() {},
-  };
-  const ctx = {
-    ButterStatus: status,
-    location: { pathname: '/c/00000000-0000-0000-0000-000000000000' },
-    performance: { now: () => 10000 },
-    MutationObserver: class {
-      observe() {}
-    },
-    CustomEvent: class {
-      constructor(type, o = {}) {
-        this.type = type;
-        this.detail = o.detail;
-      }
-    },
-    document: {
-      documentElement: root,
-      querySelectorAll: () => [],
-      querySelector: () => null,
-      addEventListener: (name, fn) => listeners.set(name, fn),
-      removeEventListener: (name) => listeners.delete(name),
-      dispatchEvent: (e) => {
-        if (e.type === 'butter-status-request')
-          listeners.get('butter-status-response')?.({ detail: JSON.stringify(facts) });
-      },
-    },
-    chrome: {
-      storage: {
-        local: {
-          get: async () => ({
-            butter: { opts: { older: true, seek: true } },
-          }),
-        },
-        onChanged: { addListener() {} },
-      },
-      runtime: {
-        onMessage: { addListener: (fn) => (receive = fn) },
-        sendMessage: (m) => record(m.states),
-      },
-    },
-  };
-  vm.runInNewContext(fs.readFileSync(path.join(extension, 'shared/settings.js'), 'utf8'), ctx);
-  const probe = () => new Promise((resolve) => receive({ type: 'butter-status' }, {}, resolve));
-  await probe();
-  assert.deepEqual(session.butterFailures, {});
-  facts = { seek: { exercised: true, failed: true }, older: { exercised: true, failed: true } };
-  const bad = await probe();
-  assert.equal(bad.states.seek, 'fail');
-  assert.equal(bad.states.older, 'fail');
-  assert.deepEqual(session.butterFailures, { scrolling: { seek: true, older: true } });
-  facts = {};
-  await probe();
-  assert.deepEqual(session.butterFailures, { scrolling: { seek: true, older: true } });
-  facts = { seek: { exercised: true, engaged: true }, older: { exercised: true, engaged: true } };
-  await probe();
-  assert.deepEqual(session.butterFailures, {});
-});
 test('the worker records a branch failure as its own group and clears it on a branch success', async () => {
   const session = {},
     record = worker(session);

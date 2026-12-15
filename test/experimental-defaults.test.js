@@ -21,16 +21,13 @@ test('the worker listens for the install event at its top level, once', () => {
   assert.equal(w.installListeners.length, 1, 'a restarted worker registers it again, at start');
 });
 
-test('a new install writes the marker; scrolling reads off, the rail and Bookmarks on', async () => {
+test('a new install writes the marker; the rail and Bookmarks read on', async () => {
   const w = workerFixture({ initialSettings: null });
   w.installed('install');
   await settled();
   assert.deepEqual(writes(w), [{ butter: status.migrate(undefined, 'install') }]);
   const s = status.normalize(w.settings.butter);
-  assert.deepEqual(
-    [s.opts.older, s.opts.seek, s.opts.rail, s.opts.bookmark],
-    [false, false, true, true],
-  );
+  assert.deepEqual([s.opts.rail, s.opts.bookmark], [true, true]);
   // A later update keeps the new defaults.
   w.installed('update', '0.1.0.23');
   await settled();

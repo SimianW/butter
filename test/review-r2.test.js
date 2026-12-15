@@ -55,8 +55,5 @@ test('F5 initial account discovery preserves in-flight conversation publications
   );
   await pending;
   await new Promise(setImmediate);
-  const count = emitted.filter((e) => e.type === 'butter-seek-data').length;
-  console.log('Initial same-account conversation publications:', count, '(expected 1)');
-  assert.equal(count, 1);
   assert.equal(emitted.filter((e) => e.type === 'butter-nav').length, 1);
 });

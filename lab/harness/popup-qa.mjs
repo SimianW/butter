@@ -11,7 +11,7 @@ import os from 'node:os';
 import { repo } from './runner/chromium.mjs';
 import { evidenceShot } from './runner/shot.mjs';
 import { liveRegions, mockupComparer } from './popup/mockup.mjs';
-import { POPUP_HEIGHT, checkFixedHeight, checkFooterStill, checkFreshInstall, checkExperimentalCard, checkPages, checkScrollsInside, experimentalCases, experimentalPanels, seedStores } from './popup/experimental.mjs';
+import { POPUP_HEIGHT, checkFixedHeight, checkFreshInstall, checkScrollsInside, seedStores } from './popup/checks.mjs';
 const shots = process.env.BUTTER_SHOTS || '/tmp/butter-popup-build';
 await fs.mkdir(shots, { recursive: true });
 const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'butter-popup-qa-'));
@@ -23,11 +23,10 @@ const browser = await chromium.launchPersistentContext(profile, {
   args: [`--disable-extensions-except=${repo}/extension`, `--load-extension=${repo}/extension`],
 });
 const errors = [], requests = [], files = [], comparisons = [], heights = {}, liveRects = {}, cleanup = [];
-const { compareMockup, compareShots } = mockupComparer({ browser, shots, profile, heights, liveRects, errors });
+const { compareMockup } = mockupComparer({ browser, shots, profile, heights, liveRects, errors });
 // BUTTER_REDESIGN_MOCKUP=<#35 Mockup.html> compares built states with the mockup's panels on the
 // BUTTER_REDESIGN_SIDE (`before` or `after`, default `after`). Panel key -> built state. Historical
-// and report-only: that mockup draws the single-page popup from before #158, so its panels no
-// longer match; BUTTER_EXPERIMENTAL_MOCKUP is the current visual check.
+// and report-only: that mockup draws the popup from before #158, so its panels no longer match.
 const redesignMockup = process.env.BUTTER_REDESIGN_MOCKUP, redesignSide = process.env.BUTTER_REDESIGN_SIDE || 'after';
 assert.ok(['before', 'after'].includes(redesignSide), `BUTTER_REDESIGN_SIDE must be before or after, not ${redesignSide}`);
 const redesignStates = {
@@ -38,10 +37,8 @@ const redesignStates = {
 };
 // Panels that cannot match, with the reason; they are still measured and reported.
 const redesignExcluded = {};
-// BUTTER_EXPERIMENTAL_MOCKUP=<mockups/popup-rail-bookmarks-main.html> compares its panels
-// (popup/experimental.mjs) with BUTTER_SCALE=2, and every run copies each panel's built state to
-// <shots>/panels/<id>.png.
-const experimentalMockup = process.env.BUTTER_EXPERIMENTAL_MOCKUP;
+// A store state in both languages: `NN-LANG-...` names the English one; the Chinese one is NN + 20.
+const both = (name, config) => [[name.replace('LANG', 'en'), { lang: 'en', ...config }], [name.replace('LANG', 'zh').replace(/^(\d+)/, (n) => String(Number(n) + 20)), { lang: 'zh', ...config }]];
 try {
   const worker = browser.serviceWorkers()[0] || await browser.waitForEvent('serviceworker');
   const popupUrl = worker.url().replace('/storage/worker.js', '/popup/popup.html');
@@ -57,8 +54,7 @@ try {
       return { states: {} };
     };
   });
-  // A fresh profile is a real install: the rail and Bookmarks start on, Smoother scrolling off, and
-  // no consent card shows.
+  // A fresh profile is a real install: the rail and Bookmarks start on, and no consent card shows.
   const fresh = await checkFreshInstall(browser, worker);
   // Initialize the database through its public API before seeding.
   await page.evaluate(async () => {
@@ -66,11 +62,9 @@ try {
     await refreshAll();
   });
   let cases = [
-    // A state's `page` is the popup page it shows (main unless it says experimental, #158);
-    // Smoother scrolling is on unless it is `fresh` or its `opts` say otherwise.
     ['01-normal', {}], ['02-problem', { broken: true }], ['03-away', { away: true }],
     ['04-paused', { paused: true }], ['05-confirm', { clear: 'confirm', saved: true }], ['06-cleared', { clear: 'done', saved: true }],
-    ['07-normal', {}], ['08-problem', { broken: true }], ['09-en-experimental', { lang: 'en', page: 'experimental' }],
+    ['07-normal', {}], ['08-problem', { broken: true }],
     ['10-en-paused', { lang: 'en', paused: true }], ['11-melt', { animation: true }], ['12-melt', { animation: true }],
     // Ask in branch (#30): on, off and failed in both languages; refs are panels of the approved mockup.
     ['13-en-branch-on', { lang: 'en' }], ['14-en-branch-off', { lang: 'en', branch: false }],
@@ -79,13 +73,14 @@ try {
     // English states for the #35 redesign panels.
     ['19-en-rail-fault', { lang: 'en', broken: true }],
     ['21-en-clear-confirm', { lang: 'en', clear: 'confirm', saved: true }],
-    // The main page's worst case: every group on it that can fail has failed, each on one line,
-    // with Bookmarks' Clear after its fault (Smoother scrolling's fault shows on the Experimental
-    // page; its worst cases are 31 and 51).
+    // The worst case: every group that can fail has failed, each on one line, with Bookmarks'
+    // Clear after its fault.
     ['23-en-all-faults', { lang: 'en', saved: true, broken: ['streaming', 'rail', 'branch', 'bookmarks'] }],
     ['24-zh-all-faults', { lang: 'zh', saved: true, broken: ['streaming', 'rail', 'branch', 'bookmarks'] }],
-    // The Experimental row and page (#158), in both languages.
-    ...experimentalCases,
+    // Bookmarks on with the rail off says what it needs.
+    ...both('29-LANG-needs-rail', { opts: { rail: false } }),
+    // The store build's tallest state: one fault on a storage row (its two-line text).
+    ...both('35-LANG-one-fault', { saved: true, broken: ['bookmarks'] }),
   ];
   if (process.env.BUTTER_CASES) cases = cases.filter(([name]) => process.env.BUTTER_CASES.split(',').includes(name.slice(0, 2)));
   const mockup = process.env.BUTTER_MOCKUP;
@@ -105,13 +100,12 @@ try {
     await page.evaluate(async config => {
       for (const st of Object.values(stores)) { clearTimeout(st.timer); st.clear = 'idle'; }
       fixtureConnected = !config.away;
-      const value = ButterStatus.normalize({ enabled: !config.paused && !config.animation, lang: config.lang || 'zh', opts: { branch: config.branch !== false, older: !config.fresh, seek: !config.fresh, ...config.opts } });
+      const value = ButterStatus.normalize({ enabled: !config.paused && !config.animation, lang: config.lang || 'zh', opts: { branch: config.branch !== false, ...config.opts } });
       const broken = config.broken === true ? ['rail'] : [config.broken || []].flat();
       await chrome.storage.session.set({ butterFailures: Object.fromEntries(broken.map(k => [k, { [k]: true }])) });
       await chrome.storage.local.set({ butter: value });
       await poll();
       await refreshAll();
-      if (document.querySelector('.page').dataset.page !== (config.page || 'main')) go(config.page || 'main');
       document.activeElement?.blur();
     }, config);
     if (config.clear) {
@@ -128,22 +122,14 @@ try {
     await page.evaluate(() => document.getAnimations().forEach(a => a.finish()));
     await page.evaluate(() => document.activeElement?.blur());
     assert.equal(await page.locator('body').evaluate(e => e.scrollWidth), 360);
-    // The main page: the master and four rows; the Experimental page: one row. The question
-    // replaces its row.
-    const main = (config.page || 'main') === 'main';
-    assert.equal(await page.locator('[role="switch"]').count(), (main ? 5 : 1) - (config.clear === 'confirm' ? 1 : 0));
-    assert.equal(await page.locator('.page').getAttribute('data-page'), config.page || 'main');
+    // The master and four rows. The question replaces its row.
+    assert.equal(await page.locator('[role="switch"]').count(), 5 - (config.clear === 'confirm' ? 1 : 0));
     // The store popup has no dev script, so its slot renders nothing.
     assert.equal(await page.locator('.devtag, .card.dev').count(), 0, `${name}-${color} shows the dev card`);
-    if (main) {
-      assert.equal(await page.locator('[data-switch="branch"]').getAttribute('aria-checked'), String(config.branch !== false));
-      assert.equal(await page.locator('.row.bad [data-switch="branch"]').count(), [config.broken].flat().includes('branch') ? 1 : 0);
-      // The Experimental row counts the experimental switches that are on, and shows no fault.
-      const on = await page.evaluate(() => ButterStatus.experimental.filter(k => ButterStatus.groupOn(prefs, k)).length);
-      assert.equal(await page.locator('.exp-row .cnt').textContent(), on ? (config.lang === 'en' ? `${on} on` : `已开启 ${on} 项`) : '');
-    } else await checkExperimentalCard(page, config, `${name}-${color}`);
+    assert.equal(await page.locator('[data-switch="branch"]').getAttribute('aria-checked'), String(config.branch !== false));
+    assert.equal(await page.locator('.row.bad [data-switch="branch"]').count(), [config.broken].flat().includes('branch') ? 1 : 0);
     assert.ok(!/待验证|Not yet checked/.test(await page.locator('body').innerText()));
-    // With two or more faults on the page showing, every faulted row's short text fits on one line.
+    // With two or more faults, every faulted row's short text fits on one line.
     if (await page.locator('.row.bad').count() > 1) for (const [text, lines] of await page.locator('.row.bad .d').evaluateAll(list => list.map(e => {
       // The fault text's own lines: a faulted storage row's Clear may wrap after it.
       const r = document.createRange(); r.selectNodeContents(e.matches('[role="status"]') ? e : e.querySelector('[role="status"]'));
@@ -197,21 +183,12 @@ try {
   const redesignRefs = redesignMockup
     ? await compareMockup(redesignMockup, Object.entries(redesignStates).map(([key, state]) => [`${key}-${redesignSide}`, state, redesignExcluded[`${key}-${redesignSide}`]]), `Redesign mockup (#35), ${redesignSide} panels (historical, report-only)`)
     : [];
-  const experimentalRefs = experimentalMockup
-    // Only the panels whose state this run built (BUTTER_CASES may leave some out).
-    ? await compareShots(experimentalMockup, Object.entries(experimentalPanels).filter(([, state]) => heights[state]), 'Popup mockup (popup-rail-bookmarks-main.html), after panels (height strict, pixel diff report-only)')
-    : [];
-  // One screenshot of the real popup per panel, named by the panel's id.
-  await fs.mkdir(`${shots}/panels`, { recursive: true });
-  for (const [panel, state] of Object.entries(experimentalPanels))
-    if (heights[state]) await fs.copyFile(`${shots}/${state}.png`, `${shots}/panels/${panel}.png`);
   // The branch switch writes only its own key.
   await page.bringToFront();
-  // The last case may leave the clear flow open; the live checks start from idle, on the main page.
+  // The last case may leave the clear flow open; the live checks start from idle.
   await page.evaluate(async () => {
     for (const st of Object.values(stores)) { clearTimeout(st.timer); st.clear = 'idle'; }
     await chrome.storage.local.set({ butter: ButterStatus.normalize({ lang: 'en', opts: { rail: true, bookmark: true } }) });
-    go('main');
   });
   await page.locator('[data-switch="branch"]').click();
   await page.waitForFunction(async () => (await chrome.storage.local.get('butter')).butter.opts.branch === false);
@@ -276,10 +253,6 @@ try {
     failures = next; render();
   });
   assert.equal(await page.locator('.row.bad').count(), 0);
-  // The Experimental page: swap, focus, motion, and its survival across polling and language.
-  await page.evaluate(() => document.activeElement?.blur());
-  await checkPages(page);
-  const footerTop = await checkFooterStill(page);
   assert.deepEqual(errors, []);
   assert.deepEqual(requests.filter(url => /^https?:/.test(url)), []);
   await page.evaluate(async () => {
@@ -287,12 +260,9 @@ try {
   });
   const dev = process.env.BUTTER_DEV === '0' ? null : await devPopup();
   await fs.writeFile(`${shots}/geometry.json`, JSON.stringify(comparisons, null, 2));
-  await fs.writeFile(`${shots}/heights.json`, JSON.stringify({ heights, redesignRefs, experimentalRefs, fresh, devRefs: dev?.refs ?? [], devRows: dev?.rows ?? {} }, null, 2));
+  await fs.writeFile(`${shots}/heights.json`, JSON.stringify({ heights, redesignRefs, fresh, devRefs: dev?.refs ?? [], devRows: dev?.rows ?? {} }, null, 2));
   await fs.writeFile(`${shots}/screenshots.json`, JSON.stringify({ popupUrl, files, errors, remoteRequests: [] }, null, 2));
-  // Fail only after every panel has been compared and reported; #35's and #32's are report-only.
-  const experimentalMismatched = experimentalRefs.filter(r => r.ok !== true);
-  assert.equal(experimentalMismatched.length, 0, `${experimentalMismatched.length} of ${experimentalRefs.length} panels differ from the popup mockup: ${experimentalMismatched.map(r => r.skipped ? `${r.panel} (skipped: ${r.skipped})` : `${r.panel} (${r.built}/${r.reference} px, ${(r.ratio * 100).toFixed(3)}%)`).join('; ')}`);
-  console.log(`PASS: ${files.length} full 360px state screenshots (${cases.length} store states × light/dark${dev ? `, ${dev.states} dev states` : ''}), every one ${POPUP_HEIGHT} px with nothing overflowing but the dev one-fault state, which scrolls inside it (${heights['d7-en-one-fault-light'] ?? '-'} px), the footer at y ${footerTop} on both pages and mid-swap, melt frames, branch switch, pause without layout shift, in-row faults, a fresh install with the rail and Bookmarks on, Smoother scrolling off and no card, the Experimental page's swap, focus and motion, ${experimentalRefs.filter(r => r.ok).length} of ${experimentalMockup ? experimentalRefs.length : Object.keys(experimentalPanels).length} popup mockup matches${experimentalMockup ? '' : ' (BUTTER_EXPERIMENTAL_MOCKUP not set)'}, ${redesignRefs.length} redesign-mockup panels compared (historical, report-only)${dev ? `, ${dev.refs.length} dev-mockup panels compared (historical, report-only), dev card actions` : ''}, real worker usage/clear, keyboard, focus, reduced motion; no errors or network requests.`);
+  console.log(`PASS: ${files.length} full 360px state screenshots (${cases.length} store states × light/dark${dev ? `, ${dev.states} dev states` : ''}), every one ${POPUP_HEIGHT} px with nothing overflowing but the dev one-fault state, which scrolls inside it (${heights['d7-en-one-fault-light'] ?? '-'} px), melt frames, branch switch, pause without layout shift, in-row faults, a fresh install with the rail and Bookmarks on and no card, ${redesignRefs.length} redesign-mockup panels compared (historical, report-only)${dev ? `, ${dev.refs.length} dev-mockup panels compared (historical, report-only), dev card actions` : ''}, real worker usage/clear, keyboard, focus, reduced motion; no errors or network requests.`);
 } finally {
   await browser.close(); await fs.rm(profile, { recursive: true, force: true });
   for (const dir of cleanup) await fs.rm(dir, { recursive: true, force: true });
@@ -312,7 +282,7 @@ async function devPopup() {
   const versionName = JSON.parse(await fs.readFile(path.join(extension, 'manifest.json'), 'utf8')).version_name;
   assert.match(versionName, /\+dev\.\d+$/);
   // Chrome does not assign Alt+Shift+B on Linux (it is the bookmarks-bar key), so seed the binding
-  // chrome://extensions/shortcuts would save, as dev-capture-qa.mjs does. The id of an unpacked
+  // chrome://extensions/shortcuts would save. The id of an unpacked
   // extension is the SHA-256 of its path, first 32 hex digits mapped to a-p.
   const id = [...crypto.createHash('sha256').update(extension).digest('hex').slice(0, 32)].map(h => String.fromCharCode(97 + parseInt(h, 16))).join('');
   const devProfile = await fs.mkdtemp(path.join(os.tmpdir(), 'butter-popup-dev-profile-')); cleanup.push(devProfile);
@@ -350,7 +320,7 @@ async function devPopup() {
     });
     await fixtureTab();
     // The saved lines are live data; the mockup comparison masks them, so they are not seeded here.
-    const allFaults = ['streaming', 'scrolling', 'rail', 'branch'];
+    const allFaults = ['streaming', 'rail', 'branch'];
     // Name, config, colour scheme, and the #32 panel it must match (English and dark only).
     const devCases = [
       ['d1-en-recording', {}, 'light', 'dev-default-after'],
@@ -365,7 +335,7 @@ async function devPopup() {
       ['d4-en-tallest', { broken: allFaults }, 'dark'],
       ['d5-zh-recording', { lang: 'zh' }, 'dark'],
       ['d6-zh-tallest', { lang: 'zh', broken: allFaults }, 'dark'],
-      // One fault: its two-line text makes the content taller than the popup (541 px in 509), so
+      // One fault: its two-line text makes the content taller than the popup, so
       // it scrolls inside the popup.
       ['d7-en-one-fault', { broken: ['branch'], scrolls: true }, 'light'],
     ];

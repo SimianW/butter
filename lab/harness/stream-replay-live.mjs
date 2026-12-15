@@ -24,8 +24,8 @@
 // Checks (verdict lines): replay-hook, replay-streams, in-progress, cv-blocks (Butter),
 // seen-marks (Butter), throttle-matched (Butter), stream-no-jump, wheel-no-jump, rail-new-tick,
 // rail-new-tick-lit (Butter), veil-none-rendered, veil-effective (judged only when blocks were veiled
-// before completion; stream-veil-verdicts.mjs), no-escape, server-unchanged. REPORT lines: buttons, pre-jump
-// condition, publish intervals, smoother callback sources, view shifts, follow-the-end samples,
+// before completion; stream-veil-verdicts.mjs), no-escape, server-unchanged. REPORT lines: buttons,
+// publish intervals, smoother callback sources, view shifts, follow-the-end samples,
 // long animation frames to 5 s past stream complete, per frame (stream-laf-probe/-report.mjs).
 // No chat text leaves the page; button labels are ChatGPT's UI strings.
 // Exit 1: any FAIL. Exit 2: setup error.
@@ -92,7 +92,6 @@ function helpers() {
   };
   const attrNames = el => [...el.attributes].map(a => a.name).filter(n => n.startsWith('data-'));
   const SEL = {
-    'pre-jump SEND_BUTTON': '[data-testid="send-button"], #composer-submit-button, button[type="submit"]',
     'branch SEND (testid + aria-labels)': ['[data-testid="send-button"]', ...['Send prompt', 'Send', 'Send message', '发送', '发送提示', '发送消息'].map(n => `button[aria-label="${n}"]`)].join(', '),
     'branch structural button[type=submit]': 'button[type="submit"]',
     '[data-testid="send-button"]': '[data-testid="send-button"]',
@@ -121,9 +120,7 @@ function helpers() {
       const maxX = Math.max(...all.filter(b => b.inForm).map(b => b.x), -1);
       for (const b of all) b.rightmost = b.inForm && b.x === maxX;
       const counts = Object.fromEntries(Object.entries(SEL).map(([k, q]) => [k, document.querySelectorAll(q).length]));
-      // pre-jump.js's keydown condition: the composer's form has a SEND_BUTTON that is not disabled.
-      const pj = form?.querySelector(SEL['pre-jump SEND_BUTTON']);
-      return { composerLen: (ed?.textContent || '').length, buttons: all, counts, preJumpButton: !!pj, preJumpWouldFire: !!pj && !pj.disabled && pj.getAttribute('aria-disabled') !== 'true' };
+      return { composerLen: (ed?.textContent || '').length, buttons: all, counts };
     },
     // The streaming (or last) turn and its blocks.
     stream() {
@@ -277,7 +274,6 @@ try {
   report(`buttons, empty composer: ${fmtB(b0)}`);
   report(`buttons, typed (${b1.composerLen} chars): ${fmtB(b1)}`);
   report(`selector counts, typed: ${JSON.stringify(b1.counts)}`);
-  report(`pre-jump condition with text typed: SEND_BUTTON in form ${b1.preJumpButton}, would fire on Enter ${b1.preJumpWouldFire}`);
 
   if (env.NOSEND === '1') {
     await ed.click(); await page.keyboard.press('Control+A'); await page.keyboard.press('Backspace');

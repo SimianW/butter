@@ -166,10 +166,10 @@ test('a precondition past "loaded" names what is missing', async () => {
     hasTarget: async () => true,
     storedCount: async () => 1,
   });
-  const later = suites.matrix.find((s) => s.name === 'drag-bookmarked');
+  const later = suites.matrix.find((s) => s.name === 'jump-from-card');
   const { lines } = await live([later], loaded);
   assert.ok(
-    lines.includes('skip drag-bookmarked: needs 2 stored test bookmarks, has 1'),
+    lines.includes('skip jump-from-card: needs 2 stored test bookmarks, has 1'),
     lines.join('\n'),
   );
 });
@@ -194,10 +194,10 @@ const loadedEmpty = (lists) => async () => ({
 const passing = { name: 'load-fixture', run: (t) => t.check('real long fixture loaded', true) };
 
 test('a full run that skips a later scenario fails; with ONLY the same skip does not', async () => {
-  const later = suites.matrix.find((s) => s.name === 'drag-bookmarked');
+  const later = suites.matrix.find((s) => s.name === 'jump-from-card');
   const full = await live([passing, later], loadedEmpty(1));
   assert.equal(full.ok, false);
-  assert.ok(full.lines.includes('FAIL: a full run skipped drag-bookmarked'), full.lines.join('\n'));
+  assert.ok(full.lines.includes('FAIL: a full run skipped jump-from-card'), full.lines.join('\n'));
   const only = await live([passing, later], loadedEmpty(1), 'matrix', false);
   assert.equal(only.ok, true, only.lines.join('\n'));
 });
@@ -226,7 +226,7 @@ test('a scenario that throws releases the mouse before the next one runs, even w
   const { lines } = await live(
     [
       {
-        name: 'jump-during-drag',
+        name: 'jump-from-card',
         run: () => {
           throw new Error(SECRET);
         },
@@ -237,43 +237,9 @@ test('a scenario that throws releases the mouse before the next one runs, even w
   );
   assert.deepEqual(events, ['mouse up', 'next scenario']);
   assert.ok(
-    lines.includes('FAIL jump-during-drag threw: phase=jump-during-drag error=Error'),
+    lines.includes('FAIL jump-from-card threw: phase=jump-from-card error=Error'),
     lines.join('\n'),
   );
-});
-
-// The held drags as drag.mjs records them: content.js and session.js each report coverage (the
-// seek listener calls the session during a drag), with zero bookmark work, mounts and storage.
-test('drag-bookmarked: drags covering both bookmark scripts with zero work pass the matched comparison', async () => {
-  const observation = (arm, repetition) => ({
-    arm,
-    repetition,
-    held: true,
-    updates: 4,
-    mounts: 0,
-    additions: 0,
-    p95FrameMs: 16.7,
-    bookmarkCoverageScripts: 2,
-    bookmarkWork: { refresh: 0, paragraphs: 0, locate: 0 },
-    storage: { reads: 0, messages: 0 },
-  });
-  const scenario = suites.matrix.find((s) => s.name === 'drag-bookmarked');
-  const { ok, lines, summary } = await live([scenario], async (defer, record) => {
-    // The empty arm, from drag-empty earlier in a full run.
-    for (let i = 1; i <= 3; i++) record.summary.drags.push(observation('empty', i));
-    return {
-      ...(await loadedEmpty(1)()),
-      storedCount: async () => 2,
-      drag: async (arm, n) => record.summary.drags.push(observation(arm, n)),
-    };
-  });
-  const checks = JSON.parse(summary).checks.map((c) => [c.name, c.pass]);
-  assert.deepEqual(
-    checks,
-    [['matched drag comparison with bookmarks versus empty', true]],
-    lines.join('\n'),
-  );
-  assert.equal(ok, true, lines.join('\n'));
 });
 
 // The lab step of launchLive (bookmarks-live/lab.mjs) with a fake lab library, stopped right after

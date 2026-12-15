@@ -7,8 +7,7 @@
 // publishes `{ revision, groups }` toward the rail, where `revision` is the rail's revision of the
 // items they were resolved against, and hands each save and remove to the notification with its
 // Undo. Nothing is read while bookmarks are off (the rail or Bookmarks switched off, or Butter
-// paused; back on, the list is read again), and nothing runs while a scrollbar drag is seeking: a
-// read asked for then runs once when seeking ends. The popup's Clear drops every list (`cleared`).
+// paused; back on, the list is read again). The popup's Clear drops every list (`cleared`).
 // No DOM and no chrome.* here: bookmarks/content.js builds it over the store client and the page
 // reader; test/bookmark-session.test.js over an in-memory store and planted pages.
 //
@@ -57,8 +56,6 @@
     let view = { conv: null, items: [], revision: null },
       shownList = [], // the bookmarks of the conversation in view
       serial = 0,
-      seeking = false,
-      deferred = false,
       sent = '', // what the rail was last sent: question, bookmarks and their stale flags
       sentRevision = null; // and the revision it was sent with
     const rawOf = new Map(); // hashed message id -> raw id, for every message seen in this tab
@@ -98,10 +95,6 @@
       const token = ++serial,
         { conv, items, complete, revision } = view,
         owner = account;
-      if (seeking) {
-        deferred = true;
-        return;
-      }
       // Nothing is read while bookmarks are off (Bookmarks or the rail switched off, or Butter
       // paused), and what was read is dropped: back on, the store is read again.
       const isOff = off();
@@ -255,14 +248,10 @@
 
     // Staleness follows the page between renders: a regenerated answer or a switched version shows
     // after a click on the page, and the rail is checked again as the pointer or focus reaches it.
-    // Neither happens while scrolling.
     let checks = [];
     return {
       get signedIn() {
         return !!account;
-      },
-      get seeking() {
-        return seeking;
       },
       // The account hash from history/conversation-main.js. True when it changed.
       setAccount(id) {
@@ -283,14 +272,6 @@
         view = { conv, items, complete, revision };
         refresh();
       },
-      // A scrollbar drag is seeking: reads wait, and one runs when it ends if any was asked for.
-      seek(on) {
-        seeking = on;
-        if (!on && deferred) {
-          deferred = false;
-          refresh();
-        }
-      },
       // Settings changed: reads the conversation once bookmarks are on, or clears its marks.
       refresh: () => refresh(),
       // The popup's Clear emptied the store (its token): every list read is dropped, and the
@@ -302,11 +283,11 @@
       },
       // The pointer or focus reached the rail: staleness is checked again now.
       check() {
-        if (!seeking && shownList.length) refresh(true);
+        if (shownList.length) refresh(true);
       },
       // A click on the page: checked again about 0.6 s and 2.5 s later.
       recheck() {
-        if (seeking || !shownList.length) return;
+        if (!shownList.length) return;
         checks.forEach(clearTimeout);
         checks = [600, 2500].map((ms) => setTimeout(() => refresh(true), ms));
       },

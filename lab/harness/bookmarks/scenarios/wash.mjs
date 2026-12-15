@@ -4,8 +4,8 @@
 // in the content scripts' world). It covers the bookmark's range and nothing else (one box per
 // line, measured against the text's own rectangles), keeps the text's colour (multiplied in light
 // theme, lightened in dark), takes no pointer events, stays under the header, adds nothing inside the
-// answer, follows a scroll during the hold, and goes at once on a second jump, a scrollbar drag, a
-// conversation change or a pause. A stale bookmark lands with the bubble flash and no wash; reduced
+// answer, follows a scroll during the hold, and goes at once on a second jump, a conversation
+// change or a pause. A stale bookmark lands with the bubble flash and no wash; reduced
 // motion shows it without a sweep.
 import { PARA, SEL, STALE, T, WASH, washDriver } from '../wash.mjs';
 
@@ -15,7 +15,7 @@ export default {
   scene: { edited: [STALE.turn] },
   store: [PARA, SEL, STALE],
   async run(qa) {
-    const { log, page, shots, check, rail, CONV, question, settings } = qa;
+    const { log, page, shots, check, rail, settings } = qa;
     const { sc, openChat, rowJump, record, recorded, phases, washHost, waitWash, coverage, listeners, textUnder } = washDriver(qa);
     await openChat('light');
     const idle = await listeners();
@@ -66,7 +66,7 @@ export default {
       dy > 20 && scrolled.ok && Math.abs(scrolled.boxes[0][1] - (selCover.boxes[0][1] - dy)) <= 1, { dy, before: selCover.boxes[0], after: scrolled.boxes[0] });
     log('wash phases (selection, glide)', JSON.stringify({ sweep: p.sweep, hold: p.hold, fade: p.fade }));
 
-    // (c) Removed at once: a second jump, a scrollbar drag, a conversation change, Butter paused.
+    // (c) Removed at once: a second jump, a conversation change, Butter paused.
     const goneIn = async (act) => {
       await waitWash();
       await page.waitForTimeout(600);
@@ -93,18 +93,6 @@ export default {
     });
     check('wash: a second jump removes it at once', second !== null && second < 200, { ms: second });
     await page.waitForTimeout(3500);
-    await rowJump(T, PARA);
-    // A scrollbar drag: seek/preview-main.js tells the page with this event as the drag starts. (The
-    // fixture's chat has no layout for the preview to engage, so the harness sends it, as the
-    // preview does, and the drag's end after it.)
-    const seekState = (state) =>
-      page.evaluate(([conv, state, id, n]) => document.dispatchEvent(new CustomEvent('butter-seek-state', {
-        detail: JSON.stringify({ conv, state, id, n, lit: [id], total: 12, unseen: false }),
-      })), [CONV, state, question(T), T + 1]);
-    const drag = await goneIn(() => seekState('dragging'));
-    check('wash: a scrollbar drag starting (seek state "dragging") removes it at once', drag !== null && drag < 100, { ms: drag });
-    await seekState('idle');
-    await page.waitForTimeout(1500); // the rail's seek card goes 1 s after the drag ends
     await rowJump(T, SEL);
     const paused = await goneIn(() => settings({ enabled: false }));
     check('wash: Butter paused removes it at once', paused !== null && paused < 300, { ms: paused });

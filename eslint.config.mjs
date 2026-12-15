@@ -6,12 +6,7 @@ export const maxLines = 500;
 
 // Prefer splitting a file along a seam to raising its cap.
 export const maxLinesCaps = {
-  'extension/bookmarks/content.js': 549,
-  'extension/seek/core-main.js': 570,
-  'extension/seek/preview-main.js': 1097,
-  'lab/harness/dev-capture-qa.mjs': 798,
-  'lab/harness/popup-qa.mjs': 506,
-  'test/seek-landing.test.js': 557,
+  'extension/bookmarks/content.js': 535,
 };
 
 const rules = {
@@ -102,7 +97,6 @@ export default [
         ButterRailTrip: 'readonly', // rail/trip.js
         ButterRailJump: 'readonly', // rail/jump.js
         ButterRailReach: 'readonly', // rail/reach.js
-        ButterPreJump: 'readonly', // rail/pre-jump.js
         ButterRailStyle: 'readonly', // rail/style.js
         ButterRailCard: 'readonly', // rail/card.js
       },
@@ -187,10 +181,6 @@ export default [
     languageOptions: { globals: { ButterPopup: 'readonly' } }, // defined in popup/model.js
   },
   {
-    files: ['extension/seek/anchor-main.js'],
-    languageOptions: { globals: { __butterLandingCheck: 'readonly' } }, // seek/landing-check-main.js
-  },
-  {
     // Ask in branch: classic scripts in manifest order (logic, run, page, ui, content).
     files: ['extension/branch/*.js'],
     ignores: ['extension/branch/logic.js'],
@@ -241,10 +231,6 @@ export default [
       'extension/popup/model.js',
       'extension/shared/status.js',
       'extension/shared/leave-gesture.js',
-      'extension/shared/leave-gesture-main.js',
-      'extension/seek/seek-meta.js',
-      'extension/seek/landing-check-main.js',
-      'extension/seek/core-main.js',
       'extension/branch/logic.js',
       'extension/branch/run.js',
       'extension/new-chat/logic.js',
@@ -261,11 +247,9 @@ export default [
       'extension/rail/readiness.js',
       'extension/rail/jump.js',
       'extension/rail/reach.js',
-      'extension/rail/pre-jump.js',
       'extension/rail/style.js',
       'extension/rail/card.js',
       'extension/page/reader.js',
-      'extension/page/reader-main.js',
       'extension/dev/allowlist.js',
       'extension/dev/recorder.js',
       'extension/dev/sources.js',

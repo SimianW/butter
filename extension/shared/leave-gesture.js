@@ -6,12 +6,9 @@
 // scroll event, then pointerup. ChatGPT then applies its rule for a native drag: a move away from
 // the end clears the pin, and a move toward the end that ends within AT_END px of it sets it
 // (measured on 2026-11-24, notes/runs/2026-11-24-rail-jump-gesture/report.md). The rail's jump
-// (rail/jump.js) shows it through here. A file loads in one world only (test/seek-ui.test.mjs), so
-// the seek preview's release, in the MAIN world, has its part in shared/leave-gesture-main.js,
-// which holds the other copy of `isReaderInput`. DOM events cross script worlds and expando properties
-// do not, so `isReaderInput(e)` is how both worlds tell the gesture (and any other event Butter
-// dispatches) from the reader's own input. test/rail-jump-end-pin.test.mjs drives it against a
-// fake of ChatGPT's end pin.
+// (rail/jump.js) shows it through here. `isReaderInput(e)` tells the gesture (and any other event
+// Butter dispatches) from the reader's own input. test/rail-jump-end-pin.test.mjs drives it
+// against a fake of ChatGPT's end pin.
 (() => {
   // ChatGPT's own "at the end" distance: a move toward the end that stops this close to it sets the
   // end pin (read from ChatGPT's scroll code on 2026-11-23, notes/runs/2026-11-23-seek-pin-cause).

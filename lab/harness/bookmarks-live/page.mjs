@@ -69,23 +69,11 @@ export function livePage({ L, lab, page, worker, store, record, fixture }) {
     );
     await page.waitForTimeout(2000);
   }
-  async function waitSeekSettled() {
-    await page.waitForFunction(
-      () => {
-        const dump = window.__seekDump?.();
-        const root = document.querySelector('chatgpt-butter-nav')?.shadowRoot;
-        return dump && !window.__seekDump.held && !dump.pending && root && !root.querySelector('.seek-card');
-      },
-      null,
-      { timeout: 70000 },
-    );
-  }
   async function open() {
     await page.goto('about:blank');
     await page.goto(L.fixture(lab, fixture), { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('.thread-scroll-container:visible [data-turn-key]').first().waitFor({ state: 'attached', timeout: 60000 });
     await page.locator('chatgpt-butter-nav[data-on]').waitFor({ state: 'attached', timeout: 30000 });
-    await page.waitForFunction(() => !!window.__seekDump, null, { timeout: 30000 });
     await page.waitForTimeout(3000);
     await page.bringToFront();
   }
@@ -223,21 +211,14 @@ export function livePage({ L, lab, page, worker, store, record, fixture }) {
     const index = Number(await dot.getAttribute('data-q'));
     return index < 0 ? page.locator('chatgpt-butter-nav .more') : page.locator('chatgpt-butter-nav .tick').nth(index);
   }
-  async function jump(which = 0, held = false) {
+  async function jump(which = 0) {
     const mark = await markedControl();
-    if (held) {
-      // One pointer cannot both hold a native thumb and click a card: activate with the keyboard.
-      await mark.evaluate((el) => el.focus());
-      await page.keyboard.press('ArrowLeft');
-      await page.keyboard.press('Enter');
-    } else {
-      await mark.focus();
-      await page.keyboard.press('ArrowLeft');
-      await page.waitForTimeout(400);
-      const rows = page.locator('chatgpt-butter-nav .bmc .go, chatgpt-butter-nav .bmc .one');
-      await rows.nth(which).waitFor({ state: 'visible', timeout: 10000 });
-      await rows.nth(which).click();
-    }
+    await mark.focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(400);
+    const rows = page.locator('chatgpt-butter-nav .bmc .go, chatgpt-butter-nav .bmc .one');
+    await rows.nth(which).waitFor({ state: 'visible', timeout: 10000 });
+    await rows.nth(which).click();
   }
   async function deleteMarks() {
     // Exercise the card's real delete controls. Fallback cleanup only touches this fresh install.
@@ -261,7 +242,6 @@ export function livePage({ L, lab, page, worker, store, record, fixture }) {
     railState,
     barGeometry,
     waitLanding,
-    waitSeekSettled,
     open,
     loadEarlier,
     installTargets,
