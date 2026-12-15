@@ -65,15 +65,27 @@
   // switches it on again keeps it. The rail and Bookmarks are not touched: v0.1.0-alpha.22 and
   // earlier (no marker) read them on unless stored false, as now; builds of main stamped 1 (#164)
   // read them on only when stored true, so one with nothing stored now reads them on (test builds
-  // only, accepted).
-  const DEFAULTS_VERSION = 2;
+  // only, accepted). Version 3 deletes what only Remember long-chat layouts read, its consent and
+  // its switch, on the first update and on any install: Chrome can report a reinstall over kept
+  // settings as an install (an unpacked folder changed between browser starts).
+  const DEFAULTS_VERSION = 3;
   const migrate = (value, reason) => {
-    if (reason === 'install') return { ...value, defaultsVersion: DEFAULTS_VERSION };
-    if (reason !== 'update' || value?.defaultsVersion >= DEFAULTS_VERSION) return undefined;
-    const opts = { ...value?.opts };
-    for (const key of optIn) opts[key] = false;
-    return { ...value, opts, defaultsVersion: DEFAULTS_VERSION };
+    const update = reason === 'update';
+    if (reason !== 'install' && (!update || value?.defaultsVersion >= DEFAULTS_VERSION))
+      return undefined;
+    const next = { ...value, defaultsVersion: DEFAULTS_VERSION };
+    delete next.layoutConsent;
+    if (value?.opts) {
+      next.opts = { ...value.opts };
+      delete next.opts.layout;
+    }
+    if (update && !(value?.defaultsVersion >= 2))
+      next.opts = { ...next.opts, ...Object.fromEntries(optIn.map((k) => [k, false])) };
+    return next;
   };
+  // The keys beside `butter` that only Remember long-chat layouts read: an install or update
+  // deletes them.
+  const retiredKeys = ['butterLayoutCleared', 'butterLayoutMigrated'];
   // Keep evidence per failed feature inside each group. An unrelated success cannot erase it.
   const updateFailures = (previous = {}, states = {}) => {
     const next = {};
@@ -99,6 +111,7 @@
     experimental,
     toggleGroup,
     migrate,
+    retiredKeys,
     updateFailures,
     masterState,
   };

@@ -6,10 +6,9 @@
 // A scenario declares its start (all optional):
 // - `scene`: the fixture's scene over its defaults (see fixture.mjs), or a function of `{ live }`
 //   that returns it;
-// - `settings`: Butter's settings over the harness's defaults (on, English, layout consent
-//   declined, the first-bookmark notice acknowledged; `bookmarkNotice: undefined` leaves it
-//   unacknowledged);
-// - `store`: the bookmark rows an earlier session would have left (both stores start empty).
+// - `settings`: Butter's settings over the harness's defaults (on, English, the first-bookmark
+//   notice acknowledged; `bookmarkNotice: undefined` leaves it unacknowledged);
+// - `store`: the bookmark rows an earlier session would have left (the store starts empty).
 // `start` opens a new page and closes every other one (the previous scenario's, and any it left
 // open), then builds that start, with the Bookmark command's key back on Alt+Shift+M (a scenario
 // may clear it in chrome://extensions/shortcuts) and the store's request counts at zero. It hands
@@ -114,13 +113,6 @@ export async function launchBookmarks({ markup, shots, defer, verbose = !!proces
       },
       [rows, clear],
     );
-  // Saved layouts go too, so that no scenario starts from another's.
-  const clearLayouts = () =>
-    worker.evaluate(async () => {
-      const tx = (await database()).transaction('geometry', 'readwrite');
-      tx.objectStore('geometry').clear();
-      await new Promise((ok, no) => ((tx.oncomplete = ok), (tx.onerror = () => no(tx.error))));
-    });
   // The Bookmark command's key, as Chrome assigns it at install from the manifest's suggestion. A
   // scenario that clears it leaves it cleared in the profile; `start` sets it back through the
   // shortcuts page's own API, so that no scenario runs without it because of another.
@@ -147,7 +139,6 @@ export async function launchBookmarks({ markup, shots, defer, verbose = !!proces
     await restoreKey();
     fx.reset(typeof scenario.scene === 'function' ? scenario.scene({ live: LIVE }) : scenario.scene);
     await settings(scenario.settings ?? {});
-    await clearLayouts();
     await seedStore(scenario.store ?? [], { clear: true });
     await worker.evaluate(() => (globalThis.bookmarkRequests = {}));
     async function open(theme = 'light') {

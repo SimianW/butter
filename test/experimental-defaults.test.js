@@ -1,6 +1,7 @@
 // The service worker applies the defaults once per install: a new install starts with Smoother
-// scrolling off and the rail and Bookmarks on; the first update to defaults version 2
-// switches Smoother scrolling off once and keeps everything else as stored.
+// scrolling off and the rail and Bookmarks on; the first update to defaults version 3 switches
+// Smoother scrolling off once (from before version 2), deletes what only layouts read, and keeps
+// everything else as stored.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const status = require('../extension/shared/status.js');
@@ -57,6 +58,41 @@ test('the first update writes what the migration returns, keeping every other fi
     await settled();
     assert.equal(writes(w).length, 1, 'once only');
   }
+});
+
+test('an install or update deletes the keys only layouts read and keeps every other key', async () => {
+  const local = {
+    butterLayoutCleared: 'token',
+    butterLayoutMigrated: true,
+    butterBookmarksCleared: 'token',
+    butterDev: { round: 2, bugs: 3 },
+  };
+  const w = workerFixture({
+    initialSettings: { defaultsVersion: 2, layoutConsent: 'granted', opts: { layout: true } },
+    local,
+  });
+  w.installed('update', '0.1.0.24');
+  await settled();
+  assert.deepEqual(Object.keys(w.settings).sort(), [
+    'butter',
+    'butterBookmarksCleared',
+    'butterDev',
+  ]);
+  assert.deepEqual(plain(w.settings.butter), { defaultsVersion: 3, opts: {} });
+  // Chrome can report a reinstall over kept storage as an install.
+  const reinstalled = workerFixture({ initialSettings: { layoutConsent: 'granted' }, local });
+  reinstalled.installed('install');
+  await settled();
+  assert.deepEqual(Object.keys(reinstalled.settings).sort(), [
+    'butter',
+    'butterBookmarksCleared',
+    'butterDev',
+  ]);
+  assert.deepEqual(plain(reinstalled.settings.butter), { defaultsVersion: 3 });
+  const other = workerFixture({ initialSettings: {}, local });
+  other.installed('chrome_update');
+  await settled();
+  assert.ok('butterLayoutCleared' in other.settings, 'a Chrome update deletes nothing');
 });
 
 test('other reasons write nothing', async () => {

@@ -204,10 +204,10 @@ test('the settings marker survives normalizing', () => {
   assert.ok(marked.defaultsVersion >= 1);
 });
 
-test('install stamps defaults version 2: the rail and Bookmarks read on, scrolling off', () => {
+test('install stamps defaults version 3: the rail and Bookmarks read on, scrolling off', () => {
   for (const value of [undefined, {}, { lang: 'zh', bookmarkNotice: 'acknowledged' }]) {
     const next = status.migrate(value, 'install');
-    assert.deepEqual(next, { ...value, defaultsVersion: 2 });
+    assert.deepEqual(next, { ...value, defaultsVersion: 3 });
     const s = status.normalize(next);
     assert.deepEqual(
       [s.opts.rail, s.opts.bookmark, s.opts.older, s.opts.seek],
@@ -217,12 +217,15 @@ test('install stamps defaults version 2: the rail and Bookmarks read on, scrolli
   }
 });
 
-// What the update to defaults version 2 must keep: every field but older, seek and the marker.
+// What an update from before defaults version 2 must keep: every field but older, seek, the
+// layouts' consent and switch, and the marker.
 const without = (v) => {
   const copy = structuredClone(v || {});
   delete copy.defaultsVersion;
+  delete copy.layoutConsent;
   delete copy.opts?.older;
   delete copy.opts?.seek;
+  delete copy.opts?.layout;
   if (copy.opts && !Object.keys(copy.opts).length) delete copy.opts;
   return copy;
 };
@@ -246,7 +249,7 @@ test('the update switches Smoother scrolling off once, from alpha.22 storage, ke
     const before = structuredClone(value);
     const next = status.migrate(value, 'update');
     assert.deepEqual(value, before, 'the old value is not changed in place');
-    assert.equal(next.defaultsVersion, 2);
+    assert.equal(next.defaultsVersion, 3);
     assert.equal(next.opts.older, false, JSON.stringify(value));
     assert.equal(next.opts.seek, false, JSON.stringify(value));
     const s = status.normalize(next),
@@ -269,7 +272,7 @@ test('the update switches Smoother scrolling off from defaults version 1 storage
     { defaultsVersion: 1, layoutConsent: 'granted', opts: { layout: true, seek: true } },
   ]) {
     const next = status.migrate(value, 'update');
-    assert.equal(next.defaultsVersion, 2);
+    assert.equal(next.defaultsVersion, 3);
     assert.deepEqual([next.opts.older, next.opts.seek], [false, false]);
     assert.deepEqual(without(next), without(value));
     const s = status.normalize(next);
@@ -283,7 +286,60 @@ test('Smoother scrolling switched back on after the update stays on through late
   const switched = status.toggleGroup(updated, 'scrolling');
   assert.equal(status.groupOn(switched, 'scrolling'), true);
   assert.equal(status.migrate(switched, 'update'), undefined);
-  assert.equal(status.migrate({ ...switched, defaultsVersion: 3 }, 'update'), undefined);
+  assert.equal(status.migrate({ ...switched, defaultsVersion: 4 }, 'update'), undefined);
+});
+
+// Remember long-chat layouts is gone (P1): the update to defaults version 3 deletes its consent and
+// its switch, from any earlier version, and keeps every other setting as stored. From version 2 it
+// leaves Smoother scrolling as the user set it.
+test('the update to version 3 deletes the layouts consent and switch and keeps everything else', () => {
+  const v2 = {
+    defaultsVersion: 2,
+    enabled: false,
+    lang: 'zh',
+    bookmarkNotice: 'acknowledged',
+    layoutConsent: 'granted',
+    opts: { layout: true, older: true, seek: true, rail: false, bookmark: true, cv: false },
+  };
+  const before = structuredClone(v2);
+  assert.deepEqual(status.migrate(v2, 'update'), {
+    defaultsVersion: 3,
+    enabled: false,
+    lang: 'zh',
+    bookmarkNotice: 'acknowledged',
+    opts: { older: true, seek: true, rail: false, bookmark: true, cv: false },
+  });
+  assert.deepEqual(v2, before, 'the old value is not changed in place');
+  for (const value of [
+    { layoutConsent: 'declined', opts: { layout: false, branch: false } },
+    { defaultsVersion: 1, layoutConsent: 'pending' },
+    { defaultsVersion: 2, layoutConsent: 'declined' },
+  ]) {
+    const next = status.migrate(value, 'update');
+    assert.equal(next.defaultsVersion, 3);
+    assert.equal('layoutConsent' in next, false, JSON.stringify(value));
+    assert.equal(next.opts?.layout, undefined, JSON.stringify(value));
+    assert.equal(status.migrate(next, 'update'), undefined, 'it runs once');
+  }
+  assert.equal(
+    status.migrate({ defaultsVersion: 2, opts: { branch: false } }, 'update').opts.branch,
+    false,
+  );
+  // Chrome can report a reinstall over kept settings as an install: it deletes them too, and
+  // leaves Smoother scrolling and the rest as stored.
+  assert.deepEqual(
+    status.migrate(
+      {
+        defaultsVersion: 2,
+        layoutConsent: 'granted',
+        opts: { layout: true, seek: true, rail: false },
+      },
+      'install',
+    ),
+    { defaultsVersion: 3, opts: { seek: true, rail: false } },
+  );
+  assert.equal(status.keys.includes('layout'), false);
+  assert.deepEqual(status.retiredKeys, ['butterLayoutCleared', 'butterLayoutMigrated']);
 });
 
 test('an update after the marker, and any other reason, changes nothing', () => {

@@ -4,13 +4,14 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto').webcrypto;
-function workerFixture({ now = Date.now(), initialSettings = {} } = {}) {
+// `local` holds chrome.storage.local keys stored beside `butter`.
+function workerFixture({ now = Date.now(), initialSettings = {}, local = {} } = {}) {
   const state = new Map(),
     marks = new Map(),
     changes = [],
     events = [],
     // `initialSettings: null` stores no settings at all, as on a new install.
-    settings = initialSettings === null ? {} : { butter: initialSettings };
+    settings = { ...local, ...(initialSettings === null ? {} : { butter: initialSettings }) };
   let changed;
   const listeners = [],
     installListeners = [];
@@ -87,6 +88,9 @@ function workerFixture({ now = Date.now(), initialSettings = {} } = {}) {
               Object.fromEntries(Object.entries(value).map(([k, newValue]) => [k, { newValue }])),
               'local',
             );
+        },
+        remove: async (keys) => {
+          for (const key of [keys].flat()) delete settings[key];
         },
       },
       onChanged: { addListener: (fn) => (changed = fn) },
