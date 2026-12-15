@@ -36,14 +36,14 @@ export const seedStores = (worker, bookmarks) =>
     await new Promise((ok, no) => ((tx.oncomplete = ok), (tx.onerror = () => no(tx.error))));
   }, bookmarks);
 
-// A fresh profile is a real install: the worker writes the settings marker (defaults version 3),
+// A fresh profile is a real install: the worker writes the settings marker (defaults version 4),
 // the rail and Bookmarks read on, and a ChatGPT page (a local fixture; every other request is
 // refused) has them on and shows no consent card. Returns what it saw.
 export async function checkFreshInstall(browser, worker) {
   const stored = async () => (await worker.evaluate(() => chrome.storage.local.get('butter'))).butter;
   for (let i = 0; i < 50 && !(await stored())?.defaultsVersion; i++) await new Promise((r) => setTimeout(r, 100));
   const butter = await stored();
-  assert.equal(butter?.defaultsVersion, 3, `the install event wrote no version 3 marker: ${JSON.stringify(butter)}`);
+  assert.equal(butter?.defaultsVersion, 4, `the install event wrote no version 4 marker: ${JSON.stringify(butter)}`);
   const opts = await worker.evaluate((b) => ButterStatus.normalize(b).opts, butter);
   assert.deepEqual([opts.rail, opts.bookmark], [true, true], 'a new install: the rail and Bookmarks on');
   const tab = await browser.newPage({ viewport: { width: 1400, height: 900 } });

@@ -1,7 +1,6 @@
-// The service worker applies the defaults once per install: a new install starts with Smoother
-// scrolling off and the rail and Bookmarks on; the first update to defaults version 3 switches
-// Smoother scrolling off once (from before version 2), deletes what only layouts read, and keeps
-// everything else as stored.
+// The service worker applies the defaults once per install: a new install starts with the rail and
+// Bookmarks on; the first update to defaults version 4 deletes what only Smoother scrolling and
+// Remember long-chat layouts read, and keeps everything else as stored.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const status = require('../extension/shared/status.js');
@@ -41,6 +40,7 @@ test('the first update writes what the migration returns, keeping every other fi
     { layoutConsent: 'granted', opts: { layout: true, bookmark: false, older: true, seek: true } },
     { layoutConsent: 'declined', bookmarkNotice: 'acknowledged' },
     { defaultsVersion: 1, opts: { rail: true, bookmark: true, seek: true } },
+    { defaultsVersion: 3, opts: { older: true, seek: true, cv: false } },
   ]) {
     const w = workerFixture({ initialSettings: butter });
     w.installed('update', '0.1.0.22');
@@ -50,7 +50,11 @@ test('the first update writes what the migration returns, keeping every other fi
     const s = status.normalize(w.settings.butter);
     assert.equal(s.opts.rail, butter?.opts?.rail !== false);
     assert.equal(s.opts.bookmark, butter?.opts?.bookmark !== false);
-    assert.deepEqual([s.opts.older, s.opts.seek], [false, false], 'Smoother scrolling is off');
+    assert.deepEqual(
+      ['older', 'seek'].filter((k) => k in (w.settings.butter.opts ?? {})),
+      [],
+      "Smoother scrolling's switches are gone",
+    );
     w.installed('update', '0.1.0.23');
     await settled();
     assert.equal(writes(w).length, 1, 'once only');
@@ -75,7 +79,7 @@ test('an install or update deletes the keys only layouts read and keeps every ot
     'butterBookmarksCleared',
     'butterDev',
   ]);
-  assert.deepEqual(plain(w.settings.butter), { defaultsVersion: 3, opts: {} });
+  assert.deepEqual(plain(w.settings.butter), { defaultsVersion: 4, opts: {} });
   // Chrome can report a reinstall over kept storage as an install.
   const reinstalled = workerFixture({ initialSettings: { layoutConsent: 'granted' }, local });
   reinstalled.installed('install');
@@ -85,7 +89,7 @@ test('an install or update deletes the keys only layouts read and keeps every ot
     'butterBookmarksCleared',
     'butterDev',
   ]);
-  assert.deepEqual(plain(reinstalled.settings.butter), { defaultsVersion: 3 });
+  assert.deepEqual(plain(reinstalled.settings.butter), { defaultsVersion: 4 });
   const other = workerFixture({ initialSettings: {}, local });
   other.installed('chrome_update');
   await settled();

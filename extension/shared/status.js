@@ -51,27 +51,25 @@
   };
   // Once per install, from the service worker's install event: `value` is the stored settings,
   // `reason` the event's. Returns the settings to write, or undefined to write nothing.
-  // A new install keeps the defaults above. The first update to defaults version 2 switches
-  // Smoother scrolling off once, whatever was stored; the marker makes it run once, so a user who
-  // switches it on again keeps it. The rail and Bookmarks are not touched: v0.1.0-alpha.22 and
+  // It deletes the settings of removed features and keeps every other key: Remember long-chat
+  // layouts' consent and switch (since defaults version 3) and Smoother scrolling's two switches
+  // (version 4). It runs on the first update to this version, the marker making it run once, and on
+  // any install: Chrome can report a reinstall over kept settings as an install (an unpacked folder
+  // changed between browser starts). The rail and Bookmarks are not touched: v0.1.0-alpha.22 and
   // earlier (no marker) read them on unless stored false, as now; builds of main stamped 1 (#164)
   // read them on only when stored true, so one with nothing stored now reads them on (test builds
-  // only, accepted). Version 3 deletes what only Remember long-chat layouts read, its consent and
-  // its switch, on the first update and on any install: Chrome can report a reinstall over kept
-  // settings as an install (an unpacked folder changed between browser starts).
-  const DEFAULTS_VERSION = 3;
+  // only, accepted).
+  const DEFAULTS_VERSION = 4;
+  const retiredOpts = ['layout', 'older', 'seek'];
   const migrate = (value, reason) => {
-    const update = reason === 'update';
-    if (reason !== 'install' && (!update || value?.defaultsVersion >= DEFAULTS_VERSION))
+    if (reason !== 'install' && (reason !== 'update' || value?.defaultsVersion >= DEFAULTS_VERSION))
       return undefined;
     const next = { ...value, defaultsVersion: DEFAULTS_VERSION };
     delete next.layoutConsent;
     if (value?.opts) {
       next.opts = { ...value.opts };
-      delete next.opts.layout;
+      for (const key of retiredOpts) delete next.opts[key];
     }
-    if (update && !(value?.defaultsVersion >= 2))
-      next.opts = { ...next.opts, older: false, seek: false };
     return next;
   };
   // The keys beside `butter` that only Remember long-chat layouts read: an install or update
