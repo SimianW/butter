@@ -2,7 +2,15 @@
 
 English | [中文](README.zh-CN.md)
 
-Long ChatGPT chats, smooth as butter.
+Read, navigate, and reuse your ChatGPT conversations.
+
+Butter adds these to ChatGPT:
+
+- A question rail with one tick per question, to preview a question and jump to it.
+- Bookmarks on text you select in an answer.
+- Ask in branch, which opens a new chat that quotes the text you selected.
+- Keyboard shortcuts for bookmarks, Ask in branch, and a new chat in the current project.
+- Lighter streaming, so long answers stream with less page lag.
 
 ## Install
 
