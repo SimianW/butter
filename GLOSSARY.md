@@ -1,7 +1,7 @@
 # Butter
 
-Butter is a Chrome extension that keeps long ChatGPT chats fast and adds a question rail, a seek
-preview, bookmarks and Ask in branch. `_Where_` paths are relative to `extension/` unless they
+Butter is a Chrome extension that keeps long ChatGPT chats fast and adds a question rail, bookmarks
+and Ask in branch. `_Where_` paths are relative to `extension/` unless they
 begin with `docs/`; the header comments of the files they name describe the behaviour behind each
 term.
 
@@ -56,7 +56,7 @@ _Where_: `new-chat/logic.js`
 **Answer root**:
 The element whose children are an answer's blocks: the markdown root, or the nested Dil response
 root in ChatGPT's Dil renderer; the wrappers around it are not blocks.
-_Where_: `page/reader.js`, `page/reader-main.js`
+_Where_: `page/reader.js`
 
 **Dil source wrapper**:
 The one child of a Dil answer's markdown root, marked `data-dil-source-message-id`, holding the
@@ -64,24 +64,13 @@ wrapper layers around the Dil response root; it is never a block, so it is never
 _Where_: `stream/containment.css`, `stream/offscreen.js`
 
 **Page reader**:
-How Butter reads ChatGPT's answer structure, one adapter per script world under the same contract.
+How Butter reads ChatGPT's answer structure, under a contract tested against hand-written pages.
 _Avoid_: page adapter (Ask in branch's run's page, `branch/page.js`)
-_Where_: `page/reader.js`, `page/reader-main.js`, `test/fixtures/page/`
+_Where_: `page/reader.js`, `test/fixtures/page/`
 
 **Paused**:
 Butter's main switch off: every feature stops, though the fetch wrapper stays installed.
 _Avoid_: disabled
-_Where_: `popup/popup.js`
-
-**Experimental page**:
-The popup's second page, with the unfinished feature Smoother scrolling
-(`ButterStatus.experimental`), off until the user switches it on.
-_Avoid_: settings page, advanced page
-_Where_: `shared/status.js` (`experimental`, `migrate`), `popup/popup.js`
-
-**Experimental row**:
-The main page's button, under the feature card, that opens the Experimental page.
-_Avoid_: more row, experimental toggle
 _Where_: `popup/popup.js`
 
 **Storage row**:
@@ -241,13 +230,6 @@ readiness waits, what cancelled it and its outcome, plus the rail's state and ti
 snapshot.
 _Where_: `dev/rail-trace.js`, `rail/rail.js`, `rail/jump.js`
 
-**Send pre-jump**:
-On sending a question from more than 1.5 screens above the chat's end, the jump to one screen above
-the end, right after ChatGPT's own send handler, so ChatGPT's scroll to the new question passes no
-turns in between.
-_Avoid_: pre-send scroll, send jump
-_Where_: `rail/pre-jump.js`
-
 **End pin**:
 ChatGPT's own state in which it keeps the chat at its end as the transcript grows; Butter cannot
 read it, and it is not the rail's **pinned**.
@@ -263,8 +245,7 @@ _Where_: `test/helpers/chatgpt-end-pin.mjs`
 **Leave gesture**:
 What Butter shows ChatGPT so that ChatGPT clears its end pin: the scrollbar gesture ChatGPT's own
 scroll code takes for the reader scrolling away from the end.
-_Where_: `shared/leave-gesture.js` (isolated world), `shared/leave-gesture-main.js` (MAIN world),
-`rail/jump.js`, `seek/preview-main.js`
+_Where_: `shared/leave-gesture.js`, `rail/jump.js`
 
 ## Bookmarks
 
@@ -276,7 +257,6 @@ _Where_: `bookmarks/model.js`
 **Paragraph**:
 A bookmark's unit of position (`para`): a top-level block of the answer, with each item of a
 top-level list counted as its own paragraph.
-_Avoid_: block (the seek preview's unit)
 _Where_: `page/reader.js`
 
 **Anchor**:
@@ -334,42 +314,6 @@ The butter-coloured highlight that sweeps over a bookmark's text after a jump la
 over a whole code block or table; it holds, then fades.
 _Avoid_: flash (the question bubble's ring), highlight
 _Where_: `bookmarks/content.js`, `bookmarks/wash.js`
-
-## Seek preview
-
-**Seek preview**:
-The light text preview drawn in place of the real turns while you drag the native scrollbar thumb.
-_Avoid_: scrub, fast scroll
-_Where_: `seek/preview-main.js`; the conversation markdown it previews from
-`seek/preview-texts-main.js`
-
-**Candidate**:
-A press on the scrollbar thumb that may become a seek; it activates only once it actually scrolls
-with the selection unchanged.
-_Where_: `seek/preview-main.js`, `seek/core-main.js`
-
-**Release**:
-Letting go of the thumb: the last movement is coalesced, ChatGPT gets one destination scroll (the
-commit), and the real chat is revealed once the target is ready.
-_Where_: `seek/preview-main.js`, `seek/landing-main.js`, `seek/landing-check-main.js` (`findTurn`,
-`finder`)
-
-**Landing**:
-The part of a release after the commit, run each frame until the chat is revealed: the search for
-an estimated target, the move to the previewed text (or its question), the drift and history-block
-corrections, then the reveal and the seek outcome.
-_Where_: `seek/landing-main.js`
-
-**Layout record**:
-A turn's measured geometry, which the seek model can place exactly. Nothing records one since the
-layout cache was removed, so every turn is estimated; the model still takes them (`records`).
-_Avoid_: estimate, cache entry
-_Where_: `seek/core-main.js`
-
-**Lean text**:
-A preview item's text as the seek preview draws it: TeX source for math, list bullets, no buttons,
-SVG or images, capped at 4000 characters.
-_Where_: `seek/core-main.js`, `seek/preview-main.js`
 
 ## Selection and Ask in branch
 
@@ -454,14 +398,13 @@ _Where_: `bookmarks/scenarios/`, `branch/scenarios/`, `bookmarks-live/`
 A harness that drives real ChatGPT in the live lab, under its lock and send guard, as opposed to a
 fixture QA's synthetic page.
 _Avoid_: live QA, live test
-_Where_: `bookmarks-live.mjs`, `bookmark-selection-live.mjs`, `branch-live.mjs`, `branch-live-edges.mjs`,
-`dev-capture-live.mjs`
+_Where_: `bookmarks-live.mjs`, `bookmark-selection-live.mjs`, `branch-live.mjs`, `branch-live-edges.mjs`
 
 **Verdict line**:
 The line a harness script prints for one check: `PASS <check>` or `FAIL <check>: <why>`. The run
 exits non-zero when any `FAIL` was printed; a `REPORT` line is a measurement that cannot fail it.
 _Avoid_: result line
-_Where_: `lab/README.md` (Rules for lab runs); `rail-tick-thin.mjs`, `dev-capture-live.mjs`
+_Where_: `lab/README.md` (Rules for lab runs); `rail-tick-thin.mjs`
 
 **Recording**:
 A GIF of a visible behaviour happening, made by a harness script so the same steps run on another

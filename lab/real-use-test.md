@@ -64,8 +64,7 @@ frame. Do not report "smooth" from screenshots.
 
 ## Steps
 
-Run every step with the switches from set-up step 4, then steps 1 and 2 again with Smoother
-scrolling switched the other way. Where a step needs a switch that is off (the question rail in
+Run every step with the switches from set-up step 4. Where a step needs a switch that is off (the question rail in
 steps 2, 3 and 6; Bookmarks and Ask in branch in step 6), switch it on for that step and off again
 after it, and say so in the report.
 

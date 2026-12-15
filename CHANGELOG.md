@@ -2,10 +2,20 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Changed the popup to list the question rail, bookmarks and Ask in branch first, and Smoother
+  streaming last. Smoother streaming is now best effort: its row no longer shows a warning when a
+  ChatGPT update stops one of its speed-ups.
+
 ### Removed
 
-- Removed the Remember long-chat layouts switch from the popup's Experimental page. Updating
-  Butter deletes the layouts it saved; your bookmarks and other settings stay as they were.
+- Removed the Remember long-chat layouts switch. Updating Butter deletes the layouts it saved;
+  your bookmarks and other settings stay as they were.
+- Removed Smoother scrolling and the popup's Experimental page: dragging the scrollbar no longer
+  shows a preview, earlier messages load in ChatGPT's own page size, and sending from far up no
+  longer jumps ahead first. Updating Butter deletes its switch; your other settings stay as they
+  were.
 
 ## [0.1.0-alpha.24] - 2026-12-14
 

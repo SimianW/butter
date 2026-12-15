@@ -1,8 +1,8 @@
 # Agent notes
 
-Butter is a Chrome extension that keeps long ChatGPT chats fast and adds a question rail, a seek
-preview, bookmarks and Ask in branch. `extension/` holds the extension, `test/` the unit tests,
-`lab/` the test lab and `scripts/` the packaging and version tooling. Setup and checks:
+Butter is a Chrome extension that keeps long ChatGPT chats fast and adds a question rail,
+bookmarks and Ask in branch. `extension/` holds the extension, `test/` the unit tests, `lab/` the
+test lab and `scripts/` the packaging and version tooling. Setup and checks:
 [docs/development.md](docs/development.md); `npm run check` runs everything CI runs.
 
 ## Rules

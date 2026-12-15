@@ -34,13 +34,9 @@ Medians from 5–6 runs per arm in a long math chat on Linux Chromium without GP
 |---|---|---|
 | Page frozen while an answer streams (total blocking) | 76.4 s | 11.5 s |
 | Slowest 5% of frames while it streams (p95) | 317 ms | 50 ms |
-| Dragging the scrollbar into unread history (p95 frame) | 3.0 s | 17 ms |
-| New question visible after sending from far up | 13.1 s | 3.4 s |
 | Wheel-scrolling the whole chat (p95 frame) | 2.6 s | 0.28 s |
 
-The trade-off: after releasing a drag at an unread spot, real text took about 4.3 s to appear with Butter versus 0.2 s without it, where the drag itself stuttered for seconds.
-
-These are lab results, not a promise for every computer. Drag figures use classic scrollbars; the builds use different release-readiness checks. “Frozen” sums blocking time, rather than one continuous freeze. Typing showed no meaningful improvement. The table above was measured at alpha.11; newer builds add features and further reduce the freeze when a long answer finishes streaming (see the [changelog](CHANGELOG.md)).
+These are lab results, not a promise for every computer. “Frozen” sums blocking time, rather than one continuous freeze. Typing showed no meaningful improvement. The table above was measured at alpha.11; newer builds add features and further reduce the freeze when a long answer finishes streaming (see the [changelog](CHANGELOG.md)).
 [Full results, method and caveats →](docs/benchmarks.md)
 
 ## Features
@@ -48,12 +44,6 @@ These are lab results, not a promise for every computer. Drag figures use classi
 ### Smoother streaming
 
 Butter reduces the work ChatGPT repeats as an answer arrives, so long answers stream with less page lag. It works out of the box, with no extra account.
-
-### Drag the scrollbar to preview
-
-Experimental, and off until you switch Smoother scrolling on in the popup's Experimental page. Drag ChatGPT's scrollbar to skim a lightweight preview. Butter holds loading while you drag, then loads the destination when you let go. Each answer previews from its question's start.
-
-![Scrollbar preview while dragging through a long chat](docs/media/store/screenshot-2-1280x800.png)
 
 ### Question rail
 
@@ -76,13 +66,9 @@ Press `Alt+Shift+O` (`Option+Shift+O` on a Mac) to start a new chat where you ar
 
 ### The popup and its settings
 
-Click Butter's toolbar icon to pause Butter, switch streaming, the question rail, Ask in branch or bookmarks on and off, see how much is saved and clear bookmarks, or choose English or Chinese. The **Experimental** row opens a page with the unfinished Smoother scrolling: switch it on or off there. The row says whether it is on. Changes apply to open ChatGPT tabs immediately.
+Click Butter's toolbar icon to pause Butter, switch streaming, the question rail, Ask in branch or bookmarks on and off, see how much is saved and clear bookmarks, or choose English or Chinese. Changes apply to open ChatGPT tabs immediately.
 
 ![Butter's popup with its feature switches and privacy summary](docs/media/store/screenshot-5-1280x800.png)
-
-### Faster send from far up
-
-Sending while reading earlier messages takes a shortcut toward the end, so ChatGPT can bring your new question into view sooner.
 
 ## Privacy
 
@@ -96,8 +82,6 @@ Butter runs only on chatgpt.com, makes no network requests of its own, and has n
 **What if ChatGPT changes?** Butter checks for the parts of ChatGPT's page it relies on and stops helping when they are missing. If an update still causes problems, pause Butter from the popup's main switch and [open an issue](https://github.com/SimianW/butter/issues).
 
 **How do I turn parts off?** Open the popup from Butter's toolbar icon. Use the individual switches, or pause Butter with the main switch.
-
-**Why does text take a few seconds to appear after I release a far scrollbar drag?** Butter holds ChatGPT's loading while you drag to keep the drag smooth. After release, ChatGPT renders the destination; typing can also wait for that work to finish. [Known trade-offs →](docs/how-it-works.md#known-trade-offs)
 
 ## More
 
