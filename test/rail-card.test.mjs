@@ -138,7 +138,7 @@ test('the earlier wait: marks of older items are not synced; a new items revisio
   r.m.send({ conv, parent: 'q2', item: { id: 'q9', q: 'Sent' } });
   assert.equal(r.m.synced(), false, 'a send');
   r.m.setMarks(r.m.rev, groups({}));
-  r.m.reconcile(['q2', 'q8', 'q9'], () => 'Mounted');
+  r.m.reconcile([['q2', 'q8', 'q9']], () => 'Mounted');
   assert.equal(r.m.synced(), false, 'a reconcile');
   r.m.setMarks(r.m.rev, groups({}));
   r.m.setMarks(null, groups({}));

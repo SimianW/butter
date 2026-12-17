@@ -58,8 +58,8 @@ function setup({ count = 10 } = {}) {
       this.boxes.push(box);
       this.box = box;
     },
-    reconcile(keys, text) {
-      this.reconciled.push([keys, keys.map(text)]);
+    reconcile(runs, text) {
+      this.reconciled.push([runs, runs.flat().map(text)]);
       return this.reconcileResult;
     },
   };
@@ -371,12 +371,7 @@ test('reconcile: once per 150 ms after turns mount or the scroller changes, with
   );
   t.model.reconcileResult = true;
   t.runTimers();
-  assert.deepEqual(own(t.model.reconciled), [
-    [
-      ['q2', 'q0'],
-      ['text of q2', 'text of q0'],
-    ],
-  ]);
+  assert.deepEqual(own(t.model.reconciled), [[[['q2', 'q0']], ['text of q2', 'text of q0']]]);
   assert.equal(t.calls.changed, 2, "the box's change and the reconcile's");
   t.observers.insert(turn(s, 'q1', 200));
   t.observers.insert(turn(s, 'q3', 400));
@@ -409,7 +404,16 @@ test('a scroller shown with no new turn reported queues one reconcile of its own
     [150],
   );
   t.runTimers();
-  assert.deepEqual(own(t.model.reconciled.at(-1)[0]), ['k0']);
+  assert.deepEqual(own(t.model.reconciled.at(-1)[0]), [['k0']]);
+});
+
+test('reconcile: a turn kept mounted far above two flush ones (12 px apart) is its own run', () => {
+  const t = setup();
+  const s = scroller();
+  t.observers.insert(turn(s, 'q2', 300), turn(s, 'q8', 90000), turn(s, 'q9', 90112));
+  t.observers.resize(s);
+  t.runTimers();
+  assert.deepEqual(own(t.model.reconciled.at(-1)[0]), [['q2'], ['q8', 'q9']]);
 });
 
 // ChatGPT unmounts a turn (its virtualizer, or the chat's DOM thrown away): it leaves its scroller

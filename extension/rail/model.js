@@ -208,7 +208,7 @@
       },
       page: (m) => convs.page(m),
       send: (m) => convs.send(m),
-      reconcile: (keys, text) => convs.reconcile(keys, text),
+      reconcile: (runs, text) => convs.reconcile(runs, text),
       // A question's index in the last render's questions, the tick under a y, a tick's centre.
       index: (id) => idxOf.get(id),
       indexAt,

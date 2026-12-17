@@ -16,6 +16,7 @@
 (() => {
   const TURN = '[data-turn-key]';
   const EDGE = 40; // a turn showing only this much at the top or bottom isn't lit
+  const FLUSH = 64; // px: ChatGPT spaces turns 12 px apart, and the shortest turn is ~170 px tall
   // Scrolling by keyboard too, unless the key goes to a text field, a button or the rail.
   const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' ']);
   // `model`: the rail presentation model (rail/model.js); this reads its questions, box and
@@ -189,8 +190,10 @@
       { capture: true, passive: true },
     );
 
-    // Mounted turns are consecutive in the thread: rail/conversations.js adds any the responses
-    // didn't cover and drops questions that sit between two of them (old branch).
+    // Mounted turns in a run are consecutive in the thread: rail/conversations.js adds any the
+    // responses didn't cover and drops questions that sit between two of them (old branch).
+    // ChatGPT's virtualizer stacks the turns it mounts FLUSH px apart at most, and can keep a far
+    // turn mounted: a wider gap holds unmounted turns and starts a new run.
     const reconcile = () => {
       reconcileQueued = false;
       // The virtualizer unmounts turns as it mounts others: let go of those gone, read or not. Here,
@@ -198,10 +201,17 @@
       // shown or a box not yet measured doesn't keep them.
       for (const old of mounted.values()) if (!old.isConnected) drop(old);
       if (!sc?.isConnected || !model.box?.width) return; // a hidden copy holds another chat's turns
-      const keys = [...sc.querySelectorAll(TURN)].map((t) => t.getAttribute('data-turn-key'));
+      const runs = [];
+      let below = null;
+      for (const t of sc.querySelectorAll(TURN)) {
+        const r = t.getBoundingClientRect();
+        if (below == null || r.top - below > FLUSH) runs.push([]);
+        runs.at(-1).push(t.getAttribute('data-turn-key'));
+        below = r.bottom;
+      }
       const text = (id) =>
         mounted.get(id)?.querySelector('[data-user-message-bubble]')?.textContent.trim();
-      if (model.reconcile(keys, text)) changed();
+      if (model.reconcile(runs, text)) changed();
     };
 
     // Records where the mounted turns are now, adds them to `seen`, and returns their range in `qs`
