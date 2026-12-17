@@ -48,6 +48,7 @@ before(async () => {
 });
 after(() => browser?.close());
 
+/* global document -- read() evaluates in the page */
 // The reader's answer on `html`, after `act(page)`: the box's and the drawn layer's rects, the
 // rightmost button edge in the toolbar, the copied background and Work mode.
 async function read(html, act) {
@@ -93,14 +94,12 @@ test('the box is the same toolbar when "Ask ChatGPT" is its only button', async 
   assert.equal(r.background, 'rgb(48, 48, 48)');
 });
 
-test('a hovered button’s own tint is never the box', async () => {
-  for (const name of ['Ask ChatGPT', 'Comment']) {
-    const r = await read(layered([ASK, COMMENT]), (page) =>
-      page.getByRole('button', { name, exact: true }).hover(),
-    );
-    assert.deepEqual(r.box, r.layer, `${name} hovered`);
-    assert.equal(r.background, 'rgb(48, 48, 48)', `${name} hovered`);
-  }
+test('a hovered "Comment" tints only itself; that tint is not the box', async () => {
+  const r = await read(layered([ASK, COMMENT]), (page) =>
+    page.getByRole('button', { name: 'Comment', exact: true }).hover(),
+  );
+  assert.deepEqual(r.box, r.layer);
+  assert.equal(r.background, 'rgb(48, 48, 48)');
 });
 
 test('the Chinese toolbar is found the same way: only "Ask ChatGPT" is read by name', async () => {

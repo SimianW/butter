@@ -1,6 +1,7 @@
 // Isolated world. The selection pill (#77): Butter's icon buttons for a selection, in one pill 4 px
-// right of ChatGPT's own "Ask ChatGPT" (flipped to its left when there is no room), shown and hidden
-// with it, and never in Work mode (its toolbar offers "Ask in side chat"). ChatGPT's button is
+// right of ChatGPT's selection toolbar, "Ask ChatGPT" and any buttons after it such as "Comment"
+// (flipped to its left when there is no room), shown and hidden with it, and never in Work mode
+// (its toolbar offers "Ask in side chat"). ChatGPT's button is
 // never touched. While ChatGPT's button is hovered, pressed or focused, the pill keeps the look it
 // copied at rest: background, radius, shadow and text colour.
 // Features register cells: Ask in branch (branch/content.js) and Bookmark (bookmarks/content.js).
@@ -21,7 +22,7 @@
 // through the page reader (ButterPageReader), which is read only once a selection exists.
 (() => {
   const ORDER = ['branch', 'bookmark'];
-  const GAP = 4, // px between ChatGPT's button and the pill
+  const GAP = 4, // px between ChatGPT's toolbar and the pill
     EDGE = 8, // px the pill keeps from the window's right edge
     CELL = 32,
     HIGH = 30,
