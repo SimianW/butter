@@ -40,8 +40,8 @@ frame. Do not report "smooth" from screenshots.
 - Change no ChatGPT setting: the account is the user's own.
 - Butter fixes only the bugs it causes. When a step goes wrong, switch **Enable Butter** off in the
   popup (Paused), reload the tab, repeat the step, then switch it on and reload. Report both
-  results: what also goes wrong while Paused is ChatGPT's. A fault in the rail, bookmarks or Ask in
-  branch is Butter's, since Paused turns them off. Never repeat step 6's send.
+  results: what also goes wrong while Paused is ChatGPT's. A fault in the rail or bookmarks is
+  Butter's, since Paused turns them off. Never repeat step 6's send.
 
 ## Set-up
 
@@ -63,11 +63,11 @@ frame. Do not report "smooth" from screenshots.
 3. In that profile's `chrome://extensions`, turn on Developer mode if it is off, remove the
    Butter left from the last test if there is one (in this profile it holds test data only), and
    load the unzipped `butter/` folder unpacked. In
-   `chrome://extensions/shortcuts`, check that its four commands have their keys (Option+Shift+M,
-   Q, O and B) and set any that is empty.
+   `chrome://extensions/shortcuts`, check that its three commands have their keys (Option+Shift+M,
+   O and B) and set any that is empty.
 4. The test build starts with every switch on and no bookmarks. Ask the user which of the
-   popup's switches they have on in their own profile (**Question rail**, **Bookmarks**, **Ask in
-   branch**, **Smoother streaming**) and set the test build's to match, or keep the defaults.
+   popup's switches they have on in their own profile (**Question rail**, **Bookmarks**,
+   **Smoother streaming**) and set the test build's to match, or keep the defaults.
 5. Open ChatGPT in a new tab, and reload any ChatGPT tab that was already open: a tab keeps the
    scripts it loaded with.
 6. Record Chrome's version, the build's `version_name` from the popup and the commit from step 1.
@@ -93,9 +93,8 @@ Run every step with the switches from set-up step 4. Where a step needs a switch
    other text and press it again. Each shows "Bookmark saved" and a dot by its question's tick. On a tick's card, click a bookmark row: the chat goes
    to the text and a wash sweeps over it. Remove one with the × on its card. The popup's
    **Bookmarks** row reads "1 saved" and a size; click **Clear** and confirm: the dots go.
-5. **Ask in branch and new chat.** Select text in a reply and press Option+Shift+Q: the question
-   box opens. Close it with Escape, since sending would be a second message. In a project chat, Option+Shift+O opens a new chat in
-   that project; with no project in the account, press it in a plain chat and say so.
+5. **New chat.** In a project chat, Option+Shift+O opens a new chat in that project; with no
+   project in the account, press it in a plain chat and say so.
 6. **A streamed answer.** In the test chat, send one message that asks for a long answer with
    formulas. While it streams, scroll up and down and type in the message box. When it finishes,
    scroll up through the whole answer at once, then again 15 s later. Take two captures, which can
@@ -106,7 +105,7 @@ Run every step with the switches from set-up step 4. Where a step needs a switch
    answer starts, and the capture needs one, so the frame right after Enter is not captured. That
    frame is ChatGPT's own and grows with the chat; this test does not measure it.
 7. **The popup.** Switch **Enable Butter** off: the status reads "Paused. ChatGPT runs as is." and
-   the rail goes; on again, it comes back. Switch each of the four switches off and on: the rail
+   the rail goes; on again, it comes back. Switch each of the three switches off and on: the rail
    goes and comes back, and with the Question rail off the Bookmarks row reads "Needs the question
    rail". Press Option+Shift+B once in a chat: a bug file downloads and
    the popup's dev card counts it.
@@ -120,11 +119,7 @@ in a long chat, and to tell you what they saw. Add their answers to the report a
 
 1. Select text in an answer and click the pill's **Bookmark selection** cell: "Bookmark saved" shows
    and a dot appears by the question's tick. Remove it with the × on its card.
-2. Select text and click the pill's **Ask in branch** cell: the question box opens. Close it with
-   Escape.
-3. Switch **Ask in branch** off in the popup and select text: the pill shows only the bookmark
-   cell. Switch it on again.
-4. Scroll up and down with the trackpad for 30 s: no pause as a gesture starts, no blank or
+2. Scroll up and down with the trackpad for 30 s: no pause as a gesture starts, no blank or
    flashing area, no jump.
 
 ## Report

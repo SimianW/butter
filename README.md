@@ -8,8 +8,7 @@ Butter adds these to ChatGPT:
 
 - A question rail with one tick per question, to preview a question and jump to it.
 - Bookmarks on text you select in an answer.
-- Ask in branch, which opens a new chat that quotes the text you selected.
-- Keyboard shortcuts for bookmarks, Ask in branch, and a new chat in the current project.
+- Keyboard shortcuts for bookmarks and a new chat in the current project.
 - Lighter streaming, so long answers stream with less page lag.
 
 ![The question rail: hovering previews a question, clicking jumps to it](docs/media/rail-en.gif)
@@ -44,10 +43,6 @@ A slim rail on the right has one tick per question. Hover to preview a question,
 
 Select text in an answer and click Bookmark, or press `Alt+Shift+M` (`Option+Shift+M` on a Mac), to mark the spot; a dot on the rail takes you back. Butter keeps the first three lines of each bookmark on this computer. The popup shows how many bookmarks it holds and their size, switches bookmarks off (keeping the saved ones) and clears them all.
 
-### Ask in branch
-
-Select text in an answer and click **Ask in branch**, or press `Alt+Shift+Q` (`Option+Shift+Q` on a Mac), to open the question box and branch off with your quote in a new chat.
-
 ### New chat in the current project
 
 Press `Alt+Shift+O` (`Option+Shift+O` on a Mac) to start a new chat where you are: a new chat in the current project, a new Temporary Chat when you are in one, or a normal new chat anywhere else. You can customize Butter's shortcuts in `chrome://extensions/shortcuts`.
@@ -75,7 +70,7 @@ as it does without Butter, because ChatGPT's own script fills the frame after En
 
 ### The popup and its settings
 
-Click Butter's toolbar icon to pause Butter, switch the question rail, bookmarks, Ask in branch or Smoother streaming on and off, see how much is saved and clear bookmarks, or choose English or Chinese. Changes apply to open ChatGPT tabs immediately.
+Click Butter's toolbar icon to pause Butter, switch the question rail, bookmarks or Smoother streaming on and off, see how much is saved and clear bookmarks, or choose English or Chinese. Changes apply to open ChatGPT tabs immediately.
 
 ![Butter's popup with its feature switches and privacy summary](docs/media/store/screenshot-5-1280x800.png)
 

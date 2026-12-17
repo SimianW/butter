@@ -1,9 +1,9 @@
 # Agent notes
 
-Butter is a Chrome extension that adds a question rail, bookmarks, Ask in branch, the selection pill
-and keyboard commands to ChatGPT, and makes long answers stream with less page lag. `extension/`
-holds the extension, `test/` the unit tests, `lab/` the test lab and `scripts/` the packaging and
-version tooling. Setup and checks: [docs/development.md](docs/development.md); `npm run check` runs
+Butter is a Chrome extension that adds a question rail, bookmarks, the selection pill and keyboard
+commands to ChatGPT, and makes long answers stream with less page lag. `extension/` holds the
+extension, `test/` the unit tests, `lab/` the test lab and `scripts/` the packaging and version
+tooling. Setup and checks: [docs/development.md](docs/development.md); `npm run check` runs
 everything CI runs.
 
 ## Rules
@@ -17,10 +17,10 @@ everything CI runs.
 - This repo is public. Never commit lab outputs (`.log`, `.json`, screenshots, recordings). A
   screenshot or GIF you share shows no account name, chat title, URL or real chat text.
 - Butter fixes the bugs it causes. It also keeps its own features working when a ChatGPT change
-  breaks them: the question rail, bookmarks, Ask in branch, the selection pill and the keyboard
-  commands. It does not fix ChatGPT. For a bug, first reproduce it in the lab with Butter and
-  without it (`EXT=` empty, see [lab/README.md](lab/README.md)). If it happens without Butter, it
-  is ChatGPT's bug: say so on the issue, label it `wontfix`, close it and tell the user.
+  breaks them: the question rail, bookmarks, the selection pill and the keyboard commands. It does
+  not fix ChatGPT. For a bug, first reproduce it in the lab with Butter and without it (`EXT=`
+  empty, see [lab/README.md](lab/README.md)). If it happens without Butter, it is ChatGPT's bug:
+  say so on the issue, label it `wontfix`, close it and tell the user.
 - The Smoother streaming speed-ups are best effort. Each one does nothing when the thing it looks
   for is missing from ChatGPT's page. When a ChatGPT update makes one stop matching, accept the
   loss and do not study the new page to win it back. Fix a speed-up only when it breaks the page,

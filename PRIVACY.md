@@ -1,15 +1,13 @@
 # Privacy policy
 
 Butter for ChatGPT ("Butter") is a Chrome extension that helps you find your way around long
-ChatGPT conversations, with a question rail, bookmarks and Ask in branch, and makes long answers
-stream with less page lag. This page explains what Butter reads, what it saves on your computer,
+ChatGPT conversations, with a question rail and bookmarks, and makes long answers stream with less
+page lag. This page explains what Butter reads, what it saves on your computer,
 and what it sends.
 
 **In short:** Butter runs only on `chatgpt.com` and works entirely inside your browser. It has no
 server and sends nothing to anyone. The only chat text it saves to disk is the first three lines of
-each **bookmark** you make, kept on this computer until you delete it. When you use
-**Ask in branch**, it hands your selected text and question to the new tab through memory for at
-most a minute, and ChatGPT sends your question in the new branch as if you had pressed send.
+each **bookmark** you make, kept on this computer until you delete it.
 
 ## What Butter reads
 
@@ -25,8 +23,6 @@ each bookmark you make; what is written is listed under "What Butter saves". Not
   bookmarks of different ChatGPT accounts apart. It is turned into a one-way hash right away (see
   below), and the id itself is never saved.
 - **How the chat is laid out on screen:** heights and positions of messages, fonts and widths.
-- **Text you select in a ChatGPT reply, and the question you type into Ask in branch.** Butter
-  uses them only to ask that question in a new branch of the chat (see "Ask in branch" below).
 - **The paragraph or text you bookmark.** When you bookmark, Butter reads where the bookmark is
   (the answer, the paragraph and the selected range) and its first three lines (see "Bookmarks"
   below).
@@ -41,19 +37,11 @@ other website.
 **1. Your settings,** in Chrome's extension storage (`chrome.storage.local`): the on/off switches
 and the language.
 
-**2. Feature status,** in Chrome's session storage (`chrome.storage.session`): which of the four
+**2. Feature status,** in Chrome's session storage (`chrome.storage.session`): which of the three
 feature groups recently failed to work, so the popup can warn you. It contains no chat or account
 information, and is cleared when that feature works again or when you quit Chrome.
 
-**3. Ask in branch handoff,** in Chrome's session storage (`chrome.storage.session`), which is kept
-in memory and never written to disk. When you ask in a branch, Butter opens a new tab and passes it,
-through the extension, the text you selected, your question, the original chat's conversation id and
-the ids of the reply you selected (ChatGPT's id for its question, and for the answer when it has
-one). The new tab takes this once and it is deleted at that moment. If the new tab doesn't take it,
-it expires after one minute and is deleted the next time the extension runs; it is also gone when
-you quit Chrome. Nothing else about the branch is stored.
-
-**4. Bookmarks,** only when you make one, in Butter's own database in the extension (IndexedDB),
+**3. Bookmarks,** only when you make one, in Butter's own database in the extension (IndexedDB),
 not in ChatGPT's site storage. For each bookmark, Butter saves:
 
 - up to the first three lines, and at most 240 characters, of the text you chose: the paragraph you
@@ -85,18 +73,6 @@ Butter also remembers in its settings that you dismissed the first-bookmark noti
 long-chat layouts", off unless you switched it on). That feature is removed: updating Butter
 deletes every saved layout and the settings that only it used. Bookmarks are kept.
 
-## Ask in branch
-
-When you select text in a ChatGPT reply and choose **Ask in branch**, Butter opens a new tab of the
-same chat and, in that tab only, uses ChatGPT's own "Branch in new chat" menu on the reply you
-selected to make a copy of the conversation up to that reply. Once it has checked that the tab
-really shows a different conversation, it types a quote of your selection and your question into
-ChatGPT's composer there and presses ChatGPT's send button. If it can't be sure the tab is a new
-branch, it fills the text in without sending. Butter never types into or sends in your original
-chat. ChatGPT handles the branch and the message as if you had done these steps yourself.
-
-Turning Butter off in its popup also turns Ask in branch off; then the button doesn't appear.
-
 ## How to delete saved data
 
 - **Clear** on the Bookmarks row in Butter's popup deletes all bookmarks, for every account in this
@@ -110,9 +86,7 @@ extension, not on the site.
 ## What Butter sends
 
 Nothing. Butter makes no network requests of its own, changes none of ChatGPT's, and has no
-analytics, tracking or ads. It never changes your messages. It sends a message only when you
-use Ask in branch, and then through ChatGPT's own menu and send button in the new branch, never in
-your original chat.
+analytics, tracking or ads. It never changes or sends your messages.
 
 ## Sharing
 
@@ -129,4 +103,4 @@ the extension before the new practice starts.
 
 Questions: open an issue at <https://github.com/SimianW/butter/issues>.
 
-Last updated: 2026-12-15.
+Last updated: 2026-12-17.

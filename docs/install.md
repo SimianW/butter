@@ -24,7 +24,7 @@ reload icon on its extension card, then reload ChatGPT. Keep the folder at the s
 ## Settings
 
 Click Butter's toolbar icon to open the popup. **Enable Butter** pauses or resumes the extension.
-Switches control **Question rail**, **Bookmarks**, **Ask in branch** and **Smoother streaming**.
+Switches control **Question rail**, **Bookmarks** and **Smoother streaming**.
 Smoother streaming is best effort: when a ChatGPT update stops one of its speed-ups from matching,
 the speed-up just stops, and its row shows no warning. Changes apply to all open ChatGPT tabs
 immediately. Status shows whether Butter is working in this chat, paused, or waiting for a chat.

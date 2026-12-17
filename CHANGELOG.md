@@ -4,17 +4,18 @@
 
 ### Changed
 
-- Changed the Chrome Web Store description to name the question rail, bookmarks, Ask in branch and
-  keyboard shortcuts first. It no longer promises scrollbar previews or answers that stream without
+- Changed the Chrome Web Store description to name the question rail, bookmarks and keyboard
+  shortcuts first. It no longer promises scrollbar previews or answers that stream without
   freezes.
-- Changed the popup to list the question rail, bookmarks and Ask in branch first, and Smoother
-  streaming last. Smoother streaming is now best effort: its row no longer shows a warning when a
-  ChatGPT update stops one of its speed-ups.
+- Changed the popup to list the question rail and bookmarks first, and Smoother streaming last.
+  Smoother streaming is now best effort: its row no longer shows a warning when a ChatGPT update
+  stops one of its speed-ups.
 
 ### Fixed
 
-- Fixed the selection pill covering ChatGPT's new Comment button. The pill sits after ChatGPT's
-  whole selection toolbar again, in the toolbar's own colours.
+- Fixed the selection pill covering ChatGPT's new Comment button, and not showing at all in chats
+  whose selection toolbar offers Ask in side chat. The pill sits after ChatGPT's whole selection
+  toolbar again, in the toolbar's own colours.
 - Fixed Find in page (Ctrl+F, Command+F on a Mac) missing text a few screens away from where you
   are in a long chat.
 - Fixed the question rail sometimes dropping to a few ticks in a long chat as you scrolled to the
@@ -22,6 +23,9 @@
 
 ### Removed
 
+- Removed Ask in branch: ChatGPT's own Ask in side chat, in its selection toolbar, now covers it.
+  Its shortcut, Option+Shift+Q (Alt+Shift+Q on Windows and Linux), is gone, and updating Butter
+  deletes its switch; your other settings stay as they were.
 - Removed the Remember long-chat layouts switch. Updating Butter deletes the layouts it saved,
   including the cache that versions before 0.1.0-alpha.11 kept in chatgpt.com's own storage; your
   bookmarks and other settings stay as they were.
