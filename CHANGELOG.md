@@ -15,6 +15,8 @@
 
 - Fixed Find in page (Ctrl+F, Command+F on a Mac) missing text a few screens away from where you
   are in a long chat.
+- Fixed the question rail sometimes dropping to a few ticks in a long chat as you scrolled to the
+  bottom. A jump to one of the lost questions then ended without moving.
 
 ### Removed
 

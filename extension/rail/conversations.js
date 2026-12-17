@@ -77,40 +77,46 @@
       send(m) {
         addSent(m.conv ? stateOf(m.conv) : cur, m);
       },
-      // Mounted turns are consecutive in the thread: add any the responses didn't cover (the
-      // extension loaded late, or the API changed) and drop questions that sit between two of them
-      // (old branch). `keys`: the mounted turn keys in page order; `text(id)`: a mounted turn's
-      // question text, read only for a key the items lack. True when the items changed.
-      reconcile(keys, text) {
+      // The turns in a run are consecutive in the thread: add any the responses didn't cover (the
+      // extension loaded late, or the API changed) and drop questions that sit between two of a
+      // run's turns (old branch). Between runs, unmounted turns sit. `runs`: the mounted turn keys
+      // in page order, in runs of turns with no unmounted turn between them; `text(id)`: a mounted
+      // turn's question text, read only for a key the items lack. True when the items changed.
+      reconcile(runs, text) {
+        const keys = runs.flat();
         let list = cur.items,
-          prev = -1;
+          at = 0;
         // Right after switching chats the previous chat's turns can still be the visible ones: only
         // trust turns that overlap what we know. (An empty list takes them; the chat's own response
         // replaces them.)
         if (list.length && !keys.some((id) => list.some((x) => x.id === id))) return false;
-        keys.forEach((id, k) => {
-          let i = list.findIndex((x) => x.id === id);
-          if (i < 0) {
-            const q = text(id);
-            if (!q) return;
-            const next = keys
-              .slice(k + 1)
-              .map((n) => list.findIndex((x) => x.id === n))
-              .find((j) => j >= 0);
-            // After the previous turn's answer, i.e. before the next question; else before the next
-            // mounted turn.
-            const after = prev >= 0 ? list.findIndex((x, j) => j > prev && x.q != null) : -1;
-            i = prev >= 0 ? (after < 0 ? list.length : after) : (next ?? list.length);
-            list = [...list.slice(0, i), { id, q }, ...list.slice(i)];
-          } else if (prev >= 0 && i > prev + 1) {
-            const stale = list.slice(prev + 1, i).filter((x) => x.q != null).length;
-            if (stale) {
-              list = list.filter((x, j) => !(j > prev && j < i && x.q != null));
-              i -= stale;
+        for (const run of runs) {
+          let prev = -1;
+          for (const id of run) {
+            at++;
+            let i = list.findIndex((x) => x.id === id);
+            if (i < 0) {
+              const q = text(id);
+              if (!q) continue;
+              const next = keys
+                .slice(at)
+                .map((n) => list.findIndex((x) => x.id === n))
+                .find((j) => j >= 0);
+              // After the previous turn's answer, i.e. before the next question; else before the
+              // next mounted turn.
+              const after = prev >= 0 ? list.findIndex((x, j) => j > prev && x.q != null) : -1;
+              i = prev >= 0 ? (after < 0 ? list.length : after) : (next ?? list.length);
+              list = [...list.slice(0, i), { id, q }, ...list.slice(i)];
+            } else if (prev >= 0 && i > prev + 1) {
+              const stale = list.slice(prev + 1, i).filter((x) => x.q != null).length;
+              if (stale) {
+                list = list.filter((x, j) => !(j > prev && j < i && x.q != null));
+                i -= stale;
+              }
             }
+            prev = i;
           }
-          prev = i;
-        });
+        }
         if (list === cur.items) return false;
         setItems(cur, list);
         return true;
