@@ -1,13 +1,20 @@
 # Real-use test
 
 An agent runs this test on the user's MacBook with computer use: real Chrome in a profile kept
-for this test, the user's ChatGPT account, the real trackpad path and a real GPU. It looks for what
-the lab cannot show: how the build feels in use.
+for this test, the user's ChatGPT account and a real GPU. It looks for what the lab cannot show:
+how the build feels in use. Computer use cannot do everything a reader does, so the test ends with
+a short part the user does by hand ([The user's part](#the-users-part)).
 
 ## What computer use can and cannot judge
 
 You act in steps that are seconds apart, so you cannot feel a freeze of 0.1 s or see a flash of one
 frame. Do not report "smooth" from screenshots.
+
+- **Scrolling** you do is synthetic, not the trackpad's. How a trackpad scroll feels and looks is
+  in the user's part.
+- **The selection pill** shows and hides with ChatGPT's own "Ask ChatGPT" button, which is gone
+  before your next action lands, so you cannot click the pill. The selection itself stays: press
+  the feature's shortcut on it instead. Pill clicks are in the user's part.
 
 - **Freezes** come from a recording: before each step that asks for a capture, paste
   [capture-scroll-freeze.js](../docs/diagnostics/capture-scroll-freeze.js)
@@ -72,46 +79,58 @@ Run every step with the switches from set-up step 4. Where a step needs a switch
 
 1. **Open, reload and scroll.** Open a chat of ten or more turns with long answers, reload it, then
    open another from the sidebar. Each opens at its end, with the rail filled in. Start a capture
-   and scroll up and down with the trackpad for 30 s in several gestures. Look for a pause as a
-   gesture starts, a blank or flashing area, and the view jumping.
+   and scroll up and down for 30 s in several gestures. Look for a pause as a gesture starts, a
+   blank or flashing area, and the view jumping.
 2. **Question rail.** Hover three ticks: each card shows its question. Click three ticks, the first
    question included: the chat must end on the question clicked and stay there for 10 s. If the
    three dots show above the first tick, click them: the chat travels to the earliest question.
    Press Tab until a tick has focus, move with ↑ and ↓, and press Enter: the chat goes there.
 3. **Find in page.** Pick a phrase from an answer two or three screens above the end, go back to
-   the end, press Command+F and type it. Chrome must count a match and show it on screen, drawn and
-   not blank. Keep the phrase out of the report.
-4. **Bookmarks.** Select text in an answer and click the pill's **Bookmark selection** cell (a
-   cell's name shows on hover); select other text and press Option+Shift+M. Each shows "Bookmark
-   saved" and a dot by its question's tick. On a tick's card, click a bookmark row: the chat goes
+   the end, open Chrome's find bar from the menu bar (Edit > Find > Find…) and type it: Command+F
+   with the page focused opens ChatGPT's own chat search instead. Chrome must count a match and
+   show it on screen, drawn and not blank. Keep the phrase out of the report.
+4. **Bookmarks.** Select text in an answer (double-click a word) and press Option+Shift+M; select
+   other text and press it again. Each shows "Bookmark saved" and a dot by its question's tick. On a tick's card, click a bookmark row: the chat goes
    to the text and a wash sweeps over it. Remove one with the × on its card. The popup's
    **Bookmarks** row reads "1 saved" and a size; click **Clear** and confirm: the dots go.
-5. **Ask in branch and new chat.** Select text in a reply and click the pill's **Ask in branch**
-   cell, then do the same with Option+Shift+Q: each opens the question box. Close it with Escape,
-   since sending would be a second message. In a project chat, Option+Shift+O opens a new chat in
+5. **Ask in branch and new chat.** Select text in a reply and press Option+Shift+Q: the question
+   box opens. Close it with Escape, since sending would be a second message. In a project chat, Option+Shift+O opens a new chat in
    that project; with no project in the account, press it in a plain chat and say so.
 6. **A streamed answer.** In the test chat, send one message that asks for a long answer with
    formulas. While it streams, scroll up and down and type in the message box. When it finishes,
    scroll up through the whole answer at once, then again 15 s later. Take two captures, which can
    overlap, and note each one's number against what it covered: set `window.__butterFreezeSecs =
-   180` before the one started just before you send (if the answer still streams when it ends,
-   start another), and `= 120` before the one started as it finishes, which covers both scrolls;
-   then run `delete window.__butterFreezeSecs`. Right after Enter, ChatGPT's own script can freeze
-   the page for a moment, with or without Butter; it grows with the chat (about 2.4 s in the lab's
-   long chat), so a new test chat may show little of it. It is not a failure: record its length and
-   whose script filled it.
+   180` before the one started as soon as the answer begins (if it still streams when the capture
+   ends, start another), and `= 120` before the one started as it finishes, which covers both
+   scrolls; then run `delete window.__butterFreezeSecs`. A new chat has no scroller until its first
+   answer starts, and the capture needs one, so the frame right after Enter is not captured. That
+   frame is ChatGPT's own and grows with the chat; this test does not measure it.
 7. **The popup.** Switch **Enable Butter** off: the status reads "Paused. ChatGPT runs as is." and
    the rail goes; on again, it comes back. Switch each of the four switches off and on: the rail
-   and the pill's two cells go and come back, and with the Question rail off the Bookmarks row
-   reads "Needs the question rail". Press Option+Shift+B once in a chat: a bug file downloads and
+   goes and comes back, and with the Question rail off the Bookmarks row reads "Needs the question
+   rail". Press Option+Shift+B once in a chat: a bug file downloads and
    the popup's dev card counts it.
 8. **This release's changes.** Try each bullet under `## [Unreleased]` in `CHANGELOG.md` once, as
    a reader would meet it.
+
+## The user's part
+
+When steps 1 to 8 are done, stop and ask the user to do these by hand in the Butter test profile,
+in a long chat, and to tell you what they saw. Add their answers to the report as step 9.
+
+1. Select text in an answer and click the pill's **Bookmark selection** cell: "Bookmark saved" shows
+   and a dot appears by the question's tick. Remove it with the × on its card.
+2. Select text and click the pill's **Ask in branch** cell: the question box opens. Close it with
+   Escape.
+3. Switch **Ask in branch** off in the popup and select text: the pill shows only the bookmark
+   cell. Switch it on again.
+4. Scroll up and down with the trackpad for 30 s: no pause as a gesture starts, no blank or
+   flashing area, no jump.
 
 ## Report
 
 One line per step: passed, or what went wrong, with the recording's file name, the capture's
 numbers for that moment (frame length, whether a turn was coming into the page, whose script it
-was) and the Paused result. Give step 6's Enter freeze even when it passed. End with the build,
+was) and the Paused result, then step 9, the user's part, in their words. End with the build,
 Chrome's version and the switches used. Leave the test build in the Butter test profile; the next
 test replaces it.
