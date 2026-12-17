@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Fixed the selection pill covering ChatGPT's new Comment button. The pill sits after ChatGPT's
+  whole selection toolbar again, in the toolbar's own colours.
 - Fixed Find in page (Ctrl+F, Command+F on a Mac) missing text a few screens away from where you
   are in a long chat.
 

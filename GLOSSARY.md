@@ -289,7 +289,8 @@ _Where_: `bookmarks/content.js`, `bookmarks/wash.js`
 ## Selection and Ask in branch
 
 **Pill**:
-Butter's toolbar beside ChatGPT's own "Ask ChatGPT" button when you select answer text.
+Butter's toolbar after ChatGPT's own selection toolbar ("Ask ChatGPT" and any buttons beside it)
+when you select answer text.
 _Avoid_: toolbar, popover
 _Where_: `selection/pill.js`
 

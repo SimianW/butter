@@ -64,23 +64,40 @@
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
   };
   const label = (el) => (el.getAttribute('aria-label') || el.textContent || '').trim();
-  // ChatGPT's own "Ask ChatGPT" selection button, and the box that draws it (the first
-  // ancestor with a background), whose geometry and colors Butter's button copies.
+  // ChatGPT's own "Ask ChatGPT" selection button, and the box that draws its toolbar, whose
+  // geometry and colors Butter's pill copies: the nearest element with a background that covers
+  // the button and is less than twice its height, found on the button's first ancestors or on a
+  // child of one. Live on 2026-11-07 that box was an ancestor. Since 2026-12-17 it is a layer beside
+  // the button row, which can hold "Comment" (and "Ask in side chat" in Work mode) after "Ask
+  // ChatGPT". With no such box, the button itself.
   // Live (2026-11-07) the button is transparent at rest and, while hovered, tints only itself with
   // no radius or shadow; that tint is not the box, so a hovered, pressed or focused button is
   // skipped and the toolbar box under it is still found.
   const busy = (el) => el.matches(':hover, :active, :focus-visible');
+  const drawsOver = (el, b) => {
+    const r = el.getBoundingClientRect();
+    return (
+      getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+      r.left <= b.left &&
+      r.right >= b.right &&
+      r.top <= b.top &&
+      r.bottom >= b.bottom &&
+      r.height < 2 * b.height
+    );
+  };
   const nativeAsk = () => {
     const button = [...document.querySelectorAll('button, [role="button"]')].find(
       (el) => labels.nativeAsk.test(label(el).replace(/^❝\s*/, '')) && visible(el),
     );
     if (!button) return null;
+    const at = button.getBoundingClientRect();
     let box = button;
-    for (let el = busy(button) ? button.parentElement : button, i = 0; el && i < 3; i++) {
-      if (getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)') {
-        box = el;
-        break;
-      }
+    find: for (let el = busy(button) ? button.parentElement : button, i = 0; el && i < 5; i++) {
+      for (const c of [el, ...[...el.children].filter((k) => !k.contains(button))])
+        if (drawsOver(c, at)) {
+          box = c;
+          break find;
+        }
       el = el.parentElement;
     }
     let sideChat = false;
