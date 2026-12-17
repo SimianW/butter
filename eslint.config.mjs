@@ -6,7 +6,7 @@ export const maxLines = 500;
 
 // Prefer splitting a file along a seam to raising its cap.
 export const maxLinesCaps = {
-  'extension/bookmarks/content.js': 534,
+  'extension/bookmarks/content.js': 533,
 };
 
 const rules = {
@@ -37,11 +37,7 @@ export default [
   },
   {
     files: ['extension/**/*.js'],
-    ignores: [
-      'extension/storage/worker.js',
-      'extension/branch/worker.js',
-      'extension/dev/worker.js',
-    ],
+    ignores: ['extension/storage/worker.js', 'extension/dev/worker.js'],
     languageOptions: {
       sourceType: 'script',
       globals: { ...globals.browser, chrome: 'readonly' },
@@ -50,11 +46,7 @@ export default [
   },
   // The service worker gets worker globals instead of window globals.
   {
-    files: [
-      'extension/storage/worker.js',
-      'extension/branch/worker.js',
-      'extension/dev/worker.js',
-    ],
+    files: ['extension/storage/worker.js', 'extension/dev/worker.js'],
     languageOptions: {
       sourceType: 'script',
       globals: { ...globals.serviceworker, chrome: 'readonly' },
@@ -77,7 +69,6 @@ export default [
     files: [
       'extension/consent/card.js',
       'extension/rail/rail.js',
-      'extension/branch/ui.js',
       'extension/selection/pill.js',
       'extension/bookmarks/content.js',
       'extension/dev/toast.js',
@@ -96,20 +87,18 @@ export default [
         ButterRailTurns: 'readonly', // rail/turns.js
         ButterRailTrip: 'readonly', // rail/trip.js
         ButterRailJump: 'readonly', // rail/jump.js
-        ButterRailReach: 'readonly', // rail/reach.js
         ButterRailStyle: 'readonly', // rail/style.js
         ButterRailCard: 'readonly', // rail/card.js
       },
     },
   },
   {
-    // The rail model, the turn tracker, the jump, Reach, the rail's style and its card fall back to
-    // their dependencies under node.
+    // The rail model, the turn tracker, the jump, the rail's style and its card fall back to their
+    // dependencies under node.
     files: [
       'extension/rail/model.js',
       'extension/rail/turns.js',
       'extension/rail/jump.js',
-      'extension/rail/reach.js',
       'extension/rail/style.js',
       'extension/rail/card.js',
     ],
@@ -138,29 +127,17 @@ export default [
     languageOptions: { globals: { require: 'readonly' } }, // falls back to model.js under node
   },
   {
-    files: ['extension/bookmarks/content.js', 'extension/branch/content.js'],
+    files: ['extension/bookmarks/content.js'],
     languageOptions: { globals: { ButterPill: 'readonly' } }, // defined in selection/pill.js
   },
   {
-    files: ['extension/branch/content.js', 'extension/branch/page.js'],
-    languageOptions: { globals: { ButterLeaveGesture: 'readonly' } }, // shared/leave-gesture.js
-  },
-  {
-    files: ['extension/branch/page.js'],
-    languageOptions: { globals: { ButterRail: 'readonly' } }, // rail/rail.js: its reach
-  },
-  {
-    files: ['extension/bookmarks/content.js', 'extension/branch/*.js'],
+    files: ['extension/bookmarks/content.js'],
     languageOptions: { globals: { ButterPageReader: 'readonly' } }, // defined in page/reader.js
   },
   {
     // Command keys (commands/keys.js): content scripts after it in manifest order, and the worker
     // side, which storage/worker.js loads after it.
-    files: [
-      'extension/bookmarks/content.js',
-      'extension/branch/content.js',
-      'extension/commands/worker.js',
-    ],
+    files: ['extension/bookmarks/content.js', 'extension/commands/worker.js'],
     languageOptions: { globals: { ButterCommandKeys: 'readonly' } },
   },
   {
@@ -181,30 +158,12 @@ export default [
     languageOptions: { globals: { ButterPopup: 'readonly' } }, // defined in popup/model.js
   },
   {
-    // Ask in branch: classic scripts in manifest order (logic, run, page, ui, content).
-    files: ['extension/branch/*.js'],
-    ignores: ['extension/branch/logic.js'],
-    languageOptions: {
-      globals: {
-        ButterBranch: 'readonly',
-        ButterBranchRun: 'readonly',
-        ButterBranchPage: 'readonly', // page.js
-        ButterBranchUI: 'readonly', // ui.js
-      },
-    },
-  },
-  {
-    files: ['extension/branch/run.js'],
-    languageOptions: { globals: { require: 'readonly' } }, // falls back to logic.js under node
-  },
-  {
-    // New chat (#163): after page/reader.js, commands/keys.js, branch/page.js and new-chat/logic.js.
+    // New chat (#163): after page/reader.js, commands/keys.js and new-chat/logic.js.
     files: ['extension/new-chat/content.js'],
     languageOptions: {
       globals: {
         ButterNewChat: 'readonly', // new-chat/logic.js
         ButterPageReader: 'readonly', // page/reader.js
-        ButterBranchPage: 'readonly', // branch/page.js
         ButterCommandKeys: 'readonly', // commands/keys.js
       },
     },
@@ -231,8 +190,6 @@ export default [
       'extension/popup/model.js',
       'extension/shared/status.js',
       'extension/shared/leave-gesture.js',
-      'extension/branch/logic.js',
-      'extension/branch/run.js',
       'extension/new-chat/logic.js',
       'extension/history/question-text.js',
       'extension/bookmarks/model.js',
@@ -246,7 +203,6 @@ export default [
       'extension/rail/trip.js',
       'extension/rail/readiness.js',
       'extension/rail/jump.js',
-      'extension/rail/reach.js',
       'extension/rail/style.js',
       'extension/rail/card.js',
       'extension/page/reader.js',

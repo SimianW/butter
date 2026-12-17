@@ -42,19 +42,17 @@ export default {
       { pill: p1?.box, native: p1?.native });
     check('the pill copies "Ask ChatGPT"’s background, radius and shadow',
       p1 && JSON.stringify(p1.css) === JSON.stringify(p1.nativeCss), { pill: p1?.css, native: p1?.nativeCss });
-    check('Ask in branch, then Bookmark: icon cells 32 px wide with a 1 px divider',
-      p1 && p1.cells.map((c) => c.id).join() === 'branch,bookmark' && p1.cells.every((c) => c.width === 32 && c.height === 30 && !c.text) &&
-        p1.cells[1].divider === '1px' && p1.box.width === 64,
+    check('the Bookmark cell alone: an icon cell 30 × 30',
+      p1 && p1.cells.map((c) => c.id).join() === 'bookmark' && p1.cells.every((c) => c.width === 30 && c.height === 30 && !c.text) &&
+        p1.box.width === 30,
       { cells: p1?.cells });
-    // Since #126 Ask in branch has a key too (Alt+Shift+Q).
-    check('the cells are named by their labels; each carries its key in aria-keyshortcuts',
-      p1 && p1.cells[0].name === 'Ask in branch' && p1.cells[1].name === 'Bookmark selection' && p1.cells[1].keys === 'Alt+Shift+M' &&
-        p1.cells[0].keys === 'Alt+Shift+Q',
+    check('the cell is named by its label and carries its key in aria-keyshortcuts',
+      p1 && p1.cells[0].name === 'Bookmark selection' && p1.cells[0].keys === 'Alt+Shift+M',
       { cells: p1?.cells.map(({ name, keys }) => ({ name, keys })) });
     // The label: not at 100 ms, shown by 350 ms, 8 px below the pill, centred under its cell.
     const early = await hoverCell('bookmark', 100);
     const late = await hoverCell('bookmark', 250);
-    const cellBox = late?.cells[1];
+    const cellBox = late?.cells[0];
     // Chrome assigned the suggested key (it does not when the key is one of its own); the label
     // shows it as the mockup writes keys.
     const commands = await worker.evaluate(() => chrome.commands.getAll());
@@ -78,8 +76,6 @@ export default {
     });
     check('the label still shows "Bookmark selection" and ⌥⇧M after its evidence shot',
       shown?.tip?.kbd === '⌥⇧M' && (await pill()).tip?.text === 'Bookmark selection', { tip: shown?.tip });
-    const toBranch = await hoverCell('branch', 0);
-    check('moving to the other cell switches the label at once', toBranch?.tip?.text === 'Ask in branch', { tip: toBranch?.tip });
     await page.mouse.move(10, 10);
     await page.waitForTimeout(100);
     check('the label goes when the pointer leaves the pill', !(await pill()).tip);

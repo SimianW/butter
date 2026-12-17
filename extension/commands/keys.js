@@ -8,7 +8,7 @@
 //   Chrome reports ('' for none), since content scripts can't read chrome.commands.
 // A new command is one entry in COMMANDS, its manifest entry and its handler (`on`).
 (() => {
-  const COMMANDS = Object.freeze(['bookmark', 'branch', 'new-chat']);
+  const COMMANDS = Object.freeze(['bookmark', 'new-chat']);
 
   // chrome.commands' `shortcut` read as `{ modifiers, key }` (modifiers as 'meta', 'alt', 'ctrl',
   // 'shift'), as Accelerator::GetShortcutText writes it. macOS: the glyphs ⌃⌥⇧⌘, then the key, run
@@ -59,7 +59,7 @@
     return fits.length === 1 ? { modifiers: fits[0], key } : { words: true };
   }
 
-  // A cell's key hint, in key symbols run together: "Alt+Shift+Q" reads "⌥⇧Q", macOS's symbols as
+  // A cell's key hint, in key symbols run together: "Alt+Shift+M" reads "⌥⇧M", macOS's symbols as
   // given; arrows, Comma and Period as symbols, other keys (letters, Home, Page Up, media keys…) by
   // Chrome's name. Modifiers that can't be read show Chrome's words ("Strg Umschalttaste Q").
   const HINT = { meta: '⌘', alt: '⌥', ctrl: '⌃', shift: '⇧' };

@@ -44,7 +44,7 @@ const check = (name, pass, numbers = {}) => {
 const watch = (p) =>
   p.on('pageerror', (e) => {
     result.pageErrors[
-      /chrome-extension:|chatgpt-butter|\/bookmarks\/|\/selection\/|\/branch\//.test(e.stack || '')
+      /chrome-extension:|chatgpt-butter|\/bookmarks\/|\/selection\//.test(e.stack || '')
         ? 'butter'
         : 'other'
     ]++;

@@ -2,7 +2,7 @@
 // test/fixtures/page/, whose data-expect-* attributes say what each fact must be (README.md there).
 // ADAPTERS lists the implementation of the contract and the facts it implements; it is injected
 // into every fixture. Each fact's check is written once: message identity, answer roots with their
-// questions, paragraphs, replies and loose turns.
+// questions, and paragraphs.
 // Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ const ADAPTERS = [
     name: 'isolated',
     path: 'extension/page/reader.js',
     global: 'ButterPageReader',
-    facts: ['identity', 'answers', 'paragraphs', 'replies', 'looseTurns'],
+    facts: ['identity', 'answers', 'paragraphs'],
   },
 ];
 const fixtures = readdirSync(FIXTURES)
@@ -86,14 +86,9 @@ function read({ name, facts }) {
       actual: tags(R.paragraphsIn(document)),
     };
   }
-  if (has('replies'))
-    out.replies = {
-      expected: tags(marked('[data-expect-reply]')),
-      actual: tags(R.replies(document)),
-    };
   // Every text node: what each of the adapter's per-node facts gives follows from the marks
   // around it.
-  if (!['answers', 'paragraphs', 'replies', 'looseTurns'].some(has)) return out;
+  if (!['answers', 'paragraphs'].some(has)) return out;
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const el = n.parentElement,
@@ -112,14 +107,6 @@ function read({ name, facts }) {
         expected.question = question(a);
         actual.question = R.turnKeyOf(n);
       }
-    }
-    if (has('replies')) {
-      expected.reply = tag(el.closest('[data-expect-reply]'));
-      actual.reply = tag(R.replyOf(n));
-    }
-    if (has('looseTurns')) {
-      expected.looseTurn = tag(el.closest('[data-expect-loose-turn]'));
-      actual.looseTurn = tag(R.looseTurnOf(n));
     }
     out.nodes.checked++;
     if (JSON.stringify(expected) !== JSON.stringify(actual))
@@ -157,12 +144,8 @@ const CHECKS = {
     'paragraphsIn(document): every marked paragraph, in document order': (r) =>
       assert.deepEqual(r.paragraphsIn.actual, r.paragraphsIn.expected),
   },
-  replies: {
-    'replies: exactly the marked replies, in order': (r) =>
-      assert.deepEqual(r.replies.actual, r.replies.expected),
-  },
 };
-const PER_NODE = ['answers', 'paragraphs', 'replies', 'looseTurns'];
+const PER_NODE = ['answers', 'paragraphs'];
 
 test('the page readers match no data-expect-* attribute', () => {
   for (const { path } of ADAPTERS)

@@ -5,15 +5,13 @@
 // carries out the action. No visible UI, no switch of its own: it follows Butter's main switch.
 (() => {
   const N = ButterNewChat,
-    // Turns and visibility: page/reader.js. The visible composer and the Work-mode read: Ask in
-    // branch's page adapter (branch/page.js), shared rather than copied.
+    // Turns, visibility, the visible composer and Work mode: page/reader.js.
     R = ButterPageReader,
-    P = ButterBranchPage,
     K = ButterCommandKeys; // the `new-chat` command's relay: commands/keys.js
 
   // Focus the visible composer with the caret at the end of its text, which stays as it is.
   const focus = () => {
-    const editor = P.composer();
+    const editor = R.composer();
     if (!editor) return;
     editor.focus({ preventScroll: true });
     const range = document.createRange();
@@ -28,7 +26,7 @@
     const action = N.decide({
       url: location.href,
       paused: document.documentElement.hasAttribute('data-butter-disabled'),
-      work: P.work(),
+      work: R.workMode(),
       // A client-side navigation leaves the old chat's turns in the DOM, hidden: only shown ones count.
       noTurns: !R.turns().some(R.visible),
     });

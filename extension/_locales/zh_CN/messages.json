@@ -4,16 +4,12 @@
     "description": "Extension name shown in Chrome and the Chrome Web Store. Keep the Butter for ChatGPT brand in English."
   },
   "appDesc": {
-    "message": "为 ChatGPT 加上问题导航条、书签、在分支中问和快捷键，并减少长回答输出时的页面卡顿。",
+    "message": "为 ChatGPT 加上问题导航条、书签和快捷键，并减少长回答输出时的页面卡顿。",
     "description": "Short extension summary shown in Chrome and the Chrome Web Store; maximum 132 characters."
   },
   "bookmarkCommand": {
     "message": "为选中内容加书签，没有选中时为对话顶部的段落加书签",
     "description": "Name of the bookmark keyboard shortcut in Chrome's extension shortcut settings (chrome://extensions/shortcuts)."
-  },
-  "branchCommand": {
-    "message": "就选中内容在分支中问",
-    "description": "Name of the Ask in branch keyboard shortcut in Chrome's extension shortcut settings (chrome://extensions/shortcuts)."
   },
   "newChatCommand": {
     "message": "新建聊天，在当前项目中时就在该项目中新建",

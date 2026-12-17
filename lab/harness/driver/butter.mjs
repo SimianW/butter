@@ -63,7 +63,7 @@ export function butterDriver({ page, native = null }) {
       },
       [PILL, native],
     );
-  // Cell `id`'s button ('branch', 'bookmark'), as a locator.
+  // Cell `id`'s button ('bookmark'), as a locator.
   const cell = (id) => page.locator(`${PILL} button[data-cell="${id}"]`);
   // Hover cell `id` for `wait` ms (its label shows after 300); returns the pill then, or null when
   // the pill doesn't show that cell.

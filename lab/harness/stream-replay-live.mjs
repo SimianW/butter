@@ -90,8 +90,8 @@ function helpers() {
   };
   const attrNames = el => [...el.attributes].map(a => a.name).filter(n => n.startsWith('data-'));
   const SEL = {
-    'branch SEND (testid + aria-labels)': ['[data-testid="send-button"]', ...['Send prompt', 'Send', 'Send message', '发送', '发送提示', '发送消息'].map(n => `button[aria-label="${n}"]`)].join(', '),
-    'branch structural button[type=submit]': 'button[type="submit"]',
+    'SEND (testid + aria-labels)': ['[data-testid="send-button"]', ...['Send prompt', 'Send', 'Send message', '发送', '发送提示', '发送消息'].map(n => `button[aria-label="${n}"]`)].join(', '),
+    'structural button[type=submit]': 'button[type="submit"]',
     '[data-testid="send-button"]': '[data-testid="send-button"]',
     '#composer-submit-button': '#composer-submit-button',
     '[data-testid="stop-button"]': '[data-testid="stop-button"]',

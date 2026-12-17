@@ -1,6 +1,7 @@
-// The selection pill (#77): extension/selection/pill.js over a small fake page. Ask in branch and
-// bookmarks each register a cell; the pill shows the cells whose switch is on and whose predicate
-// holds, in a fixed order, 4 px right of ChatGPT's "Ask ChatGPT", inside <body>.
+// The selection pill (#77): extension/selection/pill.js over a small fake page. Bookmarks register
+// a cell; the pill shows it while its switches are on and its predicate holds, 4 px right of
+// ChatGPT's selection toolbar, inside <body>. test/native-toolbar.test.mjs checks the pill after
+// the real page reader's toolbar box.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -104,7 +105,7 @@ function page({ width = 1400 } = {}) {
       return range;
     },
   };
-  const native = { box: { getBoundingClientRect: () => NATIVE }, sideChat: false };
+  const native = { box: { getBoundingClientRect: () => NATIVE } };
   const fake = { native, nativeShown: true, activated: [] };
   const ctx = {
     document: {
@@ -160,14 +161,11 @@ function page({ width = 1400 } = {}) {
     activate: () => fake.activated.push(id),
     ...extra,
   });
-  fake.branch = cell('branch', 'branch', 'Ask in branch');
   fake.bookmark = cell('bookmark', ['rail', 'bookmark'], 'Bookmark selection', {
     keys: () => '⌥⇧M',
     shortcut: () => 'Alt+Shift+M',
   });
-  // Bookmarks register first: their script loads before Ask in branch's.
   P.register(fake.bookmark);
-  P.register(fake.branch);
   const run = (ms) =>
     timers
       .filter((t) => t.ms === ms && t.fn)
@@ -225,13 +223,12 @@ function page({ width = 1400 } = {}) {
   return fake;
 }
 
-test('a selection in an answer shows Ask in branch, then Bookmark, 4 px right of "Ask ChatGPT"', () => {
+test('a selection in an answer shows Bookmark 4 px right of ChatGPT’s toolbar', () => {
   const p = page();
   p.select();
   assert.deepEqual(
     p.cells().map((c) => c.name),
-    ['Ask in branch', 'Bookmark selection'],
-    'fixed order, whatever the registration order',
+    ['Bookmark selection'],
   );
   const pill = p.pill();
   assert.equal(pill.style.left, `${NATIVE.right + 4}px`);
@@ -247,25 +244,21 @@ test('the pill’s host mounts inside <body>', () => {
   assert.equal(p.host().parentNode, p.body);
 });
 
-test('each cell’s label is its accessible name; the key hint is in aria-keyshortcuts', () => {
+test('the cell’s label is its accessible name; the key hint is in aria-keyshortcuts', () => {
   const p = page();
   p.select();
-  const [branch, bookmark] = p.cells();
-  assert.equal(branch.name, 'Ask in branch');
-  assert.equal(branch.keys, null, 'no shortcut, no hint');
+  const [bookmark] = p.cells();
   assert.equal(bookmark.name, 'Bookmark selection');
   assert.equal(bookmark.keys, 'Alt+Shift+M');
   assert.equal(bookmark.el.getAttribute('type'), 'button');
 });
 
 for (const [name, setup, expected] of [
-  ['Ask in branch off', (p) => p.off('branch'), ['Bookmark selection']],
-  ['the rail (bookmarks) off', (p) => p.off('rail'), ['Ask in branch']],
-  ['Bookmarks off', (p) => p.off('bookmark'), ['Ask in branch']],
-  ['both off', (p) => p.off('branch', 'rail'), []],
+  ['every switch on', () => {}, ['Bookmark selection']],
+  ['the rail (bookmarks) off', (p) => p.off('rail'), []],
+  ['Bookmarks off', (p) => p.off('bookmark'), []],
   ['Butter paused', (p) => p.html.setAttribute('data-butter-disabled', ''), []],
-  ['no bookmark range (a question)', (p) => (p.bookmark.wants = () => false), ['Ask in branch']],
-  ['Work mode ("Ask in side chat")', (p) => (p.native.sideChat = true), []],
+  ['no bookmark range (a question)', (p) => (p.bookmark.wants = () => false), []],
   ['no "Ask ChatGPT" on the page', (p) => (p.nativeShown = false), []],
 ])
   test(`cells shown with ${name}`, () => {
@@ -278,35 +271,29 @@ for (const [name, setup, expected] of [
     );
   });
 
-test('a switch turned off while the pill shows drops its cell; both off drop the pill', () => {
+test('a switch turned off while the pill shows drops the pill; it comes back when on again', () => {
   const p = page();
   p.select();
-  p.off('branch');
-  p.settings();
-  assert.deepEqual(
-    p.cells().map((c) => c.name),
-    ['Bookmark selection'],
-  );
-  p.off('branch', 'rail');
+  p.off('rail');
   p.frame();
   assert.deepEqual(p.cells(), []);
   p.off();
   p.settings();
-  assert.equal(p.cells().length, 2, 'back once the switches are on again');
+  assert.equal(p.cells().length, 1, 'back once the switches are on again');
 });
 
-test('the pill flips to the left of "Ask ChatGPT" when there is no room on the right', () => {
+test('the pill flips to the left of ChatGPT’s toolbar when there is no room on the right', () => {
   const p = page({ width: NATIVE.right + 40 });
   p.select();
-  p.pill().offsetWidth = 64;
+  p.pill().offsetWidth = 30;
   p.frame();
-  assert.equal(p.pill().style.left, `${NATIVE.left - 4 - 64}px`);
+  assert.equal(p.pill().style.left, `${NATIVE.left - 4 - 30}px`);
 });
 
 test('a cell acts on a primary pointerdown and on a keyboard click, keeping the selection', () => {
   const p = page();
   p.select();
-  const bookmark = p.cells()[1].el;
+  const bookmark = p.cells()[0].el;
   assert.equal(bookmark.fire('mousedown').prevented, true, 'mousedown keeps the page selection');
   assert.equal(bookmark.fire('pointerdown', { button: 2 }).prevented, false);
   assert.deepEqual(p.activated, [], 'not on a secondary button');
@@ -318,10 +305,10 @@ test('a cell acts on a primary pointerdown and on a keyboard click, keeping the 
   assert.deepEqual(p.activated, ['bookmark', 'bookmark'], 'Enter or Space');
 });
 
-test('the label shows 8 px below after 300 ms of hover and switches at once between cells', () => {
+test('the label shows 8 px below after 300 ms of hover and goes when the pointer leaves', () => {
   const p = page();
   p.select();
-  const [branch, bookmark] = p.cells().map((c) => c.el);
+  const [bookmark] = p.cells().map((c) => c.el);
   bookmark.fire('pointerenter');
   assert.equal(p.tip()?.hasAttribute('data-on') ?? false, false, 'not at once');
   p.run(300);
@@ -332,36 +319,8 @@ test('the label shows 8 px below after 300 ms of hover and switches at once betw
     tip.children.map((c) => c.textContent),
     ['Bookmark selection', '⌥⇧M'],
   );
-  branch.fire('pointerenter');
-  assert.deepEqual(
-    tip.children.map((c) => c.textContent),
-    ['Ask in branch', ''],
-    'switched without waiting',
-  );
   p.pill().fire('pointerleave');
   assert.equal(tip.hasAttribute('data-on'), false);
-});
-
-test('a held selection hides the pill and keeps placing its owner at the last anchor', () => {
-  const p = page();
-  p.select();
-  const placed = [];
-  p.P.hold(p.range, { place: (anchor, area) => placed.push({ anchor, area }) });
-  assert.deepEqual(p.cells(), [], 'hidden while held');
-  assert.equal(placed.length, 1, 'placed at once');
-  assert.deepEqual(
-    { left: placed[0].anchor.left, top: placed[0].anchor.top, bottom: placed[0].anchor.bottom },
-    { left: NATIVE.left, top: NATIVE.top, bottom: NATIVE.bottom },
-  );
-  p.nativeShown = false; // ChatGPT hides its button once the selection moves into the box
-  p.select(false); // the selection moved into the box; a frame passes
-  assert.equal(placed.length, 2);
-  assert.equal(placed[1].anchor.left, NATIVE.left, 'still where ChatGPT’s button last was');
-  p.nativeShown = true;
-  p.P.release();
-  assert.deepEqual(p.cells(), [], 'nothing selected after release');
-  p.select();
-  assert.equal(p.cells().length, 2);
 });
 
 // #225: ChatGPT's in-place theme switch changes data-theme while data-appearance-mode keeps its

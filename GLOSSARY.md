@@ -1,9 +1,9 @@
 # Butter
 
-Butter is a Chrome extension that adds a question rail, bookmarks, Ask in branch, the selection pill
-and keyboard commands to ChatGPT, and makes long answers stream with less page lag. `_Where_` paths are relative to `extension/` unless they
-begin with `docs/`; the header comments of the files they name describe the behaviour behind each
-term.
+Butter is a Chrome extension that adds a question rail, bookmarks, the selection pill and keyboard
+commands to ChatGPT, and makes long answers stream with less page lag. `_Where_` paths are relative
+to `extension/` unless they begin with `docs/`; the header comments of the files they name describe
+the behaviour behind each term.
 
 ## Conversation
 
@@ -11,7 +11,7 @@ term.
 One ChatGPT chat, identified by its `/c/<id>`; its messages and bookmarks are kept per
 conversation.
 _Avoid_: chat thread, session
-_Where_: `rail/conversations.js`, `branch/logic.js`
+_Where_: `rail/conversations.js`
 
 **Message**:
 One user or assistant record with its own id.
@@ -53,6 +53,12 @@ A saved conversation that belongs to a project, under `/g/g-p-<id>/c/<id>`.
 _Avoid_: project conversation
 _Where_: `new-chat/logic.js`
 
+**Work mode**:
+ChatGPT's mode whose composer's form has `data-composer-placement` without `data-chatgpt-composer`,
+or whose composer is labelled "Work with ChatGPT"; the new chat command does nothing there.
+Bookmarks and the pill work there as in any chat.
+_Where_: `page/reader.js` (`workMode`), `new-chat/logic.js`
+
 **Answer root**:
 The element whose children are an answer's blocks: the markdown root, or the nested Dil response
 root in ChatGPT's Dil renderer; the wrappers around it are not blocks.
@@ -60,7 +66,6 @@ _Where_: `page/reader.js`
 
 **Page reader**:
 How Butter reads ChatGPT's answer structure, under a contract tested against hand-written pages.
-_Avoid_: page adapter (Ask in branch's run's page, `branch/page.js`)
 _Where_: `page/reader.js`, `test/fixtures/page/`
 
 **Paused**:
@@ -165,13 +170,6 @@ ChatGPT renders the target, and the chat slides in and stops on it.
 _Avoid_: animation, flight
 _Where_: `rail/trip.js`, `rail/jump.js`
 
-**Reach**:
-Bringing a turn into the page (mounted) without a jump's show: no trip, no pin, no lit tick, no
-flash; earlier pages are loaded first when the turn hasn't been fetched. Ask in branch's run reaches
-the selected reply's turn.
-_Avoid_: jump (which shows the turn)
-_Where_: `rail/reach.js`, `branch/page.js`
-
 **Journey**:
 A far jump's bookkeeping behind the trip: its deadline and readiness, carried over when a new click
 takes the trip over.
@@ -236,7 +234,7 @@ _Where_: `bookmarks/model.js`
 
 **Excerpt**:
 The bookmarked text as stored: its first three rendered lines, at most 240 characters.
-_Avoid_: snippet, quote (Ask in branch's word)
+_Avoid_: snippet, quote
 _Where_: `bookmarks/model.js`
 
 **Stale**:
@@ -286,76 +284,30 @@ over a whole code block or table; it holds, then fades.
 _Avoid_: flash (the question bubble's ring), highlight
 _Where_: `bookmarks/content.js`, `bookmarks/wash.js`
 
-## Selection and Ask in branch
+## Selection
 
 **Pill**:
-Butter's toolbar after ChatGPT's own selection toolbar ("Ask ChatGPT" and any buttons beside it)
-when you select answer text.
+Butter's toolbar after ChatGPT's whole selection toolbar ("Ask ChatGPT" and any buttons beside it,
+such as "Ask in side chat" and "Comment") when you select answer text.
 _Avoid_: toolbar, popover
 _Where_: `selection/pill.js`
 
 **Cell**:
-One feature's button in the pill: Ask in branch or Bookmark.
+One feature's button in the pill; today only Bookmark.
 _Where_: `selection/pill.js`
 
 **Command**:
-One of Butter's keys as Chrome knows it (`bookmark`, Alt+Shift+M; `branch`, Alt+Shift+Q;
-`new-chat`, Alt+Shift+O), rebindable or removable in Chrome's shortcut settings; the worker relays a
-press to the tab it was pressed in.
+One of Butter's keys as Chrome knows it (`bookmark`, Alt+Shift+M; `new-chat`, Alt+Shift+O),
+rebindable or removable in Chrome's shortcut settings; the worker relays a press to the tab it was
+pressed in.
 _Avoid_: hotkey
 _Where_: `commands/keys.js`, `commands/worker.js`, `manifest.json`
 
 **Key hint**:
 A command's current key as a cell's label shows it, in grey after the name, in key symbols
-("⌥⇧Q", as Chrome shows keys on a Mac), or Chrome's own words when its modifier names (in the
+("⌥⇧M", as Chrome shows keys on a Mac), or Chrome's own words when its modifier names (in the
 browser's language) can't be read without guessing; none when the command has no key.
 _Where_: `commands/keys.js`, `selection/pill.js`
-
-**Hold**:
-A feature keeping the selection while its own UI has focus (Ask in branch's question box), with the
-pill hidden.
-_Where_: `selection/pill.js`
-
-**Question box**:
-Ask in branch's small composer under the quote: the quote on one line, the input and its send
-button.
-_Where_: `branch/ui.js`, `branch/content.js`
-
-**Quote**:
-The selected text Ask in branch carries, each formula it touches written as its whole LaTeX source,
-and citation tags left out.
-_Avoid_: excerpt (a bookmark's word)
-_Where_: `branch/logic.js`
-
-**Citation tag**:
-ChatGPT's small source pill after a sentence of an answer (a favicon, the truncated source name, a
-"+N" count); not the answer's text, so a quote leaves it out.
-_Avoid_: citation pill, source chip (the pill is Butter's)
-_Where_: `branch/page.js`
-
-**Branch**:
-The new conversation ChatGPT's "Branch in new chat" makes; Butter counts it only once the tab shows
-a different, rendered conversation.
-_Avoid_: fork, copy
-_Where_: `branch/run.js`
-
-**Job**:
-The one-use, 60-second handoff of quote, question, source conversation, target (the turn key of the
-selected reply's turn, which the branch is made from) and, when it has one, the selected answer's
-message id (it must be one of the turn's visible replies), from the original tab to the new tab that
-makes the branch.
-_Avoid_: request, task
-_Where_: `branch/worker.js`, `branch/content.js`
-
-**Run**:
-The new tab's work from loading to ready: reaching the target's turn, making the branch from it,
-verifying it, then sending the quote and question.
-_Where_: `branch/run.js`
-
-**Unsure line**:
-The "Not sent" warning a run that ends unsure (quote and question typed, not sent) shows over
-ChatGPT's disclaimer row, or 8 px above the composer without one.
-_Where_: `branch/ui.js`, `branch/content.js`
 
 ## Lab harness
 
@@ -364,13 +316,13 @@ These `_Where_` paths are relative to `lab/harness/`.
 **Scenario**:
 One named part of a harness run.
 _Avoid_: section, case
-_Where_: `bookmarks/scenarios/`, `branch/scenarios/`, `bookmarks-live/`
+_Where_: `bookmarks/scenarios/`, `bookmarks-live/`
 
 **Live harness**:
 A harness that drives real ChatGPT in the live lab, under its lock and send guard, as opposed to a
 fixture QA's synthetic page.
 _Avoid_: live QA, live test
-_Where_: `bookmarks-live.mjs`, `bookmark-selection-live.mjs`, `branch-live.mjs`, `branch-live-edges.mjs`
+_Where_: `bookmarks-live.mjs`, `bookmark-selection-live.mjs`
 
 **Verdict line**:
 The line a harness script prints for one check: `PASS <check>` or `FAIL <check>: <why>`. The run

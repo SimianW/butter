@@ -32,12 +32,6 @@ test('rows are labels wrapping their switches, features first and streaming last
       on: true,
     },
     {
-      key: 'branch',
-      name: 'Ask in branch',
-      description: 'Select text, ask about it in a new branch',
-      on: true,
-    },
-    {
       key: 'streaming',
       name: 'Smoother streaming',
       description: 'Less lag in long answers. Best effort.',
@@ -51,7 +45,7 @@ test('rows are labels wrapping their switches, features first and streaming last
       butter: {
         newValue: {
           lang: 'zh',
-          opts: { branch: false, rail: false },
+          opts: { rail: false },
         },
       },
     },
@@ -65,7 +59,6 @@ test('rows are labels wrapping their switches, features first and streaming last
       on: false,
     },
     { key: 'bookmarks', name: '书签', description: '需要先打开问题导航条', on: true },
-    { key: 'branch', name: '在分支中问', description: '选中文字，在新分支里提问', on: false },
     {
       key: 'streaming',
       name: '回答生成时更顺',
@@ -101,18 +94,18 @@ test('the header shows version_name as written and the footer links GitHub and t
   assert.match(f.html(), /PRIVACY\.zh-CN\.md"[^>]*>隐私政策<\/a>.*data-lang="zh".*data-lang="en"/s);
 });
 
-test('the branch switch writes only the branch setting', async () => {
+test('the Bookmarks switch writes only the bookmark setting', async () => {
   const f = popup();
   f.finish({ butter: { opts: { rail: false } } }, {});
   await tick();
-  f.toggle('branch');
+  f.toggle('bookmarks');
   await tick();
-  assert.equal(f.saved.at(-1).butter.opts.branch, false);
+  assert.equal(f.saved.at(-1).butter.opts.bookmark, false);
   assert.equal(f.saved.at(-1).butter.opts.rail, false);
   assert.equal(f.saved.at(-1).butter.opts.throttle, true);
-  f.toggle('branch');
+  f.toggle('bookmarks');
   await tick();
-  assert.equal(f.saved.at(-1).butter.opts.branch, true);
+  assert.equal(f.saved.at(-1).butter.opts.bookmark, true);
 });
 
 test('switch and language clicks before the startup settings read are ignored, so they cannot save defaults', async () => {
@@ -121,7 +114,7 @@ test('switch and language clicks before the startup settings read are ignored, s
     defaultsVersion: 2,
     opts: { rail: false, future: true },
   };
-  f.toggle('branch');
+  f.toggle('bookmarks');
   f.toggle('master');
   f.language('zh');
   await tick();
@@ -134,13 +127,13 @@ test('switch and language clicks before the startup settings read are ignored, s
     description: 'Click a question on the right to jump',
     on: false,
   });
-  f.toggle('branch');
+  f.toggle('bookmarks');
   await tick();
   const { butter } = f.saved.at(-1);
   assert.equal(f.saved.length, 1);
   assert.equal(butter.defaultsVersion, 2);
   assert.deepEqual(
-    [butter.opts.rail, butter.opts.future, butter.opts.branch],
+    [butter.opts.rail, butter.opts.future, butter.opts.bookmark],
     [false, true, false],
   );
   assert.equal(butter.enabled, true);
@@ -157,45 +150,48 @@ const faulted = (html) =>
 
 test('a recorded failure replaces its row description with the fault text, in place of a warning card or chip', async () => {
   const f = popup();
-  f.finish({ butter: {} }, { butterFailures: { branch: { branch: true } } });
+  f.finish({ butter: {} }, { butterFailures: { rail: { rail: true } } });
   await tick();
-  assert.deepEqual(faulted(f.html()), ['branch']);
-  assert.equal(descriptions(f.html()).branch, faultEn);
+  assert.deepEqual(faulted(f.html()), ['rail']);
+  assert.equal(descriptions(f.html()).rail, faultEn);
   assert.equal(descriptions(f.html()).streaming, 'Less lag in long answers. Best effort.');
   // The description is a live region, so the fault text is announced when it appears.
   assert.match(f.html(), /<div class="d" role="status">Unavailable for now\./);
   assert.doesNotMatch(f.html(), /class="(?:warn|chip|warning-slot)"|<b>/);
   f.changed({ butter: { newValue: { lang: 'zh' } } }, 'local');
-  assert.equal(descriptions(f.html()).branch, faultZh);
+  assert.equal(descriptions(f.html()).rail, faultZh);
   // Turning the group off clears its fault display.
-  f.changed({ butter: { newValue: { opts: { branch: false } } } }, 'local');
+  f.changed({ butter: { newValue: { opts: { rail: false } } } }, 'local');
   assert.deepEqual(faulted(f.html()), []);
-  assert.equal(descriptions(f.html()).branch, 'Select text, ask about it in a new branch');
+  assert.equal(descriptions(f.html()).rail, 'Click a question on the right to jump');
 });
 
 test('with two or more broken groups, each faulted row shows the short one-line fault text', async () => {
   const f = popup();
-  f.finish({ butter: {} }, { butterFailures: { rail: { rail: true }, branch: { branch: true } } });
+  f.finish(
+    { butter: {} },
+    { butterFailures: { rail: { rail: true }, bookmarks: { bookmark: true } } },
+  );
   await tick();
-  assert.deepEqual(faulted(f.html()), ['rail', 'branch']);
+  assert.deepEqual(faulted(f.html()), ['rail', 'bookmarks']);
   assert.equal(descriptions(f.html()).rail, 'Unavailable; resumes on its own.');
-  assert.equal(descriptions(f.html()).branch, 'Unavailable; resumes on its own.');
+  assert.equal(descriptions(f.html()).bookmarks, 'Unavailable; resumes on its own.');
   assert.equal(descriptions(f.html()).streaming, 'Less lag in long answers. Best effort.');
   assert.match(f.html(), /<div class="d" role="status">Unavailable; resumes/);
   f.changed({ butter: { newValue: { lang: 'zh' } } }, 'local');
   assert.equal(descriptions(f.html()).rail, '暂时不可用，Butter 会自动恢复。');
-  assert.equal(descriptions(f.html()).branch, '暂时不可用，Butter 会自动恢复。');
+  assert.equal(descriptions(f.html()).bookmarks, '暂时不可用，Butter 会自动恢复。');
   // Back to one broken group: its row shows the full text again.
-  f.changed({ butter: { newValue: { lang: 'zh', opts: { rail: false } } } }, 'local');
-  assert.deepEqual(faulted(f.html()), ['branch']);
-  assert.equal(descriptions(f.html()).branch, faultZh);
+  f.changed({ butter: { newValue: { lang: 'zh', opts: { bookmark: false } } } }, 'local');
+  assert.deepEqual(faulted(f.html()), ['rail']);
+  assert.equal(descriptions(f.html()).rail, faultZh);
 });
 
 test('paused marks the features card paused, keeps every switch as set, and shows no faults', async () => {
   const f = popup();
   f.finish(
-    { butter: { enabled: false, opts: { rail: false } } },
-    { butterFailures: { branch: { branch: true } } },
+    { butter: { enabled: false, opts: { bookmark: false } } },
+    { butterFailures: { rail: { rail: true } } },
   );
   await tick();
   const cards = [...f.html().matchAll(/<div class="card( [^"]*)?">/g)].map(([, c]) =>
@@ -205,9 +201,8 @@ test('paused marks the features card paused, keeps every switch as set, and show
   assert.deepEqual(
     rows(f.html()).map(({ key, on }) => [key, on]),
     [
-      ['rail', false],
-      ['bookmarks', true],
-      ['branch', true],
+      ['rail', true],
+      ['bookmarks', false],
       ['streaming', true],
     ],
   );
@@ -217,7 +212,7 @@ test('paused marks the features card paused, keeps every switch as set, and show
   await tick();
   assert.equal(f.saved.at(-1).butter.enabled, true);
   assert.match(f.html(), /<div class="card ?">/);
-  assert.deepEqual(faulted(f.html()), ['branch']);
+  assert.deepEqual(faulted(f.html()), ['rail']);
 });
 
 test('the Smoother streaming row never shows the fault text; the other rows keep theirs', async () => {

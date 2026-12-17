@@ -2,8 +2,8 @@
 // ChatGPT chat: every chatgpt.com request is answered locally (the page, /backend-api/me and the
 // conversation's messages, which Butter's own fetch hook reads), and the run fails if anything
 // else is requested. No ChatGPT requests.
-// The fixture draws ChatGPT's own "Ask ChatGPT" below a selection in an answer, and a "More
-// actions" button per turn, so that Butter's selection pill (#77) shows Ask in branch and Bookmark.
+// The fixture draws ChatGPT's own "Ask ChatGPT" below a selection in an answer, so that Butter's
+// selection pill (#77) shows its Bookmark cell.
 //
 // Run: npm ci && xvfb-run -a -s '-screen 0 1600x1000x24' node lab/harness/bookmarks-qa.mjs
 // `--list` prints the scenarios with what each checks (bookmarks/scenarios.mjs holds them, in run

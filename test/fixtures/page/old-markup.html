@@ -6,7 +6,6 @@
   data-turn-key (the question's id) and a conversation-turn test id. Code blocks are a <pre>
   around ChatGPT's rounded panel; a table sits in its scrolling wrappers. Sources:
   extension/bookmarks/content.js, lab/harness/bookmarks/fixture.mjs (MARKUP=old).
-  Both the role wrapper and the markdown root are replies (Ask in branch's reading).
 -->
 <html>
   <head>
@@ -17,19 +16,18 @@
     <main>
       <div class="thread-scroll-container">
         <div>
-          <article data-turn-key="q-old-1" data-testid="conversation-turn-1" data-expect-loose-turn>
+          <article data-turn-key="q-old-1" data-testid="conversation-turn-1">
             <div class="user">
               <div data-message-author-role="user" data-message-id="q-old-1">
                 <div data-user-message-bubble>How does a B-tree index stay shallow?</div>
               </div>
             </div>
-            <div data-message-author-role="assistant" data-message-id="a-old-1" data-expect-reply>
+            <div data-message-author-role="assistant" data-message-id="a-old-1">
               <div
                 data-markdown-text-style="assistant-message"
                 class="markdown prose"
                 data-expect-answer="a-old-1"
                 data-expect-question="q-old-1"
-                data-expect-reply
               >
                 <p data-expect-para="0">A <strong>B-tree</strong> keeps its keys sorted in wide nodes.</p>
                 <h3 data-expect-para="1">Why it stays shallow</h3>
@@ -70,19 +68,18 @@
           </article>
         </div>
         <div>
-          <article data-turn-key="q-old-2" data-testid="conversation-turn-2" data-expect-loose-turn>
+          <article data-turn-key="q-old-2" data-testid="conversation-turn-2">
             <div class="user">
               <div data-message-author-role="user" data-message-id="q-old-2">
                 <div data-user-message-bubble>And a hash index?</div>
               </div>
             </div>
-            <div data-message-author-role="assistant" data-message-id="a-old-2" data-expect-reply>
+            <div data-message-author-role="assistant" data-message-id="a-old-2">
               <div
                 data-markdown-text-style="assistant-message"
                 class="markdown prose"
                 data-expect-answer="a-old-2"
                 data-expect-question="q-old-2"
-                data-expect-reply
               >
                 <p data-expect-para="0">A hash index answers equality only.</p>
                 <h2 data-expect-para="1">Trade-offs</h2>

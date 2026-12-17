@@ -1,10 +1,10 @@
 // Isolated world. The page reader: how Butter reads ChatGPT's answer structure (answer roots,
-// message ids, turns, bookmark paragraphs and Ask in branch's replies) and ChatGPT's own "Ask
+// message ids, turns and bookmark paragraphs), its composer and Work mode, and ChatGPT's own "Ask
 // ChatGPT" selection button. Callers ask for facts; no selector leaves this file. Where two callers
 // read a fact differently, each reading is its own named function here, never merged.
-// test/page-reader-contract.test.mjs checks it against the hand-written pages in
-// test/fixtures/page/. Loads before selection/pill.js, bookmarks/content.js and branch/*.js.
-// Only visible, nativeAsk, nativeBusy and nativeStyle read layout.
+// test/page-reader-contract.test.mjs checks the answer structure against the hand-written pages in
+// test/fixtures/page/. Loads before selection/pill.js, bookmarks/content.js and new-chat/content.js.
+// Only visible, composer, workMode, nativeAsk, nativeBusy and nativeStyle read layout.
 (() => {
   // ---- Answers, as bookmarks read them. An answer root is the element whose children are an
   // answer's blocks: the markdown root, or in ChatGPT's Dil renderer the response root nested
@@ -25,12 +25,8 @@
     '[data-message-author-role="assistant"][data-message-id], [data-chatgpt-selection-message-id]';
   // A turn: ChatGPT's block of one question and its answer, keyed by the question's message id.
   const TURN = '[data-turn-key]';
-  // ---- Ask in branch's readings. A reply: the markdown root or the assistant role wrapper, so a
-  // reply's role wrapper counts with what it holds outside its markdown root. Its loose turn also
-  // takes ChatGPT's older turn wrappers, to keep a reply's buttons apart from a later turn's.
-  const REPLY =
-    '[data-markdown-text-style="assistant-message"], [data-message-author-role="assistant"]';
-  const LOOSE_TURN = '[data-turn-key], [data-testid^="conversation-turn-"], article';
+  // The message box: ChatGPT's ProseMirror editor (live, 2026-11-07).
+  const COMPOSER = '.ProseMirror[contenteditable="true"][role="textbox"]';
 
   const elementOf = (node) => (node?.nodeType === 1 ? node : node?.parentElement);
   const closest = (node, selector) => elementOf(node)?.closest(selector) || null;
@@ -44,9 +40,8 @@
     return id ? { root, id } : null;
   };
 
-  // ---- ChatGPT's "Ask ChatGPT" selection toolbar. Labels in English and Simplified Chinese, as
-  // seen on the live page (2026-11-07). sideChat: the same toolbar also offers "Ask in side chat",
-  // which only Work mode has.
+  // ---- Labels in English and Simplified Chinese, as seen on the live page (2026-11-07): ChatGPT's
+  // "Ask ChatGPT" selection button, and the Work mode composer's.
   const exact = (...names) => new RegExp(`^(?:${names.join('|')})$`);
   const labels = {
     nativeAsk: exact(
@@ -56,7 +51,7 @@
       '问问 ChatGPT',
       '向 ChatGPT 提问',
     ),
-    sideChat: exact('Ask in side chat', '在侧边聊天中提问'),
+    workComposer: exact('Work with ChatGPT', '使用 ChatGPT Work'),
   };
   const visible = (el) => {
     if (!el?.isConnected || !el.getClientRects().length) return false;
@@ -64,12 +59,24 @@
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
   };
   const label = (el) => (el.getAttribute('aria-label') || el.textContent || '').trim();
+  const composer = () => [...document.querySelectorAll(COMPOSER)].find(visible) || null;
+  // Work mode, read from the visible composer: its form has data-composer-placement without
+  // data-chatgpt-composer, or the composer's label is Work mode's.
+  const workMode = () => {
+    const editor = composer(),
+      form = editor?.closest('form');
+    return (
+      (!!form?.hasAttribute('data-composer-placement') &&
+        !form.hasAttribute('data-chatgpt-composer')) ||
+      labels.workComposer.test(editor?.getAttribute('aria-label') || '')
+    );
+  };
   // ChatGPT's own "Ask ChatGPT" selection button, and the box that draws its toolbar, whose
   // geometry and colors Butter's pill copies: the nearest element with a background that covers
   // the button and is less than twice its height, found on the button's first ancestors or on a
   // child of one. Live on 2026-11-07 that box was an ancestor. Since 2026-12-17 it is a layer beside
-  // the button row, which can hold "Comment" (and "Ask in side chat" in Work mode) after "Ask
-  // ChatGPT". With no such box, the button itself.
+  // the button row, which can hold "Ask in side chat" and "Comment" after "Ask ChatGPT". With no
+  // such box, the button itself.
   // Live (2026-11-07) the button is transparent at rest and, while hovered, tints only itself with
   // no radius or shadow; that tint is not the box, so a hovered, pressed or focused button is
   // skipped and the toolbar box under it is still found.
@@ -100,15 +107,7 @@
         }
       el = el.parentElement;
     }
-    let sideChat = false;
-    for (let el = button.parentElement, i = 0; el && el !== document.body && i < 4; i++) {
-      sideChat = [...el.querySelectorAll('button, [role="button"]')].some((b) =>
-        labels.sideChat.test(label(b)),
-      );
-      if (sideChat) break;
-      el = el.parentElement;
-    }
-    return { button, box, sideChat };
+    return { button, box };
   };
   // The label's text style is copied whole, so both labels render alike. Live (2026-11-07) the label
   // is the button's own text: 14px/18px, weight 400, ChatGPT's font stack, and antialiased smoothing,
@@ -161,10 +160,9 @@
       [...document.querySelectorAll(TURN)].find((t) => t.getAttribute('data-turn-key') === key) ??
       null,
     turnKeyOf: (node) => closest(node, TURN)?.getAttribute('data-turn-key') ?? null,
-    // Ask in branch: the reply `node` is in, the replies under `root`, and the loose turn.
-    replyOf: (node) => closest(node, REPLY),
-    replies: (root = document) => [...root.querySelectorAll(REPLY)],
-    looseTurnOf: (node) => closest(node, LOOSE_TURN),
+    // The visible message box, or null; whether the page is in Work mode.
+    composer,
+    workMode,
     // ChatGPT's selection toolbar.
     labels,
     visible,

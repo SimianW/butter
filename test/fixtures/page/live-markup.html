@@ -7,7 +7,6 @@
   Code blocks are ChatGPT's code widget (a [data-code-block] surface); tables sit in a frame with a
   scrolling viewport and an empty edges layer. Sources: extension/bookmarks/content.js,
   lab/harness/bookmarks/fixture.mjs (MARKUP=live), lab/harness/dil-tables-widgets.mjs.
-  Only the markdown root is a reply here: there is no role wrapper.
 -->
 <html>
   <head>
@@ -18,7 +17,7 @@
     <main>
       <div class="thread-scroll-container">
         <div>
-          <article data-turn-key="q-live-1" data-testid="conversation-turn-1" data-expect-loose-turn>
+          <article data-turn-key="q-live-1" data-testid="conversation-turn-1">
             <div class="user"><div data-user-message-bubble>Explain VACUUM in one breath.</div></div>
             <div
               data-chatgpt-selection-conversation-id="c-live"
@@ -29,7 +28,6 @@
                 class="markdown prose"
                 data-expect-answer="a-live-1"
                 data-expect-question="q-live-1"
-                data-expect-reply
               >
                 <p data-expect-para="0">VACUUM reclaims space held by dead rows.</p>
                 <h3 data-expect-para="1">When it runs</h3>
@@ -66,7 +64,7 @@
           </article>
         </div>
         <div>
-          <article data-turn-key="q-live-2" data-testid="conversation-turn-2" data-expect-loose-turn>
+          <article data-turn-key="q-live-2" data-testid="conversation-turn-2">
             <div class="user"><div data-user-message-bubble>Thanks!</div></div>
             <div
               data-chatgpt-selection-conversation-id="c-live"
@@ -77,7 +75,6 @@
                 class="markdown prose"
                 data-expect-answer="a-live-2"
                 data-expect-question="q-live-2"
-                data-expect-reply
               >
                 <p data-expect-para="0">You're welcome.</p>
               </div>

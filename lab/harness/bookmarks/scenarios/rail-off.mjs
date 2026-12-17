@@ -1,5 +1,5 @@
 // The rail off and Butter paused (#54, #71): switched off live, the pill drops its Bookmark cell
-// and the dots hide while Ask in branch stays; from a fresh load neither the cell nor a dot shows
+// and the dots hide; from a fresh load neither the cell nor a dot shows
 // and the page reads no bookmarks; back on, question 7's dot returns.
 import { row } from '../fixture.mjs';
 
@@ -12,16 +12,16 @@ export default {
   store: [row(TURN, PARA)],
   async run(qa) {
     const { open, scrollTo, settings, rail, check, page, button, bookmark, pill, dotBeside, selectBlock, requests, dotCount } = qa;
-    // 7. Turning the rail off live drops the Bookmark cell and hides the dots at once; Ask in branch stays.
+    // 7. Turning the rail off live drops the Bookmark cell and hides the dots at once.
     await open('light');
     const live = await bookmark(TURN, PARA);
     await settings({ opts: { rail: false } });
     await page.waitForTimeout(300);
     const liveOff = await page.evaluate(() => getComputedStyle(document.querySelector('chatgpt-butter-nav')).display);
-    const branchOnly = await pill();
-    check('rail switched off live: the Bookmark cell and the dots hide; the pill keeps Ask in branch',
-      live.kept?.shown && !(await button()) && liveOff === 'none' && branchOnly.cells.map((c) => c.id).join() === 'branch',
-      { liveOff, cells: branchOnly.cells.map((c) => c.id) });
+    const left = await pill();
+    check('rail switched off live: the Bookmark cell, and so the pill, and the dots hide',
+      live.kept?.shown && !(await button()) && liveOff === 'none' && !left.shown,
+      { liveOff, cells: left.cells.map((c) => c.id) });
     await settings({});
     await page.evaluate(() => getSelection().removeAllRanges());
 

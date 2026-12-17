@@ -113,17 +113,21 @@ test('aria-keyshortcuts names keys as UI Events does, one shortcut with no space
 });
 
 test('a key is read from the worker, and a change is reported once', async () => {
-  const p = page([{ shortcut: 'Alt+Shift+Q' }, { shortcut: 'Alt+Shift+Q' }, { shortcut: '' }]);
+  const p = page([{ shortcut: 'Alt+Shift+O' }, { shortcut: 'Alt+Shift+O' }, { shortcut: '' }]);
   let changed = 0;
-  assert.equal(p.keys.key('branch'), null, 'not read yet');
-  await p.keys.read('branch', () => changed++);
-  assert.equal(p.keys.key('branch'), 'Alt+Shift+Q');
-  await p.keys.read('branch', () => changed++);
+  assert.equal(p.keys.key('new-chat'), null, 'not read yet');
+  await p.keys.read('new-chat', () => changed++);
+  assert.equal(p.keys.key('new-chat'), 'Alt+Shift+O');
+  await p.keys.read('new-chat', () => changed++);
   assert.equal(changed, 1, 'the same key again changes nothing');
-  await p.keys.read('branch', () => changed++);
-  assert.equal(p.keys.key('branch'), '', 'the key was removed');
+  await p.keys.read('new-chat', () => changed++);
+  assert.equal(p.keys.key('new-chat'), '', 'the key was removed');
   assert.equal(changed, 2);
-  assert.deepEqual(plain(p.sent[0]), { version: 1, type: 'butter-command-key', command: 'branch' });
+  assert.deepEqual(plain(p.sent[0]), {
+    version: 1,
+    type: 'butter-command-key',
+    command: 'new-chat',
+  });
 });
 
 test('a failed or malformed answer reads as no key', async () => {
@@ -141,11 +145,11 @@ test('keys are kept per command', async () => {
   const p = page([{ shortcut: 'Alt+Shift+M' }, { shortcut: '' }]);
   const changed = [];
   await p.keys.read('bookmark', () => changed.push('bookmark'));
-  await p.keys.read('branch', () => changed.push('branch'));
+  await p.keys.read('new-chat', () => changed.push('new-chat'));
   assert.equal(p.keys.key('bookmark'), 'Alt+Shift+M');
-  assert.equal(p.keys.key('branch'), '');
-  assert.deepEqual(changed, ['bookmark', 'branch']);
-  assert.deepEqual(plain(p.sent.map((m) => m.command)), ['bookmark', 'branch']);
+  assert.equal(p.keys.key('new-chat'), '');
+  assert.deepEqual(changed, ['bookmark', 'new-chat']);
+  assert.deepEqual(plain(p.sent.map((m) => m.command)), ['bookmark', 'new-chat']);
 });
 
 test('one read at a time per command; another command reads alongside it', async () => {
@@ -153,30 +157,30 @@ test('one read at a time per command; another command reads alongside it', async
   const pending = new Promise((resolve) => (answer = resolve));
   const p = page([() => pending, { shortcut: 'Alt+Shift+M' }]);
   let changed = 0;
-  const first = p.keys.read('branch', () => changed++);
-  await p.keys.read('branch', () => changed++); // still reading: not asked again
+  const first = p.keys.read('new-chat', () => changed++);
+  await p.keys.read('new-chat', () => changed++); // still reading: not asked again
   await p.keys.read('bookmark', () => {});
-  assert.deepEqual(plain(p.sent.map((m) => m.command)), ['branch', 'bookmark']);
-  answer({ shortcut: 'Alt+Shift+Q' });
+  assert.deepEqual(plain(p.sent.map((m) => m.command)), ['new-chat', 'bookmark']);
+  answer({ shortcut: 'Alt+Shift+O' });
   await first;
   assert.equal(changed, 1);
-  assert.equal(p.keys.key('branch'), 'Alt+Shift+Q');
+  assert.equal(p.keys.key('new-chat'), 'Alt+Shift+O');
 });
 
 test('a relayed command reaches its own handler only', () => {
   const p = page();
   const ran = [];
   p.keys.on('bookmark', () => ran.push('bookmark'));
-  p.keys.on('branch', () => ran.push('branch'));
-  p.relay({ version: 1, type: 'butter-command', command: 'branch' });
+  p.keys.on('new-chat', () => ran.push('new-chat'));
+  p.relay({ version: 1, type: 'butter-command', command: 'new-chat' });
   p.relay({ version: 1, type: 'butter-command', command: 'bookmark' });
-  p.relay({ version: 2, type: 'butter-command', command: 'branch' }); // another protocol version
+  p.relay({ version: 2, type: 'butter-command', command: 'new-chat' }); // another protocol version
   p.relay({ version: 1, type: 'butter-command', command: 'save-bug' });
-  p.relay({ version: 1, type: 'butter-branch-claimed', command: 'branch' });
+  p.relay({ version: 1, type: 'butter-bookmark-usage', command: 'new-chat' });
   p.relay(undefined);
-  assert.deepEqual(ran, ['branch', 'bookmark']);
+  assert.deepEqual(ran, ['new-chat', 'bookmark']);
 });
 
 test('the commands are a closed list', () => {
-  assert.deepEqual(plain(page().keys.COMMANDS), ['bookmark', 'branch', 'new-chat']);
+  assert.deepEqual(plain(page().keys.COMMANDS), ['bookmark', 'new-chat']);
 });

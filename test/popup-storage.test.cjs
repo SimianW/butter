@@ -17,7 +17,7 @@ test('the popup has one card; the usage bar and the storage line are gone', asyn
   assert.equal([...f.html().matchAll(/<div class="card[ "]/g)].length, 1);
   assert.deepEqual(
     rows(f.html()).map((r) => r.key),
-    ['rail', 'bookmarks', 'branch', 'streaming'],
+    ['rail', 'bookmarks', 'streaming'],
   );
   assert.doesNotMatch(f.html(), /class="(?:jar|use)/);
   // The row's label points at its own switch, so the Clear button inside it is not the label's control.
@@ -94,7 +94,7 @@ test('Clear on bookmarks asks first with the count; Cancel puts the row back; th
     'Clear',
     'Cancel',
   ]);
-  assert.equal(rows(f.html()).length, 3, 'the question replaces the whole row, switch and icon');
+  assert.equal(rows(f.html()).length, 2, 'the question replaces the whole row, switch and icon');
   f.clear('bookmarks', 'cancel');
   assert.equal(descriptions(f.html()).bookmarks, '12 saved, about 4 KB [Clear]');
   assert.equal(f.sent.filter((m) => m.type === 'butter-bookmark-clear').length, 0);

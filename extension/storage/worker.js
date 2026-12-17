@@ -1,11 +1,9 @@
 // The service worker: the install migration, the session's feature failures, and the
 // extension-origin IndexedDB that bookmarks (bookmarks/worker.js) keep, with one queue (`serial`)
-// for its requests. Branch, bookmarks and command keys load here.
+// for its requests. Bookmarks and command keys load here.
 /* exported database, request, serial -- bookmarks/worker.js uses them */
 importScripts(
   '../shared/status.js',
-  '../branch/logic.js',
-  '../branch/worker.js',
   '../bookmarks/model.js',
   '../bookmarks/worker.js',
   '../commands/keys.js',

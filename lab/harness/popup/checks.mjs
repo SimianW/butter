@@ -2,10 +2,10 @@
 // the fresh-install check and the scrolling of a state taller than the popup.
 import assert from 'node:assert/strict';
 
-// The popup's one height (#158), popup.css's --popup-height: the normal popup (417 px) plus the dev
+// The popup's one height (#158), popup.css's --popup-height: the normal popup (364 px) plus the dev
 // build's 46 px card. Every store state is exactly this tall and nothing in it overflows, so the
 // footer never moves.
-export const POPUP_HEIGHT = 463;
+export const POPUP_HEIGHT = 410;
 // Asserts the shown state's height and that its content fits; returns the height.
 export async function checkFixedHeight(page, state) {
   const m = await page.evaluate(() => ({
@@ -36,14 +36,14 @@ export const seedStores = (worker, bookmarks) =>
     await new Promise((ok, no) => ((tx.oncomplete = ok), (tx.onerror = () => no(tx.error))));
   }, bookmarks);
 
-// A fresh profile is a real install: the worker writes the settings marker (defaults version 4),
+// A fresh profile is a real install: the worker writes the settings marker (defaults version 6),
 // the rail and Bookmarks read on, and a ChatGPT page (a local fixture; every other request is
 // refused) has them on and shows no consent card. Returns what it saw.
 export async function checkFreshInstall(browser, worker) {
   const stored = async () => (await worker.evaluate(() => chrome.storage.local.get('butter'))).butter;
   for (let i = 0; i < 50 && !(await stored())?.defaultsVersion; i++) await new Promise((r) => setTimeout(r, 100));
   const butter = await stored();
-  assert.equal(butter?.defaultsVersion, 4, `the install event wrote no version 4 marker: ${JSON.stringify(butter)}`);
+  assert.equal(butter?.defaultsVersion, 6, `the install event wrote no version 6 marker: ${JSON.stringify(butter)}`);
   const opts = await worker.evaluate((b) => ButterStatus.normalize(b).opts, butter);
   assert.deepEqual([opts.rail, opts.bookmark], [true, true], 'a new install: the rail and Bookmarks on');
   const tab = await browser.newPage({ viewport: { width: 1400, height: 900 } });
