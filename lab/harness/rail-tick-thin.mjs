@@ -254,7 +254,6 @@ for (const method of methods) {
                   container: true,
                   throttle: true,
                   rail: true,
-                  branch: true,
                   bookmark: true,
                 },
               },

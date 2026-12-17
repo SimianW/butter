@@ -1,6 +1,6 @@
 // The popup's Bookmarks switch (#108), clicked in the real popup page: off live, the pill drops its
-// Bookmark cell, the dots go and the shortcut saves nothing, while the saved bookmark stays in the
-// store and the rail and Ask in branch stay; on again, the dot returns without a reload and the
+// Bookmark cell (and with it the pill), the dots go and the shortcut saves nothing, while the saved
+// bookmark stays in the store and the rail stays; on again, the dot returns without a reload and the
 // Bookmark cell is back.
 import { row } from '../fixture.mjs';
 
@@ -31,7 +31,7 @@ export default {
     await selectBlock(2, 1);
     await page.waitForTimeout(500);
     const cells = (await pill()).cells.map((c) => c.id).join();
-    check('off: the pill shows Ask in branch and no Bookmark cell', cells === 'branch' && !(await button()), { cells });
+    check('off: no Bookmark cell, so no pill', cells === '' && !(await button()), { cells });
     const before = (await stored()).length;
     await shortcut();
     await page.evaluate(() => getSelection().removeAllRanges());

@@ -1,14 +1,16 @@
 // ChatGPT's selection toolbar as the page reader (extension/page/reader.js) finds it, in real
 // Chromium: nativeAsk()'s box is what the pill sits after and copies, so it must span the whole
 // toolbar, every ChatGPT button in it, whichever shape ChatGPT draws it in. Each page below is a
-// toolbar with no chat text, its shape copied from the live page on the date it names.
+// toolbar with no chat text, its shape copied from the live page on the date it names. The last
+// test loads the pill (extension/selection/pill.js) too and checks it shows after that toolbar.
 // Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
-const reader = fileURLToPath(new URL('../extension/page/reader.js', import.meta.url));
+const ext = (file) => fileURLToPath(new URL(`../extension/${file}`, import.meta.url));
+const reader = ext('page/reader.js');
 
 const CSS = `<style>
   body { margin: 0; font: 14px sans-serif; }
@@ -20,7 +22,7 @@ const CSS = `<style>
 </style>`;
 
 // 2026-12-17: the background is a layer beside the button row, not an ancestor of the buttons, and
-// the row can hold more buttons after "Ask ChatGPT" ("Comment"; "Ask in side chat" in Work mode).
+// the row can hold more buttons after "Ask ChatGPT" ("Ask in side chat", "Comment").
 const layered = (buttons) => `${CSS}
 <div class="bar"><div style="position: relative; isolation: isolate; width: fit-content">
   <div data-layer style="position: absolute; inset: 0; pointer-events: none; background: rgb(48, 48, 48);
@@ -40,6 +42,7 @@ const boxed = `${CSS}
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.18)"><button>Ask ChatGPT</button></div></div>`;
 
 const ASK = '<button>Ask ChatGPT</button>',
+  SIDE_CHAT = '<button>Ask in side chat</button>',
   COMMENT = '<button>Comment</button>';
 
 let browser;
@@ -48,9 +51,9 @@ before(async () => {
 });
 after(() => browser?.close());
 
-/* global document -- read() evaluates in the page */
+/* global document, getSelection -- read() and the pill test evaluate in the page */
 // The reader's answer on `html`, after `act(page)`: the box's and the drawn layer's rects, the
-// rightmost button edge in the toolbar, the copied background and Work mode.
+// rightmost button edge in the toolbar and the copied background.
 async function read(html, act) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
   try {
@@ -73,7 +76,6 @@ async function read(html, act) {
           ...[...document.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right),
         ),
         background: R.nativeStyle(native).backgroundColor,
-        sideChat: native.sideChat,
       };
     });
   } finally {
@@ -109,10 +111,10 @@ test('the Chinese toolbar is found the same way: only "Ask ChatGPT" is read by n
   assert.deepEqual(r.box, r.layer);
 });
 
-test('Work mode is still read from the toolbar’s row', async () => {
-  const r = await read(layered([ASK, '<button>Ask in side chat</button>', COMMENT]));
-  assert.equal(r.sideChat, true);
+test('the box spans "Ask ChatGPT", "Ask in side chat" and "Comment"', async () => {
+  const r = await read(layered([ASK, SIDE_CHAT, COMMENT]));
   assert.deepEqual(r.box, r.layer);
+  assert.ok(r.box.right >= r.lastButtonRight);
 });
 
 test('the older toolbar, a box around "Ask ChatGPT", keeps its placement', async () => {
@@ -128,4 +130,44 @@ test('with no toolbar-sized background around the button, the box is the button'
   const panel = `${CSS}<div style="width: 600px; height: 400px; background: rgb(48, 48, 48)">
     <div><div><div>${ASK}</div></div></div></div>`;
   assert.equal((await read(panel)).isButton, true, 'a panel around it');
+});
+
+// Since 2026-12-17 ChatGPT's toolbar offers "Ask in side chat" in ordinary chats too. The pill
+// shows its Bookmark cell after that whole toolbar, as it does after any other.
+test('the pill shows its Bookmark cell after a toolbar that offers "Ask in side chat"', async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
+  try {
+    await page.setContent(
+      `<p id="answer">Answer text to select.</p>${layered([ASK, SIDE_CHAT, COMMENT])}`,
+    );
+    for (const file of ['shared/theme.js', 'page/reader.js', 'selection/pill.js'])
+      await page.addScriptTag({ path: ext(file) });
+    await page.evaluate(() => {
+      globalThis.ButterPill.register({
+        id: 'bookmark',
+        feature: ['rail', 'bookmark'],
+        icon: '<svg></svg>',
+        label: () => 'Bookmark selection',
+        keys: () => '',
+        shortcut: () => '',
+        wants: () => true,
+        activate() {},
+      });
+      getSelection().selectAllChildren(document.getElementById('answer'));
+    });
+    const pill = await page.waitForFunction(() => {
+      const pill = document.querySelector('chatgpt-butter-pill')?.shadowRoot.querySelector('.pill');
+      if (!pill?.hasAttribute('data-on')) return null;
+      return {
+        cells: [...pill.children].map((b) => b.getAttribute('aria-label')),
+        left: pill.getBoundingClientRect().left,
+        toolbarRight: document.querySelector('[data-layer]').getBoundingClientRect().right,
+      };
+    });
+    const r = await pill.jsonValue();
+    assert.deepEqual(r.cells, ['Bookmark selection']);
+    assert.equal(r.left, r.toolbarRight + 4, '4 px after the whole toolbar');
+  } finally {
+    await page.close();
+  }
 });

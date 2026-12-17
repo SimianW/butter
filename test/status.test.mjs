@@ -1,6 +1,6 @@
 // The status model (shared/status.js): option defaults and groups, switches over engagement, which
-// failures persist and which clear, master status, and the branch and bookmark groups. Unit seam,
-// pure functions.
+// failures persist and which clear, master status, the bookmark group, and the install and update
+// migration. Unit seam, pure functions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import status from '../extension/shared/status.js';
@@ -52,18 +52,17 @@ test('groups preserve old option values, default a missing key on, and toggle al
     },
   };
   const migrated = status.normalize(old);
-  assert.equal(migrated.opts.branch, true);
+  assert.equal(migrated.opts.bookmark, true);
   assert.equal(migrated.custom, 42);
   assert.equal(migrated.opts.future, false);
   assert.equal(status.groupOn(migrated, 'streaming'), false);
   assert.deepEqual(status.groups, {
     streaming: ['container', 'throttle'],
     rail: ['rail'],
-    branch: ['branch'],
     bookmarks: ['bookmark'],
   });
   for (const group of Object.keys(status.groups)) {
-    // Keys missing from old values (such as branch) default on; start every group from off.
+    // Keys missing from old values (such as bookmark) default on; start every group from off.
     const start = status.groupOn(migrated, group) ? status.toggleGroup(migrated, group) : migrated;
     const on = status.toggleGroup(start, group);
     assert.ok(status.groups[group].every((key) => on.opts[key]));
@@ -114,24 +113,6 @@ test('only exercised failures persist; chat changes, unrelated successes and off
   assert.deepEqual(status.updateFailures(recovered, { rail: 'ok' }), {});
   assert.deepEqual(failed, { streaming: { throttle: true }, rail: { rail: true } });
 });
-test('Ask in branch defaults on, keeps an explicit off, and toggles as its own group', () => {
-  assert.equal(status.normalize().opts.branch, true);
-  assert.equal(status.normalize({ opts: { rail: false } }).opts.branch, true);
-  assert.equal(status.normalize({ opts: { branch: false } }).opts.branch, false);
-  assert.equal(status.groupOn({}, 'branch'), true);
-  const off = status.toggleGroup({ lang: 'zh', opts: { rail: true } }, 'branch');
-  assert.equal(off.opts.branch, false);
-  assert.equal(off.opts.rail, true);
-  assert.equal(status.classify({}, off).branch, 'off');
-  assert.equal(status.toggleGroup(off, 'branch').opts.branch, true);
-});
-test('a branch failure is kept as its own group and cleared only by a branch success', () => {
-  const failed = status.updateFailures({}, { branch: 'fail' });
-  assert.deepEqual(failed, { branch: { branch: true } });
-  assert.deepEqual(status.updateFailures(failed, { branch: 'idle', rail: 'ok' }), failed);
-  assert.deepEqual(status.updateFailures(failed, { branch: 'off' }), failed);
-  assert.deepEqual(status.updateFailures(failed, { branch: 'ok' }), {});
-});
 test('Bookmarks default on, keep an explicit off, survive unknown values, and toggle as their own group', () => {
   assert.equal(status.normalize().opts.bookmark, true);
   assert.equal(status.normalize({ opts: { rail: false } }).opts.bookmark, true);
@@ -177,10 +158,10 @@ test('the settings marker survives normalizing', () => {
   assert.ok(marked.defaultsVersion >= 1);
 });
 
-test('install stamps defaults version 5: the rail and Bookmarks read on', () => {
+test('install stamps defaults version 6: the rail and Bookmarks read on', () => {
   for (const value of [undefined, {}, { lang: 'zh', bookmarkNotice: 'acknowledged' }]) {
     const next = status.migrate(value, 'install');
-    assert.deepEqual(next, { ...value, defaultsVersion: 5 });
+    assert.deepEqual(next, { ...value, defaultsVersion: 6 });
     const s = status.normalize(next);
     assert.deepEqual([s.opts.rail, s.opts.bookmark], [true, true]);
     assert.equal(status.migrate(next, 'update'), undefined, 'a later update changes nothing');
@@ -188,12 +169,14 @@ test('install stamps defaults version 5: the rail and Bookmarks read on', () => 
 });
 
 // What an update must keep: every field but the removed features' settings (Smoother scrolling's
-// older and seek, the layouts' consent and switch, Smoother streaming's cv) and the marker.
+// older and seek, the layouts' consent and switch, Smoother streaming's cv, Ask in branch's switch)
+// and the marker.
+const RETIRED = ['older', 'seek', 'layout', 'cv', 'branch'];
 const without = (v) => {
   const copy = structuredClone(v || {});
   delete copy.defaultsVersion;
   delete copy.layoutConsent;
-  for (const key of ['older', 'seek', 'layout', 'cv']) delete copy.opts?.[key];
+  for (const key of RETIRED) delete copy.opts?.[key];
   if (copy.opts && !Object.keys(copy.opts).length) delete copy.opts;
   return copy;
 };
@@ -201,7 +184,8 @@ const without = (v) => {
 test("an update from any earlier version drops the removed features' settings and keeps the rest", () => {
   // v0.1.0-alpha.22 and earlier store no defaultsVersion; their rail and Bookmarks were on unless
   // stored false, as they read now. Builds of main since #164 stamped 1, alpha.23 and alpha.24 2,
-  // builds with Remember long-chat layouts removed 3, and builds with Smoother scrolling removed 4.
+  // builds with Remember long-chat layouts removed 3, builds with Smoother scrolling removed 4, and
+  // builds with Smoother streaming's cv removed 5.
   for (const value of [
     undefined,
     {},
@@ -217,13 +201,14 @@ test("an update from any earlier version drops the removed features' settings an
     { defaultsVersion: 2, layoutConsent: 'declined', opts: { layout: false } },
     { defaultsVersion: 3, opts: { older: false, seek: true, branch: false } },
     { defaultsVersion: 4, opts: { cv: true, throttle: false } },
+    { defaultsVersion: 5, opts: { branch: true, rail: false } },
   ]) {
     const before = structuredClone(value);
     const next = status.migrate(value, 'update');
     assert.deepEqual(value, before, 'the old value is not changed in place');
-    assert.equal(next.defaultsVersion, 5);
+    assert.equal(next.defaultsVersion, 6);
     assert.equal('layoutConsent' in next, false, JSON.stringify(value));
-    for (const key of ['older', 'seek', 'layout', 'cv'])
+    for (const key of RETIRED)
       assert.equal(key in (next.opts ?? {}), false, `${key} in ${JSON.stringify(value)}`);
     assert.deepEqual(without(next), without(value));
     const s = status.normalize(next),
@@ -236,35 +221,37 @@ test("an update from any earlier version drops the removed features' settings an
   }
 });
 
-test('the update to version 5 keeps every other setting as stored', () => {
-  const v4 = {
-    defaultsVersion: 4,
-    enabled: false,
-    lang: 'zh',
-    bookmarkNotice: 'acknowledged',
-    opts: { older: true, seek: true, rail: false, bookmark: true, cv: false, future: 1 },
-  };
-  assert.deepEqual(status.migrate(v4, 'update'), {
-    defaultsVersion: 5,
-    enabled: false,
-    lang: 'zh',
-    bookmarkNotice: 'acknowledged',
-    opts: { rail: false, bookmark: true, future: 1 },
-  });
+test('the update to version 6 deletes the stored Ask in branch switch and keeps every other setting', () => {
+  for (const branch of [true, false]) {
+    const v5 = {
+      defaultsVersion: 5,
+      enabled: false,
+      lang: 'zh',
+      bookmarkNotice: 'acknowledged',
+      opts: { branch, rail: false, bookmark: true, throttle: false, future: 1 },
+    };
+    assert.deepEqual(status.migrate(v5, 'update'), {
+      defaultsVersion: 6,
+      enabled: false,
+      lang: 'zh',
+      bookmarkNotice: 'acknowledged',
+      opts: { rail: false, bookmark: true, throttle: false, future: 1 },
+    });
+  }
   // Chrome can report a reinstall over kept settings as an install: it deletes them too.
   assert.deepEqual(
     status.migrate(
       {
-        defaultsVersion: 5,
+        defaultsVersion: 6,
         layoutConsent: 'granted',
-        opts: { layout: true, seek: true, cv: true, rail: false },
+        opts: { layout: true, seek: true, cv: true, branch: false, rail: false },
       },
       'install',
     ),
-    { defaultsVersion: 5, opts: { rail: false } },
+    { defaultsVersion: 6, opts: { rail: false } },
   );
-  for (const key of ['older', 'seek', 'layout', 'cv'])
-    assert.equal(status.keys.includes(key), false);
+  for (const key of RETIRED) assert.equal(status.keys.includes(key), false);
+  assert.equal('branch' in status.groups, false);
   assert.deepEqual(status.retiredKeys, ['butterLayoutCleared', 'butterLayoutMigrated']);
 });
 

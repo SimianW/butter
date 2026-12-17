@@ -16,7 +16,7 @@
   // What a press does, from the page's facts at the press:
   // - url: the page's URL;
   // - paused: Butter's main switch is off;
-  // - work: the page is in Work mode (ButterBranch.isWorkMode);
+  // - work: the page is in Work mode (ButterPageReader.workMode);
   // - noTurns: no turns are shown (the page holds no sent message yet).
   // Returns { kind: 'none' }, { kind: 'focus' } (focus the visible message box) or
   // { kind: 'go', path } (navigate to path). The rules are checked in this order.

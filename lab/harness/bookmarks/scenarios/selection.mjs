@@ -102,9 +102,8 @@ export default {
     await page.waitForTimeout(400);
     await page.mouse.move(10, 10);
     const zhTip = await hoverCell('bookmark');
-    check('in Chinese the Bookmark cell and its label read 为选中内容加书签, Ask in branch 在分支中问',
-      zhTip?.tip?.text === '为选中内容加书签' && zhTip.cells.find((c) => c.id === 'bookmark')?.name === '为选中内容加书签' &&
-        zhTip.cells.find((c) => c.id === 'branch')?.name === '在分支中问',
+    check('in Chinese the Bookmark cell and its label read 为选中内容加书签',
+      zhTip?.tip?.text === '为选中内容加书签' && zhTip.cells.find((c) => c.id === 'bookmark')?.name === '为选中内容加书签',
       { tip: zhTip?.tip, cells: zhTip?.cells.map((c) => c.name) });
     await settings({});
     await page.evaluate(() => getSelection().removeAllRanges());

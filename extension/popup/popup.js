@@ -4,8 +4,6 @@
 // and language changes back to chrome.storage.local. Formatting and the clear flow are in
 // popup/model.js.
 const I = {
-  branch:
-    '<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
   zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
   list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
   bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
@@ -25,7 +23,6 @@ const T = {
     groups: {
       rail: ['list', '问题导航条', '右侧列出你问过的问题，点一下就跳过去'],
       bookmarks: ['bookmark', '书签', '选中文字，标记位置，随时跳回'],
-      branch: ['branch', '在分支中问', '选中文字，在新分支里提问'],
       streaming: ['zap', '回答生成时更顺', '长回答输出时少卡一些，尽力而为'],
     },
     clear: '清除',
@@ -51,7 +48,6 @@ const T = {
     groups: {
       rail: ['list', 'Question rail', 'Click a question on the right to jump'],
       bookmarks: ['bookmark', 'Bookmarks', 'Select text, mark the spot to jump back'],
-      branch: ['branch', 'Ask in branch', 'Select text, ask about it in a new branch'],
       streaming: ['zap', 'Smoother streaming', 'Less lag in long answers. Best effort.'],
     },
     clear: 'Clear',

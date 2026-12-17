@@ -11,7 +11,6 @@
     'container',
     'throttle',
     'rail',
-    'branch',
     'lang',
     'streaming',
     // the conversation event's per-page ordinal

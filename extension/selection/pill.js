@@ -1,27 +1,21 @@
 // Isolated world. The selection pill (#77): Butter's icon buttons for a selection, in one pill 4 px
-// right of ChatGPT's selection toolbar, "Ask ChatGPT" and any buttons after it such as "Comment"
-// (flipped to its left when there is no room), shown and hidden with it, and never in Work mode
-// (its toolbar offers "Ask in side chat"). ChatGPT's button is
-// never touched. While ChatGPT's button is hovered, pressed or focused, the pill keeps the look it
-// copied at rest: background, radius, shadow and text colour.
-// Features register cells: Ask in branch (branch/content.js) and Bookmark (bookmarks/content.js).
-// Each has its own switch, so neither owns the pill. A cell is
+// right of ChatGPT's whole selection toolbar, "Ask ChatGPT" and any buttons after it such as "Ask
+// in side chat" and "Comment" (flipped to its left when there is no room), shown and hidden with
+// it. ChatGPT's toolbar is never touched. While ChatGPT's button is hovered, pressed or focused,
+// the pill keeps the look it copied at rest: background, radius, shadow and text colour.
+// Features register cells; today Bookmark (bookmarks/content.js) is the only one. A cell is
 // `{ id, feature, icon, label(), keys(), shortcut(), wants(), activate(), reset() }`: `feature` is
-// its switch in `data-butter-off`, or a list of switches that must all be on; `label()` its accessible name and hover label; `keys()` the key
-// hint shown in the label and `shortcut()` the same key for `aria-keyshortcuts` ('' for none);
-// `wants()` whether it shows for the current selection (read on selection change); `activate()`
-// runs on a primary pointerdown or a keyboard click; `reset()` (optional) when the pill goes. The
-// pill shows the cells whose switch is on and that want the selection, Ask in branch first.
-// `hold(range, { place, lost })` hides the pill while a feature works from the selection (Ask in
-// branch's question box): every frame it calls `place(anchor, area)`, `anchor` being where
-// ChatGPT's button last was relative to `range` (null if it never showed) and `area` the range's
-// box, until `release()`; `lost()` runs if the range leaves the page or Work mode shows.
+// its switch in `data-butter-off`, or a list of switches that must all be on; `label()` its
+// accessible name and hover label; `keys()` the key hint shown in the label and `shortcut()` the
+// same key for `aria-keyshortcuts` ('' for none); `wants()` whether it shows for the current
+// selection (read on selection change); `activate()` runs on a primary pointerdown or a keyboard
+// click; `reset()` (optional) when the pill goes. The pill shows the cells whose switch is on and
+// that want the selection, in the order they registered.
 // Geometry follows the approved mockup: 30 px high, 32 px per cell with a 1 px divider (one cell
 // alone 30 × 30), the label 8 px below after 300 ms of hover, switching at once between cells.
-// This script loads before both features' scripts, after page/reader.js; ChatGPT's button is found
+// This script loads before the features' scripts, after page/reader.js; ChatGPT's toolbar is found
 // through the page reader (ButterPageReader), which is read only once a selection exists.
 (() => {
-  const ORDER = ['branch', 'bookmark'];
   const GAP = 4, // px between ChatGPT's toolbar and the pill
     EDGE = 8, // px the pill keeps from the window's right edge
     CELL = 32,
@@ -61,14 +55,13 @@ svg { display: block; width: 16px; height: 16px; }
     tip,
     tipLabel,
     tipKeys;
-  let ids = [], // the cells shown for the current selection, in ORDER
+  let ids = [], // the cells shown for the current selection, in registration order
     range = null, // that selection
     path = '',
-    held = null, // { range, place, lost } while a feature holds the selection
     frame = 0,
     native = null,
     nativeAt = 0,
-    last = null, // ChatGPT's button relative to the selection: { dx, dy, width, height, style }
+    look = null, // ChatGPT's toolbar look, as copied at rest
     checkTimer = 0,
     tipFor = null, // the cell whose label shows
     tipTimer = 0,
@@ -109,7 +102,7 @@ svg { display: block; width: 16px; height: 16px; }
       hideTip();
     });
   };
-  // In <body>, as Ask in branch's UI: ChatGPT can replace <html> or <body>.
+  // In <body>, re-attached each time it draws: ChatGPT can replace <html> or <body>.
   const attach = () => {
     const parent = document.body || document.documentElement;
     if (host.parentNode !== parent) parent.append(host);
@@ -202,7 +195,7 @@ svg { display: block; width: 16px; height: 16px; }
     tip.style.top = `${Math.round(p.bottom + TIP_GAP)}px`;
   };
 
-  // The pill at `anchor` (ChatGPT's button), or hidden with null.
+  // The pill at `anchor` (the box of ChatGPT's toolbar), or hidden with null.
   const draw = (anchor, style) => {
     if (!anchor || !ids.length) {
       pill?.removeAttribute('data-on');
@@ -228,51 +221,26 @@ svg { display: block; width: 16px; height: 16px; }
     if (tipFor) placeTip();
   };
 
-  // Follow ChatGPT's button every frame while a selection is shown or held.
+  // Follow ChatGPT's toolbar every frame while a selection is shown.
   function tick() {
     frame = 0;
-    const h = held,
-      r = h ? h.range : range;
-    if (!r) return;
-    if (!r.startContainer.isConnected || (!h && location.pathname !== path)) return lost();
-    if (!h) {
-      const live = ids.filter((id) => !off(cells.get(id).feature));
-      if (!live.length) return hide();
-      if (live.length !== ids.length) render(live);
-    }
+    if (!range) return;
+    if (!range.startContainer.isConnected || location.pathname !== path) return hide();
+    const live = ids.filter((id) => !off(cells.get(id).feature));
+    if (!live.length) return hide();
+    if (live.length !== ids.length) render(live);
     const P = globalThis.ButterPageReader;
-    if (!P) return lost();
+    if (!P) return hide();
     const now = performance.now();
     if (!native || !P.visible(native.box) || now - nativeAt > 250) {
       native = P.nativeAsk();
       nativeAt = now;
     }
-    // ChatGPT's toolbar offers "Ask in side chat": Work mode, where Butter shows nothing.
-    if (native?.sideChat) return lost();
-    const area = r.getBoundingClientRect();
     if (native) {
-      const n = native.box.getBoundingClientRect();
       // While ChatGPT's button is hovered, pressed or focused, keep the look it had at rest.
-      const busy = P.nativeBusy(native);
-      last = {
-        dx: n.left - area.left,
-        dy: n.top - area.bottom,
-        width: n.width,
-        height: n.height,
-        style: busy && last?.style ? last.style : P.nativeStyle(native),
-      };
-    } else if (!h) last = null;
-    let anchor = null;
-    if (last) {
-      anchor = { left: area.left + last.dx, top: area.bottom + last.dy };
-      anchor.right = anchor.left + last.width;
-      anchor.bottom = anchor.top + last.height;
-    }
-    if (h) {
-      draw(null);
-      h.place(anchor, area);
-      if (held !== h) return; // the owner let go while placing
-    } else draw(anchor, last?.style);
+      if (!look || !P.nativeBusy(native)) look = P.nativeStyle(native);
+      draw(native.box.getBoundingClientRect(), look);
+    } else draw(null);
     frame = requestAnimationFrame(tick);
   }
   const follow = () => {
@@ -283,12 +251,8 @@ svg { display: block; width: 16px; height: 16px; }
   function check() {
     clearTimeout(checkTimer);
     checkTimer = 0;
-    if (held) return;
     const s = getSelection();
-    const next = ORDER.filter((id) => {
-      const c = cells.get(id);
-      return !!c && !off(c.feature) && !!c.wants();
-    });
+    const next = [...cells.values()].filter((c) => !off(c.feature) && !!c.wants()).map((c) => c.id);
     if (!s || !s.rangeCount || s.isCollapsed || !next.length) return hide();
     range = s.getRangeAt(0).cloneRange();
     path = location.pathname;
@@ -300,15 +264,10 @@ svg { display: block; width: 16px; height: 16px; }
     checkTimer = 0;
     cancelAnimationFrame(frame);
     frame = 0;
-    held = range = native = last = null;
+    range = native = look = null;
     draw(null);
     ids = [];
     for (const c of cells.values()) c.reset?.();
-  }
-  function lost() {
-    const h = held;
-    hide();
-    h?.lost?.();
   }
   document.addEventListener('selectionchange', () => {
     clearTimeout(checkTimer);
@@ -322,21 +281,6 @@ svg { display: block; width: 16px; height: 16px; }
     },
     // Read the selection, switches and labels again (a cell's predicate or label changed).
     update: () => check(),
-    hold(r, { place, lost: onLost }) {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      hovering = null;
-      held = { range: r, place, lost: onLost };
-      tick();
-    },
-    // Back to the page selection.
-    release() {
-      if (!held) return;
-      held = null;
-      cancelAnimationFrame(frame);
-      frame = 0;
-      check();
-    },
     hide,
   };
 })();

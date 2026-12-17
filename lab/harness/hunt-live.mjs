@@ -8,7 +8,7 @@
 // Sends are real: needs ALLOW_SENDS=1 and a lab whose labs.json "sends" is "opt-in", and a lab lock
 // you hold (LAB_OWNER). Never restores or releases the lab; the caller does.
 //   ALLOW_SENDS=1 LAB_ID=1 LAB_OWNER=<owner> EXT=<dir|''> FROM=0 TO=9 [CHAT=<url>] [SYNC=<dir>]
-//   [BRANCH=1] OUT=<dir> node lab/harness/hunt-live.mjs
+//   OUT=<dir> node lab/harness/hunt-live.mjs
 // Prints REPORT lines per turn, FAIL/PASS verdict lines, and UNMEASURED lines for a check with
 // nothing to measure, which neither passes nor fails; per-turn JSON goes to OUT/lab<N>.jsonl.
 // Exit 1 on any FAIL, 2 on a setup error.
@@ -19,7 +19,6 @@ import { execFileSync } from 'node:child_process';
 import { installHunt, coverage } from './hunt-page.mjs';
 import { readLockOwner, isNewAnswer, readConversation, markerSaved, opensAtEnd, barrier as syncBarrier, staleBarrierFiles } from './hunt-checks.mjs';
 import { extensionId } from './runner/options.mjs';
-import { butterDriver } from './driver/butter.mjs';
 import prompts from './hunt-prompts.mjs';
 
 const env = process.env;
@@ -70,7 +69,7 @@ if (EXT) {
   build = await w.evaluate(async () => {
     for (let i = 0; i < 100 && !((await chrome.storage.local.get('butter')).butter?.defaultsVersion >= 2); i++) await new Promise((r) => setTimeout(r, 50));
     const { butter } = await chrome.storage.local.get('butter');
-    const opts = Object.fromEntries(['container', 'throttle', 'rail', 'branch', 'bookmark'].map((k) => [k, true]));
+    const opts = Object.fromEntries(['container', 'throttle', 'rail', 'bookmark'].map((k) => [k, true]));
     await chrome.storage.local.set({ butter: { ...butter, enabled: true, opts: { ...butter?.opts, ...opts } } });
     return chrome.runtime.getManifest().version_name;
   });
@@ -269,7 +268,6 @@ try {
     httpErr.length = 0;
     results.push(r); jsonl(r);
   }
-  if (env.BRANCH === '1' && EXT) await branchCheck();
   verdict(!errors.butter.length, `${arm === 'butter' ? '' : 'control '}no-butter-errors`, errors.butter.slice(0, 5).join(' | '));
   report(`chatgpt console/page errors: ${errors.chatgpt}`);
   report(`unmeasured checks: ${unmeasuredN}`);
@@ -283,68 +281,3 @@ try {
 }
 await browser.close().catch(() => {});
 process.exit(fails ? 1 : 0);
-
-// Ask in branch with a real send: select a passage in an earlier answer, ask, and check the branch
-// tab gets a real streamed answer while the original tab stays put.
-async function branchCheck() {
-  await toEnd();
-  const drv = butterDriver({ page });
-  const box = await page.evaluate(() => {
-    const vis = (el) => el.getClientRects().length && el.getBoundingClientRect().width > 0;
-    const replies = [...document.querySelectorAll('[data-markdown-text-style="assistant-message"]')].filter(vis).slice(0, -1).reverse();
-    for (const reply of replies) {
-      const walk = document.createTreeWalker(reply, NodeFilter.SHOW_TEXT);
-      for (let n; (n = walk.nextNode()); ) {
-        if (n.textContent.trim().length < 40 || n.parentElement.closest('.katex, math, code, pre, button, svg, a, table')) continue;
-        n.parentElement.scrollIntoView({ block: 'center', behavior: 'instant' });
-        const s = n.textContent.search(/\S/), rg = document.createRange();
-        rg.setStart(n, s); rg.setEnd(n, s + 30);
-        const rect = rg.getClientRects()[0];
-        if (rect) return { x1: rect.left + 1, x2: rect.right - 1, y: rect.top + rect.height / 2 };
-      }
-    }
-    return null;
-  });
-  if (!box) return verdict(false, 'branch passage', 'no plain-text passage found');
-  await pause(800);
-  const before = await H('geo()'), url0 = page.url();
-  await drv.dragAcross(box);
-  await drv.cell('branch').waitFor({ timeout: 5000 });
-  await drv.cell('branch').click();
-  await page.locator('chatgpt-butter-branch textarea').fill('Explain this passage in two sentences.');
-  const opened = context.waitForEvent('page', { timeout: 30000 });
-  const t0 = Date.now();
-  await page.locator('chatgpt-butter-branch textarea').press('Enter');
-  const dest = await opened;
-  let state = null;
-  let answered = false;
-  while (Date.now() - t0 < 5 * 60000 && !dest.isClosed()) {
-    const sample = await dest.evaluate(() => {
-      const path = location.pathname;
-      const saved = /\/c\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/?$/i.test(path);
-      const users = document.querySelectorAll('[data-user-message-bubble]');
-      const lastUser = users[users.length - 1];
-      const prompt = lastUser?.textContent.includes('Explain this passage') ?? false;
-      const answers = [...document.querySelectorAll('[data-markdown-text-style="assistant-message"]')];
-      const answerLength = answers.reduce((max, answer) =>
-        lastUser && (lastUser.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING)
-          ? Math.max(max, answer.textContent.length) : max, 0);
-      return {
-        path: path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '<id>'),
-        saved, prompt, answerLength, users: users.length,
-        busy: !!document.querySelector('[data-talvt-turn-state="in_progress"]'),
-      };
-    }).catch(() => null);
-    if (sample) {
-      state = sample;
-      answered = state.saved && state.prompt && state.answerLength > 20 && !state.busy;
-      if (answered) break;
-    }
-    await pause(500);
-  }
-  const after = await H('geo()');
-  report(`branch: ${Date.now() - t0}ms, tab ${JSON.stringify(state)}, original scroll ${before.y}->${after.y}, original url same ${page.url() === url0}`);
-  verdict(answered, 'branch-answers', JSON.stringify(state));
-  verdict(page.url() === url0, 'branch-original-url', 'the original tab navigated');
-  await dest.close().catch(() => {});
-}

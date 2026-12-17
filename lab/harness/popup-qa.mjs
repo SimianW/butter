@@ -30,10 +30,8 @@ const { compareMockup } = mockupComparer({ browser, shots, profile, heights, liv
 const redesignMockup = process.env.BUTTER_REDESIGN_MOCKUP, redesignSide = process.env.BUTTER_REDESIGN_SIDE || 'after';
 assert.ok(['before', 'after'].includes(redesignSide), `BUTTER_REDESIGN_SIDE must be before or after, not ${redesignSide}`);
 const redesignStates = {
-  default: '13-en-branch-on-light', paused: '10-en-paused-light', 'rail-fault': '19-en-rail-fault-light',
-  'clear-confirm': '21-en-clear-confirm-light',
-  'branch-off': '14-en-branch-off-light', 'branch-fault': '15-en-branch-failed-light',
-  dark: '13-en-branch-on-dark', zh: '16-zh-branch-on-light',
+  default: '13-en-on-light', paused: '10-en-paused-light', 'rail-fault': '19-en-rail-fault-light',
+  'clear-confirm': '21-en-clear-confirm-light', dark: '13-en-on-dark', zh: '16-zh-on-light',
 };
 // Panels that cannot match, with the reason; they are still measured and reported.
 const redesignExcluded = {};
@@ -66,17 +64,15 @@ try {
     ['04-paused', { paused: true }], ['05-confirm', { clear: 'confirm', saved: true }], ['06-cleared', { clear: 'done', saved: true }],
     ['07-normal', {}], ['08-problem', { broken: true }],
     ['10-en-paused', { lang: 'en', paused: true }], ['11-melt', { animation: true }], ['12-melt', { animation: true }],
-    // Ask in branch (#30): on, off and failed in both languages; refs are panels of the approved mockup.
-    ['13-en-branch-on', { lang: 'en' }], ['14-en-branch-off', { lang: 'en', branch: false }],
-    ['15-en-branch-failed', { lang: 'en', broken: 'branch' }], ['16-zh-branch-on', { lang: 'zh' }],
-    ['17-zh-branch-off', { lang: 'zh', branch: false }], ['18-zh-branch-failed', { lang: 'zh', broken: 'branch' }],
+    // Every switch on, in both languages.
+    ['13-en-on', { lang: 'en' }], ['16-zh-on', { lang: 'zh' }],
     // English states for the #35 redesign panels.
     ['19-en-rail-fault', { lang: 'en', broken: true }],
     ['21-en-clear-confirm', { lang: 'en', clear: 'confirm', saved: true }],
     // The worst case: every group has failed, each on one line, with Bookmarks' Clear after its
     // fault; Smoother streaming's row shows none (best effort).
-    ['23-en-all-faults', { lang: 'en', saved: true, broken: ['streaming', 'rail', 'branch', 'bookmarks'] }],
-    ['24-zh-all-faults', { lang: 'zh', saved: true, broken: ['streaming', 'rail', 'branch', 'bookmarks'] }],
+    ['23-en-all-faults', { lang: 'en', saved: true, broken: ['streaming', 'rail', 'bookmarks'] }],
+    ['24-zh-all-faults', { lang: 'zh', saved: true, broken: ['streaming', 'rail', 'bookmarks'] }],
     // Bookmarks on with the rail off says what it needs.
     ...both('29-LANG-needs-rail', { opts: { rail: false } }),
     // The store build's tallest state: one fault on a storage row (its two-line text).
@@ -100,7 +96,7 @@ try {
     await page.evaluate(async config => {
       for (const st of Object.values(stores)) { clearTimeout(st.timer); st.clear = 'idle'; }
       fixtureConnected = !config.away;
-      const value = ButterStatus.normalize({ enabled: !config.paused && !config.animation, lang: config.lang || 'zh', opts: { branch: config.branch !== false, ...config.opts } });
+      const value = ButterStatus.normalize({ enabled: !config.paused && !config.animation, lang: config.lang || 'zh', opts: { ...config.opts } });
       const broken = config.broken === true ? ['rail'] : [config.broken || []].flat();
       await chrome.storage.session.set({ butterFailures: Object.fromEntries(broken.map(k => [k, { [k]: true }])) });
       await chrome.storage.local.set({ butter: value });
@@ -122,12 +118,10 @@ try {
     await page.evaluate(() => document.getAnimations().forEach(a => a.finish()));
     await page.evaluate(() => document.activeElement?.blur());
     assert.equal(await page.locator('body').evaluate(e => e.scrollWidth), 360);
-    // The master and four rows. The question replaces its row.
-    assert.equal(await page.locator('[role="switch"]').count(), 5 - (config.clear === 'confirm' ? 1 : 0));
+    // The master and three rows. The question replaces its row.
+    assert.equal(await page.locator('[role="switch"]').count(), 4 - (config.clear === 'confirm' ? 1 : 0));
     // The store popup has no dev script, so its slot renders nothing.
     assert.equal(await page.locator('.devtag, .card.dev').count(), 0, `${name}-${color} shows the dev card`);
-    assert.equal(await page.locator('[data-switch="branch"]').getAttribute('aria-checked'), String(config.branch !== false));
-    assert.equal(await page.locator('.row.bad [data-switch="branch"]').count(), [config.broken].flat().includes('branch') ? 1 : 0);
     assert.ok(!/待验证|Not yet checked/.test(await page.locator('body').innerText()));
     // With two or more faults, every faulted row's short text fits on one line.
     if (await page.locator('.row.bad').count() > 1) for (const [text, lines] of await page.locator('.row.bad .d').evaluateAll(list => list.map(e => {
@@ -183,18 +177,18 @@ try {
   const redesignRefs = redesignMockup
     ? await compareMockup(redesignMockup, Object.entries(redesignStates).map(([key, state]) => [`${key}-${redesignSide}`, state, redesignExcluded[`${key}-${redesignSide}`]]), `Redesign mockup (#35), ${redesignSide} panels (historical, report-only)`)
     : [];
-  // The branch switch writes only its own key.
+  // The Bookmarks switch writes only its own key.
   await page.bringToFront();
   // The last case may leave the clear flow open; the live checks start from idle.
   await page.evaluate(async () => {
     for (const st of Object.values(stores)) { clearTimeout(st.timer); st.clear = 'idle'; }
     await chrome.storage.local.set({ butter: ButterStatus.normalize({ lang: 'en', opts: { rail: true, bookmark: true } }) });
   });
-  await page.locator('[data-switch="branch"]').click();
-  await page.waitForFunction(async () => (await chrome.storage.local.get('butter')).butter.opts.branch === false);
+  await page.locator('[data-switch="bookmarks"]').click();
+  await page.waitForFunction(async () => (await chrome.storage.local.get('butter')).butter.opts.bookmark === false);
   assert.equal((await page.evaluate(() => chrome.storage.local.get('butter'))).butter.opts.rail, true);
-  await page.locator('[data-switch="branch"]').click();
-  await page.waitForFunction(async () => (await chrome.storage.local.get('butter')).butter.opts.branch === true);
+  await page.locator('[data-switch="bookmarks"]').click();
+  await page.waitForFunction(async () => (await chrome.storage.local.get('butter')).butter.opts.bookmark === true);
   // Each row is a label around its switch: a click on its description toggles exactly that group.
   const opts = async () => (await page.evaluate(() => chrome.storage.local.get('butter'))).butter.opts;
   const railRow = page.locator('.row', { has: page.locator('[data-switch="rail"]') });
@@ -238,8 +232,11 @@ try {
   assert.equal(await page.locator('.tg').first().evaluate(e => getComputedStyle(e).transitionDuration), '0s');
   await page.getByRole('button', { name: '中文', exact: true }).focus();
   assert.equal(await page.locator('.lang').evaluate(e => getComputedStyle(e).outlineStyle), 'solid');
+  // No bookmarks saved, so the Bookmarks row's fault has no Clear after it.
+  await seedStores(worker, 0);
   await page.evaluate(async () => {
-    await chrome.storage.session.set({ butterFailures: { rail: { rail: true }, branch: { branch: true } } });
+    await chrome.storage.session.set({ butterFailures: { rail: { rail: true }, bookmarks: { bookmark: true } } });
+    await refreshAll();
     prefs.enabled = true; render();
   });
   // Each broken group explains itself in its own row; nothing is aggregated elsewhere.
@@ -247,9 +244,9 @@ try {
   // Two faults: each row carries the short one-line text.
   const fault = 'Unavailable; resumes on its own.';
   assert.deepEqual(await page.locator('.row.bad').evaluateAll(list => list.map(e => [e.querySelector('[data-switch]').dataset.switch, e.querySelector('.d').textContent, e.querySelector('.d').getAttribute('role')])),
-    [['rail', fault, 'status'], ['branch', fault, 'status']]);
+    [['rail', fault, 'status'], ['bookmarks', fault, 'status']]);
   await page.evaluate(async () => {
-    const next = await chrome.runtime.sendMessage({ type: 'butter-status-record', states: { rail: 'ok', branch: 'ok' } });
+    const next = await chrome.runtime.sendMessage({ type: 'butter-status-record', states: { rail: 'ok', bookmark: 'ok' } });
     failures = next; render();
   });
   assert.equal(await page.locator('.row.bad').count(), 0);
@@ -262,7 +259,7 @@ try {
   await fs.writeFile(`${shots}/geometry.json`, JSON.stringify(comparisons, null, 2));
   await fs.writeFile(`${shots}/heights.json`, JSON.stringify({ heights, redesignRefs, fresh, devRefs: dev?.refs ?? [], devRows: dev?.rows ?? {} }, null, 2));
   await fs.writeFile(`${shots}/screenshots.json`, JSON.stringify({ popupUrl, files, errors, remoteRequests: [] }, null, 2));
-  console.log(`PASS: ${files.length} full 360px state screenshots (${cases.length} store states × light/dark${dev ? `, ${dev.states} dev states` : ''}), every one ${POPUP_HEIGHT} px with nothing overflowing but the dev one-fault state, which scrolls inside it (${heights['d7-en-one-fault-light'] ?? '-'} px), melt frames, branch switch, pause without layout shift, in-row faults, a fresh install with the rail and Bookmarks on and no card, ${redesignRefs.length} redesign-mockup panels compared (historical, report-only)${dev ? `, ${dev.refs.length} dev-mockup panels compared (historical, report-only), dev card actions` : ''}, real worker usage/clear, keyboard, focus, reduced motion; no errors or network requests.`);
+  console.log(`PASS: ${files.length} full 360px state screenshots (${cases.length} store states × light/dark${dev ? `, ${dev.states} dev states` : ''}), every one ${POPUP_HEIGHT} px with nothing overflowing but the dev one-fault state, which scrolls inside it (${heights['d7-en-one-fault-light'] ?? '-'} px), melt frames, Bookmarks switch, pause without layout shift, in-row faults, a fresh install with the rail and Bookmarks on and no card, ${redesignRefs.length} redesign-mockup panels compared (historical, report-only)${dev ? `, ${dev.refs.length} dev-mockup panels compared (historical, report-only), dev card actions` : ''}, real worker usage/clear, keyboard, focus, reduced motion; no errors or network requests.`);
 } finally {
   await browser.close(); await fs.rm(profile, { recursive: true, force: true });
   for (const dir of cleanup) await fs.rm(dir, { recursive: true, force: true });
@@ -320,7 +317,7 @@ async function devPopup() {
     });
     await fixtureTab();
     // The saved lines are live data; the mockup comparison masks them, so they are not seeded here.
-    const allFaults = ['streaming', 'rail', 'branch'];
+    const allFaults = ['streaming', 'rail', 'bookmarks'];
     // Name, config, colour scheme, and the #32 panel it must match (English and dark only).
     const devCases = [
       ['d1-en-recording', {}, 'light', 'dev-default-after'],
@@ -337,7 +334,7 @@ async function devPopup() {
       ['d6-zh-tallest', { lang: 'zh', broken: allFaults }, 'dark'],
       // One fault: its two-line text makes the content taller than the popup, so
       // it scrolls inside the popup.
-      ['d7-en-one-fault', { broken: ['branch'], scrolls: true }, 'light'],
+      ['d7-en-one-fault', { broken: ['rail'], scrolls: true }, 'light'],
     ];
     const panels = [], rows = {};
     for (const [name, config, color, panel] of devCases) {

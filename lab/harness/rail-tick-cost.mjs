@@ -108,7 +108,6 @@ async function run(variant, zoom) {
             container: true,
             throttle: true,
             rail: true,
-            branch: true,
             bookmark: true,
           },
         },

@@ -1,15 +1,15 @@
 // The approved #77 mockup's states, shot at desktop (1400 px) and narrow (700 px, under the card's
 // 760 px breakpoint) widths into `<shots>/states/`: A′ (the pill, pointer on Bookmark, its label),
-// C′ (saved), D′ (removed), F′ (the first bookmark ever, expanded), E′ (dark, pointer on Ask in
-// branch, a saved card), and, outside the mockup, "Already bookmarked", the pill with Ask in branch
-// off (the Bookmark cell alone, 30 × 30), and Chinese; each checked as it is shot. At 700 px the
-// card spans the top with 16 px margins.
+// C′ (saved), D′ (removed), F′ (the first bookmark ever, expanded), E′ (dark, pointer on Bookmark,
+// a saved card), and, outside the mockup, "Already bookmarked", the pill as the Bookmark cell alone
+// (30 × 30), and Chinese; each checked as it is shot. At 700 px the card spans the top with 16 px
+// margins.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
 export default {
   name: 'pill-states',
-  description: "The #77 mockup's states at 1400 and 700 px: first bookmark, pill, saved, already, removed, dark, Ask in branch off, Chinese",
+  description: "The #77 mockup's states at 1400 and 700 px: first bookmark, pill, saved, already, removed, dark, the cell alone, Chinese",
   async run(qa) {
     const { open, scrollTo, shots, page, select, bookmark, seedStore, settings, waitNote, noteCard, check, pressNote, hoverCell, stored, removeRow, dotBeside, rail } = qa;
     const out = path.join(shots, 'states');
@@ -86,26 +86,25 @@ export default {
       check(`${name}: Undo of a remove restores the same bookmarks, with their dot`,
         JSON.stringify(restored.map((b) => [b.key, b.time]).sort()) === JSON.stringify(kept.map((b) => [b.key, b.time]).sort()) && !!dotBeside(await rail(), TURN),
         { kept: kept.length, restored: restored.length });
-      // E′: dark, a saved card, the pointer on Ask in branch.
+      // E′: dark, a saved card, the pointer on Bookmark.
       await open('dark');
       await (await bookmark(2, 0)).click();
       await waitNote('Bookmark saved');
       await passage();
-      const e = await hoverCell('branch');
+      const e = await hoverCell('bookmark');
       n = await noteCard();
-      check(`${name}: dark: the card in Butter's dark tokens beside the pill, Ask in branch's label`,
-        n.shown && n.bg === 'rgb(38, 33, 27)' && n.color === 'rgb(236, 227, 207)' && e?.tip?.text === 'Ask in branch', { bg: n.bg, color: n.color, tip: e?.tip });
-      await shoot(`e-dark-branch-${name}`);
+      check(`${name}: dark: the card in Butter's dark tokens beside the pill, Bookmark's label`,
+        n.shown && n.bg === 'rgb(38, 33, 27)' && n.color === 'rgb(236, 227, 207)' && e?.tip?.text === 'Bookmark selection', { bg: n.bg, color: n.color, tip: e?.tip });
+      await shoot(`e-dark-${name}`);
       await page.evaluate(() => getSelection().removeAllRanges());
-      // Ask in branch off: the Bookmark cell alone, 30 × 30.
-      await settings({ opts: { branch: false } });
+      // The Bookmark cell alone, 30 × 30.
       await open('light');
       await passage();
       const alone = await hoverCell('bookmark');
-      check(`${name}: Ask in branch off: the pill is the Bookmark cell alone, 30 × 30`,
+      check(`${name}: the pill is the Bookmark cell alone, 30 × 30`,
         alone?.cells.map((c) => c.id).join() === 'bookmark' && alone.box.width === 30 && alone.box.height === 30 && alone.cells[0].width === 30,
         { cells: alone?.cells });
-      await shoot(`pill-branch-off-${name}`);
+      await shoot(`pill-alone-${name}`);
       await page.evaluate(() => getSelection().removeAllRanges());
       // Chinese: the first bookmark, the pill, saved, already, removed.
       await seedStore([], { clear: true });

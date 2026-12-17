@@ -10,7 +10,7 @@ const extension = new URL('../extension/', import.meta.url).pathname;
 // The real service worker over a fake chrome. `shortcuts` is what chrome.commands.getAll reports;
 // `failSend` makes chrome.tabs.sendMessage reject (no content script in that tab).
 function worker({
-  shortcuts = { bookmark: 'Alt+Shift+M', branch: 'Alt+Shift+Q', 'new-chat': 'Alt+Shift+O' },
+  shortcuts = { bookmark: 'Alt+Shift+M', 'new-chat': 'Alt+Shift+O' },
   failSend,
 } = {}) {
   const listeners = [],
@@ -71,12 +71,12 @@ const settle = () => new Promise(setImmediate);
 
 test('each listed command is relayed to the tab it was pressed in, by name', async () => {
   const w = worker();
-  w.press('branch', tab);
+  w.press('new-chat', tab);
   w.press('bookmark', { ...tab, id: 9 });
   w.press('new-chat', { ...tab, id: 11 });
   await settle();
   assert.deepEqual(w.sent, [
-    { tabId: 7, version: 1, type: 'butter-command', command: 'branch' },
+    { tabId: 7, version: 1, type: 'butter-command', command: 'new-chat' },
     { tabId: 9, version: 1, type: 'butter-command', command: 'bookmark' },
     { tabId: 11, version: 1, type: 'butter-command', command: 'new-chat' },
   ]);
@@ -86,8 +86,8 @@ test('an unlisted command, or a press with no tab, sends nothing', async () => {
   const w = worker();
   w.press('save-bug', tab); // the dev build's own command: its own listener
   w.press('_execute_action', tab);
-  w.press('branch', undefined); // a browser page: no tab to ask
-  w.press('branch', {});
+  w.press('new-chat', undefined); // a browser page: no tab to ask
+  w.press('new-chat', {});
   await settle();
   assert.deepEqual(w.sent, []);
 });
@@ -97,7 +97,7 @@ test('a tab that is not ChatGPT rejects the relay, and the worker swallows it', 
   const onUnhandled = (reason) => unhandled.push(reason);
   process.on('unhandledRejection', onUnhandled);
   const w = worker({ failSend: true });
-  w.press('branch', tab);
+  w.press('new-chat', tab);
   w.press('new-chat', { id: 3, url: 'https://example.com/' });
   assert.equal(w.rejected.length, 2);
   await settle();
@@ -107,18 +107,18 @@ test('a tab that is not ChatGPT rejects the relay, and the worker swallows it', 
 });
 
 test('the key answer is the key Chrome reports, or none', async () => {
-  const w = worker({ shortcuts: { bookmark: 'Alt+Shift+M', branch: '' } });
+  const w = worker({ shortcuts: { bookmark: 'Alt+Shift+M', 'new-chat': '' } });
   assert.deepEqual(await w.ask({ type: 'butter-command-key', command: 'bookmark' }), {
     shortcut: 'Alt+Shift+M',
   });
-  assert.deepEqual(await w.ask({ type: 'butter-command-key', command: 'branch' }), {
+  assert.deepEqual(await w.ask({ type: 'butter-command-key', command: 'new-chat' }), {
     shortcut: '',
   });
 });
 
 test('a command Chrome does not list, or one outside the closed list, has no key', async () => {
   const w = worker({ shortcuts: { bookmark: 'Alt+Shift+M' } });
-  assert.deepEqual(await w.ask({ type: 'butter-command-key', command: 'branch' }), {
+  assert.deepEqual(await w.ask({ type: 'butter-command-key', command: 'new-chat' }), {
     shortcut: '',
   });
   for (const command of ['_execute_action', 'save-bug', undefined])
@@ -128,11 +128,11 @@ test('a command Chrome does not list, or one outside the closed list, has no key
 test('another extension cannot ask; another protocol version is refused', async () => {
   const w = worker();
   assert.equal(
-    await w.ask({ type: 'butter-command-key', command: 'branch' }, { id: 'other' }),
+    await w.ask({ type: 'butter-command-key', command: 'new-chat' }, { id: 'other' }),
     undefined,
   );
   for (const version of [2, 0, undefined])
-    assert.deepEqual(await w.ask({ type: 'butter-command-key', command: 'branch', version }), {
+    assert.deepEqual(await w.ask({ type: 'butter-command-key', command: 'new-chat', version }), {
       error: 'command-protocol',
     });
 });

@@ -156,7 +156,7 @@ export function createFixture({ live }) {
       : `<div data-message-author-role="user" data-message-id="${question(i)}"><div data-user-message-bubble>${QUESTION(i)}</div></div>`;
   const turnHtml = (i) =>
     `<div><article data-turn-key="${question(i)}" data-testid="conversation-turn-${i + 1}"><div class="user">${userOf(i)}</div>` +
-    `<div ${answerAttrs(answerId(i))}><div data-markdown-text-style="assistant-message" class="markdown prose">${blocks(i)}${'<p>Fixture filler: more of the answer.</p>'.repeat(page$.tail)}</div></div><button type="button" class="fx-more" aria-label="More actions" tabindex="-1"></button></article></div>`;
+    `<div ${answerAttrs(answerId(i))}><div data-markdown-text-style="assistant-message" class="markdown prose">${blocks(i)}${'<p>Fixture filler: more of the answer.</p>'.repeat(page$.tail)}</div></div></article></div>`;
   // ChatGPT's paging, in the page: opened at the bottom; within 230 px of the top it fetches the
   // page before the first loaded question, then mounts its turns above and keeps the view in place.
   const earlierScript = () => `
@@ -203,9 +203,6 @@ export function createFixture({ live }) {
   .thread-scroll-container { height:100vh; overflow-y:scroll; overflow-anchor:none }
   .content { padding:64px 0 600px }
   article { display:block; position:relative; width:720px; max-width:calc(100% - 120px); margin:0 auto 24px }
-  /* ChatGPT's "More actions" under each answer, which Ask in branch needs to offer its cell; out of
-     the text's flow and unseen, so nothing moves. */
-  .fx-more { position:absolute; right:-40px; bottom:0; width:24px; height:24px; opacity:0; padding:0; border:0 }
   /* ChatGPT's own "Ask ChatGPT" for a selection in an answer (#77), shaped as live: a fixed
      container round a dark chip, below the selection. Butter's pill sits 4 px right of it. */
   .fx-native { position:fixed; z-index:50; pointer-events:none; width:max-content }

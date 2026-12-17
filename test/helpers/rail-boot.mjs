@@ -1,6 +1,6 @@
 // The rail booted whole over the fake DOM (test/helpers/rail-dom.mjs): every script under rail/ in
 // manifest order with a scroller of planted turns, a conversation's first page, a manual clock for
-// frames and timers, and helpers to drive it. test/rail.test.mjs and test/rail-reach.test.mjs use it.
+// frames and timers, and helpers to drive it. test/rail.test.mjs uses it.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -227,7 +227,6 @@ export function setup({
     window,
     pendingFrames: () => frames.size,
     mount: (el) => insert(el), // ChatGPT mounts a turn
-    reach: (key) => ctx.ButterRail.reach(key), // the rail's public Reach (rail/reach.js)
     rev: () => rendered,
     // A new URL, as the rail's 700 ms poll sees it.
     navigate: (pathname) => {

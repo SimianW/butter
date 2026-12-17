@@ -33,7 +33,6 @@
         "rail/trip.js",
         "rail/readiness.js",
         "rail/jump.js",
-        "rail/reach.js",
         "rail/style.js",
         "rail/card.js",
         "rail/rail.js",
@@ -42,11 +41,6 @@
         "selection/pill.js",
         "bookmarks/content.js",
         "bookmarks/notice.js",
-        "branch/logic.js",
-        "branch/run.js",
-        "branch/page.js",
-        "branch/ui.js",
-        "branch/content.js",
         "new-chat/logic.js",
         "new-chat/content.js"
       ],
@@ -70,10 +64,6 @@
     "bookmark": {
       "suggested_key": { "default": "Alt+Shift+M", "mac": "Alt+Shift+M" },
       "description": "__MSG_bookmarkCommand__"
-    },
-    "branch": {
-      "suggested_key": { "default": "Alt+Shift+Q", "mac": "Alt+Shift+Q" },
-      "description": "__MSG_branchCommand__"
     },
     "new-chat": {
       "suggested_key": { "default": "Alt+Shift+O", "mac": "Alt+Shift+O" },
