@@ -63,25 +63,25 @@ test('reconcile adds a mounted turn the responses missed and drops an old branch
   const text = (id) => texts[id];
   let rev = t.rev;
   // q2 mounted after q1's answer; the old branch between q1 and q3 is not.
-  assert.equal(t.reconcile(['q1', 'q2', 'q3'], text), true);
+  assert.equal(t.reconcile([['q1', 'q2', 'q3']], text), true);
   assert.deepEqual(ids(t), ['q1', 'a1', 'q2', 'a-old', 'q3', 'a3']);
   assert.ok(t.rev > rev, 'a reconciled list takes a revision');
   rev = t.rev;
-  assert.equal(t.reconcile(['q1', 'q2', 'q3'], text), false, 'nothing left to change');
+  assert.equal(t.reconcile([['q1', 'q2', 'q3']], text), false, 'nothing left to change');
   assert.equal(t.rev, rev);
   // A turn whose question text can't be read is left out; another chat's turns are not trusted.
   assert.equal(
-    t.reconcile(['q0', 'q1'], () => ''),
+    t.reconcile([['q0', 'q1']], () => ''),
     false,
   );
   assert.equal(
-    t.reconcile(['z1', 'z2'], () => 'Other chat'),
+    t.reconcile([['z1', 'z2']], () => 'Other chat'),
     false,
   );
   assert.deepEqual(ids(t), ['q1', 'a1', 'q2', 'a-old', 'q3', 'a3']);
   // A turn mounted before every known one goes before the next mounted turn.
   assert.equal(
-    t.reconcile(['q0', 'q1'], () => 'Question q0'),
+    t.reconcile([['q0', 'q1']], () => 'Question q0'),
     true,
   );
   assert.equal(ids(t)[0], 'q0');
@@ -89,10 +89,31 @@ test('reconcile adds a mounted turn the responses missed and drops an old branch
   const empty = Conversations();
   empty.open(A);
   assert.equal(
-    empty.reconcile(['m1', 'm2'], (id) => id),
+    empty.reconcile([['m1', 'm2']], (id) => id),
     true,
   );
   assert.deepEqual(ids(empty), ['m1', 'm2']);
+});
+
+test('reconcile keeps the questions between a far turn ChatGPT keeps mounted and the ones on screen', () => {
+  const items = [0, 1, 2, 3, 4, 5].flatMap((n) => [q(`q${n}`), a(`a${n}`)]);
+  const t = opened(items, false);
+  const rev = t.rev;
+  // q1 stays mounted far above q4 and q5: unmounted turns sit between, so q2 and q3 stay.
+  assert.equal(
+    t.reconcile([['q1'], ['q4', 'q5']], () => 'Mounted'),
+    false,
+  );
+  assert.deepEqual(ids(t), ids(opened(items, false)));
+  assert.equal(t.rev, rev);
+  // A turn the responses missed, mounted after a gap, goes before the next mounted turn, not
+  // after the far one.
+  assert.equal(
+    t.reconcile([['q1'], ['n4', 'q5']], () => 'Mounted'),
+    true,
+  );
+  assert.deepEqual(ids(t).slice(-4), ['a4', 'n4', 'q5', 'a5']);
+  assert.equal(ids(t).filter((id) => id.startsWith('q')).length, 6, 'no question dropped');
 });
 
 test('one revision counter for the tab: every new list takes the next, per conversation', () => {
