@@ -6,8 +6,18 @@ import assert from 'node:assert/strict';
 // build's 46 px card. Every store state is exactly this tall and nothing in it overflows, so the
 // footer never moves.
 export const POPUP_HEIGHT = 410;
+// Asserts that no card in the shown state cuts off its own rows: the popup's flex column must not
+// shrink a card to make a taller state fit.
+async function checkNothingClipped(page, state) {
+  const clipped = await page.evaluate(() =>
+    [...document.querySelectorAll('#popup .card')]
+      .filter((card) => card.scrollHeight > card.clientHeight + 0.5)
+      .map((card) => `${card.className}: ${card.clientHeight}px shows ${card.scrollHeight}px`));
+  assert.deepEqual(clipped, [], `${state} cuts off a card's rows`);
+}
 // Asserts the shown state's height and that its content fits; returns the height.
 export async function checkFixedHeight(page, state) {
+  await checkNothingClipped(page, state);
   const m = await page.evaluate(() => ({
     height: document.getElementById('popup').offsetHeight,
     footer: document.querySelector('.ft').getBoundingClientRect().bottom,
@@ -66,6 +76,7 @@ export async function checkFreshInstall(browser, worker) {
 // A state taller than the popup scrolls inside it (the dev build with one fault): in a viewport the popup's height, the box stays the fixed height, the document scrolls,
 // and scrolled to the end the footer shows whole. Returns the content's height.
 export async function checkScrollsInside(page, state) {
+  await checkNothingClipped(page, state);
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: viewport.width, height: POPUP_HEIGHT });
   try {

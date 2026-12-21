@@ -65,11 +65,15 @@ html {
   scrollbar-width: none;
 }
 /* Every state is --popup-height tall: the cards follow the header, and the free space falls above
-   the footer, so the footer stays put across faults. */
+   the footer, so the footer stays put across faults. Nothing shrinks: a taller state (the dev
+   build with a fault) runs past the box and scrolls. */
 .popup > div {
   display: flex;
   flex-direction: column;
   height: var(--popup-height);
+}
+.popup > div > * {
+  flex-shrink: 0;
 }
 html,
 body {
