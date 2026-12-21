@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added a light butter fill on the text you bookmarked, so you can see it while you read the answer.
+  It stays until you remove the bookmark.
+
 ### Changed
 
 - Changed the Chrome Web Store description to name the question rail, bookmarks and keyboard

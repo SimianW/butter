@@ -1,6 +1,7 @@
 // design/palette.md's colour tables match the code: the Tokens table matches the colour custom
 // properties of both themes in extension/popup/popup.css (`:root` light, `:root.dark` dark), names
-// and values, and the rail's bookmark dot table matches `--dot` in extension/rail/style.js.
+// and values, the rail's bookmark dot table matches `--dot` in extension/rail/style.js, and the
+// marker table matches the fill of each theme in extension/bookmarks/marker.css.
 // Replaces the prose rule "if this page and the stylesheet disagree, the stylesheet wins": the code
 // is the truth, so a failure here is fixed in design/palette.md unless the code change was wrong.
 import { test } from 'node:test';
@@ -124,6 +125,17 @@ test("design/palette.md bookmark dot table matches --dot in the rail's style", (
   };
   const rows = tableRows(read('design/palette.md'), "## The rail's bookmark dot");
   const problems = compare(rows, themes, 'extension/rail/style.js');
+  assert.deepEqual(problems, [], `fix design/palette.md:\n${problems.join('\n')}`);
+});
+
+test("design/palette.md marker table matches the marker's fill in both themes", () => {
+  const css = read('extension/bookmarks/marker.css');
+  const props = colourProperties(css, /^:root \{/m);
+  const names = ['--butter-marker-light', '--butter-marker-dark'];
+  assert.deepEqual([...props.keys()], names, 'one colour for each theme');
+  const [light, dark] = names.map((n) => new Map([['--butter-marker', props.get(n)]]));
+  const rows = tableRows(read('design/palette.md'), '## The marker');
+  const problems = compare(rows, { light, dark }, 'extension/bookmarks/marker.css');
   assert.deepEqual(problems, [], `fix design/palette.md:\n${problems.join('\n')}`);
 });
 
