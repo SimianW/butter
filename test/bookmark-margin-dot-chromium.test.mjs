@@ -174,6 +174,61 @@ marker(
   },
 );
 
+// A jump from a card row lands 64 px down the scroller, 12 px below ChatGPT's 52 px header.
+marker(
+  'a jump to a bookmark over several paragraphs shows its dot below the header; others land on their line',
+  [spanning(0, 'first.', { turn: 1 }), bookmark(4, 'mislead it', 1)],
+  async (page) => {
+    // Narrow answers: both bookmarks start some lines down their paragraph.
+    await page.addStyleTag({ content: 'article { width: 90px }' });
+    const top = (para, text) =>
+      page.evaluate(
+        ([para, text]) => {
+          const p = document
+              .querySelectorAll('article')[1]
+              .querySelectorAll('[data-markdown-text-style] > *')[para],
+            node = p.lastChild,
+            r = document.createRange();
+          r.setStart(node, node.data.indexOf(text));
+          r.setEnd(node, node.data.indexOf(text) + 1);
+          return { paragraph: p.getBoundingClientRect().top, line: r.getBoundingClientRect().top };
+        },
+        [para, text],
+      );
+    // Clicks row `k` of question 2's card, and waits until the chat has moved and come to rest.
+    const jump = async (k) => {
+      const rail = page.locator('chatgpt-butter-nav'),
+        at = () =>
+          page.evaluate(() => document.querySelector('.thread-scroll-container').scrollTop);
+      const from = await at();
+      await page.mouse.move(400, 300);
+      await rail.locator('.tick').nth(1).hover();
+      await rail.locator('.bmc .it').nth(k).hover();
+      await rail
+        .locator('.bmc .it')
+        .nth(k)
+        .click({ position: { x: 20, y: 8 } });
+      for (let last = from, still = 0, i = 0; still < 6 && i < 80; i++) {
+        await page.waitForTimeout(50);
+        const now = await at();
+        still = now === last && now !== from ? still + 1 : 0;
+        last = now;
+      }
+    };
+    await jump(1);
+    const inside = await top(4, 'mislead');
+    assert.ok(inside.line - inside.paragraph > 20, `starts lines down: ${JSON.stringify(inside)}`);
+    assert.ok(Math.abs(inside.line - 64) <= 5, `lands on its line: ${JSON.stringify(inside)}`);
+    await jump(0);
+    const across = await top(0, 'first.');
+    assert.ok(across.line - across.paragraph > 52, `starts lines down: ${JSON.stringify(across)}`);
+    const dot = (await readDots(page)).find((d) => d.turn === 1);
+    assert.deepEqual([dot?.para, dot?.height], [0, 6], 'its dot is in the view');
+    assert.ok(across.paragraph > 52, `the dot is below the header: ${JSON.stringify(across)}`);
+    assert.ok(Math.abs(across.paragraph - 64) <= 3, `on the paragraph: ${JSON.stringify(across)}`);
+  },
+);
+
 marker('the dot is only a sign: not clickable, not in a copy, not read out', [], async (page) => {
   const read = () =>
     page.evaluate(() => {

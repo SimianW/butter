@@ -188,12 +188,13 @@
   // Whether bookmark `b`, in paragraph `block`, runs on into later ones.
   const spans = (block, b) => B.spans(b, textOf(block));
   // Where a bookmark's text is, in px below the top of its question's turn; null (the rail lands at
-  // the question's start) when it is stale now.
+  // the question's start) when it is stale now. One that spans several paragraphs is at its first
+  // one's top, where its only sign, the margin dot, is: a landing puts what is above under the header.
   function locate(turn, raw, b) {
     const block = blockIn(turn, raw, b);
     if (!block) return null;
     let top = block.getBoundingClientRect().top;
-    if (b.start > 0) {
+    if (b.start > 0 && !spans(block, b)) {
       const at = textNodes(block).findLast((x) => x.start <= b.start);
       if (at && b.start - at.start < at.n.data.length) {
         const r = document.createRange();
