@@ -67,7 +67,7 @@ export const turnHtml = (i, live) =>
 
 const TURNS = 3;
 // Butter's styles come before the page's own, as Chrome puts an extension's: on equal specificity the
-// page wins.
+// page wins. The lists' padding and the code label's row are ChatGPT's (2026-12-21).
 const html = (
   live,
 ) => `<!doctype html><html data-theme="light"><head><style>${STYLES}</style><style>
@@ -77,11 +77,13 @@ const html = (
   .thread-scroll-container > div { position: relative }
   article { width: 640px; margin: 60px auto }
   .surface { border-radius: 16px; background: #f4f4f4 }
+  .surface > div:first-child:not([class]) { padding: 12px 22px; line-height: 24px }
   .katex-mathml { position: absolute; clip-path: inset(50%) }
   .base { display: inline-block }
   .viewport { overflow-x: auto }
   h3 { font-size: 24px; line-height: 39px }
   ul { padding-inline-start: 1.625em }
+  li { padding-inline-start: 6px }
   li p { margin: 20px 0 }
   blockquote { margin: 0; padding: 0 16px }
 </style></head><body><div class="thread-scroll-container"><div>${Array.from(

@@ -30,7 +30,7 @@ async function dotted(page, paras, { colour = DOT, message } = {}) {
     assert.equal(d.colour, colour, message);
     about(d.width, 6);
     about(d.height, 6);
-    about(d.gap, LIST.includes(d.para) ? 26 + 8 : 8);
+    about(d.gap, LIST.includes(d.para) ? 26 + 6 + 8 : 8);
     about(d.off, d.para === TABLE ? -3 : 0);
     if (d.para !== QUOTE) about(d.out, 14);
   }
@@ -169,7 +169,7 @@ marker(
         .querySelectorAll('[data-markdown-text-style]')
         .forEach((answer) => answer.setAttribute('dir', 'rtl')),
     );
-    await page.addStyleTag({ content: 'article { margin: 60px }' });
+    await page.addStyleTag({ content: 'article { margin: 60px 120px }' }); // clear of the rail's dots
     await dotted(page, here, { message: 'right to left' });
   },
 );
