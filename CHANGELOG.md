@@ -5,7 +5,8 @@
 ### Added
 
 - Added a light butter fill on the text you bookmarked, so you can see it while you read the answer.
-  It stays until you remove the bookmark.
+  A bookmark over several paragraphs shows a small dot beside its first paragraph instead, and
+  opening it lands there. Both stay until you remove the bookmark.
 
 ### Changed
 

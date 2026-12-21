@@ -246,7 +246,7 @@ _Where_: `bookmarks/model.js`
 **Dot**:
 The mark beside a tick (or the three dots) that holds bookmarks: one per question however many it
 holds, hollow when all are stale.
-_Avoid_: badge, indicator
+_Avoid_: badge, indicator, margin dot (the one in the answer)
 _Where_: `rail/model.js`, `rail/rail.js`
 
 **Bookmarks switch**:
@@ -286,10 +286,22 @@ _Where_: `bookmarks/content.js`, `bookmarks/wash.js`
 
 **Marker**:
 The light butter fill a bookmark's text keeps for as long as the bookmark exists. It covers text only,
-in a code block the code and in a table the cells' text, and fills a formula whole.
+in a code block the code and in a table the cells' text, and fills a formula whole. A bookmark that
+spans gets a margin dot instead.
 _Avoid_: highlight (CSS's name for how it is drawn), wash (the one that fades), mark (a question's
 bookmarks as the rail receives them)
 _Where_: `bookmarks/marker.js`, `bookmarks/paragraph.js`
+
+**Spans**:
+Said of a bookmark whose selection ended in a later paragraph than it started in. Its anchor covers
+only the first one's part.
+_Where_: `bookmarks/model.js`
+
+**Margin dot**:
+The marker of a bookmark that spans: one 6 px dot in the answer's margin, beside the first line of the
+paragraph the bookmark starts in, however many start there.
+_Avoid_: dot alone (the rail's, beside a tick), bullet (ChatGPT's own, in a list)
+_Where_: `bookmarks/marker.js`, `bookmarks/marker.css`
 
 ## Selection
 
