@@ -26,6 +26,8 @@
 
 ### Removed
 
+- Removed the highlight that swept over a bookmark's text after a jump to it: the text now keeps its
+  own fill.
 - Removed Ask in branch: ChatGPT's own Ask in side chat, in its selection toolbar, now covers it.
   Its shortcut, Option+Shift+Q (Alt+Shift+Q on Windows and Linux), is gone, and updating Butter
   deletes its switch; your other settings stay as they were.

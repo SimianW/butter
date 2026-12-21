@@ -17,8 +17,7 @@ The new chat shortcut differs from ChatGPT's own Ctrl+Shift+O (Command+Shift+O o
 always opens a new chat on its home page and so leaves a project and Temporary Chat; ChatGPT's
 "New chat in <project>" button and the project link in a project chat's header open the same
 project page Butter goes to. On arrival ChatGPT focuses the message box and keeps the unsent text
-of the chat you left as that chat's draft. The bookmark landing wash blends with `multiply` in the
-light theme and `lighten` in the dark one, so the text under it keeps its own colour.
+of the chat you left as that chat's draft.
 
 The marker, the light fill on bookmarked text, is a CSS custom highlight: Butter gives Chrome the
 text ranges to paint and adds no element to ChatGPT's page. It sets one attribute,

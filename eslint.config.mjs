@@ -68,7 +68,6 @@ export default [
       'extension/consent/card.js',
       'extension/rail/rail.js',
       'extension/selection/pill.js',
-      'extension/bookmarks/content.js',
       'extension/bookmarks/marker.js',
       'extension/dev/toast.js',
     ],
@@ -108,7 +107,6 @@ export default [
     languageOptions: {
       globals: {
         ButterBookmarks: 'readonly', // defined in bookmarks/model.js
-        ButterWash: 'readonly', // defined in bookmarks/wash.js
         ButterParagraph: 'readonly', // defined in bookmarks/paragraph.js
         ButterBookmarkMarker: 'readonly', // defined in bookmarks/marker.js
       },
@@ -194,7 +192,6 @@ export default [
       'extension/new-chat/logic.js',
       'extension/history/question-text.js',
       'extension/bookmarks/model.js',
-      'extension/bookmarks/wash.js',
       'extension/bookmarks/session.js',
       'extension/rail/conversations.js',
       'extension/rail/wave.js',

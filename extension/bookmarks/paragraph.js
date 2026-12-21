@@ -1,8 +1,8 @@
 // Isolated world. One paragraph of an answer as bookmarks read it (`ButterParagraph`): its text as
 // rendered, offsets into that text, where its rendered lines end, what the marker fills of it, and
 // the box a code block or a table draws. It never changes the page; page/reader.js says which
-// elements are paragraphs, and bookmarks/content.js uses this for the selection, saving, landing, the
-// wash and the marker.
+// elements are paragraphs, and bookmarks/content.js uses this for the selection, saving, landing and
+// the marker.
 (() => {
   const MEASURE = 1000; // UTF-16 units measured for line ends; the excerpt keeps at most 240 characters
 
@@ -77,22 +77,14 @@
       }))
       .filter(({ from, to }) => from < to);
 
-  // A code block's or a table's drawn box (#74): ChatGPT's code widget surface, a <pre> (or the
-  // rounded panel inside it), or a <table>. A paragraph is such a block when all its text is in
-  // that box; a paragraph that holds one among its own text (a list item with code) gets the text
-  // wash. Null for any other paragraph.
-  const SURFACE = '[data-code-block], pre, table';
-  const surfaceOf = (block) => {
-    let el = block.matches(SURFACE) ? block : block.querySelector(SURFACE);
+  // ChatGPT's widget for long code, when it is the whole paragraph: not one among a list item's own
+  // text.
+  const widgetOf = (block) => {
+    const el = block.matches('[data-code-block]')
+      ? block
+      : block.querySelector('[data-code-block]');
     if (!el || textOf(el).trim().length < textOf(block).trim().length) return null;
-    // ChatGPT's <pre> holds the rounded panel it draws, as its only child, down a wrapper or two.
-    if (el.matches('pre'))
-      for (let k = el; k; k = k.children.length === 1 ? k.firstElementChild : null)
-        if (parseFloat(getComputedStyle(k).borderTopLeftRadius)) {
-          el = k;
-          break;
-        }
-    return el;
+    return el.querySelector('.cm-content');
   };
 
   // Where bookmark `b`'s text is in its paragraph now: `{ start, end }`, or null when it isn't there.
@@ -100,7 +92,7 @@
   // stored offset as the reader scrolls in it: the bookmark is found again by its excerpt, the
   // nearest one. One that starts at the block's label is the whole block, whichever lines show.
   const placeOf = (block, b) => {
-    if (!surfaceOf(block)?.querySelector('.cm-content')) return b;
+    if (!widgetOf(block)) return b;
     if (b.start === 0) return { start: 0, end: Infinity };
     const words = b.excerpt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'),
       starts = [...textOf(block).matchAll(new RegExp(words, 'g'))].map((m) => m.index);
@@ -156,8 +148,6 @@
     textOf,
     measure,
     offsetOf,
-    runsOf,
     fillOf,
-    surfaceOf,
   };
 })();

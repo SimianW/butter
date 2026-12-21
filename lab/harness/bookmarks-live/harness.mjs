@@ -4,8 +4,7 @@
 // skipped with its reason, which also goes to the summary's `skipped`.
 //
 // The runner writes no summary here: record.mjs writes it, as the last cleanup, so that it holds
-// the cleanup's results; `report()` is empty, so the run's evidence array (`wash`) doesn't
-// count as errors. A throw goes through `record.onThrow` (its stack to a private file only).
+// the cleanup's results. A throw goes through `record.onThrow` (its stack to a private file only).
 import { createHash } from 'node:crypto';
 import { runScenarios } from '../runner/index.mjs';
 import { liveJumpProbe } from './jump-probe.mjs';
@@ -56,7 +55,7 @@ export async function runLive({ scenarios, record, launch, verbose, full = !proc
 }
 
 // Consumes only successful conversation API responses already requested by ChatGPT, for the
-// matrix's message-id check, and counts the earlier-history pages loaded. Raw response data never
+// message-id check, and counts the earlier-history pages loaded. Raw response data never
 // leaves this callback; only SHA-256 digests survive in memory.
 function watchApi(page) {
   const net = { earlierPages: 0, apiPages: 0, apiHashes: new Set(), apiPending: new Set() };
@@ -76,28 +75,15 @@ function watchApi(page) {
   return net;
 }
 
-// The live lab's `launch` for `mode`: the lab (lab.mjs), then what the scenarios drive: the page
-// helpers with the Butter driver (`butter`), the jump probe, the earlier-history checks,
-// and per mode the API watcher (matrix: `net`) or the wash's settings and its closing reload.
+// The live lab's `launch`: the lab (lab.mjs), then what the scenarios drive: the page helpers with
+// the Butter driver (`butter`), the jump probe, the earlier-history checks and the API watcher
+// (`net`).
 export const liveLauncher =
-  ({ L, mode, source, fixture, record, labId, owner }) =>
+  ({ L, source, fixture, record, labId, owner }) =>
   async (defer) => {
-    const live = await launchLive({ L, mode, source, fixture, record, defer, labId, owner });
+    const live = await launchLive({ L, source, fixture, record, defer, labId, owner });
     const kit = livePage({ ...live, record, fixture });
     const t = { ...live, ...kit, ...liveJumpProbe({ ...live, ...kit, record }), ...liveEarlier({ page: live.page, record }) };
-    if (mode === 'wash') {
-      await live.worker.evaluate(() =>
-        chrome.storage.local.set({
-          butter: { enabled: true, lang: 'en', bookmarkNotice: 'acknowledged', opts: { rail: true, bookmark: true } },
-        }),
-      );
-      // The theme attribute lives in the page only: a load puts ChatGPT's own theme back.
-      defer(() =>
-        record.cleanup('wash-end', async () => {
-          record.phase = 'wash-end';
-          await kit.open().catch(() => {});
-        }),
-      );
-    } else t.net = watchApi(live.page);
+    t.net = watchApi(live.page);
     return t;
   };

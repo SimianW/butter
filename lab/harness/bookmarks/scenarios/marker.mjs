@@ -1,11 +1,11 @@
 // The marker (extension/bookmarks/marker.js): bookmarked text keeps a light butter fill. In question
-// 6's answer (fixture.mjs `washBlocks`, with a formula after them): a selection saved with the pill
+// 6's answer (fixture.mjs `codeAndTable`, with a formula after them): a selection saved with the pill
 // is filled at once, exactly its text, and can be selected again; from an earlier session, a formula
 // partly bookmarked is filled whole, a code block has its code filled but not its label, button or
 // box, and a table its cells' text only; a reload shows them all again, in the dark theme with its
 // own colour; × clears one bookmark's fill and leaves the others.
 // Shots: marker-light.png and marker-dark.png, from the code block to the formula.
-import { BLOCK_CSS, BLOCK_TURN, PARAGRAPH, answer, row, washBlocks } from '../fixture.mjs';
+import { BLOCK_CSS, BLOCK_TURN, PARAGRAPH, answer, row, codeAndTable } from '../fixture.mjs';
 
 const T = BLOCK_TURN,
   TEXT = 2, // blocks: p, code block, p, table, p, p with a formula
@@ -27,7 +27,7 @@ const CSS_ = `${BLOCK_CSS}
 export default {
   name: 'marker',
   description: 'The marker: a saved selection, a formula, a code block’s code and a table’s text keep a butter fill, over a reload and in dark theme, until removed',
-  scene: ({ live }) => ({ said: { [T]: [...washBlocks(live), KATEX] }, css: CSS_ }),
+  scene: ({ live }) => ({ said: { [T]: [...codeAndTable(live), KATEX] }, css: CSS_ }),
   store: [
     // Both whole: `end` is past their text's end in either markup.
     row(T, 1, { end: 200, text: 'EXPLAIN ANALYZE' }),
