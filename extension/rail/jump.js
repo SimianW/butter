@@ -96,14 +96,19 @@
       model.journey({ pinned: false });
       view.kick(); // back to lighting what is on screen; the set kept up to date while pinned
     };
-    // A bookmark jump lands on the bookmarked text instead of the question: px below the turn's top.
+    // A bookmark jump lands on the bookmarked text instead of the question: `land(turn)`, px below the
+    // turn's top, or null when the bookmark is stale; `landed(turn)` once the chat has stopped there.
     let landing = null;
     const landOff = (el) =>
       (landing && el.getAttribute('data-turn-key') === landing.id && landing.land(el)) || 0;
-    // On a live bookmark, not on its question: its own marker shows it (bookmarks/marker.js), so the
-    // question's bubble doesn't flash. A stale bookmark lands with the flash, as a question jump does.
+    // On a live bookmark, not on its question: the page shows it (bookmarks/content.js `landed`), and
+    // the question's bubble doesn't flash. A stale bookmark lands with the flash, as a question jump
+    // does.
     const onBookmark = (el) =>
       !!landing && el.getAttribute('data-turn-key') === landing.id && landing.land(el) != null;
+    const stopped = (el) => {
+      if (el && onBookmark(el)) landing.landed(el);
+    };
     const targetTop = (el, off = 0) =>
       Math.max(
         0,
@@ -134,8 +139,8 @@
 
     // `want`: an earlier trip for a bookmark (its key) on the dots. Pages load only until bookmarks/
     // content.js places it under a question, then the trip lands on its text as a bookmark jump does.
-    const jump = async (i, earlier = false, land = null, want = null) => {
-      landing = land && !earlier ? { id: model.qs[i].id, land } : null;
+    const jump = async (i, earlier = false, spot = null, want = null) => {
+      landing = spot && !earlier ? { id: model.qs[i].id, ...spot } : null;
       // Repeated input for the current destination keeps its in-progress readiness work.
       // (Not during an earlier-dots trip: its target moves to older questions as pages arrive.)
       if (!earlier && trip().active && !journey?.earlier && model.busy === model.qs[i].id)
@@ -245,14 +250,12 @@
             // The bookmark's answer is loaded: land on its text (at its question's start if stale).
             id = target;
             i = model.index(id);
-            landing = {
-              id,
-              land: (turn) => {
-                const m = model.mark(id),
-                  b = m?.bookmarks.find((x) => x.key === want);
-                return b ? m.land(turn, b) : null;
-              },
+            const mark = (method) => (turn) => {
+              const m = model.mark(id),
+                b = m?.bookmarks.find((x) => x.key === want);
+              return b ? m[method](turn, b) : null;
             };
+            landing = { id, land: mark('land'), landed: mark('landed') };
             // Focus follows a keyboard trip to the bookmark's tick; the dots' card goes away.
             setWait(null);
             view.found(i, waitKeyboard);
@@ -379,6 +382,7 @@
         if (tok === jumpTok) {
           landedAt(); // stopped moving; settle only nudges by a few px
           trace('arrived', () => ({ tok }));
+          stopped(turns.el(id));
         }
         await settle(el, live);
       } finally {
@@ -392,7 +396,10 @@
             const t = targetTop(el);
             if (model.pinned) sc().scrollTop = t;
             landed = Math.abs(t - sc().scrollTop) <= 2;
-            if (landed) flash(el);
+            if (landed) {
+              flash(el);
+              stopped(el);
+            }
           }
         }
         trace('end', () => ({ tok, landed, expired, el: turns.el(id), pinned: model.pinned }));
@@ -426,7 +433,10 @@
         sc().scrollTo({ top, behavior: 'smooth' });
         await done;
       }
-      if (live()) trace('arrived', () => ({ tok: jumpTok }));
+      if (live()) {
+        trace('arrived', () => ({ tok: jumpTok }));
+        stopped(el);
+      }
       await settle(el, live);
     };
     // A few quiet frames don't mean neighbouring answers have finished mounting/typesetting. Keep
@@ -452,7 +462,11 @@
       // Jumps to question `i` (a tick's click).
       go: (i) => jump(i),
       // Jumps to bookmark `b`, of `mark` (the model's marks of question `i`): lands on its text.
-      bookmark: (i, mark, b) => jump(i, false, (turn) => mark.land(turn, b)),
+      bookmark: (i, mark, b) =>
+        jump(i, false, {
+          land: (turn) => mark.land(turn, b),
+          landed: (turn) => mark.landed(turn, b),
+        }),
       // Loads earlier pages: with bookmark `b` (a row on the dots' card), until its answer is known
       // and mounted, then lands on its text; without, the previous page (a click on the three dots:
       // ChatGPT loads it when the top of the chat comes into view).

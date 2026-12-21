@@ -282,8 +282,8 @@ _Where_: `bookmarks/session.js`
 The light butter fill a bookmark's text keeps for as long as the bookmark exists. It covers text only,
 in a code block the code and in a table the cells' text, and fills a formula whole. A bookmark that
 spans gets a margin dot instead.
-_Avoid_: highlight (CSS's name for how it is drawn), mark (a question's
-bookmarks as the rail receives them)
+_Avoid_: highlight (CSS's name for how it is drawn), mark (a question's bookmarks as the rail
+receives them)
 _Where_: `bookmarks/marker.js`, `bookmarks/paragraph.js`
 
 **Spans**:
@@ -293,7 +293,8 @@ _Where_: `bookmarks/model.js`
 
 **Margin dot**:
 The marker of a bookmark that spans: one 6 px dot in the answer's margin, beside the first line of the
-paragraph the bookmark starts in, however many start there.
+paragraph the bookmark starts in, however many start there. It flashes once, a ring round it, when a
+jump to such a bookmark stops.
 _Avoid_: dot alone (the rail's, beside a tick), bullet (ChatGPT's own, in a list)
 _Where_: `bookmarks/marker.js`, `bookmarks/marker.css`
 

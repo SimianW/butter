@@ -9,13 +9,14 @@
 // - `elements` are ChatGPT's own: the paragraph, whose style the highlight takes, and each formula,
 //   which is filled whole. They get the attribute `data-butter-marker`, its value the theme.
 // - `dot` is ChatGPT's paragraph. It gets `data-butter-margin-dot`, its value the theme too.
-// The colours and the dot's place are in bookmarks/marker.css.
+// The colours and the dot's place are in bookmarks/marker.css. `flash` rings a margin dot once.
 (() => {
   const R = ButterPageReader;
   const FILL = 'data-butter-marker',
     DOT = 'data-butter-margin-dot',
     HIGHLIGHT = 'butter-marker',
-    PAUSE = 250; // ms between draws while an answer changes, as when it streams
+    PAUSE = 250, // ms between draws while an answer changes, as when it streams
+    FLASH = 1600; // ms, as the question bubble's flash (stream/containment.css)
   let groups = new Map(), // question id -> its bookmarks' group (bookmarks/session.js)
     marked = false, // whether the last draw left anything marked
     watching = false,
@@ -88,6 +89,21 @@
       groups = next;
       if (groups.size && !watching) watchTheme();
       request();
+    },
+    // A ring round paragraph `block`'s margin dot: it holds, then fades. Nothing moves, so it is the
+    // same with reduced motion.
+    flash(block) {
+      const theme = ButterTheme.dark() ? 'dark' : 'light',
+        ring = (part) =>
+          `0 0 0 4px color-mix(in srgb, var(--butter-margin-dot-${theme}) ${part}%, transparent)`;
+      block.animate(
+        [
+          { boxShadow: ring(50) },
+          { boxShadow: ring(50), offset: 0.35, easing: 'ease-out' },
+          { boxShadow: ring(0) },
+        ],
+        { duration: FLASH, pseudoElement: '::before' },
+      );
     },
     // The rail rendered: another copy of the chat may be the one showing.
     redraw: request,

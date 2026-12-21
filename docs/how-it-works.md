@@ -30,7 +30,8 @@ A bookmark over several paragraphs stores its place in the first one only, so a 
 of what was selected. It gets the margin dot instead: Butter sets another attribute,
 `data-butter-margin-dot`, on that paragraph, and the dot is its `::before`, placed by its margins
 alone, so ChatGPT's paragraph keeps its own position and nothing is measured. A jump to such a
-bookmark lands on that paragraph's top, so that the dot is in view. Bookmarks saved before Butter
+bookmark lands on that paragraph's top, so that the dot is in view, and then flashes the dot once: an
+animation of the `::before`, with no attribute to clean up. Bookmarks saved before Butter
 recorded this are recognised by an excerpt that goes on past their paragraph; when the first
 paragraph alone fills the excerpt, they keep their fill.
 

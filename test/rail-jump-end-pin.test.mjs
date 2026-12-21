@@ -106,7 +106,7 @@ test('a takeover during a trip from the chat end lands on the second question an
 });
 
 test('a bookmark jump from the chat end lands on the bookmarked text and stays there', async () => {
-  const mark = { land: () => 300 };
+  const mark = { land: () => 300, landed() {} };
   shows(await jump({ go: (t) => t.jump.bookmark(0, mark, {}) }), 0, 300);
 });
 

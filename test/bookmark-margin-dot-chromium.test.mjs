@@ -174,11 +174,25 @@ marker(
   },
 );
 
-// A jump from a card row lands 64 px down the scroller, 12 px below ChatGPT's 52 px header.
+// A jump from a card row lands 64 px down the scroller, 12 px below ChatGPT's 52 px header. Every
+// animation of a `::before` in an answer is held at its start, to be read and then let go.
 marker(
-  'a jump to a bookmark over several paragraphs shows its dot below the header; others land on their line',
+  'a jump to a bookmark over several paragraphs flashes its dot below the header; others land on their line',
   [spanning(0, 'first.', { turn: 1 }), bookmark(4, 'mislead it', 1)],
   async (page) => {
+    await page.evaluate(() => {
+      window.fxFlashes = [];
+      const look = () => {
+        for (const a of document.getAnimations())
+          if (a.effect.pseudoElement === '::before' && !window.fxFlashes.includes(a)) {
+            a.pause();
+            window.fxFlashes.push(a);
+          }
+        window.requestAnimationFrame(look);
+      };
+      look();
+    });
+    const flashes = () => page.evaluate(() => window.fxFlashes.length);
     // Narrow answers: both bookmarks start some lines down their paragraph.
     await page.addStyleTag({ content: 'article { width: 90px }' });
     const top = (para, text) =>
@@ -219,11 +233,25 @@ marker(
     const inside = await top(4, 'mislead');
     assert.ok(inside.line - inside.paragraph > 20, `starts lines down: ${JSON.stringify(inside)}`);
     assert.ok(Math.abs(inside.line - 64) <= 5, `lands on its line: ${JSON.stringify(inside)}`);
+    assert.equal(await flashes(), 0, 'filled text does not flash');
     await jump(0);
     const across = await top(0, 'first.');
     assert.ok(across.line - across.paragraph > 52, `starts lines down: ${JSON.stringify(across)}`);
-    const dot = (await readDots(page)).find((d) => d.turn === 1);
-    assert.deepEqual([dot?.para, dot?.height], [0, 6], 'its dot is in the view');
+    const dot = async () => (await readDots(page)).find((d) => d.turn === 1);
+    assert.equal(await flashes(), 1, 'the dot flashes once');
+    const lit = await dot();
+    assert.deepEqual(
+      [lit?.para, lit?.width, lit?.height, lit?.colour],
+      [0, 14, 14, DOT],
+      'a ring round it, in the view',
+    );
+    await page.evaluate(async () => {
+      window.fxFlashes[0].play();
+      await window.fxFlashes[0].finished;
+    });
+    const after = await dot();
+    assert.deepEqual([after?.para, after?.width, after?.height], [0, 6, 6], 'then the dot alone');
+    assert.equal(await flashes(), 1);
     assert.ok(across.paragraph > 52, `the dot is below the header: ${JSON.stringify(across)}`);
     assert.ok(Math.abs(across.paragraph - 64) <= 3, `on the paragraph: ${JSON.stringify(across)}`);
   },

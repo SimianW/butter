@@ -85,7 +85,7 @@ function memoryStore() {
 // One tab: the session over the store and a planted page. `page.texts`: the answers rendered now
 // (raw id -> paragraph texts); `page.answered`: questions whose turn shows an answer.
 function tab({ store = memoryStore() } = {}) {
-  const page = { texts: new Map(), answered: new Set(), located: [] },
+  const page = { texts: new Map(), answered: new Set(), located: [], landed: [] },
     published = [],
     outcomes = [],
     state = { off: false, requests: 0 };
@@ -100,6 +100,7 @@ function tab({ store = memoryStore() } = {}) {
         page.located.push(raw);
         return raw ? 10 : null;
       },
+      landed: (turn, raw) => page.landed.push(raw),
     },
     off: () => state.off,
     requestAccount: () => state.requests++,

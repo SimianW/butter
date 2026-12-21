@@ -182,6 +182,7 @@ export function setup({
               bookmarks,
               stale: bookmarks.every((b) => b.stale),
               land: (turn, b) => 30 + 10 * bookmarks.indexOf(b),
+              landed() {},
               remove() {},
             },
           ];

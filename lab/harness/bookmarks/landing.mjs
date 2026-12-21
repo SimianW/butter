@@ -1,6 +1,6 @@
 // Where a jump to a bookmark lands: jumping from its row (the one place that knows how a tick's card,
 // or the earlier-history card, opens), and what the page shows until it has stopped. `mark` makes the
-// landing scenarios' store rows; PARA, SEL and STALE are the bookmarks they start from.
+// landing scenarios' store rows; PARA, SEL, RUN and STALE are the bookmarks they start from.
 import { answer, row } from './fixture.mjs';
 
 // A bookmark on block `para` of question `turn`'s answer (blocks: p, h3, p, p, p, p, li, li), from
@@ -10,6 +10,7 @@ export const mark = (turn, para, start = 0, end = null, text = undefined) =>
 export const T = 4,
   PARA = mark(T, 2), // a whole paragraph, four lines
   SEL = mark(T, 4, 200, 330), // a selection that starts two lines into another one
+  RUN = { ...mark(T, 3), spans: true }, // one that runs on past the paragraph after that
   STALE = mark(8, 2); // question 9's third paragraph, which the landing scenario's scene edits
 
 export function landingDriver({ open, page, dotCount, rail, PARAS }) {
@@ -62,15 +63,18 @@ export function landingDriver({ open, page, dotCount, rail, PARAS }) {
   // Runs `go`, waits until the chat has stood still for 600 ms, and returns where it ended:
   // `line`, how far below the scroller's top the first line of `b`'s text is (null when it isn't in
   // the page); `question`, the same for its question's turn; `moved`, how far the chat travelled;
-  // and whether the question's bubble flashed on the way.
+  // whether the question's bubble flashed on the way, and how often a margin dot did (`dots`).
   const land = async (b, go) => {
     await page.evaluate((sc) => {
-      const R = (window.__land = { flash: false, from: document.querySelector(sc).scrollTop, top: null, since: performance.now(), stop: false });
+      const flashes = () => document.getAnimations().filter((a) => a.effect.target.matches('[data-butter-margin-dot]')),
+        old = new Set(flashes()); // the last jump's can still be fading
+      const R = (window.__land = { flash: false, dots: new Set(), from: document.querySelector(sc).scrollTop, top: null, since: performance.now(), stop: false });
       const loop = (t) => {
         const top = document.querySelector(sc).scrollTop;
         if (top !== R.top) [R.top, R.since] = [top, t];
         R.still = t - R.since;
         R.flash ||= !!document.querySelector('[data-butter-flash]');
+        for (const a of flashes()) if (!old.has(a)) R.dots.add(a);
         if (!R.stop) requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
@@ -94,7 +98,7 @@ export function landingDriver({ open, page, dotCount, rail, PARAS }) {
           }
         line = Math.round(r.getClientRects()[0].top - top);
       }
-      return { line, question: turn && Math.round(turn.getBoundingClientRect().top - top), moved: Math.round(window.__land.top - window.__land.from), flash: window.__land.flash };
+      return { line, question: turn && Math.round(turn.getBoundingClientRect().top - top), moved: Math.round(window.__land.top - window.__land.from), flash: window.__land.flash, dots: window.__land.dots.size };
     }, [sc, answer(b.turn), b, PARAS]);
   };
   const toStart = async () => {

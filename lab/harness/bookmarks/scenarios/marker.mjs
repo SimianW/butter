@@ -187,8 +187,9 @@ export default {
     await qa.toTop();
     await qa.hoverTick(T);
     const runRow = await rowOf(PARAGRAPH(T, 2).slice(FROM)),
-      jumped = await jumpByRow(T, runRow),
-      { fromTop } = await block(T, ACROSS),
+      jumped = await jumpByRow(T, runRow);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished))); // its flash
+    const { fromTop } = await block(T, ACROSS),
       landed = (await marginDots()).find((d) => d.para === ACROSS);
     check('marker: a jump to the selection across paragraphs lands with its margin dot below the header',
       jumped && Math.abs(fromTop - 64) <= 3 && landed?.height === 6, { runRow, fromTop, landed });

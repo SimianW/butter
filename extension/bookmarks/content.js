@@ -40,6 +40,7 @@
         return !!turn && R.answersIn(turn).length > 0;
       },
       locate,
+      landed,
       marker(turn, raw, b, seen) {
         const block = blockIn(turn, raw, b, seen);
         return block && (spans(block, b) ? { dot: block } : fillOf(block, b));
@@ -198,6 +199,12 @@
       }
     }
     return top - turn.getBoundingClientRect().top;
+  }
+  // The rail's jump to bookmark `b` has stopped. A margin dot flashes once, being small; filled text
+  // needs nothing more.
+  function landed(turn, raw, b) {
+    const block = blockIn(turn, raw, b);
+    if (block && spans(block, b)) ButterBookmarkMarker.flash(block);
   }
 
   // Bookmark a paragraph: the whole of it, or `range` (`selection`'s) from it.
