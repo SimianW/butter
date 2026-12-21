@@ -13,7 +13,7 @@
   "content_scripts": [
     {
       "matches": ["https://chatgpt.com/*"],
-      "css": ["stream/containment.css"],
+      "css": ["stream/containment.css", "bookmarks/marker.css"],
       "js": [
         "shared/status.js",
         "storage/legacy-cleanup.js",
@@ -40,6 +40,7 @@
         "commands/keys.js",
         "selection/pill.js",
         "bookmarks/paragraph.js",
+        "bookmarks/marker.js",
         "bookmarks/content.js",
         "bookmarks/notice.js",
         "new-chat/logic.js",

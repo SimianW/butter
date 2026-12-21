@@ -69,6 +69,7 @@ export default [
       'extension/rail/rail.js',
       'extension/selection/pill.js',
       'extension/bookmarks/content.js',
+      'extension/bookmarks/marker.js',
       'extension/dev/toast.js',
     ],
     languageOptions: { globals: { ButterTheme: 'readonly' } }, // defined in shared/theme.js
@@ -109,6 +110,7 @@ export default [
         ButterBookmarks: 'readonly', // defined in bookmarks/model.js
         ButterWash: 'readonly', // defined in bookmarks/wash.js
         ButterParagraph: 'readonly', // defined in bookmarks/paragraph.js
+        ButterBookmarkMarker: 'readonly', // defined in bookmarks/marker.js
       },
     },
   },
@@ -130,7 +132,7 @@ export default [
     languageOptions: { globals: { ButterPill: 'readonly' } }, // defined in selection/pill.js
   },
   {
-    files: ['extension/bookmarks/content.js'],
+    files: ['extension/bookmarks/content.js', 'extension/bookmarks/marker.js'],
     languageOptions: { globals: { ButterPageReader: 'readonly' } }, // defined in page/reader.js
   },
   {

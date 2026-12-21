@@ -1,7 +1,8 @@
 // Isolated world. One paragraph of an answer as bookmarks read it (`ButterParagraph`): its text as
-// rendered, offsets into that text, where its rendered lines end, and the box a code block or a
-// table draws. It never changes the page; page/reader.js says which elements are paragraphs, and
-// bookmarks/content.js uses this for the selection, saving, landing and the wash.
+// rendered, offsets into that text, where its rendered lines end, what the marker fills of it, and
+// the box a code block or a table draws. It never changes the page; page/reader.js says which
+// elements are paragraphs, and bookmarks/content.js uses this for the selection, saving, landing, the
+// wash and the marker.
 (() => {
   const MEASURE = 1000; // UTF-16 units measured for line ends; the excerpt keeps at most 240 characters
 
@@ -65,6 +66,17 @@
     return at;
   };
 
+  // A bookmark's text in its paragraph: its text runs only, so an element in the range (a link, bold
+  // text) adds no box of its own.
+  const runsOf = (block, b) =>
+    textNodes(block)
+      .map(({ n, start }) => ({
+        n,
+        from: Math.max(b.start - start, 0),
+        to: Math.min(b.end - start, n.data.length),
+      }))
+      .filter(({ from, to }) => from < to);
+
   // A code block's or a table's drawn box (#74): ChatGPT's code widget surface, a <pre> (or the
   // rounded panel inside it), or a <table>. A paragraph is such a block when all its text is in
   // that box; a paragraph that holds one among its own text (a list item with code) gets the text
@@ -83,5 +95,69 @@
     return el;
   };
 
-  globalThis.ButterParagraph = { textNodes, textOf, measure, offsetOf, surfaceOf };
+  // Where bookmark `b`'s text is in its paragraph now: `{ start, end }`, or null when it isn't there.
+  // ChatGPT's widget for long code holds only the lines near the view, so what it holds moves under a
+  // stored offset as the reader scrolls in it: the bookmark is found again by its excerpt, the
+  // nearest one. One that starts at the block's label is the whole block, whichever lines show.
+  const placeOf = (block, b) => {
+    if (!surfaceOf(block)?.querySelector('.cm-content')) return b;
+    if (b.start === 0) return { start: 0, end: Infinity };
+    const words = b.excerpt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'),
+      starts = [...textOf(block).matchAll(new RegExp(words, 'g'))].map((m) => m.index);
+    if (!starts.length) return null;
+    const start = starts.reduce((x, y) => (Math.abs(y - b.start) < Math.abs(x - b.start) ? y : x));
+    return { start, end: start + b.end - b.start };
+  };
+
+  // What the marker (bookmarks/marker.js) fills for bookmark `b`: ranges over its text, and as
+  // `elements` the paragraph and the formulas it touches, each filled whole. Of a code block only the
+  // code counts, not the label and button above it: its <code>, or the CodeMirror widget's content.
+  // Code keeps its spaces, so each line is filled from its first word to its last, without its
+  // indentation. Coloured code is many text nodes, and a line can start or go on in any of them; the
+  // widget has no line breaks but an element for each line.
+  const CODE_BLOCK = '[data-code-block], pre',
+    CODE = 'code, .cm-content',
+    LINE = /([^\n]*?)([^\S\n]*)(\n|$)/g; // a line's text in one node, the spaces after it, its end
+  const fillOf = (block, b) => {
+    const ranges = [],
+      elements = new Set([block]);
+    let fresh = true, // only spaces so far on this line of code
+      row = null; // that line's element in the widget
+    const add = (n, from, to) => {
+      if (from >= to) return;
+      const r = document.createRange();
+      r.setStart(n, from);
+      r.setEnd(n, to);
+      ranges.push(r);
+    };
+    const place = placeOf(block, b);
+    for (const { n, from, to } of place ? runsOf(block, place) : []) {
+      const formula = n.parentElement.closest('.katex'),
+        code = n.parentElement.closest(CODE_BLOCK)?.querySelector(CODE);
+      if (formula) elements.add(formula);
+      else if (!code) add(n, from, to);
+      else if (code.contains(n)) {
+        const own = n.parentElement.closest('.cm-line');
+        if (own !== row) fresh = true;
+        row = own;
+        for (const { index, 1: text, 2: spaces, 3: end } of n.data.slice(from, to).matchAll(LINE)) {
+          const line = end ? text : text + spaces, // more of the line can follow in the next node
+            indent = fresh ? line.length - line.trimStart().length : 0;
+          add(n, from + index + indent, from + index + line.length);
+          fresh = !!end || (fresh && !text);
+        }
+      }
+    }
+    return { ranges, elements };
+  };
+
+  globalThis.ButterParagraph = {
+    textNodes,
+    textOf,
+    measure,
+    offsetOf,
+    runsOf,
+    fillOf,
+    surfaceOf,
+  };
 })();

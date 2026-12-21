@@ -1,8 +1,8 @@
 // Isolated world. Bookmarks on the page: the Bookmark cell of the selection pill (selection/pill.js),
-// the shortcut, the landing wash, and the page facts and user intent the bookmark session
-// (bookmarks/session.js) works from: it owns the store client (bookmarks/client.js), the marks the
-// history rail draws (rail/rail.js) and the notification on every save and remove
-// (bookmarks/notice.js). The rules live in bookmarks/model.js.
+// the shortcut, the landing wash, what the marker (bookmarks/marker.js) fills, and the page facts and
+// user intent the bookmark session (bookmarks/session.js) works from: it owns the store client
+// (bookmarks/client.js), the marks the history rail (rail/rail.js) and the marker draw, and the
+// notification on every save and remove (bookmarks/notice.js). The rules live in bookmarks/model.js.
 (() => {
   const B = ButterBookmarks,
     // Answer roots, message ids, turns and an answer's paragraphs (its top-level blocks, each item
@@ -10,7 +10,7 @@
     R = ButterPageReader,
     K = ButterCommandKeys; // the Bookmark command's key and its relay: commands/keys.js
   // A paragraph's text and its code block or table: bookmarks/paragraph.js.
-  const { textNodes, textOf, measure, offsetOf, surfaceOf } = ButterParagraph;
+  const { textNodes, textOf, measure, offsetOf, runsOf, fillOf, surfaceOf } = ButterParagraph;
   const HEADER = 52; // ChatGPT's fixed header overlaps the top of the chat's scroller (rail/model.js)
   const strings = (zh) => (zh ? { sel: '为选中内容加书签' } : { sel: 'Bookmark selection' });
   const zh = () => document.documentElement?.getAttribute('data-butter-lang') === 'zh';
@@ -41,10 +41,17 @@
       },
       locate,
       wash: washAt,
+      fill(turn, raw, b, seen) {
+        const block = blockIn(turn, raw, b, seen);
+        return block && fillOf(block, b);
+      },
     },
     off: bookmarksOff,
     requestAccount: () => document.dispatchEvent(new CustomEvent('butter-account-request')),
-    publish: (conv, marks) => globalThis.ButterRail?.setMarks(conv, marks),
+    publish(conv, marks) {
+      globalThis.ButterRail?.setMarks(conv, marks);
+      ButterBookmarkMarker.show(marks.groups);
+    },
     outcome: (kind, b, undo) => globalThis.ButterBookmarkNotice?.[kind](b, undo),
   });
   // The account hash from history/conversation-main.js.
@@ -71,7 +78,10 @@
       if (conv !== inView) unwash();
       inView = conv;
       session.view(conv, items, complete, revision);
+      ButterBookmarkMarker.redraw();
     },
+    // Called by the rail as ChatGPT mounts a turn in the visible chat.
+    mounted: (turn) => ButterBookmarkMarker.mounted(turn),
     // Called by the rail as any jump starts.
     unwash: () => unwash(),
   };
@@ -162,11 +172,17 @@
     return blocks[B.topParagraph(tops, line)] ?? null;
   };
   // A bookmark's paragraph in its question's turn, given its answer's raw id (the session keeps
-  // them); null when it is stale now: its answer, paragraph or text no longer there.
-  const blockIn = (turn, raw, b) => {
-    const answer = raw && R.answersIn(turn).find((a) => a.id === raw)?.root,
-      block = answer && R.paragraphsOf(answer)[b.para];
-    return block && B.matches(b, paragraphs(answer)) ? block : null;
+  // them); null when it is stale now: its answer, paragraph or text no longer there. `seen` keeps
+  // the turn's answers as read, by raw id, for a caller with several bookmarks.
+  const blockIn = (turn, raw, b, seen = new Map()) => {
+    if (!seen.has(raw)) {
+      const root = raw && R.answersIn(turn).find((a) => a.id === raw)?.root,
+        blocks = root ? R.paragraphsOf(root) : [];
+      seen.set(raw, { blocks, texts: blocks.map(textOf) });
+    }
+    const { blocks, texts } = seen.get(raw),
+      block = blocks[b.para];
+    return block && B.matches(b, texts) ? block : null;
   };
   // Where a bookmark's text is, in px below the top of its question's turn; null (the rail lands at
   // the question's start) when it is stale now.
@@ -263,20 +279,14 @@
     i:last-child { border-start-end-radius: 3px; border-end-end-radius: 3px; }
     :host([data-dark]) i { --w: rgb(227 199 102 / .3); }
     i.block { box-sizing: border-box; border: 3px solid var(--w); background-clip: content-box; }`;
-  // The rectangles of a bookmark's text in its paragraph: its text runs only, so an element in the
-  // range (a link, bold text) adds no box of its own.
+  // The rectangles of a bookmark's text in its paragraph.
   const rectsOf = (block, b) => {
-    const r = document.createRange(),
-      out = [];
-    for (const { n, start } of textNodes(block)) {
-      const from = Math.max(b.start, start),
-        to = Math.min(b.end, start + n.data.length);
-      if (from >= to) continue;
-      r.setStart(n, from - start);
-      r.setEnd(n, to - start);
-      out.push(...r.getClientRects());
-    }
-    return out;
+    const r = document.createRange();
+    return runsOf(block, b).flatMap(({ n, from, to }) => {
+      r.setStart(n, from);
+      r.setEnd(n, to);
+      return [...r.getClientRects()];
+    });
   };
   // The bottom of ChatGPT's header over the scroller's top edge: the fixed or sticky box drawn
   // there. Some chats' scrollers start below the header (a project's chats, checked on

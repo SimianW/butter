@@ -4,9 +4,9 @@
 // unmounts: an answer that streamed in this tab is never in a page GET), the staleness last seen
 // in the tab, the edits seen in the tab (which question replaced which on the shown branch, #66),
 // the dots that grow in, and the store writes: create, remove and their Undo. It
-// publishes `{ revision, groups }` toward the rail, where `revision` is the rail's revision of the
-// items they were resolved against, and hands each save and remove to the notification with its
-// Undo. Nothing is read while bookmarks are off (the rail or Bookmarks switched off, or Butter
+// publishes `{ revision, groups }` toward the rail and the marker, where `revision` is the rail's
+// revision of the items they were resolved against, and hands each save and remove to the
+// notification with its Undo. Nothing is read while bookmarks are off (the rail or Bookmarks switched off, or Butter
 // paused; back on, the list is read again). The popup's Clear drops every list (`cleared`).
 // No DOM and no chrome.* here: bookmarks/content.js builds it over the store client and the page
 // reader; test/bookmark-session.test.js over an in-memory store and planted pages.
@@ -19,10 +19,13 @@
 //   `page.answered(questionId)`: that question's turn is mounted with an answer in it.
 //   `page.locate(turn, rawId, bookmark)` and `page.wash(turn, rawId, bookmark, draw)`: the rail's
 //   landing offset and wash (bookmarks/content.js `locate`, `washAt`).
+//   `page.fill(turn, rawId, bookmark, seen)`: what the marker fills for it
+//   (bookmarks/paragraph.js `fillOf`).
 // - `off()`: bookmarks are off: Butter paused, or the rail or Bookmarks switched off.
 //   `requestAccount()`: asks history/conversation-main.js again.
-// - `publish(conv, { revision, groups })`: toward ButterRail.setMarks. `revision` is null when
-//   the groups were resolved against no items (no conversation or account, or the rail off).
+// - `publish(conv, { revision, groups })`: toward ButterRail.setMarks and the marker
+//   (bookmarks/marker.js). `revision` is null when the groups were resolved against no items (no
+//   conversation or account, or the rail off).
 // - `outcome(kind, bookmark, undo)`: 'saved', 'already' or 'removed', toward the notification;
 //   `undo()` (none for 'already') takes the save or the remove back.
 (() => {
@@ -147,8 +150,9 @@
       for (const g of groups) {
         const first = g.bookmarks[0];
         // `bookmarks` in answer order, each with its `stale` flag; `stale` when all of them are;
-        // `land(turn, b)` for the rail's jump, `remove(b)` for its ×. A bookmark that leaves the
-        // dots for its question's tick (its answer loaded) grows in there, as a new one does.
+        // `land(turn, b)` for the rail's jump, `remove(b)` for its ×, `fill(turn, b, seen)` for the
+        // marker. A bookmark that leaves the dots for its question's tick (its answer loaded) grows in
+        // there, as a new one does.
         marks.set(idOf(g), {
           count: g.bookmarks.length,
           fresh: g.bookmarks.some(
@@ -158,6 +162,7 @@
           stale: g.stale,
           land: (turn, b = first) => page.locate(turn, rawOf.get(b.msg), b),
           wash: (turn, b = first, draw = true) => page.wash(turn, rawOf.get(b.msg), b, draw),
+          fill: (turn, b, seen) => page.fill(turn, rawOf.get(b.msg), b, seen),
           remove: (b) => remove(owner, conv, [b]),
         });
       }
