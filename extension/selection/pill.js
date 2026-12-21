@@ -1,8 +1,8 @@
 // Isolated world. The selection pill (#77): Butter's icon buttons for a selection, in one pill 4 px
 // right of ChatGPT's whole selection toolbar, "Ask ChatGPT" and any buttons after it such as "Ask
-// in side chat" and "Comment" (flipped to its left when there is no room), shown and hidden with
-// it. ChatGPT's toolbar is never touched. While ChatGPT's button is hovered, pressed or focused,
-// the pill keeps the look it copied at rest: background, radius, shadow and text colour.
+// in side chat" and "Comment" (flipped to its left when only that side has room), shown and
+// hidden with it. ChatGPT's toolbar is never touched. While ChatGPT's button is hovered, pressed or
+// focused, the pill keeps the look it copied at rest: background, radius, shadow and text colour.
 // Features register cells; today Bookmark (bookmarks/content.js) is the only one. A cell is
 // `{ id, feature, icon, label(), keys(), shortcut(), wants(), activate(), reset() }`: `feature` is
 // its switch in `data-butter-off`, or a list of switches that must all be on; `label()` its
@@ -214,7 +214,8 @@ svg { display: block; width: 16px; height: 16px; }
     }
     const width = pill.offsetWidth || (ids.length === 1 ? HIGH : ids.length * CELL);
     let left = anchor.right + GAP;
-    if (left + width > innerWidth - EDGE) left = anchor.left - GAP - width;
+    const flipped = anchor.left - GAP - width;
+    if (left + width > innerWidth - EDGE && flipped >= EDGE) left = flipped;
     st.left = `${left}px`;
     st.top = `${anchor.top}px`;
     pill.setAttribute('data-on', '');
@@ -240,7 +241,10 @@ svg { display: block; width: 16px; height: 16px; }
       // While ChatGPT's button is hovered, pressed or focused, keep the look it had at rest.
       if (!look || !P.nativeBusy(native)) look = P.nativeStyle(native);
       draw(native.box.getBoundingClientRect(), look);
-    } else draw(null);
+    } else {
+      look = null;
+      draw(null);
+    }
     frame = requestAnimationFrame(tick);
   }
   const follow = () => {

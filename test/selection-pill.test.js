@@ -90,7 +90,7 @@ const STYLE = {
   boxShadow: 'rgba(0, 0, 0, 0.18) 0px 2px 8px 0px',
 };
 
-function page({ width = 1400 } = {}) {
+function page({ width = 1400, toolbar = NATIVE } = {}) {
   const html = node('html'),
     body = node('body');
   html.append(body);
@@ -105,8 +105,8 @@ function page({ width = 1400 } = {}) {
       return range;
     },
   };
-  const native = { box: { getBoundingClientRect: () => NATIVE } };
-  const fake = { native, nativeShown: true, activated: [] };
+  const native = { box: { getBoundingClientRect: () => toolbar } };
+  const fake = { native, nativeShown: true, nativeBusy: false, nativeStyle: STYLE, activated: [] };
   const ctx = {
     document: {
       documentElement: html,
@@ -142,8 +142,8 @@ function page({ width = 1400 } = {}) {
     ButterPageReader: {
       nativeAsk: () => (fake.nativeShown ? native : null),
       visible: () => fake.nativeShown,
-      nativeBusy: () => false,
-      nativeStyle: () => STYLE,
+      nativeBusy: () => fake.nativeBusy,
+      nativeStyle: () => fake.nativeStyle,
     },
   };
   vm.createContext(ctx);
@@ -290,6 +290,16 @@ test('the pill flips to the left of ChatGPT’s toolbar when there is no room on
   assert.equal(p.pill().style.left, `${NATIVE.left - 4 - 30}px`);
 });
 
+test('in a window too narrow for the pill on either side, it stays right of the toolbar', () => {
+  // ChatGPT's three-button toolbar, 8 px from the left of a 360 px window.
+  const toolbar = { left: 8, top: 200, right: 322, bottom: 232, width: 314, height: 32 };
+  const p = page({ width: 360, toolbar });
+  p.select();
+  p.pill().offsetWidth = 30;
+  p.frame();
+  assert.equal(p.pill().style.left, `${toolbar.right + 4}px`);
+});
+
 test('a cell acts on a primary pointerdown and on a keyboard click, keeping the selection', () => {
   const p = page();
   p.select();
@@ -321,6 +331,21 @@ test('the label shows 8 px below after 300 ms of hover and goes when the pointer
   );
   p.pill().fire('pointerleave');
   assert.equal(tip.hasAttribute('data-on'), false);
+});
+
+test('a toolbar that comes back already hovered takes its new colours, not the old ones', () => {
+  const p = page();
+  p.select();
+  const pill = p.pill();
+  assert.equal(pill.style.props['--native-bg'], STYLE.backgroundColor);
+  p.nativeShown = false;
+  p.frame();
+  // ChatGPT's theme changed while its toolbar was away; it comes back under the pointer.
+  p.nativeStyle = { ...STYLE, backgroundColor: 'rgb(255, 255, 255)' };
+  p.nativeBusy = true;
+  p.nativeShown = true;
+  p.frame();
+  assert.equal(pill.style.props['--native-bg'], 'rgb(255, 255, 255)');
 });
 
 // #225: ChatGPT's in-place theme switch changes data-theme while data-appearance-mode keeps its
