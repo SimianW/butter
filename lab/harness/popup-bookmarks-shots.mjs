@@ -124,7 +124,6 @@ try {
         await Promise.all(Object.keys(stores).map(refreshUsage));
         await poll();
       }, butter);
-      await page.evaluate((next) => { if (document.querySelector('.page').dataset.page !== next) go(next); }, panel.page || 'main');
       if (panel.step === 'ask-bookmarks') await page.locator('button.lk[data-store="bookmarks"]').click();
       if (panel.step === 'clear-bookmarks') {
         await page.locator('button.lk[data-store="bookmarks"]').click();

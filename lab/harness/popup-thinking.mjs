@@ -14,7 +14,8 @@
 //   thinking-not-a-fault   the row never shows the fault while the answer has no text, and no
 //                          failure is stored
 //   writing-not-a-fault    nor while the text comes through the smoother's callback, or after
-//   mismatch-is-a-fault    the row shows the fault once text has come another way for a few seconds
+//   mismatch-stored        once text has come another way for a few seconds, the failure is stored,
+//                          and the row still shows no fault: Smoother streaming is best effort
 // OUT also writes a GIF of the first chat and the popup side by side (800 px wide), from frames
 // taken every FRAME_MS; the same steps on another build give a PR's before and after.
 import { chromium } from 'playwright';
@@ -206,8 +207,8 @@ try {
   const mismatch = await watch(chat.evaluate(() => window.fx.write('other', 16)));
   const afterMismatch = await stored();
   verdict(
-    mismatch.bad > 0 && !!afterMismatch.streaming?.throttle,
-    'mismatch-is-a-fault',
+    mismatch.bad === 0 && !!afterMismatch.streaming?.throttle,
+    'mismatch-stored',
     `the row showed the fault in ${mismatch.bad} of ${mismatch.n} samples while text came through another callback; stored failures ${JSON.stringify(afterMismatch)}`,
   );
 
