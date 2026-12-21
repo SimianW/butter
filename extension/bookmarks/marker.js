@@ -1,16 +1,19 @@
 // Isolated world. The marker (`ButterBookmarkMarker`): bookmarked text keeps a light butter fill for
-// as long as its bookmark exists. It owns what is marked on the page and when that is drawn again.
-// bookmarks/content.js hands it the bookmark session's groups; each group's `fill(turn, b, seen)`
-// says what bookmark `b` covers in its question's turn: `{ ranges, elements }`, or null when it is
-// stale or its answer isn't in the page.
+// as long as its bookmark exists, and a bookmark that spans several paragraphs, whose place is known
+// in the first one only, gets a margin dot beside that one instead. It owns what is marked on the
+// page and when that is drawn again. bookmarks/content.js hands it the bookmark session's groups;
+// each group's `marker(turn, b, seen)` says what bookmark `b` gets in its question's turn:
+// `{ ranges, elements }` or `{ dot }`, or null when it is stale or its answer isn't in the page.
 // - `ranges` cover its text, painted as one CSS custom highlight, so text under two bookmarks is no
 //   darker.
 // - `elements` are ChatGPT's own: the paragraph, whose style the highlight takes, and each formula,
 //   which is filled whole. They get the attribute `data-butter-marker`, its value the theme.
-// The colours are in bookmarks/marker.css.
+// - `dot` is ChatGPT's paragraph. It gets `data-butter-margin-dot`, its value the theme too.
+// The colours and the dot's place are in bookmarks/marker.css.
 (() => {
   const R = ButterPageReader;
-  const ATTRIBUTE = 'data-butter-marker',
+  const FILL = 'data-butter-marker',
+    DOT = 'data-butter-margin-dot',
     HIGHLIGHT = 'butter-marker',
     PAUSE = 250; // ms between draws while an answer changes, as when it streams
   let groups = new Map(), // question id -> its bookmarks' group (bookmarks/session.js)
@@ -28,6 +31,14 @@
     if (groups.size || marked) frame ||= requestAnimationFrame(draw);
   };
 
+  // Leaves `attribute`, naming the theme, on exactly these elements.
+  const label = (attribute, elements, theme) => {
+    for (const el of document.querySelectorAll(`[${attribute}]`))
+      if (!elements.has(el)) el.removeAttribute(attribute);
+    for (const el of elements)
+      if (el.getAttribute(attribute) !== theme) el.setAttribute(attribute, theme);
+  };
+
   // Works out everything that should be marked now, then makes the page match. It keeps no turn or
   // element between draws, so what ChatGPT unmounted is let go.
   function draw() {
@@ -37,26 +48,25 @@
     changes.disconnect();
     const theme = ButterTheme.dark() ? 'dark' : 'light',
       ranges = [],
-      elements = new Set();
+      elements = new Set(),
+      dots = new Set();
     for (const turn of groups.size ? R.turns() : []) {
       const group = groups.get(R.turnKeyOf(turn));
       if (!group) continue;
       changes.observe(turn, { childList: true, characterData: true, subtree: true });
       const seen = new Map(); // the turn's answers, read once for all their bookmarks
       for (const b of group.bookmarks) {
-        const fill = group.fill(turn, b, seen);
-        if (!fill) continue;
-        for (const r of fill.ranges) ranges.push(r);
-        for (const el of fill.elements) elements.add(el);
+        const got = group.marker(turn, b, seen);
+        if (got?.dot) dots.add(got.dot);
+        for (const r of got?.ranges ?? []) ranges.push(r);
+        for (const el of got?.elements ?? []) elements.add(el);
       }
     }
     if (ranges.length) CSS.highlights.set(HIGHLIGHT, new Highlight(...ranges));
     else CSS.highlights.delete(HIGHLIGHT);
-    for (const el of document.querySelectorAll(`[${ATTRIBUTE}]`))
-      if (!elements.has(el)) el.removeAttribute(ATTRIBUTE);
-    for (const el of elements)
-      if (el.getAttribute(ATTRIBUTE) !== theme) el.setAttribute(ATTRIBUTE, theme);
-    marked = elements.size > 0;
+    label(FILL, elements, theme);
+    label(DOT, dots, theme);
+    marked = elements.size + dots.size > 0;
   }
 
   // The theme, as the rail follows it (rail/rail.js), from the first bookmark on.

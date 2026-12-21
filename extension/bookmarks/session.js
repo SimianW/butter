@@ -19,8 +19,8 @@
 //   `page.answered(questionId)`: that question's turn is mounted with an answer in it.
 //   `page.locate(turn, rawId, bookmark)` and `page.wash(turn, rawId, bookmark, draw)`: the rail's
 //   landing offset and wash (bookmarks/content.js `locate`, `washAt`).
-//   `page.fill(turn, rawId, bookmark, seen)`: what the marker fills for it
-//   (bookmarks/paragraph.js `fillOf`).
+//   `page.marker(turn, rawId, bookmark, seen)`: what the marker draws for it
+//   (bookmarks/marker.js).
 // - `off()`: bookmarks are off: Butter paused, or the rail or Bookmarks switched off.
 //   `requestAccount()`: asks history/conversation-main.js again.
 // - `publish(conv, { revision, groups })`: toward ButterRail.setMarks and the marker
@@ -150,7 +150,7 @@
       for (const g of groups) {
         const first = g.bookmarks[0];
         // `bookmarks` in answer order, each with its `stale` flag; `stale` when all of them are;
-        // `land(turn, b)` for the rail's jump, `remove(b)` for its ×, `fill(turn, b, seen)` for the
+        // `land(turn, b)` for the rail's jump, `remove(b)` for its ×, `marker(turn, b, seen)` for the
         // marker. A bookmark that leaves the dots for its question's tick (its answer loaded) grows in
         // there, as a new one does.
         marks.set(idOf(g), {
@@ -162,7 +162,7 @@
           stale: g.stale,
           land: (turn, b = first) => page.locate(turn, rawOf.get(b.msg), b),
           wash: (turn, b = first, draw = true) => page.wash(turn, rawOf.get(b.msg), b, draw),
-          fill: (turn, b, seen) => page.fill(turn, rawOf.get(b.msg), b, seen),
+          marker: (turn, b, seen) => page.marker(turn, rawOf.get(b.msg), b, seen),
           remove: (b) => remove(owner, conv, [b]),
         });
       }

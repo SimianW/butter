@@ -2,58 +2,11 @@
 // a butter fill while the bookmark exists. The page (test/helpers/marker-page.mjs) runs every
 // isolated-world content script over a small chat, and each test acts as the reader or ChatGPT
 // would, then reads what is painted.
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
-import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
-import {
-  TEXT,
-  bookmark,
-  openChat,
-  pixel,
-  question,
-  readMarks,
-  turnHtml,
-} from './helpers/marker-page.mjs';
-
-const LIGHT = 'rgba(251, 224, 122, 0.5)',
-  DARK = 'rgba(227, 199, 102, 0.24)';
-
-let browser;
-before(async () => {
-  browser = await chromium.launch();
-});
-after(() => browser?.close());
+import { TEXT, bookmark, pixel, question, turnHtml } from './helpers/marker-page.mjs';
+import { BOTH, DARK, LIGHT, PHRASE, marker, phrase, shows } from './helpers/marker-tests.mjs';
 
 /* global document, window, CSS, getSelection, requestAnimationFrame, MessageChannel -- run in the page */
-
-// Runs `body(page)` over the chat with `rows` stored, in each markup given.
-function marker(name, rows, body, { markups = ['live'] } = {}) {
-  for (const markup of markups)
-    test(`${name} (${markup} markup)`, async () => {
-      const { page, errors } = await openChat(browser, { live: markup === 'live', rows });
-      try {
-        await body(page, markup === 'live');
-        assert.deepEqual(errors, []);
-      } finally {
-        await page.close();
-      }
-    });
-}
-const BOTH = { markups: ['old', 'live'] };
-
-// Waits until what is marked equals `expected`, or fails with the difference.
-async function shows(page, expected, message) {
-  let marks;
-  for (let i = 0; i < 40; i++) {
-    marks = await readMarks(page);
-    if (JSON.stringify(marks) === JSON.stringify(expected)) return;
-    await page.waitForTimeout(50);
-  }
-  assert.deepEqual(marks, expected, message);
-}
-const PHRASE = 'reads table statistics gathered';
-const phrase = (colour = LIGHT) => [{ para: 0, text: PHRASE, colour }];
 
 marker(
   'exactly the bookmarked text is marked, across elements',
@@ -181,42 +134,6 @@ marker('saving marks the text; × clears it and Undo brings it back', [], async 
   await page.locator('chatgpt-butter-bookmark-notice [data-notice="undo"]').click();
   await shows(page, saved, 'on Undo');
 });
-
-// Selects from `from` in the first answer's first paragraph to the end of `to` in its paragraph `k`,
-// and presses the bookmark shortcut.
-const save = (page, from, k, to) =>
-  page.evaluate(
-    ([from, k, to]) => {
-      const paras = document.querySelectorAll('[data-markdown-text-style] > *'),
-        find = (p, text) => {
-          const walk = document.createTreeWalker(p, window.NodeFilter.SHOW_TEXT);
-          while (walk.nextNode())
-            if (walk.currentNode.data.includes(text))
-              return [walk.currentNode, walk.currentNode.data.indexOf(text)];
-        };
-      const [start, at] = find(paras[0], from),
-        [end, last] = find(paras[k], to);
-      getSelection().setBaseAndExtent(start, at, end, last + to.length);
-      window.fxCommand('bookmark');
-      getSelection().removeAllRanges();
-    },
-    [from, k, to],
-  );
-
-marker(
-  'a selection that ends in a later paragraph is saved as one that spans, others are not',
-  [],
-  async (page) => {
-    const stored = async (n) => {
-      await page.waitForFunction((n) => window.fxStore.size === n, n);
-      return page.evaluate(() => [...window.fxStore.values()].map((b) => [b.excerpt, b.spans]));
-    };
-    await save(page, 'ANALYZE', 1, 'Here the');
-    assert.deepEqual(await stored(1), [['ANALYZE first. Here the', true]]);
-    await save(page, 'gathered', 0, 'ANALYZE');
-    assert.deepEqual((await stored(2))[1], ['gathered by ANALYZE', undefined]);
-  },
-);
 
 marker(
   'nothing is marked while Butter, the rail or Bookmarks is off, nor after Clear',

@@ -1,5 +1,5 @@
 // Isolated world. Bookmarks on the page: the Bookmark cell of the selection pill (selection/pill.js),
-// the shortcut, the landing wash, what the marker (bookmarks/marker.js) fills, and the page facts and
+// the shortcut, the landing wash, what the marker (bookmarks/marker.js) draws, and the page facts and
 // user intent the bookmark session (bookmarks/session.js) works from: it owns the store client
 // (bookmarks/client.js), the marks the history rail (rail/rail.js) and the marker draw, and the
 // notification on every save and remove (bookmarks/notice.js). The rules live in bookmarks/model.js.
@@ -41,9 +41,9 @@
       },
       locate,
       wash: washAt,
-      fill(turn, raw, b, seen) {
+      marker(turn, raw, b, seen) {
         const block = blockIn(turn, raw, b, seen);
-        return block && fillOf(block, b);
+        return block && (spans(block, b) ? { dot: block } : fillOf(block, b));
       },
     },
     off: bookmarksOff,
@@ -185,6 +185,8 @@
       block = blocks[b.para];
     return block && B.matches(b, texts) ? block : null;
   };
+  // Whether bookmark `b`, in paragraph `block`, runs on into later ones.
+  const spans = (block, b) => B.spans(b, textOf(block));
   // Where a bookmark's text is, in px below the top of its question's turn; null (the rail lands at
   // the question's start) when it is stale now.
   function locate(turn, raw, b) {
