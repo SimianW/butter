@@ -132,7 +132,10 @@
     kick: () => kick(),
     sync: syncConv,
     scrolled: cancelJump,
-    mounted: (el) => jump.observe(el),
+    mounted: (el) => {
+      jump.observe(el);
+      globalThis.ButterBookmarkPage?.mounted(el);
+    },
     ignore: (t) => t === host,
   });
   const sc = () => turns.scroller;

@@ -17,6 +17,7 @@ import earlierShots from './scenarios/earlier-shots.mjs';
 import earlier from './scenarios/earlier.mjs';
 import firstBookmark from './scenarios/first-bookmark.mjs';
 import listItems from './scenarios/list-items.mjs';
+import marker from './scenarios/marker.mjs';
 import notice from './scenarios/notice.mjs';
 import one from './scenarios/one.mjs';
 import pillStates from './scenarios/pill-states.mjs';
@@ -70,5 +71,6 @@ export const scenarios = [
   washAtOnce,
   washEarlier,
   washMockup,
+  marker,
   railIdle,
 ];

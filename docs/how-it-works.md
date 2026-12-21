@@ -20,6 +20,15 @@ project page Butter goes to. On arrival ChatGPT focuses the message box and keep
 of the chat you left as that chat's draft. The bookmark landing wash blends with `multiply` in the
 light theme and `lighten` in the dark one, so the text under it keeps its own colour.
 
+The marker, the light fill on bookmarked text, is a CSS custom highlight: Butter gives Chrome the
+text ranges to paint and adds no element to ChatGPT's page. It sets one attribute,
+`data-butter-marker`, on the paragraph that holds the text and takes it off with the bookmark: the
+paint's style applies there only, since a style for every element would slow the whole page. A
+formula's glyphs overlap and sit at different heights, so a formula gets the attribute too and is
+filled whole. In a code block only the code is filled, and in a table only the cells' text. Butter works the fill out
+again when ChatGPT mounts an answer with bookmarks, when such an answer's content changes (at most
+every 250 ms) and when the theme changes. In a chat without bookmarks it does nothing.
+
 Where settings and bookmarks are stored: [storage](storage.md), the
 [runtime API](runtime-api.md) and the [privacy policy](../PRIVACY.md#what-butter-saves-on-your-computer).
 

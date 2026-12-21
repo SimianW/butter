@@ -41,7 +41,7 @@ A slim rail on the right has one tick per question. Hover to preview a question,
 
 ### Bookmarks
 
-Select text in an answer and click Bookmark, or press `Alt+Shift+M` (`Option+Shift+M` on a Mac), to mark the spot; a dot on the rail takes you back. Butter keeps the first three lines of each bookmark on this computer. The popup shows how many bookmarks it holds and their size, switches bookmarks off (keeping the saved ones) and clears them all.
+Select text in an answer and click Bookmark, or press `Alt+Shift+M` (`Option+Shift+M` on a Mac), to mark the spot; the text keeps a light butter fill, and a dot on the rail takes you back. Butter keeps the first three lines of each bookmark on this computer. The popup shows how many bookmarks it holds and their size, switches bookmarks off (keeping the saved ones) and clears them all.
 
 ### New chat in the current project
 

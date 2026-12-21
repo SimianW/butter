@@ -1,0 +1,21 @@
+/* The marker (bookmarks/marker.js): the light butter fill bookmarked text keeps. `data-butter-marker`
+   names the theme on each marked paragraph and formula. Text is a custom highlight, styled on its
+   paragraph and inherited by the elements in it: a `::highlight()` rule on every element made Chrome
+   take about 50 % longer to style a whole page. Listed in design/palette.md. */
+:root {
+  --butter-marker-light: rgb(251 224 122 / 0.5);
+  --butter-marker-dark: rgb(227 199 102 / 0.24);
+}
+[data-butter-marker='light']::highlight(butter-marker) {
+  background-color: var(--butter-marker-light);
+}
+[data-butter-marker='dark']::highlight(butter-marker) {
+  background-color: var(--butter-marker-dark);
+}
+/* KaTeX draws a formula as one box per breakable part: the boxes, not the glyphs in them. */
+[data-butter-marker='light'] > .katex-html > .base {
+  background-color: var(--butter-marker-light);
+}
+[data-butter-marker='dark'] > .katex-html > .base {
+  background-color: var(--butter-marker-dark);
+}

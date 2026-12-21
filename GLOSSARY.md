@@ -284,6 +284,13 @@ over a whole code block or table; it holds, then fades.
 _Avoid_: flash (the question bubble's ring), highlight
 _Where_: `bookmarks/content.js`, `bookmarks/wash.js`
 
+**Marker**:
+The light butter fill a bookmark's text keeps for as long as the bookmark exists. It covers text only,
+in a code block the code and in a table the cells' text, and fills a formula whole.
+_Avoid_: highlight (CSS's name for how it is drawn), wash (the one that fades), mark (a question's
+bookmarks as the rail receives them)
+_Where_: `bookmarks/marker.js`, `bookmarks/paragraph.js`
+
 ## Selection
 
 **Pill**:
