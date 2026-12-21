@@ -100,17 +100,10 @@
     let landing = null;
     const landOff = (el) =>
       (landing && el.getAttribute('data-turn-key') === landing.id && landing.land(el)) || 0;
-    // A bookmark trip from a card row that lands on live text gets the wash (#73) instead of the
-    // bubble's flash: once the page has stopped, bookmarks/content.js washes the bookmarked text.
-    // A stale bookmark lands with the flash, as a question jump does.
-    const washes = (el) =>
-      !!landing?.wash &&
-      el?.getAttribute('data-turn-key') === landing.id &&
-      !!landing.wash(el, false);
-    const washAt = (el) => {
-      el = el && turns.el(el.getAttribute('data-turn-key'));
-      if (washes(el)) landing.wash(el);
-    };
+    // On a live bookmark, not on its question: its own marker shows it (bookmarks/marker.js), so the
+    // question's bubble doesn't flash. A stale bookmark lands with the flash, as a question jump does.
+    const onBookmark = (el) =>
+      !!landing && el.getAttribute('data-turn-key') === landing.id && landing.land(el) != null;
     const targetTop = (el, off = 0) =>
       Math.max(
         0,
@@ -141,11 +134,8 @@
 
     // `want`: an earlier trip for a bookmark (its key) on the dots. Pages load only until bookmarks/
     // content.js places it under a question, then the trip lands on its text as a bookmark jump does.
-    // `wash(turn, draw)`: the bookmark's landing wash, for a trip from a card row (`draw` false: only
-    // whether there is one).
-    const jump = async (i, earlier = false, land = null, want = null, wash = null) => {
-      landing = land && !earlier ? { id: model.qs[i].id, land, wash } : null;
-      globalThis.ButterBookmarkPage?.unwash(); // a new jump puts the last wash away at once
+    const jump = async (i, earlier = false, land = null, want = null) => {
+      landing = land && !earlier ? { id: model.qs[i].id, land } : null;
       // Repeated input for the current destination keeps its in-progress readiness work.
       // (Not during an earlier-dots trip: its target moves to older questions as pages arrive.)
       if (!earlier && trip().active && !journey?.earlier && model.busy === model.qs[i].id)
@@ -261,11 +251,6 @@
                 const m = model.mark(id),
                   b = m?.bookmarks.find((x) => x.key === want);
                 return b ? m.land(turn, b) : null;
-              },
-              wash: (turn, draw) => {
-                const m = model.mark(id),
-                  b = m?.bookmarks.find((x) => x.key === want);
-                return !!b && !!m.wash?.(turn, b, draw);
               },
             };
             // Focus follows a keyboard trip to the bookmark's tick; the dots' card goes away.
@@ -393,7 +378,6 @@
         if (tok === jumpTok && model.pinned) align(id);
         if (tok === jumpTok) {
           landedAt(); // stopped moving; settle only nudges by a few px
-          washAt(el);
           trace('arrived', () => ({ tok }));
         }
         await settle(el, live);
@@ -408,10 +392,7 @@
             const t = targetTop(el);
             if (model.pinned) sc().scrollTop = t;
             landed = Math.abs(t - sc().scrollTop) <= 2;
-            if (landed) {
-              flash(el);
-              washAt(el);
-            }
+            if (landed) flash(el);
           }
         }
         trace('end', () => ({ tok, landed, expired, el: turns.el(id), pinned: model.pinned }));
@@ -445,10 +426,7 @@
         sc().scrollTo({ top, behavior: 'smooth' });
         await done;
       }
-      if (live()) {
-        washAt(el);
-        trace('arrived', () => ({ tok: jumpTok }));
-      }
+      if (live()) trace('arrived', () => ({ tok: jumpTok }));
       await settle(el, live);
     };
     // A few quiet frames don't mean neighbouring answers have finished mounting/typesetting. Keep
@@ -463,7 +441,7 @@
 
     const flash = (el) => {
       const b = el.querySelector('[data-user-message-bubble]');
-      if (!b || washes(el)) return;
+      if (!b || onBookmark(el)) return;
       b.removeAttribute('data-butter-flash');
       void b.offsetWidth;
       b.setAttribute('data-butter-flash', '');
@@ -474,14 +452,7 @@
       // Jumps to question `i` (a tick's click).
       go: (i) => jump(i),
       // Jumps to bookmark `b`, of `mark` (the model's marks of question `i`): lands on its text.
-      bookmark: (i, mark, b) =>
-        jump(
-          i,
-          false,
-          (turn) => mark.land(turn, b),
-          null,
-          (turn, draw) => mark.wash?.(turn, b, draw),
-        ),
+      bookmark: (i, mark, b) => jump(i, false, (turn) => mark.land(turn, b)),
       // Loads earlier pages: with bookmark `b` (a row on the dots' card), until its answer is known
       // and mounted, then lands on its text; without, the previous page (a click on the three dots:
       // ChatGPT loads it when the top of the chat comes into view).

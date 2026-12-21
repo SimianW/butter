@@ -144,27 +144,21 @@ test('an earlier trip waits for the marks of the items as they are now, then lan
   assert.equal(nav.st.pinned, true);
 });
 
-test('a bookmark jump lands on its text and washes it once the page stops; a stale one flashes', async () => {
+test('a bookmark jump lands on its text with no bubble flash; a stale one lands on its question with it', async () => {
   for (const live of [true, false]) {
     const nav = setup();
-    const b = { key: 'k' },
-      washes = [];
+    const b = { key: 'k' };
     const mark = {
-      land: (turn, x) => (turn === nav.els.get('q2') && x === b ? 30 : 0), // 30 px into the turn
-      wash(turn, x, draw) {
-        washes.push([turn.getAttribute('data-turn-key'), x === b, draw]);
-        return live; // a stale bookmark has no wash
-      },
+      // 30 px into the turn; null for a stale bookmark.
+      land: (turn, x) => (live && turn === nav.els.get('q2') && x === b ? 30 : null),
     };
-    const drawn = () => washes.filter(([, , draw]) => draw !== false);
     nav.jump.bookmark(2, mark, b);
-    assert.equal(nav.scroller.scrollTop, 300 - 64 + 30, 'a glide onto the bookmarked text');
-    assert.deepEqual(drawn(), [], 'no wash while the chat moves');
+    const top = 300 - 64 + (live ? 30 : 0);
+    assert.equal(nav.scroller.scrollTop, top, 'a glide there');
     nav.scroller.emit('scrollend');
     await nav.run(3000);
-    assert.equal(nav.scroller.scrollTop, 300 - 64 + 30);
-    assert.deepEqual(drawn(), live ? [['q2', true, undefined]] : [], 'washed once, when stopped');
-    assert.deepEqual(nav.flashes, live ? [] : ['q2'], 'the wash, else the bubble flash');
+    assert.equal(nav.scroller.scrollTop, top);
+    assert.deepEqual(nav.flashes, live ? [] : ['q2']);
   }
 });
 

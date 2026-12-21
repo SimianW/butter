@@ -73,7 +73,7 @@
     let shown = -2,
       shownBm = false,
       held = false;
-    // Bookmarks: question id or EARLIER -> { count, fresh, bookmarks, stale, land, wash, remove },
+    // Bookmarks: question id or EARLIER -> { count, fresh, bookmarks, stale, land, remove },
     // the items revision they were worked out from, and the ids with a dot drawn.
     let marks = new Map(),
       marksRev = -1;

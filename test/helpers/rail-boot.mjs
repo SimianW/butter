@@ -59,7 +59,6 @@ export function setup({
     // The bookmark page's side of the rail: the items revision the rail last rendered.
     ButterBookmarkPage: {
       sync: (conv, items, all, rev) => (rendered = rev),
-      unwash() {},
       mounted() {},
     },
     navigator: { language: 'en' },

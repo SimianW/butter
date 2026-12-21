@@ -17,8 +17,8 @@
 // - `page.answers()`: the answers rendered now, `[{ id, paragraphs() }]` by raw message id;
 //   `paragraphs()` gives their texts, or undefined once the answer left the page.
 //   `page.answered(questionId)`: that question's turn is mounted with an answer in it.
-//   `page.locate(turn, rawId, bookmark)` and `page.wash(turn, rawId, bookmark, draw)`: the rail's
-//   landing offset and wash (bookmarks/content.js `locate`, `washAt`).
+//   `page.locate(turn, rawId, bookmark)`: the rail's landing offset, null when the bookmark is stale
+//   (bookmarks/content.js `locate`).
 //   `page.marker(turn, rawId, bookmark, seen)`: what the marker draws for it
 //   (bookmarks/marker.js).
 // - `off()`: bookmarks are off: Butter paused, or the rail or Bookmarks switched off.
@@ -161,7 +161,6 @@
           bookmarks: g.bookmarks,
           stale: g.stale,
           land: (turn, b = first) => page.locate(turn, rawOf.get(b.msg), b),
-          wash: (turn, b = first, draw = true) => page.wash(turn, rawOf.get(b.msg), b, draw),
           marker: (turn, b, seen) => page.marker(turn, rawOf.get(b.msg), b, seen),
           remove: (b) => remove(owner, conv, [b]),
         });

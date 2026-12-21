@@ -2,7 +2,7 @@
 // then, when the mockup is given, `match()` shoots the panel of the same name in it and compares
 // the two (compare.mjs: under 0.1% of pixels differing by more than 24 in a channel).
 // The mockups: BUTTER_BOOKMARKS_DOT_MOCKUP=<#69's 1-Mockup.html> (gh issue artifact download 69 1
-// -R SimianW/butter): the rail, its strips, the tick's card and the wash's frames;
+// -R SimianW/butter): the rail, its strips, and the tick's card;
 // BUTTER_BOOKMARKS_EARLIER_MOCKUP=<#51's 2-Earlier-history-mockup.html> and
 // BUTTER_BOOKMARKS_MOCKUP=<#51's 1-Mockup.html> (gh issue artifact download 51 2 / 51 1): shot
 // next to the built states, not compared.

@@ -91,7 +91,7 @@ Run every step with the switches from set-up step 4. Where a step needs a switch
    show it on screen, drawn and not blank. Keep the phrase out of the report.
 4. **Bookmarks.** Select text in an answer (double-click a word) and press Option+Shift+M; select
    other text and press it again. Each shows "Bookmark saved" and a dot by its question's tick. On a tick's card, click a bookmark row: the chat goes
-   to the text and a wash sweeps over it. Remove one with the × on its card. The popup's
+   to the text, which keeps its light fill. Remove one with the × on its card. The popup's
    **Bookmarks** row reads "1 saved" and a size; click **Clear** and confirm: the dots go.
 5. **New chat.** In a project chat, Option+Shift+O opens a new chat in that project; with no
    project in the account, press it in a plain chat and say so.

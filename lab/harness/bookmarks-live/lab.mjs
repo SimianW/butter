@@ -1,8 +1,8 @@
 // The live lab for a bookmarks-live run, moved unchanged from the single script: a byte-for-byte
 // copy of the extension (snap cannot read hidden worktrees) under ~/snap/chromium/common/ with its
-// tree digest checked, the lab lock (and the perf lock for the matrix) on lab `labId` ('auto' when
+// tree digest checked, the lab and perf locks on lab `labId` ('auto' when
 // unset) or, with `owner`, the lock that owner already holds on lab `labId`, the Bookmark shortcut
-// written into the lab profile (matrix only), the browser restarted with only that copy, the lab's
+// written into the lab profile, the browser restarted with only that copy, the lab's
 // send guard plus a counter of blocked mutations, and the worker's probes (storage reads, bookmark
 // messages, commands).
 //
@@ -39,13 +39,12 @@ const digestTree = async (dir) => {
 
 // `L`: the lab library (lib/lab.mjs); `source`: the extension to install; `fixture`: the lab
 // fixture's name; `labId`: the lab to take ('auto' when unset); `owner`: a lock on lab `labId`
-// already held under that owner, borrowed instead of taken (for the matrix it must include the
-// perf lock; both are checked before the browser is touched). Returns what every scenario drives: { L, lab, browser, context, page, worker, cdp }.
-export async function launchLive({ L, mode, source, fixture, record, defer, labId, owner }) {
-  const WASH = mode === 'wash';
+// already held under that owner, borrowed instead of taken (it must include the perf lock; both are
+// checked before the browser is touched). Returns what every scenario drives: { L, lab, browser, context, page, worker, cdp }.
+export async function launchLive({ L, source, fixture, record, defer, labId, owner }) {
   const { summary } = record,
     cleanup = summary.cleanup;
-  let lab, browser, page, worker, originalCommands;
+  let lab, browser, page, worker;
   async function stopBrowser() {
     const running = L.browserArgs(lab);
     if (!running) return;
@@ -83,7 +82,7 @@ export async function launchLive({ L, mode, source, fixture, record, defer, labI
     // Check the borrowed locks before anything touches the browser: a wrong owner would otherwise
     // restart a browser another run is using, and fail only at L.restore.
     const status = L.lockStatus(lab.id);
-    for (const which of WASH ? [lab.id] : [lab.id, 'perf']) {
+    for (const which of [lab.id, 'perf']) {
       const row = status.find((r) => String(r.lab) === String(which));
       const holder = row?.held ? row.owner : null;
       requireThat(
@@ -93,10 +92,10 @@ export async function launchLive({ L, mode, source, fixture, record, defer, labI
     }
   } else {
     lab = L.acquire(labId || 'auto', {
-      owner: WASH ? 'butter-74-bookmarks-live-wash' : 'butter-57-bookmarks-live-4',
+      owner: 'butter-57-bookmarks-live-4',
       needsFixture: fixture,
       wait: 60,
-      perf: !WASH,
+      perf: true,
     });
     defer(() =>
       record.cleanup('release', () => {
@@ -120,26 +119,21 @@ export async function launchLive({ L, mode, source, fixture, record, defer, labI
   );
   record.info(owner ? 'borrowed the held fixture lab lock' : 'acquired fixture lab and perf lock', {});
   await stopBrowser();
-  if (!WASH) {
-    originalCommands = {
-      value: JSON.parse(await fs.readFile(path.join(lab.profile, 'Default/Preferences'), 'utf8')).extensions?.commands,
-    };
-    defer(() =>
-      record.cleanup('shortcuts', async () => {
-        await stopBrowser();
-        await writeCommands(originalCommands.value);
-        cleanup.shortcutsRestored = true;
-      }),
-    );
-  }
+  const originalCommands = JSON.parse(await fs.readFile(path.join(lab.profile, 'Default/Preferences'), 'utf8')).extensions?.commands;
+  defer(() =>
+    record.cleanup('shortcuts', async () => {
+      await stopBrowser();
+      await writeCommands(originalCommands);
+      cleanup.shortcutsRestored = true;
+    }),
+  );
   const extensionId = [...createHash('sha256').update(extension).digest('hex').slice(0, 32)]
     .map((h) => String.fromCharCode(97 + parseInt(h, 16)))
     .join('');
-  if (!WASH)
-    await writeCommands({
-      ...originalCommands.value,
-      'linux:Alt+Shift+M': { command_name: 'bookmark', extension: extensionId, global: false },
-    });
+  await writeCommands({
+    ...originalCommands,
+    'linux:Alt+Shift+M': { command_name: 'bookmark', extension: extensionId, global: false },
+  });
   execFileSync(path.join(L.root(), 'bin/lab'), ['restart-browser'], {
     env: {
       ...process.env,
@@ -203,7 +197,7 @@ export async function launchLive({ L, mode, source, fixture, record, defer, labI
     });
   });
   summary.shortcut = await worker.evaluate(async () => (await chrome.commands.getAll()).find((c) => c.name === 'bookmark')?.shortcut);
-  requireThat(WASH || summary.shortcut === 'Alt+Shift+M', 'bookmark shortcut unavailable');
+  requireThat(summary.shortcut === 'Alt+Shift+M', 'bookmark shortcut unavailable');
   page = context.pages()[0] || (await context.newPage());
   defer(() => record.cleanup('mouse up', () => !page.isClosed() && page.mouse.up().catch(() => {})));
   for (const other of context.pages()) if (other !== page) await other.close();

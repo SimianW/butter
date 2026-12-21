@@ -1,6 +1,6 @@
 // The bookmarks harness's synthetic ChatGPT chat: its ids and text, the page the fixture serves
 // for /c/<CONV> (with ChatGPT's paging of earlier history and its "Ask ChatGPT" chip), the
-// conversation's messages as /backend-api returns them, and the wash mockup's frame.
+// conversation's messages as /backend-api returns them.
 //
 // A scene says what the fixture serves: `createFixture` holds one, `reset(declared)` starts it from
 // the defaults plus a scenario's declaration, `serve(changes)` changes it mid-scenario (as ChatGPT's
@@ -17,9 +17,8 @@
 //   (#70); `said` (question -> blocks' HTML) gives some answers other blocks.
 // - `regen` (question numbers): those answers are regenerated, a new message id and other text;
 //   `edited`: those answers keep their id, but their third paragraph (block 2) says something else.
-// - `scene`: the wash mockup's chat (see `mockHtml`) instead of the fixture chat, when set.
 // A scenario declares a scene as an object, or as a function of `{ live }` when it depends on the
-// markup (as `washBlocks` does).
+// markup (as `codeAndTable` does).
 import { createHash } from 'node:crypto';
 
 export const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -48,7 +47,6 @@ export const ACCOUNT = sha('user-fixture'),
 // An answer's paragraphs, as bookmarks count them: its top-level blocks, each item of a top-level
 // list on its own (blocks: p, h3, p, p, p, p, then the list's two items).
 export const PARAS = ':scope > :not(ul, ol), :scope > :is(ul, ol) > li';
-export const MOCK_TURN = 6;
 
 // A stored bookmark, as an earlier session would have left it: on block `para` of question `turn`'s
 // answer (blocks: p, h3, p, p, p, p, li, li), from `start` to `end` (the whole block by default) of
@@ -71,12 +69,12 @@ export const row = (
 // stale once the answer is mounted.
 export const goneRow = (turn, opts) => row(turn, 2, { ...opts, excerpt: 'A paragraph this answer no longer has.' });
 
-// Question 6's answer for the block wash (#74): paragraphs around a code block (block 1) and a table
+// Question 6's answer for the marker: paragraphs around a code block (block 1) and a table
 // (block 3), each in the markup's own shape. MARKUP=old has ChatGPT's <pre> round its rounded panel
 // and a table in its scrolling wrapper; MARKUP=live has the code widget's surface and the table's
 // frame. With `BLOCK_CSS` added to the page.
 export const BLOCK_TURN = 5;
-export const washBlocks = (live) => {
+export const codeAndTable = (live) => {
   const lines = ['EXPLAIN ANALYZE', "SELECT * FROM orders WHERE status = 'pending';"];
   const table = `<table><tbody>${[
     ['Status', 'Rows', 'Plan'],
@@ -106,7 +104,7 @@ export const BLOCK_CSS = `
   .fx-viewport, .fx-tablewrapper { overflow-x:auto }
   table { border-collapse:collapse } th, td { border:1px solid rgb(0 0 0 / .15); padding:4px 12px; text-align:left }`;
 
-const defaults = () => ({ theme: 'light', regen: new Set(), edited: new Set(), asked: new Map(), said: new Map(), first: 0, turns: TURNS, pageDelay: 0, pages: 0, scene: null, tail: 0, css: '' });
+const defaults = () => ({ theme: 'light', regen: new Set(), edited: new Set(), asked: new Map(), said: new Map(), first: 0, turns: TURNS, pageDelay: 0, pages: 0, tail: 0, css: '' });
 // A declared scene's collections as the fixture keeps them.
 const normalize = (decl = {}) => {
   const out = { ...decl };
@@ -228,50 +226,5 @@ export function createFixture({ live }) {
   ${page$.first ? earlierScript() : ''}
   </script></body></html>`;
 
-  // The mockup's chat for the wash comparison: its question and answer (section 5's text, column,
-  // type and colours) as question 7 of the fixture chat, the other turns short; with its header,
-  // the fade above its composer and the composer. Laid out as the panels' frame: in a 566 x 438
-  // window the rail's right edge is 4 px from the frame's (558 px inside its border) and, with the
-  // scroller 506 px tall, the rail is centred where the panels draw it (rail.js centres it between
-  // its 52 px header and 140 px composer allowances). Below 374 px only the composer shows, as in
-  // the panels. Served by the wash-mockup scenario; `page$.scene` null is the usual fixture.
-  const mockHtml = () => {
-    const s = page$.scene;
-    const turn = (i) =>
-      i === MOCK_TURN
-        ? `<div><article class="mocked" data-turn-key="${question(i)}"><div class="user">${userOf(i).replace(QUESTION(i), s.q)}</div>` +
-          `<div ${answerAttrs(answer(i))}><div data-markdown-text-style="assistant-message" class="markdown prose">${s.blocks.join('')}</div></div></article></div>`
-        : `<div><article class="filler" data-turn-key="${question(i)}"><div class="user">${userOf(i)}</div>` +
-          `<div ${answerAttrs(answer(i))}><div data-markdown-text-style="assistant-message" class="markdown prose"><p>Fixture answer ${i + 1}.</p></div></div></article></div>`;
-    return `<!doctype html><html lang="en" class="${page$.theme}"><head><meta charset="utf-8"><title>Fixture chat</title><style>
-  body { margin:0; overflow:hidden; background:#fff; color:#0d0d0d; font:14.5px/1.6 ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif }
-  .dark body { background:#212121; color:#ececec }
-  header { position:fixed; top:0; left:0; right:0; height:44px; background:inherit; z-index:5; display:flex; align-items:center; padding:0 16px; font-weight:600; font-size:15px }
-  .thread-scroll-container { position:fixed; top:0; left:0; width:100%; height:506px; overflow-y:scroll; overflow-anchor:none; scrollbar-width:none }
-  .content { padding:64px 0 600px }
-  article { display:block; width:386px; margin:0 0 24px 70px }
-  header span { color:#5d5d5d; font-weight:400; margin-left:4px }
-  .dark header span { color:#b4b4b4 }
-  .below { position:fixed; left:0; right:0; bottom:0; height:64px; background:#fff; z-index:2 }
-  .fade { position:fixed; left:0; right:0; bottom:64px; height:24px; background:linear-gradient(transparent, #fff); z-index:2 }
-  .dark .below { background:#212121 }
-  .dark .fade { background:linear-gradient(transparent, #212121) }
-  article.filler { height:300px; overflow:hidden }
-  /* As in the panels, nothing follows the answer within the view: the next question's turn stays out of it. */
-  article.mocked { margin-bottom:520px }
-  .user { display:flex; justify-content:flex-end }
-  [data-user-message-bubble] { margin:0 0 18px; max-width:300px; padding:8px 14px; background:#f4f4f4; border-radius:18px }
-  .dark [data-user-message-bubble] { background:#303030 }
-  [data-markdown-text-style] p { margin:0 0 14px }
-  [data-markdown-text-style] h3 { margin:18px 0 8px; font-size:16px; font-weight:600 }
-  [data-markdown-text-style] pre { margin:0 0 14px; background:#f9f9f9; border:1px solid rgb(0 0 0 / .08); border-radius:10px; padding:10px 12px; font:12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space:pre-wrap }
-  .dark [data-markdown-text-style] pre { background:#171717; border-color:rgb(255 255 255 / .08) }
-  form.composer { position:fixed; left:60px; right:108px; bottom:12px; height:44px; margin:0; box-sizing:border-box; border-radius:22px; background:#f4f4f4; color:#5d5d5d; display:flex; align-items:center; padding:0 18px; font-size:14px; z-index:3 }
-  .dark form.composer { background:#303030; color:#b4b4b4 }
-  form.composer .ProseMirror { flex:1; outline:none }
-  form.composer .ProseMirror:empty::before { content:'Ask anything' }
-  </style></head><body><header>ChatGPT<span>5 ▾</span></header><div class="thread-scroll-container"><div class="content">${Array.from({ length: TURNS }, (_, i) => turn(i)).join('')}</div></div>` +
-      `<div class="fade"></div><div class="below"></div><form class="composer"><div class="ProseMirror" contenteditable="true" role="textbox"></div></form><script>fetch('/backend-api/me'); fetch('/backend-api/conversation/${CONV}');</script></body></html>`;
-  };
-  return { page$, reset, serve, QUESTION, answerId, messages, answerAttrs, userOf, turnHtml, served: () => (page$.scene ? mockHtml() : html()) };
+  return { page$, reset, serve, QUESTION, answerId, messages, answerAttrs, userOf, turnHtml, served: html };
 }

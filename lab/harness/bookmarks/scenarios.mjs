@@ -16,6 +16,8 @@ import earlierList from './scenarios/earlier-list.mjs';
 import earlierShots from './scenarios/earlier-shots.mjs';
 import earlier from './scenarios/earlier.mjs';
 import firstBookmark from './scenarios/first-bookmark.mjs';
+import landingEarlier from './scenarios/landing-earlier.mjs';
+import landing from './scenarios/landing.mjs';
 import listItems from './scenarios/list-items.mjs';
 import marker from './scenarios/marker.mjs';
 import notice from './scenarios/notice.mjs';
@@ -30,12 +32,6 @@ import shortcutCleared from './scenarios/shortcut-cleared.mjs';
 import stale from './scenarios/stale.mjs';
 import streamed from './scenarios/streamed.mjs';
 import upgrade from './scenarios/upgrade.mjs';
-import washAtOnce from './scenarios/wash-at-once.mjs';
-import washBlocks from './scenarios/wash-blocks.mjs';
-import washEarlier from './scenarios/wash-earlier.mjs';
-import washHeader from './scenarios/wash-header.mjs';
-import washMockup from './scenarios/wash-mockup.mjs';
-import wash from './scenarios/wash.mjs';
 
 export const scenarios = [
   upgrade,
@@ -65,12 +61,8 @@ export const scenarios = [
   earlierDots,
   earlierGone,
   earlierShots,
-  wash,
-  washHeader,
-  washBlocks,
-  washAtOnce,
-  washEarlier,
-  washMockup,
+  landing,
+  landingEarlier,
   marker,
   railIdle,
 ];

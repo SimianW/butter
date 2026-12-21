@@ -22,8 +22,8 @@
 // The shortcut must be real keyboard input (chrome.commands ignores DevTools key events): with an X
 // display the browser runs headed and xtest-keys.py presses the key, so run it under xvfb-run as
 // above. Without a display the run asks the worker to relay the command instead and says so.
-// Mockup comparisons, when given: BUTTER_BOOKMARKS_DOT_MOCKUP=<#69's 1-Mockup.html> (card, dot*,
-// wash-mockup), BUTTER_BOOKMARKS_EARLIER_MOCKUP=<#51's 2-Earlier-history-mockup.html>
+// Mockup comparisons, when given: BUTTER_BOOKMARKS_DOT_MOCKUP=<#69's 1-Mockup.html> (card, dot*),
+// BUTTER_BOOKMARKS_EARLIER_MOCKUP=<#51's 2-Earlier-history-mockup.html>
 // (earlier-shots), and BUTTER_BOOKMARKS_MOCKUP=<#51's 1-Mockup.html> (stale); see bookmarks/mockup.mjs.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';

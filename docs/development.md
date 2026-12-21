@@ -14,8 +14,3 @@ Extension fixture QA (`popup-qa.mjs`, `runner/chromium.mjs`) launches `channel: 
 needs the full `npx playwright install chromium`. `npm run check` runs every CI check in order;
 `npm run format` formats what `format:check` checks. `npm ci` also installs a pre-commit hook
 (Prettier on staged files, lint, version check); `git commit --no-verify` skips it.
-
-## Gaps
-
-No live lab fixture answer holds a code block, so the bookmark landing wash on code blocks is
-checked in the fixture QA only.
