@@ -107,7 +107,10 @@ function stubChrome(rows) {
       if (rows) rows = rows.forEach(put);
       return { bookmarks: [...store.values()].filter((b) => b.conv === m.conv) };
     },
-    'butter-bookmark-create': (m) => ({ created: true, bookmark: put(m.bookmark) }),
+    'butter-bookmark-create': (m) => ({
+      created: true,
+      bookmark: put(ButterBookmarks.clean(m.bookmark)),
+    }),
     'butter-bookmark-delete': (m) => ({ deleted: store.delete(m.key) }),
   };
   window.chrome = {

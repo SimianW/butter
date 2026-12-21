@@ -143,6 +143,7 @@
       end: a.end,
       excerpt: B.excerpt(a.text, ends),
       line: B.firstLine(a.text, ends),
+      spans: a.last.para > a.para,
     };
   };
   // The chat's scroller: the nearest ancestor of `el` that scrolls.
@@ -202,7 +203,7 @@
     return top - turn.getBoundingClientRect().top;
   }
 
-  // Bookmark a paragraph: the whole of it, or `range` (`{ start, end, excerpt, line }`) within it.
+  // Bookmark a paragraph: the whole of it, or `range` (`selection`'s) from it.
   // Every save, by the Bookmark cell or the shortcut, comes through here; the session stores it and
   // shows the notification.
   function create(block, range = null) {
@@ -222,6 +223,7 @@
       end: range ? range.end : text.length,
       excerpt: range ? range.excerpt : B.excerpt(text, ends),
       line: range ? range.line : B.firstLine(text, ends),
+      spans: range?.spans,
     });
   }
   // ---- The Bookmark cell of the selection pill (selection/pill.js): shown for a selection the

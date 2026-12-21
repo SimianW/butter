@@ -184,9 +184,10 @@
       if (at >= 0) list.splice(at, 1);
     };
     // Bookmark a passage of answer `id` (raw), under question `ask` (raw) in conversation `conv`
-    // (raw): its paragraph, range, excerpt and first line's length as the page measured them.
+    // (raw): its paragraph, range, excerpt and first line's length as the page measured them, and
+    // whether the selection `spans` several paragraphs.
     // "Bookmark saved" with Undo, which deletes it (then its dot goes), or "Already bookmarked".
-    async function create({ id, ask, conv, para, start, end, excerpt, line }) {
+    async function create({ id, ask, conv, para, start, end, excerpt, line, spans }) {
       const owner = account;
       if (!id || !ask || !conv || !owner || !excerpt) return;
       const questions = view.conv === conv ? view.items.filter((x) => x.q != null) : [];
@@ -210,6 +211,7 @@
         time: Date.now(),
       };
       if (Number.isFinite(asked)) bookmark.asked = asked;
+      if (spans) bookmark.spans = true;
       const r = await store('butter-bookmark-create', { bookmark });
       if (!r.bookmark) return;
       const list = await listOf(owner, conv);

@@ -182,6 +182,42 @@ marker('saving marks the text; × clears it and Undo brings it back', [], async 
   await shows(page, saved, 'on Undo');
 });
 
+// Selects from `from` in the first answer's first paragraph to the end of `to` in its paragraph `k`,
+// and presses the bookmark shortcut.
+const save = (page, from, k, to) =>
+  page.evaluate(
+    ([from, k, to]) => {
+      const paras = document.querySelectorAll('[data-markdown-text-style] > *'),
+        find = (p, text) => {
+          const walk = document.createTreeWalker(p, window.NodeFilter.SHOW_TEXT);
+          while (walk.nextNode())
+            if (walk.currentNode.data.includes(text))
+              return [walk.currentNode, walk.currentNode.data.indexOf(text)];
+        };
+      const [start, at] = find(paras[0], from),
+        [end, last] = find(paras[k], to);
+      getSelection().setBaseAndExtent(start, at, end, last + to.length);
+      window.fxCommand('bookmark');
+      getSelection().removeAllRanges();
+    },
+    [from, k, to],
+  );
+
+marker(
+  'a selection that ends in a later paragraph is saved as one that spans, others are not',
+  [],
+  async (page) => {
+    const stored = async (n) => {
+      await page.waitForFunction((n) => window.fxStore.size === n, n);
+      return page.evaluate(() => [...window.fxStore.values()].map((b) => [b.excerpt, b.spans]));
+    };
+    await save(page, 'ANALYZE', 1, 'Here the');
+    assert.deepEqual(await stored(1), [['ANALYZE first. Here the', true]]);
+    await save(page, 'gathered', 0, 'ANALYZE');
+    assert.deepEqual((await stored(2))[1], ['gathered by ANALYZE', undefined]);
+  },
+);
+
 marker(
   'nothing is marked while Butter, the rail or Bookmarks is off, nor after Clear',
   [bookmark(0, PHRASE), bookmark(1), bookmark(3, '1204')],
