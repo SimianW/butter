@@ -5,9 +5,7 @@ import globals from 'globals';
 export const maxLines = 500;
 
 // Prefer splitting a file along a seam to raising its cap.
-export const maxLinesCaps = {
-  'extension/bookmarks/content.js': 533,
-};
+export const maxLinesCaps = {};
 
 const rules = {
   'no-undef': 'error',
@@ -110,6 +108,7 @@ export default [
       globals: {
         ButterBookmarks: 'readonly', // defined in bookmarks/model.js
         ButterWash: 'readonly', // defined in bookmarks/wash.js
+        ButterParagraph: 'readonly', // defined in bookmarks/paragraph.js
       },
     },
   },

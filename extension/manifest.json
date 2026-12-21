@@ -39,6 +39,7 @@
         "page/reader.js",
         "commands/keys.js",
         "selection/pill.js",
+        "bookmarks/paragraph.js",
         "bookmarks/content.js",
         "bookmarks/notice.js",
         "new-chat/logic.js",
