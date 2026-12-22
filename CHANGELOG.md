@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0-alpha.25] - 2026-12-21
+
 ### Added
 
 - Added a light butter fill on the text you bookmarked, so you can see it while you read the answer.
@@ -46,6 +48,11 @@
   screen, and keeps only the two speed-ups that do nothing when a ChatGPT update moves what they
   look for. Pressing Enter in a long chat can pause longer as a result: about 2.4 s instead of
   0.7 s in our lab.
+
+### Known issues
+
+- In an answer with code blocks, a bookmark's fill or dot can be missing for about half a second
+  after the answer appears. A bookmark you make within that moment can later show as changed.
 
 ## [0.1.0-alpha.24] - 2026-12-14
 

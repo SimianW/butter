@@ -28,7 +28,7 @@ Butter adds these to ChatGPT:
 Supports Chrome, Edge, Brave and Arc (Chromium 111+). Safari and Firefox are not supported.
 [Install and settings →](docs/install.md)
 
-Current version: **0.1.0-alpha.24** ([changelog](CHANGELOG.md)).
+Current version: **0.1.0-alpha.25** ([changelog](CHANGELOG.md)).
 
 ## Features
 
@@ -55,8 +55,8 @@ and the page works as it does without Butter.
 
 Measured on Linux Chromium without GPU acceleration, in a nine-question math chat, with one
 recorded GPT-6.2 answer replayed into it. Each cell is the median of 3 runs per arm, with the range
-in brackets. "With Butter" is the code after #272, which ships in the release after
-0.1.0-alpha.24; alpha.24 still has the older speed-ups:
+in brackets. "With Butter" is the code after #272, first released in
+0.1.0-alpha.25:
 
 | | ChatGPT as is | With Butter |
 |---|---|---|

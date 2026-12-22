@@ -28,7 +28,7 @@ Butter 为 ChatGPT 加上这些功能：
 支持 Chrome、Edge、Brave 和 Arc（Chromium 111 及以上），暂不支持 Safari 和 Firefox。
 [安装与设置（英文）→](docs/install.md)
 
-当前版本：**0.1.0-alpha.24**（[更新日志](CHANGELOG.md)）。
+当前版本：**0.1.0-alpha.25**（[更新日志](CHANGELOG.md)）。
 
 ## 功能
 
@@ -51,7 +51,7 @@ Butter 为 ChatGPT 加上这些功能：
 
 Butter 减少 ChatGPT 在输出回答时反复进行的一部分工作，让长回答输出时页面更少卡顿。这是尽力而为的优化：ChatGPT 改版后，如果它找不到要找的东西，这部分就会停下，页面和不装 Butter 时一样正常工作。
 
-测试环境为 Linux Chromium，无 GPU 加速。在一个有九个问题的数学对话里，回放同一段录制好的 GPT-6.2 回答。每格是每组 3 次运行的中位数，方括号内为范围。"装了 Butter"指 #272 之后的代码，会在 0.1.0-alpha.24 之后的版本发布；alpha.24 仍是旧的提速方式：
+测试环境为 Linux Chromium，无 GPU 加速。在一个有九个问题的数学对话里，回放同一段录制好的 GPT-6.2 回答。每格是每组 3 次运行的中位数，方括号内为范围。"装了 Butter"指 #272 之后的代码，从 0.1.0-alpha.25 开始发布：
 
 | | 原版 ChatGPT | 装了 Butter |
 |---|---|---|
