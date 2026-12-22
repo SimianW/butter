@@ -37,6 +37,12 @@ A conversation opened earlier in the same tab that ChatGPT keeps as an invisible
 again without remounting.
 _Where_: `rail/turns.js`
 
+**Side chat**:
+ChatGPT's second chat in a panel beside the chat, opened with "Ask in side chat". It is a
+conversation of its own, which the URL never names; it has its own rail, without bookmarks.
+_Avoid_: branch, side panel
+_Where_: `rail/turns.js`, `rail/rail.js`
+
 **Earlier**:
 History ChatGPT has not fetched yet, loaded page by page as you scroll up or click the three dots;
 also the bookmark group (`EARLIER`) shown beside those dots.

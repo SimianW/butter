@@ -7,27 +7,39 @@
 // read it through the interface below; rail.js is told through its callbacks:
 // - `changed()`: what the rail shows may have changed (scroller box, reconciled questions);
 // - `kick()`: the lit band changed (not called while a jump travels);
-// - `sync()`: check which conversation is open (a newly visible scroller or turn can precede the URL poll);
+// - `sync(s)`: check which conversation is open (a newly visible scroller, `s`, or turn can precede
+//   the URL poll);
 // - `scrolled(input)`: the user scrolls by `input` (`wheel`, `touch`, `scrollbar`, `middle` for a
 //   middle-button press, `key`): a jump in progress stops;
 // - `mounted(el)`: a turn mounted in the visible scroller;
-// - `ignore(target)`: a scroll key aimed here is not the chat's (the rail's own host).
+// - `ignore(target)`: a scroll key aimed here is not the chat's (the rail's own host);
+// - `side(el)` (optional): a turn mounted in a side chat, whose scroller this tracker leaves alone.
+// A side chat's own tracker takes those turns through `found` and, with `watch` false, doesn't
+// observe the document itself.
 // test/rail-turns.test.mjs drives it directly.
 (() => {
   const TURN = '[data-turn-key]';
+  // ChatGPT's panel beside the chat, and the pane the chat itself is in (checked on 2026-12-22).
+  // A page without them has no side chat, and its one chat is followed as ever.
+  const SIDE_CHAT = '[data-work-side-chat="true"], [data-app-shell-focus-area="right-panel"]',
+    MAIN_PANE = '[data-app-shell-main-pane="true"]';
   const EDGE = 40; // a turn showing only this much at the top or bottom isn't lit
   const FLUSH = 64; // px: ChatGPT spaces turns 12 px apart, and the shortest turn is ~170 px tall
   // Scrolling by keyboard too, unless the key goes to a text field, a button or the rail.
   const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' ']);
   // `model`: the rail presentation model (rail/model.js); this reads its questions, box and
   // journey status, and gives it the scroller's box and the mounted turns to reconcile.
-  function ButterRailTurns(model, { changed, kick, sync, scrolled, mounted: onMount, ignore }) {
+  function ButterRailTurns(
+    model,
+    { changed, kick, sync, scrolled, mounted: onMount, ignore, side = null, watch = true },
+  ) {
     const { HEADER, COMPOSER } = globalThis.ButterRailModel || require('./model.js');
     const { isReaderInput } =
       globalThis.ButterLeaveGesture || require('../shared/leave-gesture.js');
     let sc = null,
       ioPos = null,
-      ioBand = null;
+      ioBand = null,
+      pane = null; // the main pane around the scroller
     const onScreen = new Set(); // mounted turn elements with any part in view
     const mounted = new Map(); // question id -> its turn element while mounted
     const pos = new Map(); // question id -> top of its turn in scroll coordinates, last seen
@@ -51,11 +63,17 @@
     // shows a copy again without remounting anything: follow whichever scroller is visible.
     // Layout is clean in a ResizeObserver callback, so reading it there is free.
     const scrollers = new WeakSet();
+    // A side chat in full view covers the main pane, which ChatGPT then makes inert at full size.
+    const paneWatch = new MutationObserver(() => changed());
     const ro = new ResizeObserver((es) => {
       for (const e of es) {
         const s = e.target;
         if (!s.isConnected) {
           ro.unobserve(s);
+          if (s === sc) {
+            model.measure(null); // its chat closed
+            changed();
+          }
           continue;
         }
         if (e.contentRect.width > 0 && s !== sc) attach(s);
@@ -74,10 +92,13 @@
     });
 
     const attach = (s) => {
-      sync(); // a newly visible scroller can precede both its turns and the next URL poll
+      sync(s); // a newly visible scroller can precede both its turns and the next URL poll
       ioPos?.disconnect();
       ioBand?.disconnect();
+      paneWatch.disconnect();
       sc = s;
+      pane = s.closest(MAIN_PANE);
+      if (pane) paneWatch.observe(pane, { attributes: true, attributeFilter: ['inert'] });
       model.measure(null);
       onScreen.clear();
       // A turn that has left has an empty box, which would read as "wherever the chat is now": its
@@ -123,6 +144,7 @@
       sync();
       const s = el.closest('.thread-scroll-container');
       if (!s) return;
+      if (side && s.closest(SIDE_CHAT)) return side(el);
       if (!scrollers.has(s)) {
         scrollers.add(s);
         ro.observe(s);
@@ -158,14 +180,15 @@
     };
     // Text and KaTeX spans make up most insertions while an answer streams: only an element with
     // element children can hold a turn.
-    new MutationObserver((records) => {
-      for (const r of records)
-        for (const n of r.addedNodes) {
-          if (n.nodeType !== 1) continue;
-          if (n.matches(TURN)) found(n);
-          if (n.firstElementChild) n.querySelectorAll(TURN).forEach(found);
-        }
-    }).observe(document, { childList: true, subtree: true });
+    if (watch)
+      new MutationObserver((records) => {
+        for (const r of records)
+          for (const n of r.addedNodes) {
+            if (n.nodeType !== 1) continue;
+            if (n.matches(TURN)) found(n);
+            if (n.firstElementChild) n.querySelectorAll(TURN).forEach(found);
+          }
+      }).observe(document, { childList: true, subtree: true });
     addEventListener(
       'keydown',
       (e) => {
@@ -256,6 +279,14 @@
       get scroller() {
         return sc;
       },
+      // Whether a side chat in full view covers the chat.
+      get covered() {
+        return !!pane?.inert;
+      },
+      // The turn keys mounted in scroller `s` (the visible chat's if none is given).
+      keys: (s = sc) =>
+        s ? [...s.querySelectorAll(TURN)].map((t) => t.getAttribute('data-turn-key')) : [],
+      found,
       // Question `id`'s turn element while it is mounted in the visible scroller, else null.
       el: mountedEl,
       // Ids of the mounted turns showing in the lit band.
