@@ -1,6 +1,6 @@
 // The bookmark model (bookmarks/model.js): excerpts, what makes two bookmarks the same, the fields
-// `clean` keeps, grouping under questions while earlier history is or is not loaded, and the size
-// and place of the rail's dots. Unit seam, pure functions.
+// `clean` keeps, which bookmarks span several paragraphs, grouping under questions while earlier
+// history is or is not loaded, and the size and place of the rail's dots. Unit seam, pure functions.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const B = require('../extension/bookmarks/model.js');
@@ -96,6 +96,88 @@ test("clean keeps the question's time (`asked`, seconds) when present and refuse
   ])
     assert.equal(B.clean(mark(bad)), null, JSON.stringify(bad));
   assert.equal(Object.keys(B.clean(mark())).includes('asked'), false);
+});
+
+test('clean keeps `spans` when the selection ran over several paragraphs and refuses any other value', () => {
+  const across = mark({ spans: true });
+  assert.deepEqual(B.clean({ ...across, html: '<p>' }), across);
+  for (const bad of [{ spans: false }, { spans: null }, { spans: 1 }, { spans: 'true' }])
+    assert.equal(B.clean(mark(bad)), null, JSON.stringify(bad));
+  assert.equal('spans' in B.clean(mark()), false);
+  assert.equal(B.key(across), B.key(mark()), 'the same place is the same bookmark');
+});
+
+// A bookmark saved before `spans` existed, on a selection from `from` to `to` in `paras`; `ends` are
+// where its rendered lines end.
+const older = (paras, from, to, ends) => {
+  const { para, start, end, text } = B.anchor(paras, from, to);
+  return mark({ para, start, end, excerpt: B.excerpt(text, ends) });
+};
+
+test('a bookmark that says it spans does, whatever its excerpt holds', () => {
+  assert.equal(B.spans(mark({ spans: true, excerpt: 'One.', end: 4 }), 'One.'), true);
+});
+
+test('an older bookmark spans when its excerpt goes on past its own paragraph', () => {
+  const cases = {
+    text: ['The planner reads statistics first.', 'Stale ones mislead it.'],
+    'text after trailing spaces': ['The planner reads statistics first.  \n', 'Stale ones do not.'],
+    Chinese: ['先量，再改。', '每次只改一处。'],
+    // KaTeX puts thin and no-break spaces between a formula's glyphs.
+    formula: ['The cost is C\u2009=\u2009s\u00a0·\u00a0N', 'It grows with N.'],
+    code: ['sqlSELECT *\n  FROM orders\n\n  LIMIT 1;\n', 'It reads one row.'],
+  };
+  for (const [name, paras] of Object.entries(cases))
+    for (const offset of [0, 4])
+      assert.equal(
+        B.spans(older(paras, { para: 0, offset }, { para: 1, offset: 5 }), paras[0]),
+        true,
+        `${name} from ${offset}`,
+      );
+});
+
+test('an older bookmark inside one paragraph does not span', () => {
+  const code = 'sqlSELECT *\n  FROM orders\n\n  LIMIT 1;\n',
+    long = 'The planner reads statistics first. '.repeat(20);
+  for (const [text, from, to, ends] of [
+    ['The planner reads statistics first.', 4, 17],
+    ['The planner reads statistics first.', 0, 35],
+    ['The cost is C\u2009=\u2009s\u00a0·\u00a0N', 4, 21],
+    [code, 0, code.length],
+    [long, 0, long.length], // the excerpt keeps its first 240 characters
+    [long, 10, long.length, [50, 100, 150]], // or its first three lines
+  ])
+    assert.equal(
+      B.spans(older([text], { para: 0, offset: from }, { para: 0, offset: to }, ends), text),
+      false,
+      text.slice(from, to),
+    );
+});
+
+test('an older bookmark whose own paragraph fills the excerpt cannot be told to span', () => {
+  const paras = ['line one, line two, line three', 'The next paragraph.'];
+  const b = older(paras, { para: 0, offset: 0 }, { para: 1, offset: 8 }, [10, 20, 31]);
+  assert.equal(b.excerpt, paras[0]);
+  assert.equal(B.spans(b, paras[0]), false);
+});
+
+test('an older bookmark whose paragraph now ends inside one of its words is not taken to span', () => {
+  const b = older(
+    ['Stale statistics mislead it.'],
+    { para: 0, offset: 0 },
+    { para: 0, offset: 28 },
+  );
+  assert.equal(B.spans(b, 'Stale stat'), false);
+  assert.equal(B.spans(b, ''), false);
+});
+
+// ChatGPT's widget for long code holds only the lines near the view, so its text moves under a stored
+// range. A bookmark that spans ends where its paragraph did when it was saved.
+test('a bookmark whose range now covers other text of its paragraph is not taken to span', () => {
+  const code = 'sqlSELECT *  FROM orders;',
+    b = older([code], { para: 0, offset: 3 }, { para: 0, offset: 11 });
+  assert.equal(b.excerpt, 'SELECT *');
+  assert.equal(B.spans(b, `sql  ${code.slice(3)}`), false, 'a line above it is mounted');
 });
 
 test('group puts each bookmark under its question, in answer order', () => {

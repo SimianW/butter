@@ -1,10 +1,13 @@
-/* The marker (bookmarks/marker.js): the light butter fill bookmarked text keeps. `data-butter-marker`
+/* The marker (bookmarks/marker.js): the light butter fill bookmarked text keeps, and the margin dot
+   of a bookmark over several paragraphs, at the end of this file. `data-butter-marker`
    names the theme on each marked paragraph and formula. Text is a custom highlight, styled on its
    paragraph and inherited by the elements in it: a `::highlight()` rule on every element made Chrome
    take about 50 % longer to style a whole page. Listed in design/palette.md. */
 :root {
   --butter-marker-light: rgb(251 224 122 / 0.5);
   --butter-marker-dark: rgb(227 199 102 / 0.24);
+  --butter-margin-dot-light: #d39e10;
+  --butter-margin-dot-dark: #e3c766;
 }
 [data-butter-marker='light']::highlight(butter-marker) {
   background-color: var(--butter-marker-light);
@@ -18,4 +21,34 @@
 }
 [data-butter-marker='dark'] > .katex-html > .base {
   background-color: var(--butter-marker-dark);
+}
+/* The margin dot, beside the first line of the paragraph such a bookmark starts in. It has no `top` or
+   `left`, so it stays where it would be in the text, the paragraph's top corner, and its margins move
+   it: down to the middle of the first line, and out to 8 px from the text, as ChatGPT leaves about
+   16 px beside it in a narrow window. ChatGPT's paragraph needs no `position` for it. */
+[data-butter-margin-dot]::before {
+  content: '';
+  position: absolute;
+  display: block;
+  width: 6px;
+  height: 6px;
+  margin-block-start: calc((1lh - 6px) / 2);
+  margin-inline-start: -14px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+/* Left of the item's bullet or number, in line with the other dots: ChatGPT pads its lists 1.625em and
+   their items 6px. */
+li[data-butter-margin-dot]::before {
+  margin-inline-start: calc(-1.625em - 6px - 14px);
+}
+/* A code block's first line is its label, whose middle ChatGPT puts 24px down the box. */
+[data-butter-margin-dot]:is(pre, [data-code-block], div:has(> [data-code-block]))::before {
+  margin-block-start: 21px;
+}
+[data-butter-margin-dot='light']::before {
+  background-color: var(--butter-margin-dot-light);
+}
+[data-butter-margin-dot='dark']::before {
+  background-color: var(--butter-margin-dot-dark);
 }

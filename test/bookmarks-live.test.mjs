@@ -10,19 +10,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { runLive } from '../lab/harness/bookmarks-live/harness.mjs';
 import { createRecord } from '../lab/harness/bookmarks-live/record.mjs';
-import { suites } from '../lab/harness/bookmarks-live/scenarios.mjs';
+import { scenarios } from '../lab/harness/bookmarks-live/scenarios.mjs';
 
 const SECRET = 'private answer text at https://chatgpt.com/c/0123abcd-0000-4000-8000-000000000000';
 
 // Runs `scenarios` through runLive with `launch(defer, record)`, capturing the console, as a full
 // run (no ONLY) unless `full` is false. Returns the result, the console lines, the summary and the
 // error file (null when none was written).
-async function live(scenarios, launch, mode = 'matrix', full = true) {
+async function live(scenarios, launch, full = true) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'butter-live-'));
   const errorFile = path.join(dir, 'error.txt');
   const record = createRecord({
     out: path.join(dir, 'out'),
-    mode,
     testedHead: 'test',
     errorFile,
     verbose: false,
@@ -137,26 +136,22 @@ const fresh = async () => ({
   page: { evaluate: async () => null },
 });
 
-for (const [mode, list] of Object.entries(suites))
-  for (const scenario of list.filter((s) => s.precondition))
-    test(`${mode}: ${scenario.name} alone is skipped with its reason, not run`, async () => {
-      const { lines, summary } = await live([scenario], fresh, mode);
-      assert.ok(
-        lines.includes(`skip ${scenario.name}: the fixture chat is not loaded`),
-        lines.join('\n'),
-      );
-      assert.ok(!lines.some((l) => l.includes('threw')), lines.join('\n'));
-      assert.deepEqual(JSON.parse(summary).skipped, [
-        `${scenario.name}: the fixture chat is not loaded`,
-      ]);
-    });
+for (const scenario of scenarios.filter((s) => s.precondition))
+  test(`${scenario.name} alone is skipped with its reason, not run`, async () => {
+    const { lines, summary } = await live([scenario], fresh);
+    assert.ok(
+      lines.includes(`skip ${scenario.name}: the fixture chat is not loaded`),
+      lines.join('\n'),
+    );
+    assert.ok(!lines.some((l) => l.includes('threw')), lines.join('\n'));
+    assert.deepEqual(JSON.parse(summary).skipped, [
+      `${scenario.name}: the fixture chat is not loaded`,
+    ]);
+  });
 
-test('every scenario but the first of each suite and the dark theme pass declares a precondition', () => {
-  const without = Object.values(suites)
-    .flat()
-    .filter((s) => !s.precondition)
-    .map((s) => s.name);
-  assert.deepEqual(without, ['load-fixture', 'wash-theme-light', 'wash-theme-dark']);
+test('every scenario but the first declares a precondition', () => {
+  const without = scenarios.filter((s) => !s.precondition).map((s) => s.name);
+  assert.deepEqual(without, ['load-fixture']);
 });
 
 test('a precondition past "loaded" names what is missing', async () => {
@@ -166,7 +161,7 @@ test('a precondition past "loaded" names what is missing', async () => {
     hasTarget: async () => true,
     storedCount: async () => 1,
   });
-  const later = suites.matrix.find((s) => s.name === 'jump-from-card');
+  const later = scenarios.find((s) => s.name === 'jump-from-card');
   const { lines } = await live([later], loaded);
   assert.ok(
     lines.includes('skip jump-from-card: needs 2 stored test bookmarks, has 1'),
@@ -194,16 +189,16 @@ const loadedEmpty = (lists) => async () => ({
 const passing = { name: 'load-fixture', run: (t) => t.check('real long fixture loaded', true) };
 
 test('a full run that skips a later scenario fails; with ONLY the same skip does not', async () => {
-  const later = suites.matrix.find((s) => s.name === 'jump-from-card');
+  const later = scenarios.find((s) => s.name === 'jump-from-card');
   const full = await live([passing, later], loadedEmpty(1));
   assert.equal(full.ok, false);
   assert.ok(full.lines.includes('FAIL: a full run skipped jump-from-card'), full.lines.join('\n'));
-  const only = await live([passing, later], loadedEmpty(1), 'matrix', false);
+  const only = await live([passing, later], loadedEmpty(1), false);
   assert.equal(only.ok, true, only.lines.join('\n'));
 });
 
 test("a full run whose only skip is list-item's missing top-level list passes", async () => {
-  const listItem = suites.matrix.find((s) => s.name === 'list-item');
+  const listItem = scenarios.find((s) => s.name === 'list-item');
   const { ok, lines, summary } = await live([passing, listItem], loadedEmpty(0));
   assert.equal(ok, true, lines.join('\n'));
   assert.deepEqual(JSON.parse(summary).skipped, [
@@ -245,7 +240,7 @@ test('a scenario that throws releases the mouse before the next one runs, even w
 // The lab step of launchLive (bookmarks-live/lab.mjs) with a fake lab library, stopped right after
 // the lock is taken: the lab it asks for, and which cleanups it registers. `locks`: the owner of
 // each held lock that lockStatus reports (lab 2 and perf), as lib/lab.mjs's rows give them.
-async function lockStep({ labId, owner, mode = 'wash', locks = {} }) {
+async function lockStep({ labId, owner, locks = {} }) {
   const { launchLive } = await import('../lab/harness/bookmarks-live/lab.mjs');
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'butter-live-home-')),
     source = path.join(home, 'ext'),
@@ -277,7 +272,6 @@ async function lockStep({ labId, owner, mode = 'wash', locks = {} }) {
   };
   const record = createRecord({
     out: path.join(home, 'out'),
-    mode,
     testedHead: 'test',
     errorFile: path.join(home, 'err'),
     verbose: false,
@@ -287,7 +281,6 @@ async function lockStep({ labId, owner, mode = 'wash', locks = {} }) {
     await assert.rejects(
       launchLive({
         L,
-        mode,
         source,
         fixture: 'demo-en12',
         record,
@@ -307,15 +300,19 @@ async function lockStep({ labId, owner, mode = 'wash', locks = {} }) {
 
 test('the live lab takes the lock on LAB_ID, or on the first free lab when unset', async () => {
   assert.deepEqual((await lockStep({ labId: '2' })).calls, [
-    ['acquire', '2', false],
-    ['restore', 'butter-74-bookmarks-live-wash'],
-    ['release', 'butter-74-bookmarks-live-wash'],
+    ['acquire', '2', true],
+    ['restore', 'butter-57-bookmarks-live-4'],
+    ['release', 'butter-57-bookmarks-live-4'],
   ]);
-  assert.deepEqual((await lockStep({})).calls[0], ['acquire', 'auto', false]);
+  assert.deepEqual((await lockStep({})).calls[0], ['acquire', 'auto', true]);
 });
 
 test('LAB_OWNER borrows the held lock on LAB_ID: the lab is restored but the lock is not released', async () => {
-  const { calls, cleanup } = await lockStep({ labId: '2', owner: 'outer', locks: { 2: 'outer' } });
+  const { calls, cleanup } = await lockStep({
+    labId: '2',
+    owner: 'outer',
+    locks: { 2: 'outer', perf: 'outer' },
+  });
   assert.deepEqual(calls, [
     ['getLab', '2', 'demo-en12'],
     ['lockStatus', 2],
@@ -330,7 +327,7 @@ test('LAB_OWNER borrows the held lock on LAB_ID: the lab is restored but the loc
 // the browser is touched (browserArgs would throw "stop after the lock step") and before a restore
 // is registered.
 test('LAB_OWNER that does not hold the lab lock fails before any browser action', async () => {
-  for (const locks of [{ 2: 'someone-else' }, {}]) {
+  for (const locks of [{ 2: 'someone-else', perf: 'outer' }, { 2: 'outer' }, {}]) {
     const { calls } = await lockStep({ labId: '2', owner: 'outer', locks });
     assert.deepEqual(calls, [
       ['getLab', '2', 'demo-en12'],
@@ -339,12 +336,11 @@ test('LAB_OWNER that does not hold the lab lock fails before any browser action'
   }
 });
 
-test('LAB_OWNER for the matrix needs the perf lock too', async () => {
+test('LAB_OWNER needs the perf lock too', async () => {
   for (const perf of ['someone-else', undefined]) {
     const { calls } = await lockStep({
       labId: '2',
       owner: 'outer',
-      mode: 'matrix',
       locks: { 2: 'outer', perf },
     });
     assert.deepEqual(calls, [
@@ -355,7 +351,6 @@ test('LAB_OWNER for the matrix needs the perf lock too', async () => {
   const { calls } = await lockStep({
     labId: '2',
     owner: 'outer',
-    mode: 'matrix',
     locks: { 2: 'outer', perf: 'outer' },
   });
   assert.deepEqual(calls.at(-1), ['restore', 'outer']);

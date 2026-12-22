@@ -24,8 +24,9 @@
   // The stored record, rebuilt from an allowlist: hashed ids, positions, the excerpt and its time.
   // Anything else (page text beyond the excerpt, raw ids, urls) never reaches the store. `ask`, the
   // hashed id of the question the bookmark was made under, `asked`, that question's time
-  // (ChatGPT's `create_time`, seconds since the epoch; #66), and `line`, the length of the
-  // excerpt's first rendered line, are optional: older records lack them, and `asked` is unknown
+  // (ChatGPT's `create_time`, seconds since the epoch; #66), `line`, the length of the
+  // excerpt's first rendered line, and `spans`, true when the selection ended in a later paragraph
+  // (`spans` below), are optional: older records lack them, and `asked` is unknown
   // for a question sent in the tab. `turn` is that question's index among the questions loaded
   // then, so it counts from wherever the loaded history started: only a fallback for ordering.
   const hash = (s) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
@@ -46,7 +47,8 @@
       !stamp(b.time) ||
       (b.ask !== undefined && !hash(b.ask)) ||
       (b.asked !== undefined && !stamp(b.asked)) ||
-      (b.line !== undefined && !(int(b.line, CHARS) && b.line > 0))
+      (b.line !== undefined && !(int(b.line, CHARS) && b.line > 0)) ||
+      (b.spans !== undefined && b.spans !== true)
     )
       return null;
     const { account, conv, msg, turn, para, start, end, excerpt, time } = b;
@@ -54,6 +56,7 @@
     if (b.ask !== undefined) out.ask = b.ask;
     if (b.asked !== undefined) out.asked = b.asked;
     if (b.line !== undefined) out.line = b.line;
+    if (b.spans) out.spans = true;
     return out;
   }
   // `items` is the conversation as loaded, oldest first: `{ msg: hashed message id, q: is a
@@ -166,6 +169,14 @@
     const at = paragraphs.slice(b.para).map(flat).filter(Boolean).join(' ').indexOf(head);
     return at >= 0 && at < own.length;
   }
+  // Whether the bookmark's selection ran on into later paragraphs, of which its range holds only the
+  // first one's part; `text` is that paragraph's. Records from before `spans` say so only by their
+  // range, which goes to the paragraph's end, and their excerpt: that part, then a space, then more.
+  // When the part alone filled the excerpt they can't be told from a bookmark inside one paragraph,
+  // and count as one.
+  const spans = (b, text) =>
+    !!b.spans ||
+    (b.end === text.length && flat(b.excerpt).startsWith(`${flat(text.slice(b.start))} `));
   function resolve(bookmarks, items, view, last = new Map()) {
     const listed = new Set(items.map((x) => x.msg)),
       replaced = view.replaced ?? new Map(),
@@ -361,6 +372,7 @@
     group,
     resolve,
     matches,
+    spans,
     pale,
     anchor,
     topParagraph,

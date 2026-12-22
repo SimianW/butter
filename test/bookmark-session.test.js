@@ -103,7 +103,8 @@ test('a streamed answer, unmounted: its raw id still lands, and its staleness is
   const m = t.last().groups.get('q1');
   assert.equal(m.land({}), 10);
   assert.deepEqual(t.page.located, ['s1'], 'the page is asked for the raw id');
-  assert.equal(m.wash({}, m.bookmarks[0], false), true);
+  m.landed(m.bookmarks[0]);
+  assert.deepEqual(t.page.landed, [key], 'and told of a jump that stopped there');
 });
 
 test('a bookmark leaves the earlier-history dots for its question, fresh, at the new revision', async () => {
@@ -165,6 +166,28 @@ test('delete and Undo: the same key and time come back, fresh', async () => {
   await settle();
   assert.equal(t.store.rows.size, 0);
   assert.deepEqual(t.marks(), {});
+});
+
+test('a selection across paragraphs is stored as one that spans; a remove and its Undo keep that', async () => {
+  const t = await shown();
+  await t.save({ spans: true });
+  await t.save({ start: 5, spans: false });
+  await settle();
+  const stored = () => [...t.store.rows.values()].map((b) => [b.start, b.spans]);
+  assert.deepEqual(stored(), [
+    [0, true],
+    [5, undefined],
+  ]);
+  const { remove, bookmarks } = t.last().groups.get('q1');
+  await remove(bookmarks.find((b) => b.start === 0));
+  await settle();
+  await t.outcomes.at(-1).undo();
+  await settle();
+  assert.deepEqual(stored(), [
+    [5, undefined],
+    [0, true],
+  ]);
+  assert.equal(t.last().groups.get('q1').bookmarks[0].spans, true);
 });
 
 test('Undo after the tab moved on goes to the bookmark’s own chat and account', async () => {

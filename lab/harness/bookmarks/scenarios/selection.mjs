@@ -1,7 +1,7 @@
 // Selection and shortcut (#54): the Bookmark cell's label with the key Chrome reports, a selection
 // saved with the cell and with the shortcut (also across paragraphs), the top paragraph with the
 // shortcut and nothing selected, nothing for a selection outside the answers, each landing on its
-// text; then dark theme and Chinese. The shortcut is real keyboard input under an X display
+// text, or across paragraphs on its first paragraph; then dark theme and Chinese. The shortcut is real keyboard input under an X display
 // (xtest-keys.py), since chrome.commands ignores DevTools key events; without one the worker relays
 // the command instead, which skips Chrome's key handling.
 export default {
@@ -50,8 +50,8 @@ export default {
       { cross, via: headed ? 'Alt+Shift+M through XTest' : 'the worker relaying the command' });
     check('its dot is beside question 5', !!dotBeside(await rail(), 4));
     await page.evaluate(() => getSelection().removeAllRanges());
-    check('clicking its row lands on the selection\'s start',
-      (await jumpByRow(4)) && Math.abs((await textTop(4, 2, crossStart)) - 64) <= 3, { fromTop: await textTop(4, 2, crossStart) });
+    check('clicking its row lands on its first paragraph\'s top, where its margin dot is',
+      (await jumpByRow(4)) && Math.abs((await block(4, 2)).fromTop - 64) <= 3, { fromTop: (await block(4, 2)).fromTop, text: await textTop(4, 2, crossStart) });
 
     // (c) Nothing selected: the shortcut bookmarks the first answer paragraph at or below the header.
     // Question 9's paragraph 2 sits 40 px down, under the 52 px header: paragraph 3 is the one.

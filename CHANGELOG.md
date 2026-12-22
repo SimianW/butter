@@ -5,7 +5,8 @@
 ### Added
 
 - Added a light butter fill on the text you bookmarked, so you can see it while you read the answer.
-  It stays until you remove the bookmark.
+  A bookmark over several paragraphs shows a small dot beside its first paragraph instead; opening
+  it lands there, and the dot flashes once. Both stay until you remove the bookmark.
 
 ### Changed
 
@@ -26,6 +27,8 @@
 
 ### Removed
 
+- Removed the highlight that swept over a bookmark's text after a jump to it: the text now keeps its
+  own fill, or its dot.
 - Removed Ask in branch: ChatGPT's own Ask in side chat, in its selection toolbar, now covers it.
   Its shortcut, Option+Shift+Q (Alt+Shift+Q on Windows and Linux), is gone, and updating Butter
   deletes its switch; your other settings stay as they were.

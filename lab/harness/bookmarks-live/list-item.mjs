@@ -1,4 +1,4 @@
-// The matrix suite's last scenario: a later item of a top-level list, bookmarked on its own, lands
+// The last scenario: a later item of a top-level list, bookmarked on its own, lands
 // on the item and not on the list's start, before and after a reload. Its precondition picks the
 // item (with the whole history loaded) and records `listFixture`; a fixture without a top-level list
 // skips it, as the single script did ("SKIP list item matrix").

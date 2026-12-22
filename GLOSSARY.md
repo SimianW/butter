@@ -246,7 +246,7 @@ _Where_: `bookmarks/model.js`
 **Dot**:
 The mark beside a tick (or the three dots) that holds bookmarks: one per question however many it
 holds, hollow when all are stale.
-_Avoid_: badge, indicator
+_Avoid_: badge, indicator, margin dot (the one in the answer)
 _Where_: `rail/model.js`, `rail/rail.js`
 
 **Bookmarks switch**:
@@ -269,7 +269,7 @@ _Where_: `rail/conversations.js`, `rail/model.js`, `bookmarks/session.js`
 
 **Mark**:
 A question's bookmarks as the rail receives them: the group behind one dot, with its stale flag and
-its land, wash and remove actions.
+its land, landed, marker and remove actions.
 _Avoid_: bookmark (one saved passage)
 _Where_: `bookmarks/session.js`
 
@@ -278,18 +278,25 @@ A bookmark just made in this tab, or just moved from the three dots to its quest
 grows in.
 _Where_: `bookmarks/session.js`
 
-**Wash**:
-The butter-coloured highlight that sweeps over a bookmark's text after a jump lands on it, or one box
-over a whole code block or table; it holds, then fades.
-_Avoid_: flash (the question bubble's ring), highlight
-_Where_: `bookmarks/content.js`, `bookmarks/wash.js`
-
 **Marker**:
 The light butter fill a bookmark's text keeps for as long as the bookmark exists. It covers text only,
-in a code block the code and in a table the cells' text, and fills a formula whole.
-_Avoid_: highlight (CSS's name for how it is drawn), wash (the one that fades), mark (a question's
-bookmarks as the rail receives them)
+in a code block the code and in a table the cells' text, and fills a formula whole. A bookmark that
+spans gets a margin dot instead.
+_Avoid_: highlight (CSS's name for how it is drawn), mark (a question's bookmarks as the rail
+receives them)
 _Where_: `bookmarks/marker.js`, `bookmarks/paragraph.js`
+
+**Spans**:
+Said of a bookmark whose selection ended in a later paragraph than it started in. Its anchor covers
+only the first one's part.
+_Where_: `bookmarks/model.js`
+
+**Margin dot**:
+The marker of a bookmark that spans: one 6 px dot in the answer's margin, beside the first line of the
+paragraph the bookmark starts in, however many start there. It flashes once, a ring round it, when a
+jump to such a bookmark stops.
+_Avoid_: dot alone (the rail's, beside a tick), bullet (ChatGPT's own, in a list)
+_Where_: `bookmarks/marker.js`, `bookmarks/marker.css`
 
 ## Selection
 

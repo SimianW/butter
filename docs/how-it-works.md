@@ -17,17 +17,28 @@ The new chat shortcut differs from ChatGPT's own Ctrl+Shift+O (Command+Shift+O o
 always opens a new chat on its home page and so leaves a project and Temporary Chat; ChatGPT's
 "New chat in <project>" button and the project link in a project chat's header open the same
 project page Butter goes to. On arrival ChatGPT focuses the message box and keeps the unsent text
-of the chat you left as that chat's draft. The bookmark landing wash blends with `multiply` in the
-light theme and `lighten` in the dark one, so the text under it keeps its own colour.
+of the chat you left as that chat's draft.
 
 The marker, the light fill on bookmarked text, is a CSS custom highlight: Butter gives Chrome the
 text ranges to paint and adds no element to ChatGPT's page. It sets one attribute,
 `data-butter-marker`, on the paragraph that holds the text and takes it off with the bookmark: the
 paint's style applies there only, since a style for every element would slow the whole page. A
 formula's glyphs overlap and sit at different heights, so a formula gets the attribute too and is
-filled whole. In a code block only the code is filled, and in a table only the cells' text. Butter works the fill out
-again when ChatGPT mounts an answer with bookmarks, when such an answer's content changes (at most
-every 250 ms) and when the theme changes. In a chat without bookmarks it does nothing.
+filled whole. In a code block only the code is filled, and in a table only the cells' text.
+
+A bookmark over several paragraphs stores its place in the first one only, so a fill would stop
+short of what was selected. It gets the margin dot instead: Butter sets another attribute,
+`data-butter-margin-dot`, on that paragraph, and the dot is its `::before`, placed by its margins
+alone, so ChatGPT's paragraph keeps its own position and nothing is measured. A jump to such a
+bookmark lands on that paragraph's top, so that the dot is in view, and then flashes the dot once:
+an animation of the `::before`, with no attribute to clean up. ChatGPT can mount the answer again
+just as the jump stops, so the flash goes on, from where it was, on the dot in the new elements.
+Bookmarks saved before Butter recorded this are recognised by an excerpt that goes on past their
+paragraph; when the first paragraph alone fills the excerpt, they keep their fill.
+
+Butter works the marker out again when ChatGPT mounts an answer with bookmarks, when such an answer's
+content changes (at most every 250 ms) and when the theme changes. In a chat without bookmarks it does
+nothing.
 
 Where settings and bookmarks are stored: [storage](storage.md), the
 [runtime API](runtime-api.md) and the [privacy policy](../PRIVACY.md#what-butter-saves-on-your-computer).

@@ -1,4 +1,4 @@
-// The matrix suite's first scenarios (#57, seam 3), in run order: load the fixture, the message
+// The first scenarios (#57, seam 3), in run order: load the fixture, the message
 // ids, the two bookmarks and the jump from a question's card. The phases and checks are the single
 // script's.
 import { all, loaded, stored, target } from './needs.mjs';

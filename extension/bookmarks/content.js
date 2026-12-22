@@ -1,5 +1,5 @@
 // Isolated world. Bookmarks on the page: the Bookmark cell of the selection pill (selection/pill.js),
-// the shortcut, the landing wash, what the marker (bookmarks/marker.js) fills, and the page facts and
+// the shortcut, what the marker (bookmarks/marker.js) draws, where a jump lands, and the page facts and
 // user intent the bookmark session (bookmarks/session.js) works from: it owns the store client
 // (bookmarks/client.js), the marks the history rail (rail/rail.js) and the marker draw, and the
 // notification on every save and remove (bookmarks/notice.js). The rules live in bookmarks/model.js.
@@ -9,8 +9,8 @@
     // of a top-level list on its own, #51): page/reader.js.
     R = ButterPageReader,
     K = ButterCommandKeys; // the Bookmark command's key and its relay: commands/keys.js
-  // A paragraph's text and its code block or table: bookmarks/paragraph.js.
-  const { textNodes, textOf, measure, offsetOf, runsOf, fillOf, surfaceOf } = ButterParagraph;
+  // A paragraph's text and what a bookmark covers of it: bookmarks/paragraph.js.
+  const { textNodes, textOf, measure, offsetOf, fillOf } = ButterParagraph;
   const HEADER = 52; // ChatGPT's fixed header overlaps the top of the chat's scroller (rail/model.js)
   const strings = (zh) => (zh ? { sel: '为选中内容加书签' } : { sel: 'Bookmark selection' });
   const zh = () => document.documentElement?.getAttribute('data-butter-lang') === 'zh';
@@ -40,10 +40,10 @@
         return !!turn && R.answersIn(turn).length > 0;
       },
       locate,
-      wash: washAt,
-      fill(turn, raw, b, seen) {
+      landed: (b) => ButterBookmarkMarker.flash(b.key),
+      marker(turn, raw, b, seen) {
         const block = blockIn(turn, raw, b, seen);
-        return block && fillOf(block, b);
+        return block && (spans(block, b) ? { dot: block } : fillOf(block, b));
       },
     },
     off: bookmarksOff,
@@ -72,18 +72,13 @@
   // Called by the rail whenever it renders a conversation's questions.
   // `complete`: `items` reach back to the conversation's start (no earlier page left to load).
   // `revision`: the rail's revision of `items`, published back with their marks.
-  let inView = null; // the conversation the rail last rendered
   globalThis.ButterBookmarkPage = {
     sync(conv, items, complete = false, revision = null) {
-      if (conv !== inView) unwash();
-      inView = conv;
       session.view(conv, items, complete, revision);
       ButterBookmarkMarker.redraw();
     },
     // Called by the rail as ChatGPT mounts a turn in the visible chat.
     mounted: (turn) => ButterBookmarkMarker.mounted(turn),
-    // Called by the rail as any jump starts.
-    unwash: () => unwash(),
   };
 
   // A rendered answer's paragraphs, as text.
@@ -143,6 +138,7 @@
       end: a.end,
       excerpt: B.excerpt(a.text, ends),
       line: B.firstLine(a.text, ends),
+      spans: a.last.para > a.para,
     };
   };
   // The chat's scroller: the nearest ancestor of `el` that scrolls.
@@ -184,13 +180,16 @@
       block = blocks[b.para];
     return block && B.matches(b, texts) ? block : null;
   };
+  // Whether bookmark `b`, in paragraph `block`, runs on into later ones.
+  const spans = (block, b) => B.spans(b, textOf(block));
   // Where a bookmark's text is, in px below the top of its question's turn; null (the rail lands at
-  // the question's start) when it is stale now.
+  // the question's start) when it is stale now. One that spans several paragraphs is at its first
+  // one's top, where its only sign, the margin dot, is: a landing puts what is above under the header.
   function locate(turn, raw, b) {
     const block = blockIn(turn, raw, b);
     if (!block) return null;
     let top = block.getBoundingClientRect().top;
-    if (b.start > 0) {
+    if (b.start > 0 && !spans(block, b)) {
       const at = textNodes(block).findLast((x) => x.start <= b.start);
       if (at && b.start - at.start < at.n.data.length) {
         const r = document.createRange();
@@ -202,7 +201,7 @@
     return top - turn.getBoundingClientRect().top;
   }
 
-  // Bookmark a paragraph: the whole of it, or `range` (`{ start, end, excerpt, line }`) within it.
+  // Bookmark a paragraph: the whole of it, or `range` (`selection`'s) from it.
   // Every save, by the Bookmark cell or the shortcut, comes through here; the session stores it and
   // shows the notification.
   function create(block, range = null) {
@@ -222,6 +221,7 @@
       end: range ? range.end : text.length,
       excerpt: range ? range.excerpt : B.excerpt(text, ends),
       line: range ? range.line : B.firstLine(text, ends),
+      spans: range?.spans,
     });
   }
   // ---- The Bookmark cell of the selection pill (selection/pill.js): shown for a selection the
@@ -229,7 +229,6 @@
   // shows a conversation. It saves that range, clears the selection and the pill. Its label shows the key Chrome reports for the command.
   const ICON =
     '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 2.5h8a.5.5 0 0 1 .5.5v10.6a.3.3 0 0 1-.48.24L8 10.9l-4.02 2.94a.3.3 0 0 1-.48-.24V3a.5.5 0 0 1 .5-.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-  const isDark = ButterTheme.dark;
   function pill() {
     globalThis.ButterPill?.update();
   }
@@ -254,203 +253,9 @@
   });
   document.addEventListener('butter-settings', () => {
     TXT = strings(zh());
-    if (bookmarksOff()) unwash();
     session.refresh(); // reads the conversation once bookmarks are on, or clears its marks when off
   });
   ButterBookmarkStore.cleared(() => session.cleared()); // the popup's Clear: dots and rows go
-
-  // ---- The landing wash (#73). When a bookmark trip from a card row lands on live text, the rail
-  // calls its `wash`: the bookmark's range is washed in butter, line by line in reading order, held
-  // and faded (bookmarks/wash.js has the plan). The boxes are in Butter's own fixed layer, so nothing
-  // goes into ChatGPT's answer. They are measured from the range's text, clipped to the scroller between ChatGPT's header and composer, and measured again on the
-  // scroller's scroll and resize, listened to only while the wash shows. Light theme multiplies the
-  // butter into the page and dark theme lightens it, so the text keeps its own colour in both. As
-  // one highlight broken across lines, the range's start and end are rounded, the line ends between
-  // them are not (the mockup's section 5). A code block or a table (#74) gets one box over the
-  // whole block instead, 3 px beyond it with the block's own corners, fading in instead of sweeping.
-  const W = ButterWash;
-  const COMPOSER = 'form:has(.ProseMirror[contenteditable="true"])';
-  const WASH_CSS = `
-    :host { all: initial; position: fixed; inset: 0; z-index: 19; display: block; pointer-events: none; mix-blend-mode: multiply; }
-    :host([data-dark]) { mix-blend-mode: lighten; }
-    div { position: fixed; overflow: hidden; }
-    i { --w: rgb(251 224 122 / .62); position: absolute; background: var(--w); }
-    i:first-child { border-start-start-radius: 3px; border-end-start-radius: 3px; }
-    i:last-child { border-start-end-radius: 3px; border-end-end-radius: 3px; }
-    :host([data-dark]) i { --w: rgb(227 199 102 / .3); }
-    i.block { box-sizing: border-box; border: 3px solid var(--w); background-clip: content-box; }`;
-  // The rectangles of a bookmark's text in its paragraph.
-  const rectsOf = (block, b) => {
-    const r = document.createRange();
-    return runsOf(block, b).flatMap(({ n, from, to }) => {
-      r.setStart(n, from);
-      r.setEnd(n, to);
-      return [...r.getClientRects()];
-    });
-  };
-  // The bottom of ChatGPT's header over the scroller's top edge: the fixed or sticky box drawn
-  // there. Some chats' scrollers start below the header (a project's chats, checked on
-  // 2026-11-10): their content shows from the scroller's own top. Found nothing to go by, the
-  // header is taken to overlap the scroller, as the rail does (rail/model.js, rail/turns.js band).
-  const headerBottom = (sc, r) => {
-    const top = Math.max(0, r.top);
-    for (
-      let h = document.elementFromPoint(r.left + sc.clientWidth / 2, top + 1);
-      h && h !== document.body;
-      h = h.parentElement
-    ) {
-      if (h === sc) return top;
-      if (/fixed|sticky/.test(getComputedStyle(h).position))
-        return Math.max(top, h.getBoundingClientRect().bottom);
-    }
-    return top + HEADER;
-  };
-  // The part of the scroller the wash may paint: under the header, above the composer.
-  const clipOf = (sc) => {
-    const r = sc.getBoundingClientRect(),
-      top = headerBottom(sc, r),
-      c = document.querySelector(COMPOSER)?.getBoundingClientRect();
-    let bottom = Math.min(r.bottom, innerHeight);
-    if (c?.height && c.top > top && c.top < bottom) bottom = c.top;
-    return { left: r.left, top, width: sc.clientWidth, height: Math.max(0, bottom - top) };
-  };
-  let wash = null; // the wash showing: its layer, scroller and listener
-  // Removes the wash at once: a new jump, a conversation change, a scrollbar drag, bookmarks off.
-  function unwash() {
-    const w = wash;
-    if (!w) return;
-    wash = null;
-    w.sc.removeEventListener('scroll', w.draw);
-    removeEventListener('resize', w.draw);
-    w.ro?.disconnect();
-    w.host.remove();
-  }
-  // A block's box as it shows: its rectangle cut to any box that scrolls it sideways inside the
-  // paragraph (a wide table's viewport), grown 3 px with the block's corners (bookmarks/wash.js).
-  const blockLine = (block, el) => {
-    const r = el.getBoundingClientRect();
-    let { left, right } = r;
-    for (let k = el.parentElement; k && block.contains(k); k = k.parentElement)
-      if (getComputedStyle(k).overflowX !== 'visible') {
-        const v = k.getBoundingClientRect();
-        left = Math.max(left, v.left);
-        right = Math.min(right, v.right);
-      }
-    if (!(right > left && r.bottom > r.top)) return [];
-    const q = { left, right, top: r.top, bottom: r.bottom },
-      cs = getComputedStyle(el),
-      border = ['Top', 'Right', 'Bottom', 'Left'].map(
-        (k) => parseFloat(cs[`border${k}Width`]) || 0,
-      );
-    return [W.blockBox(q, parseFloat(cs.borderTopLeftRadius) || 0, border)];
-  };
-  // Washes bookmark `b` (its answer's raw id `raw`) in its question's `turn`, or with `draw` false
-  // only says whether it would. False when it can't: stale, or nothing to show.
-  function washAt(turn, raw, b, draw = true) {
-    const block = blockIn(turn, raw, b),
-      sc = block && scrollerOf(block);
-    if (!sc || bookmarksOff()) return false;
-    if (!draw) return true;
-    unwash();
-    const host = document.createElement('chatgpt-butter-wash'),
-      root = host.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>${WASH_CSS}</style><div></div>`;
-    host.toggleAttribute('data-dark', isDark());
-    const clip = root.querySelector('div'),
-      rtl = getComputedStyle(block).direction === 'rtl',
-      reduced = matchMedia('(prefers-reduced-motion: reduce)').matches,
-      // The sweep runs from each line's start: its right end in right-to-left text.
-      [hidden, shown] = rtl
-        ? ['inset(0 0 0 100%)', 'inset(0 0 0 0%)']
-        : ['inset(0 100% 0 0)', 'inset(0 0% 0 0)'],
-      start = document.timeline.currentTime,
-      // Every part of the wash keeps the time it started, also when its lines are drawn again.
-      play = (el, frames, timing) => {
-        const a = el.animate(frames, timing);
-        a.startTime = start;
-        return a;
-      };
-    clip.dir = rtl ? 'rtl' : 'ltr'; // the rounded start and end follow the text's direction
-    const surface = surfaceOf(block);
-    const w = { host, sc, conv: convOfPath(), boxes: [], plan: null, ro: null };
-    w.draw = () => {
-      if (wash !== w) return;
-      const lines =
-        block.isConnected && convOfPath() === w.conv
-          ? surface
-            ? blockLine(block, surface)
-            : W.boxes(rectsOf(block, b))
-          : [];
-      if (!lines.length) return unwash(); // its text left the page
-      const c = clipOf(sc);
-      Object.assign(clip.style, {
-        left: `${c.left}px`,
-        top: `${c.top}px`,
-        width: `${c.width}px`,
-        height: `${c.height}px`,
-      });
-      // A change of width can rewrap the text: the lines are laid out again, in step with the sweep.
-      if (lines.length !== w.boxes.length) {
-        w.plan = W.plan(
-          lines.map((l) => l.width),
-          { reduced, block: !!surface },
-        );
-        w.boxes = w.plan.sweep.map(({ from, to }) => {
-          const el = document.createElement('i');
-          el.classList.toggle('block', !!surface);
-          if (w.plan.fadeIn)
-            play(el, [{ opacity: 0 }, { opacity: 1 }], {
-              duration: w.plan.in,
-              easing: w.plan.easing,
-            });
-          else if (!reduced)
-            play(
-              el,
-              [
-                { clipPath: hidden, offset: 0 },
-                { clipPath: hidden, offset: from },
-                { clipPath: shown, offset: to },
-                { clipPath: shown, offset: 1 },
-              ],
-              { duration: w.plan.in, easing: w.plan.easing },
-            );
-          return el;
-        });
-        clip.replaceChildren(...w.boxes);
-      }
-      lines.forEach((l, k) =>
-        Object.assign(w.boxes[k].style, {
-          left: `${l.left - c.left}px`,
-          top: `${l.top - c.top}px`,
-          width: `${l.width}px`,
-          height: `${l.height}px`,
-          borderRadius: l.radius === undefined ? '' : `${l.radius}px`,
-          // A block's own border shows between the ring outside it and the fill inside it.
-          padding: l.gap ? l.gap.map((g) => `${g}px`).join(' ') : '',
-        }),
-      );
-    };
-    wash = w;
-    document.body.append(host);
-    w.draw();
-    if (wash !== w) return false;
-    const p = w.plan;
-    play(clip, [{ opacity: 1 }, { opacity: 0 }], {
-      delay: p.in + p.hold,
-      duration: p.fade,
-      easing: p.fadeEasing,
-      fill: 'forwards',
-    }).finished.then(
-      () => wash === w && unwash(),
-      () => {},
-    );
-    sc.addEventListener('scroll', w.draw, { passive: true });
-    addEventListener('resize', w.draw, { passive: true });
-    w.ro = new ResizeObserver(w.draw);
-    w.ro.observe(sc);
-    w.ro.observe(block);
-    return true;
-  }
 
   // ---- The bookmark shortcut (the `bookmark` command, relayed by commands/worker.js): the selection
   // inside one answer, or with nothing selected the paragraph at the top; elsewhere, nothing.

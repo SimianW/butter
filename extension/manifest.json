@@ -21,7 +21,6 @@
         "shared/settings.js",
         "consent/card.js",
         "bookmarks/model.js",
-        "bookmarks/wash.js",
         "bookmarks/client.js",
         "bookmarks/session.js",
         "rail/conversations.js",

@@ -17,10 +17,10 @@
 // - `page.answers()`: the answers rendered now, `[{ id, paragraphs() }]` by raw message id;
 //   `paragraphs()` gives their texts, or undefined once the answer left the page.
 //   `page.answered(questionId)`: that question's turn is mounted with an answer in it.
-//   `page.locate(turn, rawId, bookmark)` and `page.wash(turn, rawId, bookmark, draw)`: the rail's
-//   landing offset and wash (bookmarks/content.js `locate`, `washAt`).
-//   `page.fill(turn, rawId, bookmark, seen)`: what the marker fills for it
-//   (bookmarks/paragraph.js `fillOf`).
+//   `page.locate(turn, rawId, bookmark)`: the rail's landing offset, null when the bookmark is stale;
+//   `page.landed(bookmark)`: the rail's jump to it has stopped (bookmarks/content.js).
+//   `page.marker(turn, rawId, bookmark, seen)`: what the marker draws for it
+//   (bookmarks/marker.js).
 // - `off()`: bookmarks are off: Butter paused, or the rail or Bookmarks switched off.
 //   `requestAccount()`: asks history/conversation-main.js again.
 // - `publish(conv, { revision, groups })`: toward ButterRail.setMarks and the marker
@@ -150,9 +150,9 @@
       for (const g of groups) {
         const first = g.bookmarks[0];
         // `bookmarks` in answer order, each with its `stale` flag; `stale` when all of them are;
-        // `land(turn, b)` for the rail's jump, `remove(b)` for its ×, `fill(turn, b, seen)` for the
-        // marker. A bookmark that leaves the dots for its question's tick (its answer loaded) grows in
-        // there, as a new one does.
+        // `land(turn, b)` and `landed(b)` for the rail's jump, `remove(b)` for its ×,
+        // `marker(turn, b, seen)` for the marker. A bookmark that leaves the dots for its question's
+        // tick (its answer loaded) grows in there, as a new one does.
         marks.set(idOf(g), {
           count: g.bookmarks.length,
           fresh: g.bookmarks.some(
@@ -161,8 +161,8 @@
           bookmarks: g.bookmarks,
           stale: g.stale,
           land: (turn, b = first) => page.locate(turn, rawOf.get(b.msg), b),
-          wash: (turn, b = first, draw = true) => page.wash(turn, rawOf.get(b.msg), b, draw),
-          fill: (turn, b, seen) => page.fill(turn, rawOf.get(b.msg), b, seen),
+          landed: (b) => page.landed(b),
+          marker: (turn, b, seen) => page.marker(turn, rawOf.get(b.msg), b, seen),
           remove: (b) => remove(owner, conv, [b]),
         });
       }
@@ -184,9 +184,10 @@
       if (at >= 0) list.splice(at, 1);
     };
     // Bookmark a passage of answer `id` (raw), under question `ask` (raw) in conversation `conv`
-    // (raw): its paragraph, range, excerpt and first line's length as the page measured them.
+    // (raw): its paragraph, range, excerpt and first line's length as the page measured them, and
+    // whether the selection `spans` several paragraphs.
     // "Bookmark saved" with Undo, which deletes it (then its dot goes), or "Already bookmarked".
-    async function create({ id, ask, conv, para, start, end, excerpt, line }) {
+    async function create({ id, ask, conv, para, start, end, excerpt, line, spans }) {
       const owner = account;
       if (!id || !ask || !conv || !owner || !excerpt) return;
       const questions = view.conv === conv ? view.items.filter((x) => x.q != null) : [];
@@ -210,6 +211,7 @@
         time: Date.now(),
       };
       if (Number.isFinite(asked)) bookmark.asked = asked;
+      if (spans) bookmark.spans = true;
       const r = await store('butter-bookmark-create', { bookmark });
       if (!r.bookmark) return;
       const list = await listOf(owner, conv);

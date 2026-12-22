@@ -17,13 +17,14 @@ tick 1.92:1. The dark theme keeps the rail's butter, `#e3c766`, 9.68:1 on `#2121
 
 ## The marker
 
-| Colour            | Light                   | Dark                     | Used for                                         |
-| ----------------- | ----------------------- | ------------------------ | ------------------------------------------------ |
-| `--butter-marker` | `rgb(251 224 122 / .5)` | `rgb(227 199 102 / .24)` | the lasting fill on bookmarked text and formulas |
+| Colour                | Light                   | Dark                     | Used for                                             |
+| --------------------- | ----------------------- | ------------------------ | ---------------------------------------------------- |
+| `--butter-marker`     | `rgb(251 224 122 / .5)` | `rgb(227 199 102 / .24)` | the lasting fill on bookmarked text and formulas     |
+| `--butter-margin-dot` | `#d39e10`               | `#e3c766`                | the margin dot of a bookmark over several paragraphs |
 
-Each theme's value is its own property in `extension/bookmarks/marker.css`, `--butter-marker-light`
-and `--butter-marker-dark`. They are `--butter` made see-through, lighter than the landing wash
-(`.62` and `.3`), so the wash still shows over the fill.
+Each theme's value is its own property in `extension/bookmarks/marker.css`, such as
+`--butter-marker-light` and `--butter-marker-dark`. The fill is `--butter` made see-through. The
+margin dot has the colours of the rail's bookmark dot.
 
 ## Tokens
 

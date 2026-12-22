@@ -2,58 +2,11 @@
 // a butter fill while the bookmark exists. The page (test/helpers/marker-page.mjs) runs every
 // isolated-world content script over a small chat, and each test acts as the reader or ChatGPT
 // would, then reads what is painted.
-// Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
-import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
-import {
-  TEXT,
-  bookmark,
-  openChat,
-  pixel,
-  question,
-  readMarks,
-  turnHtml,
-} from './helpers/marker-page.mjs';
-
-const LIGHT = 'rgba(251, 224, 122, 0.5)',
-  DARK = 'rgba(227, 199, 102, 0.24)';
-
-let browser;
-before(async () => {
-  browser = await chromium.launch();
-});
-after(() => browser?.close());
+import { TEXT, bookmark, pixel, question, turnHtml } from './helpers/marker-page.mjs';
+import { BOTH, DARK, LIGHT, PHRASE, marker, phrase, shows } from './helpers/marker-tests.mjs';
 
 /* global document, window, CSS, getSelection, requestAnimationFrame, MessageChannel -- run in the page */
-
-// Runs `body(page)` over the chat with `rows` stored, in each markup given.
-function marker(name, rows, body, { markups = ['live'] } = {}) {
-  for (const markup of markups)
-    test(`${name} (${markup} markup)`, async () => {
-      const { page, errors } = await openChat(browser, { live: markup === 'live', rows });
-      try {
-        await body(page, markup === 'live');
-        assert.deepEqual(errors, []);
-      } finally {
-        await page.close();
-      }
-    });
-}
-const BOTH = { markups: ['old', 'live'] };
-
-// Waits until what is marked equals `expected`, or fails with the difference.
-async function shows(page, expected, message) {
-  let marks;
-  for (let i = 0; i < 40; i++) {
-    marks = await readMarks(page);
-    if (JSON.stringify(marks) === JSON.stringify(expected)) return;
-    await page.waitForTimeout(50);
-  }
-  assert.deepEqual(marks, expected, message);
-}
-const PHRASE = 'reads table statistics gathered';
-const phrase = (colour = LIGHT) => [{ para: 0, text: PHRASE, colour }];
 
 marker(
   'exactly the bookmarked text is marked, across elements',

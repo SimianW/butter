@@ -50,8 +50,9 @@ not in ChatGPT's site storage. For each bookmark, Butter saves:
   question and the answer, so each account sees only its own bookmarks and the raw ids are never
   saved;
 - where it points: the question's number in the chat, the paragraph's number in the answer, the
-  character range you selected and the length of its first line;
-- when you made it.
+  character range you selected in that paragraph, the length of its first line, and whether your
+  selection ran on into later paragraphs;
+- when the question was sent, and when you made the bookmark.
 
 A hash cannot be turned back into the id it came from, but it is not encryption: it stays the same
 for the same input, so it works as a label for that account, conversation or message.
@@ -103,4 +104,4 @@ the extension before the new practice starts.
 
 Questions: open an issue at <https://github.com/SimianW/butter/issues>.
 
-Last updated: 2026-12-17.
+Last updated: 2026-12-21.
