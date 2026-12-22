@@ -26,15 +26,15 @@ paint's style applies there only, since a style for every element would slow the
 formula's glyphs overlap and sit at different heights, so a formula gets the attribute too and is
 filled whole. In a code block only the code is filled, and in a table only the cells' text.
 
-A bookmark over several paragraphs stores its place in the first one only, so a fill would stop short
-of what was selected. It gets the margin dot instead: Butter sets another attribute,
+A bookmark over several paragraphs stores its place in the first one only, so a fill would stop
+short of what was selected. It gets the margin dot instead: Butter sets another attribute,
 `data-butter-margin-dot`, on that paragraph, and the dot is its `::before`, placed by its margins
 alone, so ChatGPT's paragraph keeps its own position and nothing is measured. A jump to such a
-bookmark lands on that paragraph's top, so that the dot is in view, and then flashes the dot once: an
-animation of the `::before`, with no attribute to clean up. ChatGPT can mount the answer again just as
-the jump stops, so for as long as the flash lasts, a dot drawn in new elements flashes too. Bookmarks saved before Butter
-recorded this are recognised by an excerpt that goes on past their paragraph; when the first
-paragraph alone fills the excerpt, they keep their fill.
+bookmark lands on that paragraph's top, so that the dot is in view, and then flashes the dot once:
+an animation of the `::before`, with no attribute to clean up. ChatGPT can mount the answer again
+just as the jump stops, so for as long as the flash lasts, a dot drawn in new elements flashes too.
+Bookmarks saved before Butter recorded this are recognised by an excerpt that goes on past their
+paragraph; when the first paragraph alone fills the excerpt, they keep their fill.
 
 Butter works the marker out again when ChatGPT mounts an answer with bookmarks, when such an answer's
 content changes (at most every 250 ms) and when the theme changes. In a chat without bookmarks it does
