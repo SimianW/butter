@@ -49,6 +49,7 @@ export function setup({
     mutationObservers,
     resize,
     insert,
+    attribute,
   } = fakeObservers();
   let colorScheme = 'light',
     rootStyleReads = 0; // how often anything asked for <html>'s computed style (#201)
@@ -118,6 +119,10 @@ export function setup({
       this.scrollTop = top;
     },
   });
+  // ChatGPT's main pane around the chat; a side chat (`sideChat`) sits outside it.
+  const pane = new FakeElement();
+  pane.setAttribute('data-app-shell-main-pane', 'true');
+  pane.append(scroller);
   let box = scroller;
   if (nested)
     for (const name of ['content', 'wrapper', 'window']) {
@@ -207,8 +212,55 @@ export function setup({
           faint: el.classList.contains('faint'),
         };
       });
+  // ChatGPT opens a side chat beside the chat, `left` to `right` px, with a turn mounted per key.
+  const sideChat = (keys, { left = 600, right = 1200 } = {}) => {
+    const panel = new FakeElement(),
+      side = new FakeElement();
+    panel.setAttribute('data-work-side-chat', 'true');
+    panel.append(side);
+    Object.assign(side, {
+      className: 'thread-scroll-container',
+      scrollTop: 0,
+      scrollHeight: 3000,
+      clientHeight: height,
+      clientWidth: right - left,
+      offsetWidth: right - left,
+      getBoundingClientRect: () => ({
+        top: 52,
+        bottom: height,
+        left,
+        right,
+        width: right - left,
+      }),
+      scrollTo({ top }) {
+        this.scrollTop = top;
+      },
+    });
+    const add = (key) => {
+      const turn = new FakeElement('article');
+      turn.setAttribute('data-turn-key', key);
+      turn.top = 100 + 100 * side.children.length;
+      turn.getBoundingClientRect = () => ({
+        top: 52 + turn.top - side.scrollTop,
+        bottom: 152 + turn.top - side.scrollTop,
+      });
+      const bubble = new FakeElement();
+      bubble.className = 'bubble';
+      bubble.textContent = `Text of ${key}`;
+      turn.querySelector = (s) => (s === '[data-user-message-bubble]' ? bubble : null);
+      side.append(turn);
+      insert(turn);
+      return turn;
+    };
+    const turns = keys.map(add);
+    resize(side);
+    return { scroller: side, turns, add };
+  };
   return {
     document,
+    pane,
+    attribute,
+    sideChat,
     setMarks,
     dots,
     runTimers: () => {
