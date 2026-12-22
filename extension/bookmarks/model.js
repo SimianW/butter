@@ -171,10 +171,12 @@
   }
   // Whether the bookmark's selection ran on into later paragraphs, of which its range holds only the
   // first one's part; `text` is that paragraph's. Records from before `spans` say so only by their
-  // excerpt: that part, then a space, then more. When the part alone filled the excerpt they can't
-  // be told from a bookmark inside one paragraph, and count as one.
+  // range, which goes to the paragraph's end, and their excerpt: that part, then a space, then more.
+  // When the part alone filled the excerpt they can't be told from a bookmark inside one paragraph,
+  // and count as one.
   const spans = (b, text) =>
-    !!b.spans || flat(b.excerpt).startsWith(`${flat(text.slice(b.start, b.end))} `);
+    !!b.spans ||
+    (b.end === text.length && flat(b.excerpt).startsWith(`${flat(text.slice(b.start))} `));
   function resolve(bookmarks, items, view, last = new Map()) {
     const listed = new Set(items.map((x) => x.msg)),
       replaced = view.replaced ?? new Map(),

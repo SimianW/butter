@@ -22,7 +22,7 @@
     watching = false,
     frame = 0,
     timer = 0,
-    flash = null; // the bookmark whose margin dot flashes, until when, and the dots that did
+    flash = null; // the margin dot's flash: its bookmark's key, start, end and the elements that have it
   // The turns that hold bookmarks, watched one by one: streaming inserts thousands of nodes, and
   // almost always in a turn without any.
   const changes = new MutationObserver(() => {
@@ -46,7 +46,7 @@
   const ring = (block, theme) => {
     const shadow = (part) =>
       `0 0 0 4px color-mix(in srgb, var(--butter-margin-dot-${theme}) ${part}%, transparent)`;
-    block.animate(
+    return block.animate(
       [
         { boxShadow: shadow(50) },
         { boxShadow: shadow(50), offset: 0.35, easing: 'ease-out' },
@@ -85,13 +85,18 @@
     else CSS.highlights.delete(HIGHLIGHT);
     label(FILL, elements, theme);
     label(DOT, dots, theme);
-    // Once in each element: ChatGPT can mount the answer again just as the jump stops.
-    if (flash && performance.now() > flash.end) flash = null;
-    for (const el of flash ? flashing : [])
-      if (!flash.on.has(el)) {
-        flash.on.add(el);
-        ring(el, theme);
-      }
+    const now = performance.now();
+    if (now > flash?.end) flash = null;
+    if (flash && flashing.size) {
+      // From the first dot drawn. When ChatGPT mounts the answer again meanwhile, it goes on there.
+      flash.start ??= now;
+      flash.end = flash.start + FLASH;
+      for (const el of flashing)
+        if (!flash.on.has(el)) {
+          flash.on.add(el);
+          ring(el, theme).currentTime = now - flash.start;
+        }
+    }
     marked = elements.size + dots.size > 0;
   }
 
@@ -118,7 +123,7 @@
     // The rail's jump to the bookmark with this key has stopped: its margin dot, being small, flashes
     // once. Filled text needs no more, and a stale bookmark has nothing drawn.
     flash(key) {
-      flash = { key, end: performance.now() + FLASH, on: new WeakSet() };
+      flash = { key, end: performance.now() + FLASH, start: null, on: new WeakSet() };
       request();
     },
     // The rail rendered: another copy of the chat may be the one showing.

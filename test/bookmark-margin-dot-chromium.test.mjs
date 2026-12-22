@@ -194,18 +194,21 @@ async function jump(page, k) {
   }
 }
 // Holds every flash (an animation of a `::before`) at its start, in `fxFlashes`; returns how many
-// there were. With `swap`, ChatGPT mounts question 2's turn again in the frame that shows the first.
-async function holdFlashes(page, { swap = false } = {}) {
+// there were, and with `swap` lets the first run for that many ms, then mounts question 2's turn again
+// as ChatGPT would.
+async function holdFlashes(page, { swap = 0 } = {}) {
   await page.evaluate((swap) => {
     window.fxFlashes = [];
     const look = () => {
       for (const a of document.getAnimations())
         if (a.effect.pseudoElement === '::before' && !window.fxFlashes.includes(a)) {
-          a.pause();
           window.fxFlashes.push(a);
-          const turn = document.querySelectorAll('article')[1];
-          if (swap) turn.outerHTML = turn.outerHTML.replace(/ data-butter-[a-z-]+="[^"]*"/g, '');
-          swap = false;
+          if (swap && window.fxFlashes.length === 1)
+            setTimeout(() => {
+              const turn = document.querySelectorAll('article')[1];
+              turn.outerHTML = turn.outerHTML.replace(/ data-butter-[a-z-]+="[^"]*"/g, '');
+            }, swap);
+          else a.pause();
         }
       window.requestAnimationFrame(look);
     };
@@ -222,12 +225,14 @@ const inTurn2 = async (page) => {
 // ChatGPT can put an answer in new elements just as a jump stops on it, once its code is coloured
 // (2026-12-21).
 marker(
-  'the dot flashes in the answer that shows, when ChatGPT mounts it again as the jump stops',
+  'the flash goes on in the answer that shows, when ChatGPT mounts it again as the jump stops',
   [spanning(0, 'first.', { turn: 1 })],
   async (page) => {
-    const flashes = await holdFlashes(page, { swap: true });
+    const flashes = await holdFlashes(page, { swap: 300 });
     await jump(page, 0);
-    assert.equal(await flashes(), 2);
+    await page.waitForFunction(() => window.fxFlashes.length > 1);
+    const at = await page.evaluate(() => window.fxFlashes[1].currentTime);
+    assert.ok(at >= 300, `one flash, not a second one: ${at} ms in`);
     assert.deepEqual(await inTurn2(page), RING);
     // Mounted once more, long after the jump: the dot alone.
     await page.waitForTimeout(1700);

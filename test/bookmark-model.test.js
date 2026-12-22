@@ -171,6 +171,15 @@ test('an older bookmark whose paragraph now ends inside one of its words is not 
   assert.equal(B.spans(b, ''), false);
 });
 
+// ChatGPT's widget for long code holds only the lines near the view, so its text moves under a stored
+// range. A bookmark that spans ends where its paragraph did when it was saved.
+test('a bookmark whose range now covers other text of its paragraph is not taken to span', () => {
+  const code = 'sqlSELECT *  FROM orders;',
+    b = older([code], { para: 0, offset: 3 }, { para: 0, offset: 11 });
+  assert.equal(b.excerpt, 'SELECT *');
+  assert.equal(B.spans(b, `sql  ${code.slice(3)}`), false, 'a line above it is mounted');
+});
+
 test('group puts each bookmark under its question, in answer order', () => {
   // Conversation order, oldest first: questions and the answers that follow them.
   const items = [

@@ -32,7 +32,7 @@ short of what was selected. It gets the margin dot instead: Butter sets another 
 alone, so ChatGPT's paragraph keeps its own position and nothing is measured. A jump to such a
 bookmark lands on that paragraph's top, so that the dot is in view, and then flashes the dot once:
 an animation of the `::before`, with no attribute to clean up. ChatGPT can mount the answer again
-just as the jump stops, so for as long as the flash lasts, a dot drawn in new elements flashes too.
+just as the jump stops, so the flash goes on, from where it was, on the dot in the new elements.
 Bookmarks saved before Butter recorded this are recognised by an excerpt that goes on past their
 paragraph; when the first paragraph alone fills the excerpt, they keep their fill.
 

@@ -269,7 +269,7 @@ _Where_: `rail/conversations.js`, `rail/model.js`, `bookmarks/session.js`
 
 **Mark**:
 A question's bookmarks as the rail receives them: the group behind one dot, with its stale flag and
-its land, fill and remove actions.
+its land, landed, marker and remove actions.
 _Avoid_: bookmark (one saved passage)
 _Where_: `bookmarks/session.js`
 

@@ -30,7 +30,7 @@ const KATEX =
 const CSS_ = `${BLOCK_CSS}
   .katex { font:italic 19px/23px serif } .katex-mathml { position:absolute; clip-path:inset(50%); overflow:hidden; width:1px; height:1px }
   .katex .base { display:inline-block; position:relative; white-space:nowrap }
-  [data-markdown-text-style] ul { padding-inline-start:1.625em }`;
+  [data-markdown-text-style] ul { padding-inline-start:1.625em } [data-markdown-text-style] li { padding-inline-start:6px }`;
 
 export default {
   name: 'marker',
