@@ -124,7 +124,7 @@ test('an earlier trip waits for the marks of the items as they are now, then lan
   nav.model.marks.set('p1', {
     bookmarks: [{ key: 'k' }],
     land: (turn, b) => (b.key === 'k' ? 30 : 0), // the bookmarked text, 30 px into the turn
-    landed: (turn, b) => said.push([turn === nav.els.get('p1'), b.key, nav.scroller.scrollTop]),
+    landed: (b) => said.push([b.key, nav.scroller.scrollTop]),
   });
   nav.jump.earlier({ key: 'k' }, true);
   await nav.paging();
@@ -143,7 +143,7 @@ test('an earlier trip waits for the marks of the items as they are now, then lan
   assert.equal(nav.st.wait, null);
   assert.equal(nav.st.active, 'p1');
   assert.equal(nav.scroller.scrollTop, 1100 - 64 + 30, 'on the bookmarked text');
-  assert.deepEqual(said, [[true, 'k', 1100 - 64 + 30]], 'says so once, stopped there');
+  assert.deepEqual(said, [['k', 1100 - 64 + 30]], 'says so once, stopped there');
   assert.equal(nav.st.pinned, true);
 });
 
@@ -165,7 +165,7 @@ test('a bookmark jump lands on its text with no bubble flash; a stale one lands 
     const mark = {
       // 30 px into the turn; null for a stale bookmark.
       land: (turn, x) => (live && turn === nav.els.get('q2') && x === b ? 30 : null),
-      landed: (turn, x) => said.push([turn === nav.els.get('q2'), x]),
+      landed: (x) => said.push(x),
     };
     nav.jump.bookmark(2, mark, b);
     const top = 300 - 64 + (live ? 30 : 0);
@@ -175,7 +175,7 @@ test('a bookmark jump lands on its text with no bubble flash; a stale one lands 
     nav.scroller.emit('scrollend');
     await nav.run(3000);
     assert.equal(nav.scroller.scrollTop, top);
-    assert.deepEqual(said, live ? [[true, b]] : [], 'says so once it has stopped');
+    assert.deepEqual(said, [b], 'says so once it has stopped');
     assert.deepEqual(nav.flashes, live ? [] : ['q2']);
   }
 });

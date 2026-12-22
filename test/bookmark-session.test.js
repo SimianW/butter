@@ -103,8 +103,8 @@ test('a streamed answer, unmounted: its raw id still lands, and its staleness is
   const m = t.last().groups.get('q1');
   assert.equal(m.land({}), 10);
   assert.deepEqual(t.page.located, ['s1'], 'the page is asked for the raw id');
-  m.landed({});
-  assert.deepEqual(t.page.landed, ['s1'], 'and told of a jump that stopped there');
+  m.landed(m.bookmarks[0]);
+  assert.deepEqual(t.page.landed, [key], 'and told of a jump that stopped there');
 });
 
 test('a bookmark leaves the earlier-history dots for its question, fresh, at the new revision', async () => {

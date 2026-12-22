@@ -18,7 +18,7 @@
 //   `paragraphs()` gives their texts, or undefined once the answer left the page.
 //   `page.answered(questionId)`: that question's turn is mounted with an answer in it.
 //   `page.locate(turn, rawId, bookmark)`: the rail's landing offset, null when the bookmark is stale;
-//   `page.landed(turn, rawId, bookmark)`: the rail's jump has stopped there (bookmarks/content.js).
+//   `page.landed(bookmark)`: the rail's jump to it has stopped (bookmarks/content.js).
 //   `page.marker(turn, rawId, bookmark, seen)`: what the marker draws for it
 //   (bookmarks/marker.js).
 // - `off()`: bookmarks are off: Butter paused, or the rail or Bookmarks switched off.
@@ -150,9 +150,9 @@
       for (const g of groups) {
         const first = g.bookmarks[0];
         // `bookmarks` in answer order, each with its `stale` flag; `stale` when all of them are;
-        // `land(turn, b)` and `landed(turn, b)` for the rail's jump, `remove(b)` for its ×,
-        // `marker(turn, b, seen)` for the marker. A bookmark that leaves the dots for its question's tick (its answer loaded) grows in
-        // there, as a new one does.
+        // `land(turn, b)` and `landed(b)` for the rail's jump, `remove(b)` for its ×,
+        // `marker(turn, b, seen)` for the marker. A bookmark that leaves the dots for its question's
+        // tick (its answer loaded) grows in there, as a new one does.
         marks.set(idOf(g), {
           count: g.bookmarks.length,
           fresh: g.bookmarks.some(
@@ -161,7 +161,7 @@
           bookmarks: g.bookmarks,
           stale: g.stale,
           land: (turn, b = first) => page.locate(turn, rawOf.get(b.msg), b),
-          landed: (turn, b = first) => page.landed(turn, rawOf.get(b.msg), b),
+          landed: (b) => page.landed(b),
           marker: (turn, b, seen) => page.marker(turn, rawOf.get(b.msg), b, seen),
           remove: (b) => remove(owner, conv, [b]),
         });

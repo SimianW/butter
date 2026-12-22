@@ -100,7 +100,7 @@ function tab({ store = memoryStore() } = {}) {
         page.located.push(raw);
         return raw ? 10 : null;
       },
-      landed: (turn, raw) => page.landed.push(raw),
+      landed: (b) => page.landed.push(b.key),
     },
     off: () => state.off,
     requestAccount: () => state.requests++,

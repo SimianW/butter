@@ -97,18 +97,14 @@
       view.kick(); // back to lighting what is on screen; the set kept up to date while pinned
     };
     // A bookmark jump lands on the bookmarked text instead of the question: `land(turn)`, px below the
-    // turn's top, or null when the bookmark is stale; `landed(turn)` once the chat has stopped there.
+    // turn's top, or null when the bookmark is stale; `landed()` once the chat has stopped.
     let landing = null;
     const landOff = (el) =>
       (landing && el.getAttribute('data-turn-key') === landing.id && landing.land(el)) || 0;
-    // On a live bookmark, not on its question: the page shows it (bookmarks/content.js `landed`), and
-    // the question's bubble doesn't flash. A stale bookmark lands with the flash, as a question jump
-    // does.
+    // On a live bookmark, not on its question: its own marker shows it (bookmarks/marker.js), so the
+    // question's bubble doesn't flash. A stale bookmark lands with the flash, as a question jump does.
     const onBookmark = (el) =>
       !!landing && el.getAttribute('data-turn-key') === landing.id && landing.land(el) != null;
-    const stopped = (el) => {
-      if (el && onBookmark(el)) landing.landed(el);
-    };
     const targetTop = (el, off = 0) =>
       Math.max(
         0,
@@ -250,12 +246,16 @@
             // The bookmark's answer is loaded: land on its text (at its question's start if stale).
             id = target;
             i = model.index(id);
-            const mark = (method) => (turn) => {
+            const on = (fn) => {
               const m = model.mark(id),
                 b = m?.bookmarks.find((x) => x.key === want);
-              return b ? m[method](turn, b) : null;
+              return b ? fn(m, b) : null;
             };
-            landing = { id, land: mark('land'), landed: mark('landed') };
+            landing = {
+              id,
+              land: (turn) => on((m, b) => m.land(turn, b)),
+              landed: () => on((m, b) => m.landed(b)),
+            };
             // Focus follows a keyboard trip to the bookmark's tick; the dots' card goes away.
             setWait(null);
             view.found(i, waitKeyboard);
@@ -382,7 +382,7 @@
         if (tok === jumpTok) {
           landedAt(); // stopped moving; settle only nudges by a few px
           trace('arrived', () => ({ tok }));
-          stopped(turns.el(id));
+          landing?.landed();
         }
         await settle(el, live);
       } finally {
@@ -398,7 +398,7 @@
             landed = Math.abs(t - sc().scrollTop) <= 2;
             if (landed) {
               flash(el);
-              stopped(el);
+              landing?.landed();
             }
           }
         }
@@ -435,7 +435,7 @@
       }
       if (live()) {
         trace('arrived', () => ({ tok: jumpTok }));
-        stopped(el);
+        landing?.landed();
       }
       await settle(el, live);
     };
@@ -465,7 +465,7 @@
       bookmark: (i, mark, b) =>
         jump(i, false, {
           land: (turn) => mark.land(turn, b),
-          landed: (turn) => mark.landed(turn, b),
+          landed: () => mark.landed(b),
         }),
       // Loads earlier pages: with bookmark `b` (a row on the dots' card), until its answer is known
       // and mounted, then lands on its text; without, the previous page (a click on the three dots:

@@ -174,25 +174,78 @@ marker(
   },
 );
 
-// A jump from a card row lands 64 px down the scroller, 12 px below ChatGPT's 52 px header. Every
-// animation of a `::before` in an answer is held at its start, to be read and then let go.
+// Clicks row `k` of question 2's card, and waits until the chat has moved and come to rest.
+async function jump(page, k) {
+  const rail = page.locator('chatgpt-butter-nav'),
+    at = () => page.evaluate(() => document.querySelector('.thread-scroll-container').scrollTop);
+  const from = await at();
+  await page.mouse.move(400, 300);
+  await rail.locator('.tick').nth(1).hover();
+  await rail.locator('.bmc .it').nth(k).hover();
+  await rail
+    .locator('.bmc .it')
+    .nth(k)
+    .click({ position: { x: 20, y: 8 } });
+  for (let last = from, still = 0, i = 0; still < 6 && i < 80; i++) {
+    await page.waitForTimeout(50);
+    const now = await at();
+    still = now === last && now !== from ? still + 1 : 0;
+    last = now;
+  }
+}
+// Holds every flash (an animation of a `::before`) at its start, in `fxFlashes`; returns how many
+// there were. With `swap`, ChatGPT mounts question 2's turn again in the frame that shows the first.
+async function holdFlashes(page, { swap = false } = {}) {
+  await page.evaluate((swap) => {
+    window.fxFlashes = [];
+    const look = () => {
+      for (const a of document.getAnimations())
+        if (a.effect.pseudoElement === '::before' && !window.fxFlashes.includes(a)) {
+          a.pause();
+          window.fxFlashes.push(a);
+          const turn = document.querySelectorAll('article')[1];
+          if (swap) turn.outerHTML = turn.outerHTML.replace(/ data-butter-[a-z-]+="[^"]*"/g, '');
+          swap = false;
+        }
+      window.requestAnimationFrame(look);
+    };
+    look();
+  }, swap);
+  return () => page.evaluate(() => window.fxFlashes.length);
+}
+const RING = [0, 14, 14, DOT];
+const inTurn2 = async (page) => {
+  const d = (await readDots(page)).find((d) => d.turn === 1);
+  return [d?.para, d?.width, d?.height, d?.colour];
+};
+
+// ChatGPT can put an answer in new elements just as a jump stops on it, once its code is coloured
+// (2026-12-21).
+marker(
+  'the dot flashes in the answer that shows, when ChatGPT mounts it again as the jump stops',
+  [spanning(0, 'first.', { turn: 1 })],
+  async (page) => {
+    const flashes = await holdFlashes(page, { swap: true });
+    await jump(page, 0);
+    assert.equal(await flashes(), 2);
+    assert.deepEqual(await inTurn2(page), RING);
+    // Mounted once more, long after the jump: the dot alone.
+    await page.waitForTimeout(1700);
+    await page.evaluate(() => {
+      const turn = document.querySelectorAll('article')[1];
+      turn.outerHTML = turn.outerHTML.replace(/ data-butter-[a-z-]+="[^"]*"/g, '');
+    });
+    await dotted(page, [{ turn: 1, para: 0 }]);
+    assert.equal(await flashes(), 2);
+  },
+);
+
+// A jump from a card row lands 64 px down the scroller, 12 px below ChatGPT's 52 px header.
 marker(
   'a jump to a bookmark over several paragraphs flashes its dot below the header; others land on their line',
   [spanning(0, 'first.', { turn: 1 }), bookmark(4, 'mislead it', 1)],
   async (page) => {
-    await page.evaluate(() => {
-      window.fxFlashes = [];
-      const look = () => {
-        for (const a of document.getAnimations())
-          if (a.effect.pseudoElement === '::before' && !window.fxFlashes.includes(a)) {
-            a.pause();
-            window.fxFlashes.push(a);
-          }
-        window.requestAnimationFrame(look);
-      };
-      look();
-    });
-    const flashes = () => page.evaluate(() => window.fxFlashes.length);
+    const flashes = await holdFlashes(page);
     // Narrow answers: both bookmarks start some lines down their paragraph.
     await page.addStyleTag({ content: 'article { width: 90px }' });
     const top = (para, text) =>
@@ -209,48 +262,21 @@ marker(
         },
         [para, text],
       );
-    // Clicks row `k` of question 2's card, and waits until the chat has moved and come to rest.
-    const jump = async (k) => {
-      const rail = page.locator('chatgpt-butter-nav'),
-        at = () =>
-          page.evaluate(() => document.querySelector('.thread-scroll-container').scrollTop);
-      const from = await at();
-      await page.mouse.move(400, 300);
-      await rail.locator('.tick').nth(1).hover();
-      await rail.locator('.bmc .it').nth(k).hover();
-      await rail
-        .locator('.bmc .it')
-        .nth(k)
-        .click({ position: { x: 20, y: 8 } });
-      for (let last = from, still = 0, i = 0; still < 6 && i < 80; i++) {
-        await page.waitForTimeout(50);
-        const now = await at();
-        still = now === last && now !== from ? still + 1 : 0;
-        last = now;
-      }
-    };
-    await jump(1);
+    await jump(page, 1);
     const inside = await top(4, 'mislead');
     assert.ok(inside.line - inside.paragraph > 20, `starts lines down: ${JSON.stringify(inside)}`);
     assert.ok(Math.abs(inside.line - 64) <= 5, `lands on its line: ${JSON.stringify(inside)}`);
     assert.equal(await flashes(), 0, 'filled text does not flash');
-    await jump(0);
+    await jump(page, 0);
     const across = await top(0, 'first.');
     assert.ok(across.line - across.paragraph > 52, `starts lines down: ${JSON.stringify(across)}`);
-    const dot = async () => (await readDots(page)).find((d) => d.turn === 1);
     assert.equal(await flashes(), 1, 'the dot flashes once');
-    const lit = await dot();
-    assert.deepEqual(
-      [lit?.para, lit?.width, lit?.height, lit?.colour],
-      [0, 14, 14, DOT],
-      'a ring round it, in the view',
-    );
+    assert.deepEqual(await inTurn2(page), RING, 'a ring round it, in the view');
     await page.evaluate(async () => {
       window.fxFlashes[0].play();
       await window.fxFlashes[0].finished;
     });
-    const after = await dot();
-    assert.deepEqual([after?.para, after?.width, after?.height], [0, 6, 6], 'then the dot alone');
+    assert.deepEqual(await inTurn2(page), [0, 6, 6, DOT], 'then the dot alone');
     assert.equal(await flashes(), 1);
     assert.ok(across.paragraph > 52, `the dot is below the header: ${JSON.stringify(across)}`);
     assert.ok(Math.abs(across.paragraph - 64) <= 3, `on the paragraph: ${JSON.stringify(across)}`);

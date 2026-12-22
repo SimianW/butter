@@ -21,7 +21,8 @@
     marked = false, // whether the last draw left anything marked
     watching = false,
     frame = 0,
-    timer = 0;
+    timer = 0,
+    flash = null; // the bookmark whose margin dot flashes, until when, and the dots that did
   // The turns that hold bookmarks, watched one by one: streaming inserts thousands of nodes, and
   // almost always in a turn without any.
   const changes = new MutationObserver(() => {
@@ -40,6 +41,21 @@
       if (el.getAttribute(attribute) !== theme) el.setAttribute(attribute, theme);
   };
 
+  // A ring round paragraph `block`'s margin dot: it holds, then fades. Nothing moves, so it is the same
+  // with reduced motion.
+  const ring = (block, theme) => {
+    const shadow = (part) =>
+      `0 0 0 4px color-mix(in srgb, var(--butter-margin-dot-${theme}) ${part}%, transparent)`;
+    block.animate(
+      [
+        { boxShadow: shadow(50) },
+        { boxShadow: shadow(50), offset: 0.35, easing: 'ease-out' },
+        { boxShadow: shadow(0) },
+      ],
+      { duration: FLASH, pseudoElement: '::before' },
+    );
+  };
+
   // Works out everything that should be marked now, then makes the page match. It keeps no turn or
   // element between draws, so what ChatGPT unmounted is let go.
   function draw() {
@@ -50,7 +66,8 @@
     const theme = ButterTheme.dark() ? 'dark' : 'light',
       ranges = [],
       elements = new Set(),
-      dots = new Set();
+      dots = new Set(),
+      flashing = new Set();
     for (const turn of groups.size ? R.turns() : []) {
       const group = groups.get(R.turnKeyOf(turn));
       if (!group) continue;
@@ -59,6 +76,7 @@
       for (const b of group.bookmarks) {
         const got = group.marker(turn, b, seen);
         if (got?.dot) dots.add(got.dot);
+        if (got?.dot && b.key === flash?.key) flashing.add(got.dot);
         for (const r of got?.ranges ?? []) ranges.push(r);
         for (const el of got?.elements ?? []) elements.add(el);
       }
@@ -67,6 +85,13 @@
     else CSS.highlights.delete(HIGHLIGHT);
     label(FILL, elements, theme);
     label(DOT, dots, theme);
+    // Once in each element: ChatGPT can mount the answer again just as the jump stops.
+    if (flash && performance.now() > flash.end) flash = null;
+    for (const el of flash ? flashing : [])
+      if (!flash.on.has(el)) {
+        flash.on.add(el);
+        ring(el, theme);
+      }
     marked = elements.size + dots.size > 0;
   }
 
@@ -90,20 +115,11 @@
       if (groups.size && !watching) watchTheme();
       request();
     },
-    // A ring round paragraph `block`'s margin dot: it holds, then fades. Nothing moves, so it is the
-    // same with reduced motion.
-    flash(block) {
-      const theme = ButterTheme.dark() ? 'dark' : 'light',
-        ring = (part) =>
-          `0 0 0 4px color-mix(in srgb, var(--butter-margin-dot-${theme}) ${part}%, transparent)`;
-      block.animate(
-        [
-          { boxShadow: ring(50) },
-          { boxShadow: ring(50), offset: 0.35, easing: 'ease-out' },
-          { boxShadow: ring(0) },
-        ],
-        { duration: FLASH, pseudoElement: '::before' },
-      );
+    // The rail's jump to the bookmark with this key has stopped: its margin dot, being small, flashes
+    // once. Filled text needs no more, and a stale bookmark has nothing drawn.
+    flash(key) {
+      flash = { key, end: performance.now() + FLASH, on: new WeakSet() };
+      request();
     },
     // The rail rendered: another copy of the chat may be the one showing.
     redraw: request,
