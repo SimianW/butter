@@ -130,7 +130,8 @@ export class FakeElement {
     if (selector === '.thread-scroll-container' && this.className === 'thread-scroll-container')
       return this;
     if (selector === 'form' && this.tagName === 'form') return this;
-    if (this.matchesClass(selector) || this.matchesTag(selector)) return this;
+    if (this.matchesClass(selector) || this.matchesTag(selector) || this.matchesData(selector))
+      return this;
     if (selector === '.ProseMirror[contenteditable="true"]' && this.className === 'ProseMirror')
       return this;
     if (
@@ -157,6 +158,15 @@ export class FakeElement {
     return (
       /^\.[\w-]+(, \.[\w-]+)*$/.test(selector) &&
       selector.split(', ').some((c) => `${this.className ?? ''}`.split(' ').includes(c.slice(1)))
+    );
+  }
+  // Attribute selectors with a value, alone or in a list (`[data-a="x"], [data-b="y"]`).
+  matchesData(selector) {
+    return (
+      /^\[[\w-]+="[^"]*"\](, \[[\w-]+="[^"]*"\])*$/.test(selector) &&
+      [...selector.matchAll(/\[([\w-]+)="([^"]*)"\]/g)].some(
+        ([, name, value]) => this.getAttribute(name) === value,
+      )
     );
   }
   querySelectorAll(selector) {
@@ -218,6 +228,10 @@ export function fakeObservers() {
     observe(target, options) {
       mutationObservers.push({ observer: this, target, options });
     }
+    disconnect() {
+      for (let i = mutationObservers.length - 1; i >= 0; i--)
+        if (mutationObservers[i].observer === this) mutationObservers.splice(i, 1);
+    }
   }
   class ResizeObserver {
     constructor(callback) {
@@ -272,6 +286,12 @@ export function fakeObservers() {
     insert(...nodes) {
       for (const { observer, options } of [...mutationObservers])
         if (options?.childList) observer.callback([{ type: 'childList', addedNodes: nodes }]);
+    },
+    // An attribute of `target` changed: the MutationObservers watching it there are told.
+    attribute(target, attributeName) {
+      for (const { observer, target: watched, options } of [...mutationObservers])
+        if (watched === target && options?.attributeFilter?.includes(attributeName))
+          observer.callback([{ type: 'attributes', attributeName, target }]);
     },
   };
 }

@@ -46,9 +46,11 @@
   // 3 px gaps (see .more in rail/style.js).
   const DOTS_W = 17;
 
-  function ButterRailModel() {
-    const convs = (globalThis.ButterRailConversations || require('./conversations.js'))(),
-      wave = (globalThis.ButterRailWave || require('./wave.js'))();
+  // `convs`: the conversations, for a side chat's rail those `beside()` the chat's model.
+  function ButterRailModel(
+    convs = (globalThis.ButterRailConversations || require('./conversations.js'))(),
+  ) {
+    const wave = (globalThis.ButterRailWave || require('./wave.js'))();
     let TXT = strings(false),
       box = null; // the scroller's measured box: { top, bottom, left, right, gutter, width }
     // The questions and their index as of the last render: re-derived one frame after the items
@@ -206,6 +208,8 @@
         active = -1;
         return true;
       },
+      beside: () => convs.beside(),
+      holding: (keys) => convs.holding(keys),
       page: (m) => convs.page(m),
       send: (m) => convs.send(m),
       reconcile: (runs, text) => convs.reconcile(runs, text),

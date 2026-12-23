@@ -3,13 +3,14 @@
 // (history/conversation-main.js), with `q` set on visible questions only. ChatGPT doesn't refetch a
 // chat it has cached, so earlier conversations stay. Every new list of a conversation's items takes
 // the next items revision (`rev`) from one counter for the tab; the bookmark session's marks carry
-// it back. rail/model.js holds one; test/rail-conversations.test.mjs drives it directly.
+// it back. rail/model.js holds one; a side chat's rail holds one `beside` the chat's, with its own
+// conversation in view over the same conversations and counter.
+// test/rail-conversations.test.mjs drives it directly.
 (() => {
-  function ButterRailConversations() {
-    const states = new Map();
-    let revs = 0;
-    const blank = () => ({ items: Object.freeze([]), hasPrev: false, rev: ++revs });
-    const setItems = (s, items) => ((s.rev = ++revs), (s.items = Object.freeze(items)));
+  function ButterRailConversations(tab = { states: new Map(), revs: 0 }) {
+    const { states } = tab;
+    const blank = () => ({ items: Object.freeze([]), hasPrev: false, rev: ++tab.revs });
+    const setItems = (s, items) => ((s.rev = ++tab.revs), (s.items = Object.freeze(items)));
     const stateOf = (c) => states.get(c) ?? states.set(c, blank()).get(c);
     let conv = null,
       cur = blank();
@@ -69,13 +70,24 @@
         cur = c ? stateOf(c) : blank();
         return true;
       },
+      beside: () => ButterRailConversations(tab),
+      // The conversation that holds any of the message ids `keys` (null: none known); without
+      // `keys`, the one in view.
+      holding(keys) {
+        const has = (s) => s.items.some((x) => keys.includes(x.id));
+        if (!keys.length || (conv && has(cur))) return conv;
+        for (const [c, s] of states) if (has(s)) return c;
+        return null;
+      },
       // A page of conversation-main.js's `butter-nav` (`{ conv, before, hasPrev, items }`).
       page(m) {
         mergePage(stateOf(m.conv), m);
       },
-      // A sent question (`{ conv, parent, item }`); without `conv`, the conversation in view.
+      // A sent question (`{ conv, parent, item }`). Without `conv` it starts a conversation: the new
+      // chat in view, or, while a conversation is in view, a side chat, whose page and turns bring it.
       send(m) {
-        addSent(m.conv ? stateOf(m.conv) : cur, m);
+        if (m.conv) addSent(stateOf(m.conv), m);
+        else if (!conv) addSent(cur, m);
       },
       // The turns in a run are consecutive in the thread: add any the responses didn't cover (the
       // extension loaded late, or the API changed) and drop questions that sit between two of a

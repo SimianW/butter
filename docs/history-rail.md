@@ -19,6 +19,9 @@ stream past while ChatGPT renders the target, and the chat scrolls in and stops 
 How long a far jump takes depends on the destination and what ChatGPT must load; placeholders
 keep moving and the clicked tick pulses meanwhile.
 
+A side chat gets a rail of its own, next to the chat's, without bookmarks. A chat or side chat
+narrower than 560 px shows no rail: drag the divider between them to make it wider.
+
 Switching **Question rail** off in the popup hides it.
 
 The questions come from the conversation data ChatGPT downloads anyway; the rail sends no requests.

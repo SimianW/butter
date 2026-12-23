@@ -53,8 +53,23 @@ test('a sent question ends the thread; after an edit, what followed its parent g
   assert.deepEqual(ids(t), ['q1', 'a1', 'q2', 'a2', 'q3']);
   t.send({ conv: A, parent: 'a1', item: q('q2b') }); // q2 edited
   assert.deepEqual(ids(t), ['q1', 'a1', 'q2b']);
-  t.send({ parent: 'missing', item: q('q2b') }); // no conv: the one in view; the same id moves to the end
+  t.send({ parent: 'root', item: q('s1') }); // no conv while one is in view: a new side chat's
   assert.deepEqual(ids(t), ['q1', 'a1', 'q2b']);
+});
+
+test("a side chat's view shares the conversations and the counter, with its own one in view", () => {
+  const t = opened(),
+    side = t.beside();
+  assert.equal(side.holding(['c2']), null, 'not reported yet');
+  side.reconcile([['c2']], () => 'Question c2');
+  t.page({ conv: C, before: null, hasPrev: false, items: [q('c1'), a('b1'), q('c2')] });
+  assert.equal(side.holding(['c2']), C, 'found by a mounted turn once its page is in');
+  side.open(C);
+  assert.deepEqual(ids(side), ['c1', 'b1', 'c2']);
+  assert.ok(side.rev > t.rev);
+  assert.equal(side.holding([]), C, 'no turn mounted: the one in view stays');
+  assert.equal(side.holding(['new']), null, 'another side chat, not reported yet');
+  assert.deepEqual([t.conv, ids(t)], [A, ['q1', 'a1', 'q2', 'a2']]);
 });
 
 test('reconcile adds a mounted turn the responses missed and drops an old branch between two mounted turns', () => {

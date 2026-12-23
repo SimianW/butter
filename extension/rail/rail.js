@@ -10,8 +10,11 @@
 // tracker (rail/turns.js: the scroller, its turns and the user's scrolling), the trip
 // (rail/trip.js: a far jump's look), the jump (rail/jump.js: glide, trip, pin) and the card
 // (rail/card.js: its elements, rows, grace and keys), each holding its own state.
-(() => {
-  const model = ButterRailModel();
+// The first turn of a side chat (ChatGPT's second chat beside this one) starts a second rail, the
+// side chat's: this function again, given the chat's model as `chat`. It has no bookmarks, which
+// follow the URL's conversation, and no dev trace.
+(function startRail(chat = null) {
+  const model = ButterRailModel(chat?.beside());
   const { RAIL_W, EARLIER } = ButterRailModel;
   const zh = () => document.documentElement?.getAttribute('data-butter-lang') === 'zh';
   model.lang(zh());
@@ -39,7 +42,7 @@
   // undefined in a store build. `fields()` runs only when the hook is there, so the store build
   // reads nothing for it. A hook that throws is ignored.
   const trace = (type, fields) => {
-    const hook = globalThis.__butterRailTrace;
+    const hook = chat ? null : globalThis.__butterRailTrace;
     if (!hook) return;
     try {
       hook(type, fields());
@@ -49,28 +52,36 @@
   };
   const convOfPath = () => /\/c\/([0-9a-f-]{36})/.exec(location.pathname)?.[1] ?? null;
 
-  // ---- Messages per conversation: rail/conversations.js, inside the model.
-  document.addEventListener('butter-nav', (e) => {
-    let m;
-    try {
-      m = JSON.parse(e.detail);
-    } catch {
-      return;
-    }
+  // ---- Messages per conversation: rail/conversations.js, inside the model. The chat's rail takes
+  // them for both rails, whose models share the conversations; then each hears of them.
+  let side = null; // the side chat's rail, from its first turn on
+  if (!chat)
+    document.addEventListener('butter-nav', (e) => {
+      let m;
+      try {
+        m = JSON.parse(e.detail);
+      } catch {
+        return;
+      }
+      syncConv();
+      if (m.type === 'page') model.page(m);
+      else if (m.type === 'send') model.send(m);
+      heard(m);
+      side?.heard(m);
+    });
+  const heard = (m) => {
     syncConv();
-    if (m.type === 'page') {
-      model.page(m);
+    if ((m.conv ?? null) === model.conv) {
       // Earlier messages go in above every recorded turn and push them all down: forget where they were.
-      if (m.before && m.conv === model.conv) turns.forget();
-    } else if (m.type === 'send') {
-      model.send(m);
-      cancelJump('send');
-    } // ChatGPT scrolls to the new question
+      if (m.type === 'page' && m.before) turns.forget();
+      if (m.type === 'send') cancelJump('send'); // ChatGPT scrolls to the new question
+    }
     changed();
-  });
+  };
 
-  const syncConv = () => {
-    const c = convOfPath();
+  // The URL names the chat's conversation, never the side chat's: that is the one its turns are in.
+  const syncConv = (s) => {
+    const c = chat ? model.holding(turns.keys(s)) : convOfPath();
     if (!model.open(c)) return; // also forgets the marks and the active question
     turns.forget();
     turns.reband();
@@ -84,7 +95,7 @@
     }
     changed();
   };
-  setInterval(syncConv, 700);
+  setInterval(() => syncConv(), 700);
 
   // Opening layout mustn't light the whole rail before ChatGPT restores its scroll; a kept copy
   // may restore somewhere in the middle. The model predicts the latest question until the visible
@@ -134,9 +145,11 @@
     scrolled: cancelJump,
     mounted: (el) => {
       jump.observe(el);
-      globalThis.ButterBookmarkPage?.mounted(el);
+      if (!chat) globalThis.ButterBookmarkPage?.mounted(el);
     },
     ignore: (t) => t === host,
+    side: chat ? null : (el) => (side ??= startRail(model)).found(el),
+    watch: !chat,
   });
   const sc = () => turns.scroller;
 
@@ -153,6 +166,7 @@
 
   const build = () => {
     host = document.createElement('chatgpt-butter-nav');
+    host.toggleAttribute('data-side-chat', !!chat);
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML =
       `<style>${ButterRailStyle}</style><nav class="rail" aria-label="${model.text.label}"><div class="pill"></div>` +
@@ -299,20 +313,21 @@
     }
     placeDots(d.place);
   };
-  globalThis.ButterRail = {
-    // The rail's width and its right inset from the viewport's right edge, as drawn (`--r`): the
-    // bookmark notification (bookmarks/notice.js) sits 8 px left of it. 0 before a chat is seen.
-    WIDTH: RAIL_W,
-    inset: () => model.inset(innerWidth),
-    // `revision`: the revision (`rev`) of the items `groups` were worked out from, or null.
-    setMarks(conv, { revision, groups }) {
-      if (conv !== model.conv) return;
-      model.setMarks(revision, groups);
-      if (!host) return;
-      drawMarks();
-      card.refill();
-    },
-  };
+  if (!chat)
+    globalThis.ButterRail = {
+      // The rail's width and its right inset from the viewport's right edge, as drawn (`--r`): the
+      // bookmark notification (bookmarks/notice.js) sits 8 px left of it. 0 before a chat is seen.
+      WIDTH: RAIL_W,
+      inset: () => model.inset(innerWidth),
+      // `revision`: the revision (`rev`) of the items `groups` were worked out from, or null.
+      setMarks(conv, { revision, groups }) {
+        if (conv !== model.conv) return;
+        model.setMarks(revision, groups);
+        if (!host) return;
+        drawMarks();
+        card.refill();
+      },
+    };
 
   // A row's jump goes through the rail's jump (rail/jump.js), landing on that bookmark's text.
   // A row on the dots' card loads earlier messages first, with the card left open to show it.
@@ -372,8 +387,9 @@
     // Bookmarks follow the conversation in view whether or not the rail shows: in a chat narrower
     // than 560 px the filled button and its remove work, and leaving a chat (for the home page, say)
     // clears what bookmarks/content.js last sent, so coming Back sends its marks again.
-    globalThis.ButterBookmarkPage?.sync(model.conv, model.items, !model.hasPrev, model.rev);
-    if (!model.shows(railOff())) {
+    if (!chat)
+      globalThis.ButterBookmarkPage?.sync(model.conv, model.items, !model.hasPrev, model.rev);
+    if (turns.covered || !model.shows(railOff())) {
       host?.removeAttribute('data-on');
       card?.hide();
       model.hide();
@@ -439,4 +455,5 @@
     endOpening();
     jump.cancel(cause);
   }
+  return { found: turns.found, heard };
 })();
