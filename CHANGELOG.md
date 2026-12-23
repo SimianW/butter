@@ -550,7 +550,8 @@
   instead of 10 (`olderPageTurns` in `config.js`), because ChatGPT lays each page out in one long
   task that blocks typing. In the test chat, typing during a jump to an
   early question was blocked for at most 1.8 s instead of 3.7 s, and the jump took 4.0 s instead
-  of 6.0 s. Scrolling back through a whole long chat takes more requests.
+  of 6.0 s ([measurements](https://github.com/SimianW/butter/blob/pre-pstack/lab/harness/finalize-jump-report.py#L11)).
+  Scrolling back through a whole long chat takes more requests.
 
 ## [0.1.0-alpha.2] - 2026-10-31
 
