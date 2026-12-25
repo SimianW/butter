@@ -158,9 +158,6 @@
     paragraphsIn: (el) => [...el.querySelectorAll(PARAGRAPH)],
     // Turns, keyed by the question's message id.
     turns: () => [...document.querySelectorAll(TURN)],
-    turnByKey: (key) =>
-      [...document.querySelectorAll(TURN)].find((t) => t.getAttribute('data-turn-key') === key) ??
-      null,
     turnKeyOf: (node) => closest(node, TURN)?.getAttribute('data-turn-key') ?? null,
     // The visible message box, or null; whether the page is in Work mode.
     composer,

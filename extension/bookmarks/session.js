@@ -18,7 +18,8 @@
 //   `paragraphs()` gives their texts as bookmarks/model.js `matches` takes them (an array, or a
 //   function by index that reads the page as it is called), or undefined once the answer left the
 //   page.
-//   `page.answered(questionId)`: that question's turn is mounted with an answer in it.
+//   `page.answered()`: looks at the page once and gives a function of a question id, to be used
+//   before the page can change: that question's turn is mounted with an answer in it.
 //   `page.locate(turn, rawId, bookmark)`: the rail's landing offset, null when the bookmark is stale;
 //   `page.landed(bookmark)`: the rail's jump to it has stopped (bookmarks/content.js).
 //   `page.marker(turn, rawId, bookmark, seen)`: what the marker draws for it
@@ -127,6 +128,7 @@
       shownList = bookmarks;
       const questions = items.filter((x) => x.q != null);
       const onPage = new Map(shown.map((h, i) => [h, rendered[i]]));
+      let answered; // one look at the page for all bookmarks, taken when the first one needs it
       const groups = B.resolve(
         bookmarks,
         items.map((x, i) => ({ msg: hashes[i], q: x.q != null, at: x.at })),
@@ -135,7 +137,7 @@
           replaced: new Map(moved),
           paragraphs: (msg) => onPage.get(msg)?.paragraphs(),
           // Its turn is mounted with an answer in it: an answer that isn't the bookmarked one replaced it.
-          mounted: (q) => page.answered(questions[q].id),
+          mounted: (q) => (answered ??= page.answered())(questions[q].id),
         },
         seen,
       );

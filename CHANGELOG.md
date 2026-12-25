@@ -12,6 +12,9 @@
 - Reduced the short pause after a click, or as the pointer reaches the question rail, in a chat with
   several bookmarks in long answers. With 10 bookmarks in long, formula-heavy answers on a test
   page, the check behind it went from 38 ms to 4 ms.
+- Reduced the same pause in a long chat with many bookmarks, most of them in answers that are not on
+  the page. With 100 bookmarks over 50 questions on a test page the check went from 38 ms to 7 ms,
+  and with 500 over 200 from 191 ms to 7 ms.
 
 ## [0.1.0-alpha.25] - 2026-12-21
 
