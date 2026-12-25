@@ -25,6 +25,7 @@ export function setup({ count = 5, gap = 100, hasPrev = false, reduced = false }
     ...fakeEvents(),
     ResizeObserver,
     matchMedia: () => ({ matches: reduced }),
+    getComputedStyle: () => ({ content: 'none', position: 'relative' }),
     performance: { now: () => now },
     requestAnimationFrame(callback) {
       const id = nextId++;

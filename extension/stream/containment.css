@@ -9,11 +9,33 @@ html:not([data-butter-off~='container']) div.\[container-type\:inline-size\].min
   container-type: normal !important;
 }
 
-/* History rail (rail/jump.js): ring the question a click jumped to, drawn inside the bubble. */
-[data-butter-flash] {
+/* History rail (rail/jump.js): ring the question a click jumped to, drawn inside the bubble. The ring
+   is on the bubble's `::after` and only its opacity fades, which Chrome does on the compositor. A
+   fading `box-shadow` paints in every frame, and each paint walks every formula of the chat. */
+[data-butter-flash='after']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px rgb(127 127 127 / 0.5);
+  opacity: 0;
+  pointer-events: none;
   animation: butter-flash 1.6s ease-out;
 }
 @keyframes butter-flash {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* A bubble whose `::after` is taken, or that would not hold one in place: the ring is its own shadow. */
+[data-butter-flash='shadow'] {
+  animation: butter-flash-shadow 1.6s ease-out;
+}
+@keyframes butter-flash-shadow {
   0%,
   35% {
     box-shadow: inset 0 0 0 2px rgb(127 127 127 / 0.5);
