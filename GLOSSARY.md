@@ -156,7 +156,7 @@ _Avoid_: tooltip, popover
 _Where_: `rail/model.js`, `rail/card.js`
 
 **Part**:
-Fifty consecutive rows of a card's list longer than that, built together once scrolling or the
+Twenty-five consecutive rows of a card's list of more than 50, built together once scrolling or the
 keyboard comes near; until then an empty box of their height.
 _Avoid_: chunk, page (that is earlier history's)
 _Where_: `rail/card.js`, `rail/style.js`

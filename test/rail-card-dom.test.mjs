@@ -377,7 +377,7 @@ test("the page's Escape leaves the three dots' hint (no bookmarks) shown", () =>
   assert.ok(c.shows());
 });
 
-// ---- Lists over 50 rows, built in parts of 50.
+// ---- Lists over 50 rows, built in parts of 25.
 const ROW = 27;
 const fresh = (n) => Array(n).fill(false);
 const texts = (c) => c.its().map((x) => x.querySelector('.tx').textContent);
@@ -390,7 +390,7 @@ function scrollTo(c, i, n) {
   return list;
 }
 
-test('a list of 50 is built whole, its rows directly in the box; one of 51 in two parts', () => {
+test('a list of 50 is built whole, its rows directly in the box; one of 51 in three parts', () => {
   const c = setup({ marks: { q1: fresh(50), q2: fresh(51) } });
   c.card.show(1);
   assert.deepEqual(
@@ -402,30 +402,31 @@ test('a list of 50 is built whole, its rows directly in the box; one of 51 in tw
   assert.deepEqual(
     parts.map((x) => [x.className, x.style['--n'], x.children.length]),
     [
-      ['part', 50, 50],
+      ['part', 25, 25],
+      ['part', 25, 0],
       ['part', 1, 0],
     ],
-    'the second holds the place of one row',
+    'the empty ones hold the place of their rows',
   );
 });
 
-test('a list of 5,000 builds 50 rows on show and on refill, and only those near where it scrolls', () => {
+test('a list of 5,000 builds 25 rows on show and on refill, and only those near where it scrolls', () => {
   const c = setup({ count: 3, hasPrev: true, marks: { '-1': fresh(5000) } });
   c.card.show(EARLIER);
-  assert.equal(c.built(), 50);
-  assert.deepEqual(texts(c), names(0, 50));
+  assert.equal(c.built(), 25);
+  assert.deepEqual(texts(c), names(0, 25));
   c.card.refill();
-  assert.equal(c.built(), 100, 'the refill builds 50 again');
+  assert.equal(c.built(), 50, 'the refill builds 25 again');
   scrollTo(c, 10, 5000);
-  assert.equal(c.built(), 100, 'nothing near is missing');
+  assert.equal(c.built(), 50, 'nothing near is missing');
   scrollTo(c, 4995, 5000); // the thumb dragged straight to the end
-  assert.equal(c.built(), 150);
-  assert.deepEqual(texts(c), [...names(0, 50), ...names(4950, 5000)]);
+  assert.equal(c.built(), 75);
+  assert.deepEqual(texts(c), [...names(0, 25), ...names(4975, 5000)]);
   scrollTo(c, 2500, 5000);
-  assert.equal(c.built(), 250, 'both sides of a boundary');
+  assert.equal(c.built(), 125, 'both sides of a boundary');
   scrollTo(c, 2500, 5000);
-  assert.equal(c.built(), 250, 'each row once');
-  assert.deepEqual(texts(c), [...names(0, 50), ...names(2450, 2550), ...names(4950, 5000)]);
+  assert.equal(c.built(), 125, 'each row once');
+  assert.deepEqual(texts(c), [...names(0, 25), ...names(2475, 2525), ...names(4975, 5000)]);
 });
 
 test('the keyboard walks a long list over its parts, and a refill keeps its row', () => {
@@ -445,7 +446,7 @@ test('the keyboard walks a long list over its parts, and a refill keeps its row'
   c.r.marks({ q2: fresh(129) });
   c.card.refill();
   assert.equal(focus(), 'B120', 'the new row at the same place');
-  assert.deepEqual(texts(c), [...names(0, 50), ...names(100, 129)]);
+  assert.deepEqual(texts(c), [...names(0, 25), ...names(100, 125)]);
   c.key('ArrowUp', FakeElement.focused);
   assert.equal(focus(), 'B119');
   for (let i = 0; i < 20; i++) c.key('ArrowUp', FakeElement.focused);
@@ -469,7 +470,7 @@ test('the last scroll event of a replaced list changes nothing', () => {
   Object.assign(old, { scrollHeight: 0, clientHeight: 0, scrollTop: 0 }); // out of the page
   old.emit('scroll');
   assert.equal(c.built(), built);
-  assert.deepEqual(texts(c), names(0, 50));
-  scrollTo(c, 60, 199);
-  assert.deepEqual(texts(c), names(0, 100), 'the new list goes on, each row once');
+  assert.deepEqual(texts(c), names(0, 25));
+  scrollTo(c, 30, 199);
+  assert.deepEqual(texts(c), names(0, 50), 'the new list goes on, each row once');
 });

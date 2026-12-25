@@ -15,8 +15,8 @@
   const { EARLIER } = globalThis.ButterRailModel || require('./model.js');
   const X =
     '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
-  const PART = 50, // a longer list is built in parts of this many rows
-    AHEAD = 20; // rows built beyond the visible ones, above and below, while scrolling
+  const PART = 25, // a list of more than two parts is built part by part, this many rows each
+    AHEAD = 8; // rows built beyond the visible ones, above and below, while scrolling
   const make = (tag, cls, txt) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -31,7 +31,7 @@
     // The rows of a model fill (`c`, a `ButterBookmarks.card` or `questionCard`, for the bookmarks
     // under `id`, a question id or EARLIER), then its footer. While earlier messages load for one of
     // the three dots' bookmarks (`wait`, its key), its row shows a spinner where its × was.
-    // A list longer than PART starts with its first part; the others are empty boxes of their rows'
+    // A list of more than two parts starts with its first; the others are empty boxes of their rows'
     // height (rail/style.js) until scrolling or the keyboard comes near.
     let gos = [], // the open card's `.go` per row; a hole: not built yet
       rowAt = () => {}; // row `i`'s `.go`, its part built if it was not
@@ -68,7 +68,7 @@
         return it;
       };
       let its;
-      if (n <= PART) {
+      if (n <= 2 * PART) {
         its = c.rows.map(build);
         rowAt = (i) => mine[i];
       } else {
