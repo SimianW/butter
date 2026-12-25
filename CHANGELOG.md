@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Changed the ring round a question after a jump to fade without slowing a long chat: on a slow
+  computer it dropped about a third of the frames while it showed.
+
 ### Fixed
 
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own

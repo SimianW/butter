@@ -449,12 +449,17 @@
       view.busy();
     };
 
+    // The ring round the question's bubble (stream/containment.css). It is drawn on the bubble's
+    // `::after`, unless ChatGPT uses that itself or the bubble is not what it would be placed in.
     const flash = (el) => {
       const b = el.querySelector('[data-user-message-bubble]');
       if (!b || onBookmark(el)) return;
       b.removeAttribute('data-butter-flash');
       void b.offsetWidth;
-      b.setAttribute('data-butter-flash', '');
+      const free =
+        getComputedStyle(b, '::after').content === 'none' &&
+        getComputedStyle(b).position !== 'static';
+      b.setAttribute('data-butter-flash', free ? 'after' : 'shadow');
       setTimeout(() => b.removeAttribute('data-butter-flash'), 1600);
     };
 
