@@ -155,6 +155,12 @@ a row per bookmark when it holds any.
 _Avoid_: tooltip, popover
 _Where_: `rail/model.js`, `rail/card.js`
 
+**Part**:
+Fifty consecutive rows of a card's list longer than that, built together once scrolling or the
+keyboard comes near; until then an empty box of their height.
+_Avoid_: chunk, page (that is earlier history's)
+_Where_: `rail/card.js`, `rail/style.js`
+
 **Lit band**:
 The reading region between the header and the composer; the questions showing in it get lit
 ticks, excluding small tails behind the header or composer.

@@ -62,6 +62,7 @@
     .bmc { margin-top: 7px; padding-top: 5px; border-top: 1px solid var(--line); }
     .bare .bmc { margin-top: 2px; padding-top: 0; border-top: 0; }
     .rows { margin: 0 -6px; max-height: calc(var(--rows) * (8px + 1.45em)); overflow-y: auto; overscroll-behavior: contain; }
+    .part:empty { display: grid; grid-template-rows: repeat(var(--n), calc(8px + 1.45em)); }
     .it { display: flex; align-items: center; border-radius: 6px; }
     .it:hover, .it:focus-within { background: var(--hoverbg); }
     .it .go { flex: 1; min-width: 0; justify-content: flex-start; gap: 7px; padding: 4px 6px; }

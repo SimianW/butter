@@ -7,6 +7,11 @@
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
   rail, and the side chat's questions no longer show up among the chat's.
 
+### Performance
+
+- Reduced the work of opening the bookmark list of the three dots or of a tick when it holds
+  hundreds of bookmarks: about 3 times less with 500 in one chat's earlier messages.
+
 ## [0.1.0-alpha.25] - 2026-12-21
 
 ### Added

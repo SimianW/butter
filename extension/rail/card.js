@@ -15,6 +15,8 @@
   const { EARLIER } = globalThis.ButterRailModel || require('./model.js');
   const X =
     '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const PART = 50, // a longer list is built in parts of this many rows
+    AHEAD = 20; // rows built beyond the visible ones, above and below, while scrolling
   const make = (tag, cls, txt) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -29,13 +31,20 @@
     // The rows of a model fill (`c`, a `ButterBookmarks.card` or `questionCard`, for the bookmarks
     // under `id`, a question id or EARLIER), then its footer. While earlier messages load for one of
     // the three dots' bookmarks (`wait`, its key), its row shows a spinner where its × was.
+    // A list longer than PART starts with its first part; the others are empty boxes of their rows'
+    // height (rail/style.js) until scrolling or the keyboard comes near.
+    let gos = [], // the open card's `.go` per row; a hole: not built yet
+      rowAt = () => {}; // row `i`'s `.go`, its part built if it was not
     const fillRows = ({ id, card: c, wait }) => {
       const rows = c.single ? null : make('div', 'rows');
       rows?.style.setProperty('--rows', c.visible);
-      const its = c.rows.map((b) => {
+      const n = c.rows.length,
+        mine = (gos = new Array(n));
+      const build = (b, i) => {
         const it = make('div', c.single ? 'it solo' : 'it'),
           g = make('button', 'go'),
           dot = make('i', 'dot');
+        mine[i] = g;
         dot.setAttribute('aria-hidden', 'true');
         g.append(dot, make('span', 'tx', b.excerpt));
         g.addEventListener('click', (ev) => view.jumpTo(id, b, ev.detail === 0));
@@ -57,7 +66,33 @@
           it.append(g, x);
         }
         return it;
-      });
+      };
+      let its;
+      if (n <= PART) {
+        its = c.rows.map(build);
+        rowAt = (i) => mine[i];
+      } else {
+        its = Array.from({ length: Math.ceil(n / PART) }, (_, p) => {
+          const part = make('div', 'part');
+          part.style.setProperty('--n', Math.min(PART, n - p * PART));
+          return part;
+        });
+        const at = (rowAt = (i) => {
+          const p = Math.floor(i / PART),
+            from = p * PART;
+          if (!mine[i])
+            its[p].append(...c.rows.slice(from, from + PART).map((b, k) => build(b, from + k)));
+          return mine[i];
+        });
+        at(0);
+        rows.addEventListener('scroll', () => {
+          const h = rows.scrollHeight / n;
+          if (!h) return; // the last scroll event of a list already replaced
+          // The visible rows and AHEAD on both sides are fewer than PART: they lie in one or two parts.
+          at(Math.max(0, Math.floor(rows.scrollTop / h) - AHEAD));
+          at(Math.min(n - 1, Math.floor((rows.scrollTop + rows.clientHeight) / h) + AHEAD));
+        });
+      }
       rows?.append(...its);
       bmc.replaceChildren(
         ...(rows ? [rows] : its),
@@ -144,14 +179,13 @@
     // In the card: arrows between rows, Delete removes one, ArrowRight or Escape back to the tick,
     // or to the three dots for theirs.
     card.addEventListener('keydown', (e) => {
-      const rows = [...bmc.querySelectorAll('.go')],
-        k = model.cardKey(e.key, rows.indexOf(e.target), rows.length);
+      const k = model.cardKey(e.key, gos.indexOf(e.target), gos.length);
       if (!k) return;
       e.preventDefault();
       if (k.back != null) {
         view.focusStop(k.back);
         if (k.hide) show(-2);
-      } else if (k.row != null) rows[k.row].focus();
+      } else if (k.row != null) rowAt(k.row).focus();
       else e.target.closest('.it')?.querySelector('.x')?.click();
     });
 
@@ -160,7 +194,7 @@
       // The keyboard enters the card of index `i`: its first row takes focus.
       enter(i) {
         show(i);
-        bmc.querySelector('.go')?.focus();
+        rowAt(0)?.focus();
       },
       // Takes the card off screen without telling the model (the rail hidden).
       hide: () => card.classList.remove('show'),
@@ -170,9 +204,7 @@
         if (!model.shownBm || model.shown === -2) return; // no bookmark card
         const a = host.shadowRoot.activeElement,
           inCard = card.contains(a),
-          r = model.refill(
-            [...bmc.querySelectorAll('.go')].indexOf(a?.closest('.it')?.querySelector('.go') ?? a),
-          );
+          r = model.refill(gos.indexOf(a?.closest('.it')?.querySelector('.go') ?? a));
         if (!r) return;
         if (r.back != null) {
           show(-2);
@@ -184,7 +216,7 @@
           fillQuestion(r.question);
           host.style.setProperty('--cy', `${whole(r.cy)}px`);
         }
-        if (inCard) bmc.querySelectorAll('.go')[r.row]?.focus();
+        if (inCard) rowAt(r.row)?.focus();
       },
       // Whether `el` is in the card; whether the card spans the viewport's `y` (a layout read).
       holds: (el) => card.contains(el),
