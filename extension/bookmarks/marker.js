@@ -4,8 +4,8 @@
 // page and when that is drawn again. bookmarks/content.js hands it the bookmark session's groups;
 // each group's `marker(turn, b, seen)` says what bookmark `b` gets in its question's turn:
 // `{ ranges, elements }` or `{ dot }`, or null when it is stale or its answer isn't in the page.
-// - `ranges` cover its text, painted as one CSS custom highlight, so text under two bookmarks is no
-//   darker.
+// - `ranges` (static, each inside one text node) cover its text, painted as one CSS custom highlight,
+//   so text under two bookmarks is no darker.
 // - `elements` are ChatGPT's own: the paragraph, whose style the highlight takes, and each formula,
 //   which is filled whole. They get the attribute `data-butter-marker`, its value the theme.
 // - `dot` is ChatGPT's paragraph. It gets `data-butter-margin-dot`, its value the theme too.
@@ -22,12 +22,31 @@
     watching = false,
     frame = 0,
     timer = 0,
+    drawn = 0, // when the last draw was
     flash = null; // the margin dot's flash: its bookmark's key, start, end and the elements that have it
   // The turns that hold bookmarks, watched one by one: streaming inserts thousands of nodes, and
   // almost always in a turn without any.
-  const changes = new MutationObserver(() => {
+  const changes = new MutationObserver((records) => {
     timer ||= setTimeout(draw, PAUSE);
+    if (unfill(records) && performance.now() - drawn > PAUSE) request();
   });
+  // The ranges are static, so one whose text node now says something else would fill the wrong words
+  // until the next draw: it goes at once, before the next paint. Text added after it leaves it as is.
+  // Returns whether any went.
+  const unfill = (records) => {
+    const before = new Map(); // changed text node -> its text before these changes
+    for (const { type, target, oldValue } of records)
+      if (type === 'characterData' && !before.has(target))
+        if (target.parentElement?.closest(`[${FILL}]`)) before.set(target, oldValue);
+    const highlight = before.size ? CSS.highlights.get(HIGHLIGHT) : null,
+      size = highlight?.size;
+    for (const r of highlight ?? []) {
+      const { startContainer: n, startOffset: from, endOffset: to } = r;
+      if (before.has(n) && before.get(n).slice(from, to) !== n.data.slice(from, to))
+        highlight.delete(r);
+    }
+    return highlight?.size !== size;
+  };
   // Before the next paint: a turn is marked in the frame that first shows it.
   const request = () => {
     if (groups.size || marked) frame ||= requestAnimationFrame(draw);
@@ -62,6 +81,7 @@
     cancelAnimationFrame(frame);
     clearTimeout(timer);
     frame = timer = 0;
+    drawn = performance.now();
     changes.disconnect();
     const theme = ButterTheme.dark() ? 'dark' : 'light',
       ranges = [],
@@ -71,7 +91,7 @@
     for (const turn of groups.size ? R.turns() : []) {
       const group = groups.get(R.turnKeyOf(turn));
       if (!group) continue;
-      changes.observe(turn, { childList: true, characterData: true, subtree: true });
+      changes.observe(turn, { childList: true, characterDataOldValue: true, subtree: true });
       const seen = new Map(); // the turn's answers, read once for all their bookmarks
       for (const b of group.bookmarks) {
         const got = group.marker(turn, b, seen);

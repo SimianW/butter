@@ -54,9 +54,10 @@ export default {
           paras = [...document.querySelector(`[data-fx-answer="${id}"] [data-markdown-text-style]`).querySelectorAll(PARAS)],
           of = (el) => paras.findIndex((p) => p.contains(el));
         const text = [...CSS.highlights].flatMap(([name, h]) =>
-          [...h].filter((r) => of(r.startContainer) >= 0 && String(r)).map((r) => ({
+          // Static ranges, each inside one text node.
+          [...h].map((r) => ({ r, said: r.startContainer.data?.slice(r.startOffset, r.endOffset) })).filter(({ r, said }) => of(r.startContainer) >= 0 && said).map(({ r, said }) => ({
             para: of(r.startContainer),
-            text: String(r),
+            text: said,
             colour: getComputedStyle(r.startContainer.parentElement, `::highlight(${name})`).backgroundColor,
           })),
         );
