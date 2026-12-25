@@ -30,7 +30,7 @@
     // The rows of a model fill (`c`, a `ButterBookmarks.card` or `questionCard`, for the bookmarks
     // under `id`, a question id or EARLIER), then its footer. While earlier messages load for one of
     // the three dots' bookmarks (`wait`, its key), its row shows a spinner where its × was.
-    // A list longer than STEP gets its other rows in steps right after, so that the card shows and
+    // A list longer than STEP gets its other rows in steps a frame apart, so that the card shows and
     // answers at once; until then `rest` keeps their place.
     let fill = () => {}, // builds the open list's rows up to index `to`, at once
       fillTimer = 0;
@@ -72,7 +72,7 @@
         if (n === c.rows.length) return;
         rest.style.setProperty('--n', c.rows.length - n);
         rows.append(rest);
-        fillTimer = setTimeout(() => fill(n), 0);
+        fillTimer = setTimeout(() => fill(n), 16); // after the card, or the last step, is drawn
       };
       fill = (to) => {
         if (to < n || n === c.rows.length) return;

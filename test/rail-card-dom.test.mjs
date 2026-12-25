@@ -368,10 +368,12 @@ const fresh = (n) => Array(n).fill(false);
 const texts = (c) => c.its().map((x) => x.querySelector('.tx').textContent);
 const names = (n) => Array.from({ length: n }, (_, i) => `B${i}`);
 const focus = () => FakeElement.focused.closest('.it').querySelector('.tx').textContent;
-// Runs the next step; false when none waits.
+// Runs the next step, which leaves a frame to draw in; false when none waits.
 const step = (c) => {
   const before = c.its().length;
-  c.advance(0);
+  c.advance(15);
+  assert.equal(c.its().length, before);
+  c.advance(1);
   return c.its().length > before;
 };
 // The open list's boxes that are not rows: how many rows' place each keeps.
