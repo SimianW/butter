@@ -7,6 +7,11 @@
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
   rail, and the side chat's questions no longer show up among the chat's.
 
+### Performance
+
+- Reduced the time Butter spends finding the answers in a long chat, as after each click in a chat
+  with bookmarks, to about a third: from 32 to 10 ms each time on a slow computer.
+
 ## [0.1.0-alpha.25] - 2026-12-21
 
 ### Added

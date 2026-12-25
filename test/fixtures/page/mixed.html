@@ -1,0 +1,76 @@
+<!doctype html>
+<!--
+  A chat that holds both of ChatGPT's answer kinds, as a chat begun before the Dil renderer and
+  continued after it can: a direct markdown answer, a Dil answer, a direct one again (markup as in
+  live-markup.html and dil.html), then a turn with both kinds in it and one whose answer has no
+  message id yet. An answer root's order is the page's, whatever its kind.
+-->
+<html>
+  <head>
+    <title>Mixed</title>
+  </head>
+  <body>
+    <main>
+      <div class="thread-scroll-container">
+        <article data-turn-key="q-mix-1">
+          <div data-user-message-bubble>First?</div>
+          <div data-chatgpt-selection-message-id="a-mix-1">
+            <div data-markdown-text-style="assistant-message" data-expect-answer="a-mix-1" data-expect-question="q-mix-1">
+              <p data-expect-para="0">A direct answer.</p>
+              <ul>
+                <li data-expect-para="1">Its item.</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+        <article data-turn-key="q-mix-2">
+          <div data-user-message-bubble>Second?</div>
+          <div data-chatgpt-selection-message-id="a-mix-2">
+            <div data-markdown-text-style="assistant-message">
+              <div class="my-4" data-markdown-copy>
+                <div></div>
+                <div class="relative PortalBoundary-TFj9W2 Renderer-ojZscX">
+                  <div class="DilRenderer-tB76Jj DilResponseRoot-HfQrEh Reveal-k2IWvM" data-expect-answer="a-mix-2" data-expect-question="q-mix-2">
+                    <p data-expect-para="0">A Dil answer.</p>
+                    <blockquote data-expect-para="1"><p>Its quote.</p></blockquote>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article data-turn-key="q-mix-3">
+          <div data-user-message-bubble>Third?</div>
+          <div data-chatgpt-selection-message-id="a-mix-3">
+            <div data-markdown-text-style="assistant-message" data-expect-answer="a-mix-3" data-expect-question="q-mix-3">
+              <p data-expect-para="0">Direct again.</p>
+            </div>
+          </div>
+        </article>
+        <article data-turn-key="q-mix-4">
+          <div data-user-message-bubble>Fourth?</div>
+          <div data-chatgpt-selection-message-id="a-mix-4a">
+            <div data-markdown-text-style="assistant-message">
+              <section>
+                <div class="DilResponseRoot-HfQrEh" data-expect-answer="a-mix-4a" data-expect-question="q-mix-4">
+                  <p data-expect-para="0">Dil first, behind a section.</p>
+                </div>
+              </section>
+            </div>
+          </div>
+          <div data-chatgpt-selection-message-id="a-mix-4b">
+            <div data-markdown-text-style="assistant-message" data-expect-answer="a-mix-4b" data-expect-question="q-mix-4">
+              <p data-expect-para="0">Then a direct one.</p>
+            </div>
+          </div>
+        </article>
+        <article data-turn-key="q-mix-5">
+          <div data-user-message-bubble>Fifth?</div>
+          <div data-markdown-text-style="assistant-message">
+            <p data-expect-para="0">No message id yet.</p>
+          </div>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>
