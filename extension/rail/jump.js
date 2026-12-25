@@ -136,6 +136,7 @@
     // `want`: an earlier trip for a bookmark (its key) on the dots. Pages load only until bookmarks/
     // content.js places it under a question, then the trip lands on its text as a bookmark jump does.
     const jump = async (i, earlier = false, spot = null, want = null) => {
+      if (!sc()) return; // the chat closed, and the rail goes with the next frame
       landing = spot && !earlier ? { id: model.qs[i].id, ...spot } : null;
       // Repeated input for the current destination keeps its in-progress readiness work.
       // (Not during an earlier-dots trip: its target moves to older questions as pages arrive.)
