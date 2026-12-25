@@ -136,6 +136,7 @@
     'off',
     'send',
     'conversation',
+    'closed',
     'other',
     'landed',
     'expired',
