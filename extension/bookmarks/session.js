@@ -15,7 +15,9 @@
 // - `store(type, fields)`: resolves to the worker's response (bookmarks/client.js `send`).
 // - `hash(string)`: resolves to its SHA-256 hex digest.
 // - `page.answers()`: the answers rendered now, `[{ id, paragraphs() }]` by raw message id;
-//   `paragraphs()` gives their texts, or undefined once the answer left the page.
+//   `paragraphs()` gives their texts as bookmarks/model.js `matches` takes them (an array, or a
+//   function by index that reads the page as it is called), or undefined once the answer left the
+//   page.
 //   `page.answered(questionId)`: that question's turn is mounted with an answer in it.
 //   `page.locate(turn, rawId, bookmark)`: the rail's landing offset, null when the bookmark is stale;
 //   `page.landed(bookmark)`: the rail's jump to it has stopped (bookmarks/content.js).
