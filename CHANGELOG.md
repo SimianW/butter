@@ -9,8 +9,8 @@
 
 ### Performance
 
-- Reduced the work of opening the bookmark list of the three dots or of a tick when it holds
-  hundreds of bookmarks: about 3 times less with 500 in one chat's earlier messages.
+- Reduced the wait for the bookmark list of the three dots or of a tick when it holds hundreds of
+  bookmarks: it opens about 3 times faster with 500 in one chat's earlier messages.
 
 ## [0.1.0-alpha.25] - 2026-12-21
 

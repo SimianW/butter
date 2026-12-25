@@ -15,8 +15,7 @@
   const { EARLIER } = globalThis.ButterRailModel || require('./model.js');
   const X =
     '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
-  const PART = 25, // a list of more than two parts is built part by part, this many rows each
-    AHEAD = 8; // rows built beyond the visible ones, above and below, while scrolling
+  const STEP = 100; // rows a list opens with, and rows each step then adds until all are there
   const make = (tag, cls, txt) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -31,20 +30,17 @@
     // The rows of a model fill (`c`, a `ButterBookmarks.card` or `questionCard`, for the bookmarks
     // under `id`, a question id or EARLIER), then its footer. While earlier messages load for one of
     // the three dots' bookmarks (`wait`, its key), its row shows a spinner where its × was.
-    // A list of more than two parts starts with its first; the others are empty boxes of their rows'
-    // height (rail/style.js) until scrolling or the keyboard comes near.
-    let gos = [], // the open card's `.go` per row; a hole: not built yet
-      rowAt = () => {}; // row `i`'s `.go`, its part built if it was not
+    // A list longer than STEP gets its other rows in steps right after, so that the card shows and
+    // answers at once; until then `rest` keeps their place.
+    let fill = () => {}, // builds the open list's rows up to index `to`, at once
+      fillTimer = 0;
     const fillRows = ({ id, card: c, wait }) => {
       const rows = c.single ? null : make('div', 'rows');
       rows?.style.setProperty('--rows', c.visible);
-      const n = c.rows.length,
-        mine = (gos = new Array(n));
-      const build = (b, i) => {
+      const row = (b) => {
         const it = make('div', c.single ? 'it solo' : 'it'),
           g = make('button', 'go'),
           dot = make('i', 'dot');
-        mine[i] = g;
         dot.setAttribute('aria-hidden', 'true');
         g.append(dot, make('span', 'tx', b.excerpt));
         g.addEventListener('click', (ev) => view.jumpTo(id, b, ev.detail === 0));
@@ -67,33 +63,26 @@
         }
         return it;
       };
-      let its;
-      if (n <= 2 * PART) {
-        its = c.rows.map(build);
-        rowAt = (i) => mine[i];
-      } else {
-        its = Array.from({ length: Math.ceil(n / PART) }, (_, p) => {
-          const part = make('div', 'part');
-          part.style.setProperty('--n', Math.min(PART, n - p * PART));
-          return part;
-        });
-        const at = (rowAt = (i) => {
-          const p = Math.floor(i / PART),
-            from = p * PART;
-          if (!mine[i])
-            its[p].append(...c.rows.slice(from, from + PART).map((b, k) => build(b, from + k)));
-          return mine[i];
-        });
-        at(0);
-        rows.addEventListener('scroll', () => {
-          const h = rows.scrollHeight / n;
-          if (!h) return; // the last scroll event of a list already replaced
-          // The visible rows and AHEAD on both sides are fewer than PART: they lie in one or two parts.
-          at(Math.max(0, Math.floor(rows.scrollTop / h) - AHEAD));
-          at(Math.min(n - 1, Math.floor((rows.scrollTop + rows.clientHeight) / h) + AHEAD));
-        });
-      }
+      const its = c.rows.slice(0, STEP).map(row),
+        rest = make('div', 'rest');
       rows?.append(...its);
+      let n = its.length;
+      const later = () => {
+        clearTimeout(fillTimer);
+        if (n === c.rows.length) return;
+        rest.style.setProperty('--n', c.rows.length - n);
+        rows.append(rest);
+        fillTimer = setTimeout(() => fill(n), 0);
+      };
+      fill = (to) => {
+        if (to < n || n === c.rows.length) return;
+        const next = c.rows.slice(n, to + STEP).map(row);
+        rest.remove();
+        rows.append(...next);
+        n += next.length;
+        later();
+      };
+      later();
       bmc.replaceChildren(
         ...(rows ? [rows] : its),
         ...(c.warn ? [make('div', 'warn', c.warn)] : []),
@@ -126,6 +115,7 @@
     const show = (i) => {
       const c = model.hover(i);
       if (!c) return;
+      clearTimeout(fillTimer); // a card on its way out needs no more rows
       card.inert = c.inert;
       if (c.hide) return void card.classList.remove('show');
       // Slide between ticks; appear in place.
@@ -179,13 +169,15 @@
     // In the card: arrows between rows, Delete removes one, ArrowRight or Escape back to the tick,
     // or to the three dots for theirs.
     card.addEventListener('keydown', (e) => {
-      const k = model.cardKey(e.key, gos.indexOf(e.target), gos.length);
+      fill([...bmc.querySelectorAll('.go')].indexOf(e.target) + 1); // the row ArrowDown goes to
+      const rows = [...bmc.querySelectorAll('.go')],
+        k = model.cardKey(e.key, rows.indexOf(e.target), rows.length);
       if (!k) return;
       e.preventDefault();
       if (k.back != null) {
         view.focusStop(k.back);
         if (k.hide) show(-2);
-      } else if (k.row != null) rowAt(k.row).focus();
+      } else if (k.row != null) rows[k.row].focus();
       else e.target.closest('.it')?.querySelector('.x')?.click();
     });
 
@@ -194,7 +186,7 @@
       // The keyboard enters the card of index `i`: its first row takes focus.
       enter(i) {
         show(i);
-        rowAt(0)?.focus();
+        bmc.querySelector('.go')?.focus();
       },
       // Takes the card off screen without telling the model (the rail hidden).
       hide: () => card.classList.remove('show'),
@@ -204,7 +196,9 @@
         if (!model.shownBm || model.shown === -2) return; // no bookmark card
         const a = host.shadowRoot.activeElement,
           inCard = card.contains(a),
-          r = model.refill(gos.indexOf(a?.closest('.it')?.querySelector('.go') ?? a));
+          r = model.refill(
+            [...bmc.querySelectorAll('.go')].indexOf(a?.closest('.it')?.querySelector('.go') ?? a),
+          );
         if (!r) return;
         if (r.back != null) {
           show(-2);
@@ -216,7 +210,10 @@
           fillQuestion(r.question);
           host.style.setProperty('--cy', `${whole(r.cy)}px`);
         }
-        if (inCard) rowAt(r.row)?.focus();
+        if (inCard) {
+          fill(r.row);
+          bmc.querySelectorAll('.go')[r.row]?.focus();
+        }
       },
       // Whether `el` is in the card; whether the card spans the viewport's `y` (a layout read).
       holds: (el) => card.contains(el),

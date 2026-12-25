@@ -1,7 +1,7 @@
 // The card's DOM adapter (extension/rail/card.js) driven directly over the fake DOM, with the real
 // rail presentation model behind it (test/helpers/rail-model.mjs) and a recording `view`: rows
-// filled from the model's card, a long list's rows built in parts, the refill keeping focus on the
-// same row, the leave grace, the card's keys and the page's Escape for the three dots' card. What the card shows is tested
+// filled from the model's card (a long list's in steps), the refill keeping focus on the same
+// row, the leave grace, the card's keys and the page's Escape for the three dots' card. What the card shows is tested
 // through the model in test/rail-card.test.mjs; its wiring into the rail in test/rail.test.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -49,7 +49,6 @@ function setup({ count = 5, hasPrev = false, marks = {}, height = 41 } = {}) {
   for (let i = 0; i < count; i++) stops.set(i, new El('button'));
   els.rail.append(...stops.values());
   const calls = [];
-  let built = 0; // rows built so far
   const view = {
     jumpTo: (id, b, keyboard) => calls.push(['jumpTo', id, b.key, keyboard]),
     remove: (id, b) => calls.push(['remove', id, b.key]),
@@ -60,19 +59,7 @@ function setup({ count = 5, hasPrev = false, marks = {}, height = 41 } = {}) {
     cool: () => calls.push(['cool']),
   };
   const ctx = vm.createContext({
-    document: {
-      createElement(tag) {
-        const e = new El(tag);
-        Object.defineProperty(e, 'className', {
-          get: () => e.cls,
-          set(cls) {
-            e.cls = cls;
-            if (cls === 'go') built++;
-          },
-        });
-        return e;
-      },
-    },
+    document: { createElement: (tag) => new El(tag) },
     ButterRailModel: RailModel,
     getComputedStyle: (el) => ({ height: `${el.offsetHeight}px` }),
     setTimeout(callback, ms) {
@@ -98,7 +85,6 @@ function setup({ count = 5, hasPrev = false, marks = {}, height = 41 } = {}) {
     calls,
     stops,
     key,
-    built: () => built,
     rows: () => els.bmc.querySelectorAll('.go'),
     its: () => els.bmc.querySelectorAll('.it'),
     shows: () => els.card.classList.contains('show'),
@@ -377,100 +363,85 @@ test("the page's Escape leaves the three dots' hint (no bookmarks) shown", () =>
   assert.ok(c.shows());
 });
 
-// ---- Lists over 50 rows, built in parts of 25.
-const ROW = 27;
+// ---- Lists over 100 rows: the first 100 at once, the others in steps.
 const fresh = (n) => Array(n).fill(false);
 const texts = (c) => c.its().map((x) => x.querySelector('.tx').textContent);
-const names = (from, to) => Array.from({ length: to - from }, (_, i) => `B${from + i}`);
-// Scrolls the open list of `n` rows so that row `i` is its first visible one.
-function scrollTo(c, i, n) {
-  const [list] = c.els.bmc.children;
-  Object.assign(list, { scrollHeight: n * ROW, clientHeight: 5 * ROW, scrollTop: i * ROW });
-  list.emit('scroll');
-  return list;
-}
+const names = (n) => Array.from({ length: n }, (_, i) => `B${i}`);
+const focus = () => FakeElement.focused.closest('.it').querySelector('.tx').textContent;
+// Runs the next step; false when none waits.
+const step = (c) => {
+  const before = c.its().length;
+  c.advance(0);
+  return c.its().length > before;
+};
+// The open list's boxes that are not rows: how many rows' place each keeps.
+const kept = (c) =>
+  c.els.bmc.children[0].children.filter((x) => x.className !== 'it').map((x) => x.style['--n']);
 
-test('a list of 50 is built whole, its rows directly in the box; one of 51 in three parts', () => {
-  const c = setup({ marks: { q1: fresh(50), q2: fresh(51) } });
+test('a list of 100 is whole at once; a longer one opens with 100 rows and gets the rest in steps', () => {
+  const c = setup({ count: 3, hasPrev: true, marks: { '-1': fresh(250), q1: fresh(100) } });
   c.card.show(1);
-  assert.deepEqual(
-    c.els.bmc.children[0].children.map((x) => x.className),
-    Array(50).fill('it'),
-  );
-  c.card.show(2);
-  const parts = c.els.bmc.children[0].children;
-  assert.deepEqual(
-    parts.map((x) => [x.className, x.style['--n'], x.children.length]),
-    [
-      ['part', 25, 25],
-      ['part', 25, 0],
-      ['part', 1, 0],
-    ],
-    'the empty ones hold the place of their rows',
-  );
-});
-
-test('a list of 5,000 builds 25 rows on show and on refill, and only those near where it scrolls', () => {
-  const c = setup({ count: 3, hasPrev: true, marks: { '-1': fresh(5000) } });
+  assert.deepEqual([texts(c), kept(c)], [names(100), []]);
+  assert.equal(step(c), false, 'nothing left to do');
   c.card.show(EARLIER);
-  assert.equal(c.built(), 25);
-  assert.deepEqual(texts(c), names(0, 25));
-  c.card.refill();
-  assert.equal(c.built(), 50, 'the refill builds 25 again');
-  scrollTo(c, 10, 5000);
-  assert.equal(c.built(), 50, 'nothing near is missing');
-  scrollTo(c, 4995, 5000); // the thumb dragged straight to the end
-  assert.equal(c.built(), 75);
-  assert.deepEqual(texts(c), [...names(0, 25), ...names(4975, 5000)]);
-  scrollTo(c, 2500, 5000);
-  assert.equal(c.built(), 125, 'both sides of a boundary');
-  scrollTo(c, 2500, 5000);
-  assert.equal(c.built(), 125, 'each row once');
-  assert.deepEqual(texts(c), [...names(0, 25), ...names(2475, 2525), ...names(4975, 5000)]);
+  assert.deepEqual([texts(c), kept(c)], [names(100), [150]], 'a box keeps the place of the rest');
+  step(c);
+  assert.deepEqual([texts(c), kept(c)], [names(200), [50]]);
+  assert.equal(c.els.bmc.children[0].children.at(-1).className, 'rest', 'below the rows');
+  step(c);
+  assert.deepEqual([texts(c), kept(c)], [names(250), []], 'every row once, in order, only rows');
+  assert.equal(step(c), false);
+  c.rows()[249].emit('click', { detail: 1 });
+  c.its()[180].querySelector('.x').emit('click');
+  assert.deepEqual(c.calls, [
+    ['jumpTo', EARLIER, '-1-249', false],
+    ['remove', EARLIER, '-1-180'],
+  ]);
 });
 
-test('the keyboard walks a long list over its parts, and a refill keeps its row', () => {
-  const c = setup({ marks: { q2: fresh(130) } });
-  const focus = () => FakeElement.focused.closest('.it').querySelector('.tx').textContent;
+test('a card that closes, or shows something else, builds no more rows; a refill starts again', () => {
+  const c = setup({ marks: { q2: fresh(5000), q3: [false] } });
+  c.card.show(2);
+  step(c);
+  c.card.show(-2);
+  assert.equal(step(c), false, 'closed');
+  c.card.show(2);
+  c.card.show(3);
+  assert.equal(step(c), false, 'another card');
+  assert.deepEqual(texts(c), names(1));
+  c.card.show(2);
+  c.card.show(1);
+  assert.equal(step(c), false, 'a plain tooltip');
+  c.card.show(2);
+  step(c);
+  c.r.marks({ q2: fresh(150) });
+  c.card.refill();
+  assert.deepEqual(texts(c), names(100));
+  step(c);
+  assert.deepEqual(texts(c), names(150), 'the new list only');
+  assert.equal(step(c), false);
+});
+
+test('keys and refills ahead of the steps find every row', () => {
+  const c = setup({ marks: { q2: fresh(230) } });
   c.card.enter(2);
-  for (let i = 1; i < 130; i++) {
+  for (let i = 1; i < 230; i++) {
     assert.ok(c.key('ArrowDown', FakeElement.focused));
     assert.equal(focus(), `B${i}`);
   }
   c.key('ArrowDown', FakeElement.focused);
-  assert.equal(focus(), 'B129', 'stays on the last row');
-  assert.deepEqual(texts(c), names(0, 130), 'every row once, in order');
-  for (let i = 0; i < 9; i++) c.key('ArrowUp', FakeElement.focused);
+  assert.equal(focus(), 'B229', 'stays on the last row');
+  assert.deepEqual([texts(c), kept(c), step(c)], [names(230), [], false], 'each row once');
   c.key('Delete', FakeElement.focused);
-  assert.deepEqual(c.calls, [['remove', 'q2', 'q2-120']]);
-  c.r.marks({ q2: fresh(129) });
+  assert.deepEqual(c.calls, [['remove', 'q2', 'q2-229']]);
+  c.r.marks({ q2: fresh(229) });
   c.card.refill();
-  assert.equal(focus(), 'B120', 'the new row at the same place');
-  assert.deepEqual(texts(c), [...names(0, 25), ...names(100, 125)]);
-  c.key('ArrowUp', FakeElement.focused);
-  assert.equal(focus(), 'B119');
-  for (let i = 0; i < 20; i++) c.key('ArrowUp', FakeElement.focused);
-  assert.equal(focus(), 'B99', 'up into a part not built yet');
+  assert.equal(focus(), 'B228', 'the new last row');
+  for (let i = 0; i < 28; i++) c.key('ArrowUp', FakeElement.focused);
   FakeElement.focused.closest('.it').querySelector('.x').focus();
+  c.r.marks({ q2: fresh(228) });
   c.card.refill();
-  assert.equal(focus(), 'B99', "a focused ×: its row's place");
-  // The last row of a part deleted from the end of the list.
-  c.r.marks({ q2: fresh(99) });
-  c.card.refill();
-  assert.equal(focus(), 'B98');
-});
-
-test('the last scroll event of a replaced list changes nothing', () => {
-  const c = setup({ marks: { q2: fresh(200) } });
-  c.card.show(2);
-  const old = scrollTo(c, 60, 200);
-  c.r.marks({ q2: fresh(199) });
-  c.card.refill();
-  const built = c.built();
-  Object.assign(old, { scrollHeight: 0, clientHeight: 0, scrollTop: 0 }); // out of the page
-  old.emit('scroll');
-  assert.equal(c.built(), built);
-  assert.deepEqual(texts(c), names(0, 25));
-  scrollTo(c, 30, 199);
-  assert.deepEqual(texts(c), names(0, 50), 'the new list goes on, each row once');
+  assert.equal(focus(), 'B200', "a focused ×: its row's place");
+  while (step(c));
+  assert.deepEqual([texts(c), kept(c)], [names(228), []]);
 });
