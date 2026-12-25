@@ -10,7 +10,8 @@
   // answer's blocks: the markdown root, or in ChatGPT's Dil renderer the response root nested
   // inside it behind wrapper layers (one of which can hold an empty sibling).
   const STYLE = '[data-markdown-text-style="assistant-message"]';
-  const ANSWER = `:is(${STYLE}:not(:has([class*="DilResponseRoot"])), ${STYLE} [class*="DilResponseRoot"])`;
+  const DIL = '[class*="DilResponseRoot"]';
+  const ANSWER = `:is(${STYLE}:not(:has(${DIL})), ${STYLE} ${DIL})`;
   // A paragraph (a bookmark's `para`, #51): a top-level block of an answer root (paragraph,
   // heading, code block, table, blockquote), except that each item of a top-level list is a
   // paragraph of its own. Items of a nested list belong to their top-level item.
@@ -34,6 +35,22 @@
     message?.getAttribute('data-message-id') ||
     message?.getAttribute('data-chatgpt-selection-message-id') ||
     null;
+  // What `root.querySelectorAll(ANSWER)` finds, in the same order, in about a third of the time: matched
+  // against every element, ANSWER is slow in a long chat, so each of its two halves is looked up alone.
+  const before = (a, b) =>
+    a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+  const rootsIn = (root) => {
+    const styled = [...root.querySelectorAll(STYLE)],
+      dil = [...root.querySelectorAll(`${STYLE} ${DIL}`)];
+    if (!dil.length) return styled;
+    const holders = new Set(); // the markdown roots with a Dil root inside, however deep
+    for (const d of dil)
+      for (let el = d; (el = closest(el.parentElement, STYLE)) && !holders.has(el); )
+        holders.add(el);
+    const direct = styled.filter((el) => !holders.has(el));
+    // Both kinds: sorted, and a Set, as one element can be a markdown root and a Dil root.
+    return direct.length ? [...new Set([...direct, ...dil])].sort(before) : dil;
+  };
   // An answer root as `{ root, id }`; null while it has no message id yet.
   const answerAt = (root) => {
     const id = idOf(root.closest(MESSAGE));
@@ -142,7 +159,7 @@
   globalThis.ButterPageReader = {
     // Answers. `root` (a turn or the document) and `node` may be any node, text nodes too.
     // The identified answers under `root`, in document order: `[{ root, id }]`.
-    answersIn: (root) => [...root.querySelectorAll(ANSWER)].map(answerAt).filter(Boolean),
+    answersIn: (root) => rootsIn(root).map(answerAt).filter(Boolean),
     // The identified answer `node` is in, or null.
     answerOf(node) {
       const root = closest(node, ANSWER);
