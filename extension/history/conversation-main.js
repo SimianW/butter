@@ -12,10 +12,15 @@
   const SEND = /\/backend-api\/(?:f\/)?conversation(?:\?|$)/;
   const emit = (msg) =>
     document.dispatchEvent(new CustomEvent('butter-nav', { detail: JSON.stringify(msg) }));
+  // The rail keeps every question of every chat opened in the tab, so `q` carries only what it can
+  // show: a card's first 400 characters (`hover` in rail/model.js, `questionCard` in
+  // bookmarks/model.js) and one more, which tells the card to end in "…".
+  const QUESTION_MAX = 400 + 1;
   // `q` is set only for questions the user sees in the thread; other messages keep their place so
   // an edit's parent can be found. `at` is the message's `create_time` (seconds since the epoch)
   // when ChatGPT gives one: bookmarks order earlier history by it (#66). `q` is the text the bubble
-  // shows (history/question-text.js): for a question sent with a selected block, the typed text.
+  // shows (history/question-text.js), cut at QUESTION_MAX: for a question sent with a selected
+  // block, the typed text.
   const item = (m) => {
     const c = m?.content;
     let q = null;
@@ -29,6 +34,7 @@
         window.ButterQuestionText.shown(text, m.metadata).trim() ||
         text.trim() ||
         (c.parts?.length ? '[image]' : null);
+      if (q) q = q.slice(0, QUESTION_MAX);
     }
     return Number.isFinite(m.create_time) ? { id: m.id, q, at: m.create_time } : { id: m.id, q };
   };
