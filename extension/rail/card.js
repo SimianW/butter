@@ -15,6 +15,7 @@
   const { EARLIER } = globalThis.ButterRailModel || require('./model.js');
   const X =
     '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const STEP = 100; // rows a list opens with, and rows each step then adds until all are there
   const make = (tag, cls, txt) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -29,10 +30,14 @@
     // The rows of a model fill (`c`, a `ButterBookmarks.card` or `questionCard`, for the bookmarks
     // under `id`, a question id or EARLIER), then its footer. While earlier messages load for one of
     // the three dots' bookmarks (`wait`, its key), its row shows a spinner where its × was.
+    // A list longer than STEP gets its other rows in steps a frame apart, so that the card shows and
+    // answers at once; until then `rest` keeps their place.
+    let fill = () => {}, // builds the open list's rows up to index `to`, at once
+      fillTimer = 0;
     const fillRows = ({ id, card: c, wait }) => {
       const rows = c.single ? null : make('div', 'rows');
       rows?.style.setProperty('--rows', c.visible);
-      const its = c.rows.map((b) => {
+      const row = (b) => {
         const it = make('div', c.single ? 'it solo' : 'it'),
           g = make('button', 'go'),
           dot = make('i', 'dot');
@@ -57,8 +62,27 @@
           it.append(g, x);
         }
         return it;
-      });
+      };
+      const its = c.rows.slice(0, STEP).map(row),
+        rest = make('div', 'rest');
       rows?.append(...its);
+      let n = its.length;
+      const later = () => {
+        clearTimeout(fillTimer);
+        if (n === c.rows.length) return;
+        rest.style.setProperty('--n', c.rows.length - n);
+        rows.append(rest);
+        fillTimer = setTimeout(() => fill(n), 16); // after the card, or the last step, is drawn
+      };
+      fill = (to) => {
+        if (to < n || n === c.rows.length) return;
+        const next = c.rows.slice(n, to + STEP).map(row);
+        rest.remove();
+        rows.append(...next);
+        n += next.length;
+        later();
+      };
+      later();
       bmc.replaceChildren(
         ...(rows ? [rows] : its),
         ...(c.warn ? [make('div', 'warn', c.warn)] : []),
@@ -91,6 +115,7 @@
     const show = (i) => {
       const c = model.hover(i);
       if (!c) return;
+      clearTimeout(fillTimer); // a card on its way out needs no more rows
       card.inert = c.inert;
       if (c.hide) return void card.classList.remove('show');
       // Slide between ticks; appear in place.
@@ -144,6 +169,7 @@
     // In the card: arrows between rows, Delete removes one, ArrowRight or Escape back to the tick,
     // or to the three dots for theirs.
     card.addEventListener('keydown', (e) => {
+      fill([...bmc.querySelectorAll('.go')].indexOf(e.target) + 1); // the row ArrowDown goes to
       const rows = [...bmc.querySelectorAll('.go')],
         k = model.cardKey(e.key, rows.indexOf(e.target), rows.length);
       if (!k) return;
@@ -184,7 +210,10 @@
           fillQuestion(r.question);
           host.style.setProperty('--cy', `${whole(r.cy)}px`);
         }
-        if (inCard) bmc.querySelectorAll('.go')[r.row]?.focus();
+        if (inCard) {
+          fill(r.row);
+          bmc.querySelectorAll('.go')[r.row]?.focus();
+        }
       },
       // Whether `el` is in the card; whether the card spans the viewport's `y` (a layout read).
       holds: (el) => card.contains(el),

@@ -1,7 +1,7 @@
 // The card's DOM adapter (extension/rail/card.js) driven directly over the fake DOM, with the real
 // rail presentation model behind it (test/helpers/rail-model.mjs) and a recording `view`: rows
-// filled from the model's card, the refill keeping focus on the same row, the leave grace, the
-// card's keys and the page's Escape for the three dots' card. What the card shows is tested
+// filled from the model's card (a long list's in steps), the refill keeping focus on the same
+// row, the leave grace, the card's keys and the page's Escape for the three dots' card. What the card shows is tested
 // through the model in test/rail-card.test.mjs; its wiring into the rail in test/rail.test.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -361,4 +361,89 @@ test("the page's Escape leaves the three dots' hint (no bookmarks) shown", () =>
   assert.ok(c.shows());
   c.card.escape({ key: 'Escape' });
   assert.ok(c.shows());
+});
+
+// ---- Lists over 100 rows: the first 100 at once, the others in steps.
+const fresh = (n) => Array(n).fill(false);
+const texts = (c) => c.its().map((x) => x.querySelector('.tx').textContent);
+const names = (n) => Array.from({ length: n }, (_, i) => `B${i}`);
+const focus = () => FakeElement.focused.closest('.it').querySelector('.tx').textContent;
+// Runs the next step, which leaves a frame to draw in; false when none waits.
+const step = (c) => {
+  const before = c.its().length;
+  c.advance(15);
+  assert.equal(c.its().length, before);
+  c.advance(1);
+  return c.its().length > before;
+};
+// The open list's boxes that are not rows: how many rows' place each keeps.
+const kept = (c) =>
+  c.els.bmc.children[0].children.filter((x) => x.className !== 'it').map((x) => x.style['--n']);
+
+test('a list of 100 is whole at once; a longer one opens with 100 rows and gets the rest in steps', () => {
+  const c = setup({ count: 3, hasPrev: true, marks: { '-1': fresh(250), q1: fresh(100) } });
+  c.card.show(1);
+  assert.deepEqual([texts(c), kept(c)], [names(100), []]);
+  assert.equal(step(c), false, 'nothing left to do');
+  c.card.show(EARLIER);
+  assert.deepEqual([texts(c), kept(c)], [names(100), [150]], 'a box keeps the place of the rest');
+  step(c);
+  assert.deepEqual([texts(c), kept(c)], [names(200), [50]]);
+  assert.equal(c.els.bmc.children[0].children.at(-1).className, 'rest', 'below the rows');
+  step(c);
+  assert.deepEqual([texts(c), kept(c)], [names(250), []], 'every row once, in order, only rows');
+  assert.equal(step(c), false);
+  c.rows()[249].emit('click', { detail: 1 });
+  c.its()[180].querySelector('.x').emit('click');
+  assert.deepEqual(c.calls, [
+    ['jumpTo', EARLIER, '-1-249', false],
+    ['remove', EARLIER, '-1-180'],
+  ]);
+});
+
+test('a card that closes, or shows something else, builds no more rows; a refill starts again', () => {
+  const c = setup({ marks: { q2: fresh(5000), q3: [false] } });
+  c.card.show(2);
+  step(c);
+  c.card.show(-2);
+  assert.equal(step(c), false, 'closed');
+  c.card.show(2);
+  c.card.show(3);
+  assert.equal(step(c), false, 'another card');
+  assert.deepEqual(texts(c), names(1));
+  c.card.show(2);
+  c.card.show(1);
+  assert.equal(step(c), false, 'a plain tooltip');
+  c.card.show(2);
+  step(c);
+  c.r.marks({ q2: fresh(150) });
+  c.card.refill();
+  assert.deepEqual(texts(c), names(100));
+  step(c);
+  assert.deepEqual(texts(c), names(150), 'the new list only');
+  assert.equal(step(c), false);
+});
+
+test('keys and refills ahead of the steps find every row', () => {
+  const c = setup({ marks: { q2: fresh(230) } });
+  c.card.enter(2);
+  for (let i = 1; i < 230; i++) {
+    assert.ok(c.key('ArrowDown', FakeElement.focused));
+    assert.equal(focus(), `B${i}`);
+  }
+  c.key('ArrowDown', FakeElement.focused);
+  assert.equal(focus(), 'B229', 'stays on the last row');
+  assert.deepEqual([texts(c), kept(c), step(c)], [names(230), [], false], 'each row once');
+  c.key('Delete', FakeElement.focused);
+  assert.deepEqual(c.calls, [['remove', 'q2', 'q2-229']]);
+  c.r.marks({ q2: fresh(229) });
+  c.card.refill();
+  assert.equal(focus(), 'B228', 'the new last row');
+  for (let i = 0; i < 28; i++) c.key('ArrowUp', FakeElement.focused);
+  FakeElement.focused.closest('.it').querySelector('.x').focus();
+  c.r.marks({ q2: fresh(228) });
+  c.card.refill();
+  assert.equal(focus(), 'B200', "a focused ×: its row's place");
+  while (step(c));
+  assert.deepEqual([texts(c), kept(c)], [names(228), []]);
 });
