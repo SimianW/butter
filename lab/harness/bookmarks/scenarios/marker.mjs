@@ -114,6 +114,9 @@ export default {
         document.querySelector('.thread-scroll-container').scrollTop += p.getBoundingClientRect().bottom - innerHeight + 30;
       }, [answer(T), PARAS, ITEM + 1]);
     const checkAll = async (when, colour, { saved = true, across = true } = {}) => {
+      // In view: the marker leaves text far from it out of the highlight.
+      await toList();
+      await page.waitForTimeout(100);
       const f = await filled(),
         at = (para) => f.text.filter((x) => x.para === para),
         said = (para) => at(para).map((x) => x.text).join('');
@@ -127,8 +130,6 @@ export default {
       check(`marker: ${when}, the table has its cells' text filled`, said(3) === TABLE_TEXT && at(3).every((x) => x.colour === colour), { text: at(3) });
       check(`marker: ${when}, no box, cell or row is filled or ringed, and the code block keeps its own background`,
         !f.other.length && f.own === (colour === LIGHT ? 'rgb(244, 244, 244)' : 'rgb(23, 23, 23)'), { other: f.other, own: f.own });
-      await toList();
-      await page.waitForTimeout(100);
       const dots = await marginDots();
       check(`marker: ${when}, ${across ? 'the paragraph and the list item' : 'only the list item'} whose bookmark runs on ${across ? 'have' : 'has'} a margin dot, in line, and no fill`,
         dots.map((d) => d.para).join() === (across ? [ACROSS, ITEM] : [ITEM]).join() && !at(ACROSS).length && !at(ITEM).length &&
