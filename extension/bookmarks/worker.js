@@ -4,13 +4,21 @@
 // byte cap or eviction.
 // The popup's usage and Clear cover the whole store (every account and conversation), so they
 // are taken only from extension pages (no tab, or Butter's own URL), never from a content script.
+// The whole store's last measured usage, kept because the popup asks every second; null when a
+// write may have changed it. Top level, so that a lab fixture that writes the store directly can
+// reset it.
+let bookmarkTotal = null;
 (() => {
   const B = ButterBookmarks;
   const TYPES = ['butter-bookmark-list', 'butter-bookmark-create', 'butter-bookmark-delete'];
   const POPUP = ['butter-bookmark-usage', 'butter-bookmark-clear'];
-  async function bookmarks(work, stores = ['bookmarks']) {
+  // Runs `work` in one transaction. Only a 'readwrite' one can write, and it drops the kept total
+  // first, so a write that fails half way leaves no stale one. Callers run in `serial`, so no write
+  // starts while usage measures.
+  async function bookmarks(mode, work, stores = ['bookmarks']) {
+    if (mode === 'readwrite') bookmarkTotal = null;
     const db = await database(),
-      tx = db.transaction(stores, 'readwrite');
+      tx = db.transaction(stores, mode);
     const done = new Promise((ok, no) => {
       tx.oncomplete = ok;
       tx.onabort = tx.onerror = () => no(tx.error);
@@ -26,13 +34,17 @@
     count: all.length,
     bytes: all.reduce((sum, x) => sum + encoder.encode(JSON.stringify(x)).length, 0),
   });
-  const usage = () => bookmarks(async (rows) => measure(await request(rows.getAll())));
+  const usage = async () =>
+    (bookmarkTotal ??= await bookmarks('readonly', async (rows) =>
+      measure(await request(rows.getAll())),
+    ));
   // Clear empties the store once per request id: the popup retries the identical request, which
   // must not delete a bookmark saved after the first try went through. Every accepted request,
   // a retry included, then writes the token, so tabs hear it even when the first try stopped
   // between the two steps; a tab that hears it twice just reads its lists again.
   async function clear(requestId) {
     const result = await bookmarks(
+      'readwrite',
       async (rows, state) => {
         const clears = (await request(state.get('bookmarkClears'))) || [];
         if (clears.some((x) => x.id === requestId)) return measure(await request(rows.getAll()));
@@ -54,7 +66,7 @@
     if (!B.hash(identity?.account) || !B.hash(identity?.conv))
       return { error: 'bookmark-identity' };
     if (m.type === 'butter-bookmark-list')
-      return bookmarks(async (rows) => ({
+      return bookmarks('readonly', async (rows) => ({
         bookmarks: (await request(rows.index('conversation').getAll([m.account, m.conv])))
           .map(row)
           .filter((b) => b && b.account === m.account && b.conv === m.conv),
@@ -63,7 +75,7 @@
       const b = B.clean(m.bookmark);
       if (!b) return { error: 'bookmark-protocol' };
       const key = B.key(b);
-      return bookmarks(async (rows) => {
+      return bookmarks('readwrite', async (rows) => {
         const previous = row((await request(rows.get(key))) || {});
         if (previous) return { bookmark: previous, created: false };
         rows.put({ ...b, key });
@@ -71,7 +83,7 @@
       });
     }
     if (typeof m.key !== 'string') return { error: 'bookmark-protocol' };
-    return bookmarks(async (rows) => {
+    return bookmarks('readwrite', async (rows) => {
       const previous = row((await request(rows.get(m.key))) || {});
       if (!previous || previous.account !== m.account || previous.conv !== m.conv)
         return { deleted: false };
