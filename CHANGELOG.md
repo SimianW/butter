@@ -7,6 +7,12 @@
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
   rail, and the side chat's questions no longer show up among the chat's.
 
+### Performance
+
+- Reduced the short pause after a click, or as the pointer reaches the question rail, in a chat with
+  several bookmarks in long answers. With 10 bookmarks in long, formula-heavy answers on a test
+  page, the check behind it went from 38 ms to 4 ms.
+
 ## [0.1.0-alpha.25] - 2026-12-21
 
 ### Added
