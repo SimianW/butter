@@ -137,6 +137,7 @@ function page({ width = 1400, toolbar = NATIVE } = {}) {
     clearTimeout: (t) => {
       if (t) t.fn = null;
     },
+    addEventListener() {},
     requestAnimationFrame: (fn) => frames.push(fn),
     cancelAnimationFrame: () => frames.splice(0),
     ButterPageReader: {
@@ -144,7 +145,9 @@ function page({ width = 1400, toolbar = NATIVE } = {}) {
         fake.watching = true;
         return fake.nativeShown ? native : null;
       },
+      nativeWatch: (changed) => (fake.changed = changed),
       nativeDone: () => (fake.watching = false),
+      nativeMark: () => '',
       visible: () => fake.nativeShown,
       nativeBusy: () => fake.nativeBusy,
       nativeStyle: () => fake.nativeStyle,
@@ -188,6 +191,7 @@ function page({ width = 1400, toolbar = NATIVE } = {}) {
     off(...features) {
       if (features.length) html.setAttribute('data-butter-off', features.join(' '));
       else html.removeAttribute('data-butter-off');
+      fake.changed?.(false);
     },
     // The reader selects text: selectionchange, the 40 ms settle, then a frame.
     select(on = true) {

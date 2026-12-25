@@ -28,7 +28,7 @@ before(async () => {
 });
 after(() => browser?.close());
 
-/* global document, window, Element, Document, getSelection, requestAnimationFrame, setTimeout -- run in the page */
+/* global document, window, Event, Element, Document, ResizeObserver, getSelection, requestAnimationFrame, setTimeout -- run in the page */
 // A page with `bar` in it, text selected and the pill following ChatGPT's toolbar.
 async function selected(bar, run) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
@@ -55,6 +55,15 @@ async function selected(bar, run) {
           .querySelector('chatgpt-butter-pill')
           ?.shadowRoot.querySelector('.pill')
           .hasAttribute('data-on');
+      // Read after the frame's callbacks and layout, before its paint.
+      const sentinel = document.body.appendChild(document.createElement('i'));
+      const shownAtPaint = async () => {
+        await window.frame();
+        return new Promise((ok) => {
+          const end = new ResizeObserver(() => (end.disconnect(), ok(window.shown())));
+          end.observe(sentinel);
+        });
+      };
       // Whether the pill shows at the end of each of the next frames, after `act`, which runs
       // between two frames.
       window.framesAfter = async (act, frames) => {
@@ -62,10 +71,7 @@ async function selected(bar, run) {
         await new Promise((ok) => setTimeout(ok));
         act();
         const seen = [];
-        for (let i = 0; i < frames; i++) {
-          await window.frame();
-          seen.push(window.shown());
-        }
+        for (let i = 0; i < frames; i++) seen.push(await shownAtPaint());
         return seen;
       };
       getSelection().selectAllChildren(document.getElementById('answer'));
@@ -96,6 +102,8 @@ test('a look reads no label and does not walk the page while its buttons stay th
         Object.assign(count, { labels: 0, walks: 0 });
         window.looks = 0;
         for (let i = 0; i < 10; i++) {
+          // The pill rests while nothing changes (test/pill-rest.test.mjs); this makes it look.
+          window.dispatchEvent(new Event('resize'));
           each?.(i);
           await window.frame();
         }

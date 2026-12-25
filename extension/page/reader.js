@@ -4,7 +4,7 @@
 // read a fact differently, each reading is its own named function here, never merged.
 // test/page-reader-contract.test.mjs checks the answer structure against the hand-written pages in
 // test/fixtures/page/. Loads before selection/pill.js, bookmarks/content.js and new-chat/content.js.
-// Only visible, composer, workMode, nativeAsk, nativeBusy and nativeStyle read layout.
+// Only visible, composer, workMode, nativeAsk, nativeMark, nativeBusy and nativeStyle read layout.
 (() => {
   // ---- Answers, as bookmarks read them. An answer root is the element whose children are an
   // answer's blocks: the markdown root, or in ChatGPT's Dil renderer the response root nested
@@ -92,15 +92,19 @@
       r.height < 2 * b.height
     );
   };
-  // The pill looks every frame, and a walk of the whole page each time is slow in a long chat. So the
+  // The pill looks often, and a walk of the whole page each time is slow in a long chat. So the
   // first look reads every button's label, and later ones only those a MutationObserver saw added or
   // changed; whether a button is visible is read at every look, as a stylesheet alone can change it.
-  // `takeRecords` brings in what the page changed just before the look. `nativeDone` ends the watch.
+  // `takeRecords` brings in what the page changed just before the look. `nativeWatch` starts the watch
+  // and `nativeDone` ends it; between them it calls `changed` after any change of the page, saying
+  // whether a button's label may be new, and `resized` when an "Ask ChatGPT" button's size changes,
+  // which comes after a frame's layout and before its paint.
   const BUTTON = 'button, [role="button"]';
-  let watch = null; // { observer, unread: buttons to read, asks: those labelled "Ask ChatGPT" }
+  let watch = null; // { observer, sizes, unread: buttons to read, asks: those labelled "Ask ChatGPT" }
   const noteButtons = (records) => {
     const { unread, asks } = watch;
-    for (const { target, addedNodes } of records) {
+    for (const { target, addedNodes, attributeName } of records) {
+      if (attributeName && attributeName !== 'role' && attributeName !== 'aria-label') continue;
       // Its role may be gone; while it is a button, the next line has it read again.
       unread.delete(target);
       asks.delete(target);
@@ -112,27 +116,36 @@
       }
     }
   };
-  const watchButtons = () => {
-    const observer = new MutationObserver(noteButtons);
+  const nativeWatch = (changed, resized) => {
+    if (watch) return;
+    const observer = new MutationObserver((records) => {
+      noteButtons(records);
+      changed?.(watch.unread.size > 0);
+    });
     observer.observe(document, {
       subtree: true,
       childList: true,
       characterData: true,
-      attributeFilter: ['role', 'aria-label'],
+      attributes: true,
     });
-    watch = { observer, unread: new Set(document.querySelectorAll(BUTTON)), asks: new Set() };
+    const sizes = new ResizeObserver(() => resized?.()),
+      unread = new Set(document.querySelectorAll(BUTTON));
+    watch = { observer, sizes, unread, asks: new Set() };
   };
   const nativeDone = () => {
     watch?.observer.disconnect();
+    watch?.sizes.disconnect();
     watch = null;
   };
   const askButton = () => {
     if (watch) noteButtons(watch.observer.takeRecords());
-    else watchButtons();
-    const { unread, asks } = watch;
+    else nativeWatch();
+    const { sizes, unread, asks } = watch;
     for (const b of unread)
-      if (b.isConnected && labels.nativeAsk.test(label(b).replace(/^❝\s*/, ''))) asks.add(b);
-      else asks.delete(b);
+      if (b.isConnected && labels.nativeAsk.test(label(b).replace(/^❝\s*/, ''))) {
+        asks.add(b);
+        sizes.observe(b);
+      } else asks.delete(b);
     unread.clear();
     for (const b of asks) if (!b.isConnected) asks.delete(b);
     // The first visible one in the page's order.
@@ -154,6 +167,17 @@
       el = el.parentElement;
     }
     return { button, box };
+  };
+  // The toolbar as nativeAsk() last gave it, in few reads: a list as text that differs once it shows,
+  // goes, moves, changes its look or is hovered, pressed, focused or let go. '' while the page holds no
+  // "Ask ChatGPT" button, shown or not.
+  const nativeMark = (native) => {
+    if (!native) return watch?.asks.size ? `${[...watch.asks].some(visible)}` : '';
+    const { button, box } = native,
+      { left, top, right, bottom } = box.getBoundingClientRect(),
+      { visibility, backgroundColor, borderRadius, boxShadow } = getComputedStyle(box),
+      look = [visibility, backgroundColor, borderRadius, boxShadow, getComputedStyle(button).color];
+    return [left, top, right, bottom, busy(button), ...look].join();
   };
   // The label's text style is copied whole, so both labels render alike. Live (2026-11-07) the label
   // is the button's own text: 14px/18px, weight 400, ChatGPT's font stack, and antialiased smoothing,
@@ -213,7 +237,9 @@
     labels,
     visible,
     nativeAsk,
+    nativeWatch,
     nativeDone,
+    nativeMark,
     nativeBusy: ({ button }) => busy(button),
     nativeStyle,
   };

@@ -21,7 +21,8 @@
     CELL = 32,
     HIGH = 30,
     TIP_AFTER = 300, // ms of hover before a label shows
-    TIP_GAP = 8; // px between the pill and its label
+    TIP_GAP = 8, // px between the pill and its label
+    LOOKS = 3; // frames the pill goes on looking at ChatGPT's toolbar after a change
   const CSS = `
 :host { all: initial; position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 2147483000;
   --tip-bg: #0d0d0d; --tip-fg: #fff; --tip-keys: #b4b4b4; }
@@ -59,6 +60,10 @@ svg { display: block; width: 16px; height: 16px; }
     range = null, // that selection
     path = '',
     frame = 0,
+    looks = 0, // frames left to look in
+    restTimer = 0,
+    mark = '', // the toolbar as the last look before a rest left it
+    drawn = '', // the pill's place and look as last drawn; '' while hidden
     native = null,
     nativeAt = 0,
     look = null, // ChatGPT's toolbar look, as copied at rest
@@ -222,9 +227,10 @@ svg { display: block; width: 16px; height: 16px; }
     if (tipFor) placeTip();
   };
 
-  // Follow ChatGPT's toolbar every frame while a selection is shown.
+  // One look at ChatGPT's toolbar. While a selection is shown the pill looks every frame as long as
+  // the page or the toolbar changes, so that both are drawn together, then rests: a frame asked for
+  // makes Chrome go through the whole page, slow with a long selection even when nothing changed.
   function tick() {
-    frame = 0;
     if (!range) return;
     if (!range.startContainer.isConnected || location.pathname !== path) return hide();
     const live = ids.filter((id) => !off(cells.get(id).feature));
@@ -245,11 +251,45 @@ svg { display: block; width: 16px; height: 16px; }
       look = null;
       draw(null);
     }
-    frame = requestAnimationFrame(tick);
+    const next = native ? pill.style.cssText : '';
+    if (next !== drawn) looks = LOOKS;
+    drawn = next;
+    if (looks > 0) return follow();
+    mark = P.nativeMark(native);
+    rest();
   }
-  const follow = () => {
-    if (!frame) frame = requestAnimationFrame(tick);
+  // A timer asks for no frame. It compares the toolbar as often as frames come, so that what no event
+  // tells (a stylesheet rule, a hover) is seen within 16 ms, and looks in full every 250 ms.
+  // With no "Ask ChatGPT" button on the page (no mark), only a change of the page can bring one.
+  const rest = () => {
+    clearTimeout(restTimer);
+    restTimer = setTimeout(
+      () => {
+        if (document.hidden) follow();
+        else if (performance.now() - nativeAt > 250) tick();
+        else if (location.pathname !== path) tick();
+        else if (globalThis.ButterPageReader.nativeMark(native) !== mark) tick();
+        else rest();
+      },
+      mark ? 16 : 250,
+    );
   };
+  const follow = () => {
+    clearTimeout(restTimer);
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        looks--;
+        tick();
+      });
+  };
+  const wake = () => {
+    if (!range) return;
+    looks = LOOKS;
+    follow();
+  };
+  for (const type of ['scroll', 'resize'])
+    addEventListener(type, wake, { capture: true, passive: true });
 
   // The current page selection: which cells want it.
   function check() {
@@ -261,14 +301,20 @@ svg { display: block; width: 16px; height: 16px; }
     range = s.getRangeAt(0).cloneRange();
     path = location.pathname;
     render(next);
-    follow();
+    globalThis.ButterPageReader?.nativeWatch((buttons) => {
+      if (buttons) native = null; // read its label again
+      wake();
+    }, tick);
+    wake();
   }
   function hide() {
     clearTimeout(checkTimer);
     checkTimer = 0;
     cancelAnimationFrame(frame);
     frame = 0;
+    clearTimeout(restTimer);
     range = native = look = null;
+    drawn = '';
     globalThis.ButterPageReader?.nativeDone();
     draw(null);
     ids = [];
