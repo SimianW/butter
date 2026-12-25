@@ -196,7 +196,7 @@ marker(
             // Runs after this frame's callbacks, once it has been drawn.
             const { port1, port2 } = new MessageChannel();
             port1.onmessage = () =>
-              r([...CSS.highlights.values()].flatMap((h) => [...h].map(String)).join(''));
+              r([...CSS.highlights.values()].flatMap(window.fxRanges).join(''));
             port2.postMessage(null);
           }),
         );
@@ -246,6 +246,66 @@ marker(
     await page.waitForTimeout(100); // drawn for that change before the OS's own
     await page.emulateMedia({ colorScheme: 'dark' });
     await shows(page, all(DARK), 'the OS turned dark');
+  },
+);
+
+marker(
+  'no marked text is held by a live Range, which Chrome updates at every DOM change of the page',
+  [bookmark(0, PHRASE), bookmark(1, 'cost is c=a'), bookmark(2), bookmark(3), bookmark(5)],
+  async (page) => {
+    await page.waitForFunction(() => CSS.highlights.size);
+    const kinds = await page.evaluate(() =>
+      [...CSS.highlights.values()].flatMap((h) => [...h].map((r) => r.constructor.name)),
+    );
+    assert.ok(kinds.length > 10, `${kinds.length} ranges`);
+    assert.deepEqual([...new Set(kinds)], ['StaticRange']);
+    await shows(page, [
+      ...phrase(),
+      { para: 1, text: 'cost is ', colour: LIGHT },
+      { para: 1, formula: 'c=a+b', colour: LIGHT },
+      { para: 2, text: 'SELECT *FROM ordersLIMIT 1;', colour: LIGHT },
+      { para: 3, text: 'pending1204', colour: LIGHT },
+      { para: 3, formula: 'O(n)', colour: LIGHT },
+      { para: 5, text: 'VACUUMorders;ANALYZE;', colour: LIGHT },
+    ]);
+  },
+);
+
+// ChatGPT can rewrite a text node in place: React for a paragraph that grows or changes, the widget
+// for a line it shows other code in.
+marker(
+  'text rewritten in place never has other words filled before the next draw, and keeps its own',
+  [bookmark(4, 'Stale statistics'), bookmark(5, 'orders;')],
+  async (page) => {
+    await page.waitForFunction(() => CSS.highlights.size);
+    await page.waitForTimeout(400);
+    // What each frame paints, for 400 ms after paragraph 4 and the widget's second line change.
+    const painted = (text, line) =>
+      page.evaluate(
+        async ([text, line]) => {
+          const frames = new Set();
+          await new Promise(requestAnimationFrame);
+          document.querySelectorAll('[data-markdown-text-style] > p')[2].firstChild.data = text;
+          document.querySelectorAll('.cm-line')[1].firstChild.data = line;
+          for (const start = performance.now(); performance.now() - start < 400; ) {
+            // A message after a frame's callbacks arrives once it has been drawn.
+            await new Promise((r) => {
+              const { port1, port2 } = new MessageChannel();
+              port1.onmessage = r;
+              port2.postMessage(null);
+            });
+            const now = [...CSS.highlights.values()].flatMap(window.fxRanges);
+            frames.add(now.map(String).join(' | '));
+            await new Promise(requestAnimationFrame);
+          }
+          return [...frames];
+        },
+        [text, line],
+      );
+    assert.deepEqual(await painted(`${TEXT[4]} Refresh them.`, '  orders; -- all'), [
+      'Stale statistics | orders;',
+    ]);
+    assert.deepEqual(await painted('This paragraph says something else.', 'COMMIT; -- done'), ['']);
   },
 );
 

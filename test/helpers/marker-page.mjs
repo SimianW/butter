@@ -123,6 +123,19 @@ export function spanning(para, text = TEXT[para], { turn = 0, older = false } = 
 
 /* global document, window, CSS, NodeFilter, getComputedStyle, ButterBookmarks -- the functions below run in the page */
 
+// The live `Range`s over what Chrome paints of a highlight's static ones, to read them with: none for
+// one that ends past its node's text or whose node left the page.
+function stubRanges() {
+  window.fxRanges = (highlight) =>
+    [...(highlight ?? [])].flatMap((s) => {
+      if (!s.startContainer.isConnected || s.endOffset > s.endContainer.length) return [];
+      const r = document.createRange();
+      r.setStart(s.startContainer, s.startOffset);
+      r.setEnd(s.endContainer, s.endOffset);
+      return [r];
+    });
+}
+
 function stubChrome(rows) {
   const store = (window.fxStore = new Map()),
     changed = [],
@@ -173,7 +186,9 @@ export async function openChat(browser, { live, rows = [] }) {
   await page.route('**/*', (route) =>
     route.fulfill({ contentType: 'text/html', body: html(live) }),
   );
-  await page.addInitScript(`(${stubChrome})(${JSON.stringify(rows)});\n${SCRIPTS}`);
+  await page.addInitScript(
+    `(${stubRanges})();\n(${stubChrome})(${JSON.stringify(rows)});\n${SCRIPTS}`,
+  );
   await page.goto(`https://butter.invalid/c/${CONV}`);
   await page.evaluate(
     ([conv, account, items]) => {
@@ -217,15 +232,12 @@ export const readMarks = (page) =>
         for (const [name, highlight] of CSS.highlights) {
           const colour = getComputedStyle(p, `::highlight(${name})`).backgroundColor;
           if (colour === clear) continue;
-          const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+          const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT),
+            ranges = window.fxRanges(highlight);
           let text = '';
           for (let n = walk.nextNode(); n; n = walk.nextNode())
             for (let i = 0; i < n.data.length; i++)
-              if (
-                [...highlight].some(
-                  (r) => r.comparePoint(n, i) === 0 && r.comparePoint(n, i + 1) === 0,
-                )
-              )
+              if (ranges.some((r) => r.comparePoint(n, i) === 0 && r.comparePoint(n, i + 1) === 0))
                 text += n.data[i];
           if (text) out.push({ ...at, text, colour });
         }

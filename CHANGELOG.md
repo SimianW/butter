@@ -7,6 +7,12 @@
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
   rail, and the side chat's questions no longer show up among the chat's.
 
+### Performance
+
+- Reduced the page lag a bookmark on long code adds while ChatGPT colours code in another answer.
+  With a 300-line code block bookmarked on a test page, colouring 130 lines again went from 184 ms to
+  24 ms.
+
 ## [0.1.0-alpha.25] - 2026-12-21
 
 ### Added

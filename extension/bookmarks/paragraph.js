@@ -117,10 +117,11 @@
       row = null; // that line's element in the widget
     const add = (n, from, to) => {
       if (from >= to) return;
-      const r = document.createRange();
-      r.setStart(n, from);
-      r.setEnd(n, to);
-      ranges.push(r);
+      // Static: Chrome updates every live `Range` of a page at each DOM change anywhere in it, and long
+      // code makes thousands.
+      ranges.push(
+        new StaticRange({ startContainer: n, startOffset: from, endContainer: n, endOffset: to }),
+      );
     };
     const place = placeOf(block, b);
     for (const { n, from, to } of place ? runsOf(block, place) : []) {
