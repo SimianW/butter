@@ -140,7 +140,11 @@ function page({ width = 1400, toolbar = NATIVE } = {}) {
     requestAnimationFrame: (fn) => frames.push(fn),
     cancelAnimationFrame: () => frames.splice(0),
     ButterPageReader: {
-      nativeAsk: () => (fake.nativeShown ? native : null),
+      nativeAsk() {
+        fake.watching = true;
+        return fake.nativeShown ? native : null;
+      },
+      nativeDone: () => (fake.watching = false),
       visible: () => fake.nativeShown,
       nativeBusy: () => fake.nativeBusy,
       nativeStyle: () => fake.nativeStyle,
@@ -280,6 +284,19 @@ test('a switch turned off while the pill shows drops the pill; it comes back whe
   p.off();
   p.settings();
   assert.equal(p.cells().length, 1, 'back once the switches are on again');
+});
+
+test('the page is watched for ChatGPT’s toolbar only while a selection is shown', () => {
+  const p = page();
+  p.nativeShown = false;
+  p.select();
+  assert.equal(p.watching, true, 'also while the toolbar is absent');
+  p.select(false);
+  assert.equal(p.watching, false, 'the selection went');
+  p.select();
+  p.off('rail');
+  p.frame();
+  assert.equal(p.watching, false, 'the switch went off');
 });
 
 test('the pill flips to the left of ChatGPT’s toolbar when there is no room on the right', () => {
