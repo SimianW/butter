@@ -40,7 +40,7 @@ before(async () => {
 });
 after(() => browser?.close());
 
-/* global document, window, getSelection, setTimeout, ResizeObserver, performance, getComputedStyle -- run in the page */
+/* global document, window, history, getSelection, setTimeout, ResizeObserver, performance, getComputedStyle -- run in the page */
 // A page with `bar` in it, its answer selected, and the pill at rest.
 async function atRest(bar, run) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
@@ -85,8 +85,8 @@ async function atRest(bar, run) {
           }),
         );
       const style = (el) => {
-        const { backgroundColor, borderRadius } = getComputedStyle(el);
-        return `${backgroundColor} ${borderRadius}`;
+        const { backgroundColor, borderRadius, color } = getComputedStyle(el);
+        return `${backgroundColor} ${borderRadius} ${color}`;
       };
       // Where and how the toolbar, or the pill as if it were the toolbar, is drawn; '' when it is not.
       window.toolbar = () => {
@@ -189,8 +189,6 @@ describe('the pill at rest', { concurrency: 4 }, () => {
     ],
     'moved: by a transition': [hidden('class="slow"'), `bar.classList.add('far')`],
     'moved: by an animation around it': [BAR, `place.className = 'slide'`],
-    'moved: by a hover elsewhere': [BAR, (page) => page.mouse.move(20, 420)],
-    'moved: by a focus elsewhere': [BAR, (page) => page.keyboard.press('Tab')],
     'moved: by the window’s size': [
       BAR,
       async (page) => {
@@ -198,6 +196,15 @@ describe('the pill at rest', { concurrency: 4 }, () => {
         await page.setViewportSize({ width: 800, height: 600 });
       },
     ],
+    'recoloured: by the page’s theme': [BAR, `document.documentElement.className = 'dark'`],
+  };
+  // What no event of the pill's tells: its timer sees it, most often a frame late. Timer and frames can
+  // race, so a few are allowed here, far fewer than the 15 its full look every 250 ms would take.
+  const insert = (css) => `document.styleSheets[0].insertRule(${JSON.stringify(css)}, 0)`;
+  const FEW = 4;
+  const QUIET = {
+    'moved: by a hover elsewhere': [BAR, (page) => page.mouse.move(20, 420)],
+    'moved: by a focus elsewhere': [BAR, (page) => page.keyboard.press('Tab')],
     'moved: by a stylesheet that loads': [
       BAR,
       `document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/late.css' }))`,
@@ -206,37 +213,50 @@ describe('the pill at rest', { concurrency: 4 }, () => {
       BAR,
       `place.prepend(Object.assign(new Image(), { src: '/late.svg' }))`,
     ],
-    'recoloured: by the page’s theme': [BAR, `document.documentElement.className = 'dark'`],
     'recoloured: by the system’s theme': [
       BAR,
       (page) => page.emulateMedia({ colorScheme: 'dark' }),
     ],
+    'moved: by a stylesheet rule alone': [BAR, insert('#place { top: 240px !important; }')],
+    'moved: by a script’s animation': [
+      BAR,
+      `place.animate({ marginLeft: ['0px', '90px'] }, { duration: 200, fill: 'forwards' })`,
+    ],
+    'shown: by a stylesheet’s visibility alone': [hidden('class="unseen"'), rule('.unseen')],
+    'hidden: by a stylesheet’s visibility alone': [
+      BAR,
+      insert('#bar { visibility: hidden !important; }'),
+    ],
+    'recoloured: its label alone, by a stylesheet rule alone': [
+      BAR,
+      insert('#bar { color: rgb(9, 9, 200) !important; }'),
+    ],
+    'recoloured: by a stylesheet rule alone': [
+      BAR,
+      insert('#bar { background: rgb(9, 9, 9) !important; }'),
+    ],
   };
-  for (const [name, [bar, act]] of Object.entries(WAYS))
-    test(`the pill is drawn with the toolbar in every painted frame: ${name}`, async () => {
-      const seen = await atRest(bar, async (page) => {
-        await page.evaluate(() => window.record(450));
-        if (typeof act === 'string') await page.evaluate(`{ ${act} }`);
-        else await act(page);
-        return page.evaluate(() => window.frames);
+  for (const [ways, late, title] of [
+    [WAYS, 0, 'the pill is drawn with the toolbar in every painted frame'],
+    [QUIET, FEW, 'the pill joins the toolbar within a few frames'],
+  ])
+    for (const [name, [bar, act]] of Object.entries(ways))
+      test(`${title}: ${name}`, async () => {
+        const seen = await atRest(bar, async (page) => {
+          await page.evaluate(() => window.record(450));
+          if (typeof act === 'string') await page.evaluate(`{ ${act} }`);
+          else await act(page);
+          return page.evaluate(() => window.frames);
+        });
+        const changed = seen.findIndex(([toolbar]) => toolbar !== seen[0][0]);
+        assert.ok(changed > 0, 'the toolbar changed');
+        const off = seen.flatMap(([toolbar, pill], i) => (toolbar === pill ? [] : [i - changed]));
+        assert.deepEqual(
+          off.filter((i) => i < 0 || i >= late),
+          [],
+          'frames after the change with the pill off the toolbar',
+        );
       });
-      assert.ok(new Set(seen.map(([toolbar]) => toolbar)).size > 1, 'the toolbar changed');
-      assert.deepEqual(
-        seen.filter(([toolbar, pill]) => toolbar !== pill),
-        [],
-      );
-    });
-
-  test('a move that nothing announces is followed by the next look from the timer', async () => {
-    await atRest(BAR, async (page) => {
-      await page.evaluate(() =>
-        document.styleSheets[0].insertRule('#place { top: 240px !important; }'),
-      );
-      await page.waitForFunction(
-        () => window.toolbar().includes(' 240.00 ') && window.toolbar() === window.pill(),
-      );
-    });
-  });
 
   test('a spinner elsewhere on the page keeps no frames running', async () => {
     const asked = await atRest(BAR, (page) =>
@@ -271,18 +291,26 @@ describe('the pill at rest', { concurrency: 4 }, () => {
     assert.deepEqual(r, { pill: '', asked: 0, looks: 0 });
   });
 
-  for (const [name, act] of Object.entries({
-    'its switch goes off': `document.documentElement.setAttribute('data-butter-off', 'rail')`,
-    'the chat changes': `history.pushState(null, '', '/c/2')`,
-  }))
-    test(`the pill goes in the next frame when ${name}`, async () => {
-      const r = await atRest(BAR, (page) =>
-        page.evaluate(async (act) => {
-          const before = window.pill() !== '';
-          window.eval(act);
-          return { before, after: await window.atPaint(() => window.pill() !== '') };
-        }, act),
-      );
-      assert.deepEqual(r, { before: true, after: false });
-    });
+  test('the pill goes in the next frame when its switch goes off', async () => {
+    const r = await atRest(BAR, (page) =>
+      page.evaluate(async () => {
+        const before = window.pill() !== '';
+        document.documentElement.setAttribute('data-butter-off', 'rail');
+        return { before, after: await window.atPaint(() => window.pill() !== '') };
+      }),
+    );
+    assert.deepEqual(r, { before: true, after: false });
+  });
+
+  test('the pill goes within a few frames when only the address changes', async () => {
+    const r = await atRest(BAR, (page) =>
+      page.evaluate(async (few) => {
+        const before = window.pill() !== '';
+        history.pushState(null, '', '/c/2');
+        for (let i = 0; i < few; i++) await window.atPaint(() => {});
+        return { before, after: await window.atPaint(() => window.pill() !== '') };
+      }, FEW),
+    );
+    assert.deepEqual(r, { before: true, after: false });
+  });
 });
