@@ -21,7 +21,12 @@
     CELL = 32,
     HIGH = 30,
     TIP_AFTER = 300, // ms of hover before a label shows
-    TIP_GAP = 8; // px between the pill and its label
+    TIP_GAP = 8, // px between the pill and its label
+    STEADY = 300, // ms the toolbar must keep still before the pill stops looking every frame
+    RECHECK = 250; // ms between looks at a toolbar that keeps still
+  // What can change the toolbar besides the DOM: hover, focus and a press let go change its look too.
+  const WAKES =
+    'scroll resize transitionrun animationstart pointerover pointerout pointerup focusin focusout';
   const CSS = `
 :host { all: initial; position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 2147483000;
   --tip-bg: #0d0d0d; --tip-fg: #fff; --tip-keys: #b4b4b4; }
@@ -59,8 +64,10 @@ svg { display: block; width: 16px; height: 16px; }
     range = null, // that selection
     path = '',
     frame = 0,
-    native = null,
-    nativeAt = 0,
+    restTimer = 0,
+    watching = null, // while a selection is shown: aborting it removes the listeners
+    drawn = '', // the pill's place and look as last drawn; '' while hidden
+    drawnAt = -STEADY, // when that last changed
     look = null, // ChatGPT's toolbar look, as copied at rest
     checkTimer = 0,
     tipFor = null, // the cell whose label shows
@@ -222,9 +229,12 @@ svg { display: block; width: 16px; height: 16px; }
     if (tipFor) placeTip();
   };
 
-  // Follow ChatGPT's toolbar every frame while a selection is shown.
+  // One look at ChatGPT's toolbar. While a selection is shown the pill looks every frame as long as
+  // the toolbar changes, then rests: a frame asked for makes Chrome go through the whole page, slow
+  // with a long selection even when nothing changed. Whatever can show, move, recolour or hide the
+  // toolbar asks for a frame again (`watch`), and the pill is drawn in the frame that shows it. Only a
+  // move or a `visibility` that a script sets in a stylesheet alone waits for the timer, up to RECHECK.
   function tick() {
-    frame = 0;
     if (!range) return;
     if (!range.startContainer.isConnected || location.pathname !== path) return hide();
     const live = ids.filter((id) => !off(cells.get(id).feature));
@@ -232,11 +242,7 @@ svg { display: block; width: 16px; height: 16px; }
     if (live.length !== ids.length) render(live);
     const P = globalThis.ButterPageReader;
     if (!P) return hide();
-    const now = performance.now();
-    if (!native || !P.visible(native.box) || now - nativeAt > 250) {
-      native = P.nativeAsk();
-      nativeAt = now;
-    }
+    const native = P.nativeAsk();
     if (native) {
       // While ChatGPT's button is hovered, pressed or focused, keep the look it had at rest.
       if (!look || !P.nativeBusy(native)) look = P.nativeStyle(native);
@@ -245,10 +251,49 @@ svg { display: block; width: 16px; height: 16px; }
       look = null;
       draw(null);
     }
-    frame = requestAnimationFrame(tick);
+    const now = performance.now(),
+      next = native ? pill.style.cssText : '';
+    if (next !== drawn) drawnAt = now;
+    drawn = next;
+    if (now - drawnAt < STEADY || P.nativeMoving()) follow();
+    // For a change nothing announces. A look from a timer makes no frame; a hidden tab needs none.
+    clearTimeout(restTimer);
+    if (!frame) restTimer = setTimeout(() => (document.hidden ? follow() : tick()), RECHECK);
   }
   const follow = () => {
-    if (!frame) frame = requestAnimationFrame(tick);
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      tick();
+      // Only here, not in a look `resized` makes: observing during its callback can raise an error.
+      if (range)
+        for (const b of globalThis.ButterPageReader.nativeButtons())
+          if (!sized.has(b)) {
+            sized.add(b);
+            resized.observe(b);
+          }
+    });
+  };
+  // A stylesheet rule alone can show or hide the toolbar, and no event tells. Its button's size then
+  // changes, which `resized` hears after that frame's layout and before its paint: look at once.
+  const sized = new Set(),
+    resized = new ResizeObserver(tick),
+    changed = new MutationObserver(follow);
+  const watch = () => {
+    if (watching) return;
+    watching = new AbortController();
+    const on = { capture: true, passive: true, signal: watching.signal };
+    changed.observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+    for (const type of WAKES.split(' ')) addEventListener(type, follow, on);
+    // A stylesheet or an image; the window never hears of these.
+    document.addEventListener('load', follow, on);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', follow, on);
+    globalThis.navigation?.addEventListener('currententrychange', follow, on);
   };
 
   // The current page selection: which cells want it.
@@ -261,6 +306,7 @@ svg { display: block; width: 16px; height: 16px; }
     range = s.getRangeAt(0).cloneRange();
     path = location.pathname;
     render(next);
+    watch();
     follow();
   }
   function hide() {
@@ -268,7 +314,13 @@ svg { display: block; width: 16px; height: 16px; }
     checkTimer = 0;
     cancelAnimationFrame(frame);
     frame = 0;
-    range = native = look = null;
+    clearTimeout(restTimer);
+    watching?.abort();
+    changed.disconnect();
+    resized.disconnect();
+    sized.clear();
+    range = look = watching = null;
+    drawn = '';
     globalThis.ButterPageReader?.nativeDone();
     draw(null);
     ids = [];

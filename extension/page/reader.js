@@ -4,7 +4,7 @@
 // read a fact differently, each reading is its own named function here, never merged.
 // test/page-reader-contract.test.mjs checks the answer structure against the hand-written pages in
 // test/fixtures/page/. Loads before selection/pill.js, bookmarks/content.js and new-chat/content.js.
-// Only visible, composer, workMode, nativeAsk, nativeBusy and nativeStyle read layout.
+// Only visible, composer, workMode, nativeAsk, nativeMoving, nativeBusy and nativeStyle read layout.
 (() => {
   // ---- Answers, as bookmarks read them. An answer root is the element whose children are an
   // answer's blocks: the markdown root, or in ChatGPT's Dil renderer the response root nested
@@ -92,7 +92,7 @@
       r.height < 2 * b.height
     );
   };
-  // The pill looks every frame, and a walk of the whole page each time is slow in a long chat. So the
+  // The pill looks often, and a walk of the whole page each time is slow in a long chat. So the
   // first look reads every button's label, and later ones only those a MutationObserver saw added or
   // changed; whether a button is visible is read at every look, as a stylesheet alone can change it.
   // `takeRecords` brings in what the page changed just before the look. `nativeDone` ends the watch.
@@ -155,6 +155,24 @@
     }
     return { button, box };
   };
+  // The buttons labelled "Ask ChatGPT" as the last look knew them, shown or not.
+  const nativeButtons = () => [...(watch?.asks ?? [])];
+  // Whether a CSS transition or an animation now running may move, show or recolour the toolbar. One
+  // that ends may do so from anywhere (a sidebar closing moves what is beside it); one that never
+  // ends, such as a spinner, only on the button, in it or around it. A scroll-driven one moves with
+  // scroll events instead.
+  const nativeMoving = () => {
+    const asks = nativeButtons();
+    return (
+      asks.length > 0 &&
+      document.getAnimations().some(({ playState, timeline, effect }) => {
+        if (playState !== 'running' || timeline !== document.timeline || !effect) return false;
+        if (effect.getComputedTiming().endTime !== Infinity) return true;
+        const el = effect.target;
+        return !!el && asks.some((b) => el.contains(b) || b.contains(el));
+      })
+    );
+  };
   // The label's text style is copied whole, so both labels render alike. Live (2026-11-07) the label
   // is the button's own text: 14px/18px, weight 400, ChatGPT's font stack, and antialiased smoothing,
   // without which macOS draws Butter's label heavier. A label in a child element is read there.
@@ -214,6 +232,8 @@
     visible,
     nativeAsk,
     nativeDone,
+    nativeButtons,
+    nativeMoving,
     nativeBusy: ({ button }) => busy(button),
     nativeStyle,
   };

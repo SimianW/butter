@@ -96,6 +96,7 @@ function page({ width = 1400, toolbar = NATIVE } = {}) {
   html.append(body);
   const docListeners = {},
     timers = [],
+    observers = new Set(),
     frames = [];
   let selected = false;
   const range = {
@@ -124,8 +125,21 @@ function page({ width = 1400, toolbar = NATIVE } = {}) {
       throw Error('a theme check must not force a style recalc');
     },
     MutationObserver: class {
-      observe() {}
+      constructor(fn) {
+        this.fn = fn;
+      }
+      observe() {
+        observers.add(this);
+      }
+      disconnect() {
+        observers.delete(this);
+      }
     },
+    ResizeObserver: class {
+      disconnect() {}
+    },
+    AbortController,
+    addEventListener() {},
     innerWidth: width,
     innerHeight: 900,
     performance: { now: () => 0 },
@@ -145,7 +159,8 @@ function page({ width = 1400, toolbar = NATIVE } = {}) {
         return fake.nativeShown ? native : null;
       },
       nativeDone: () => (fake.watching = false),
-      visible: () => fake.nativeShown,
+      nativeButtons: () => [],
+      nativeMoving: () => false,
       nativeBusy: () => fake.nativeBusy,
       nativeStyle: () => fake.nativeStyle,
     },
@@ -188,6 +203,7 @@ function page({ width = 1400, toolbar = NATIVE } = {}) {
     off(...features) {
       if (features.length) html.setAttribute('data-butter-off', features.join(' '));
       else html.removeAttribute('data-butter-off');
+      for (const o of observers) o.fn([]);
     },
     // The reader selects text: selectionchange, the 40 ms settle, then a frame.
     select(on = true) {
