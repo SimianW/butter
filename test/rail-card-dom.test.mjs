@@ -88,7 +88,7 @@ function setup({ count = 5, hasPrev = false, marks = {}, height = 41 } = {}) {
     rows: () => els.bmc.querySelectorAll('.go'),
     its: () => els.bmc.querySelectorAll('.it'),
     shows: () => els.card.classList.contains('show'),
-    cy: () => els.host.style['--cy'],
+    cy: () => els.cardPos.style['--cy'],
     advance(ms) {
       now += ms;
       for (const [id, t] of [...timers])

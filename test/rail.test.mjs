@@ -112,6 +112,48 @@ test('the rail draws the model: host CSS, tick names, the three dots hidden, car
   assert.deepEqual([card.inert, card.classList.contains('qb')], [true, false]);
 });
 
+// The card's place is kept on `.cardpos`: custom properties inherit, so one written on the host
+// makes Chrome restyle every tick and bar.
+test("moving the pointer between ticks, or refilling the card, leaves the host's style alone", () => {
+  const nav = setup({ count: 4, hasPrev: true });
+  nav.setMarks({ '-1': [false], q1: [false, false] });
+  const rail = nav.select('.rail'),
+    { style } = nav.host,
+    top = parseFloat(style['--y']) + 10,
+    first = top + 16, // the three dots' row is above the first tick
+    place = () => nav.select('.cardpos').style['--cy'];
+  const writes = [],
+    set = style.setProperty;
+  style.setProperty = function (name, value) {
+    writes.push(name);
+    set.call(this, name, value);
+  };
+  const before = { ...style };
+  const move = (clientY) => {
+    rail.emit('pointermove', { clientX: 5, clientY });
+    nav.flush();
+  };
+  rail.emit('pointerenter');
+  move(top + 2);
+  assert.equal(nav.select('.meta').textContent, 'Bookmark · earlier question');
+  const places = [];
+  for (const i of [0, 2, 3]) {
+    move(first + (i + 0.5) * 14);
+    assert.equal(nav.select('.text').textContent, `Question ${i}`);
+    places.push(place());
+  }
+  move(first + 1.5 * 14);
+  nav.setMarks({ q1: [false] }); // the open bookmark card is refilled
+  assert.equal(nav.select('.bmc').querySelectorAll('.go').length, 1);
+  assert.deepEqual(writes, []);
+  assert.deepEqual({ ...style }, before);
+  assert.deepEqual(
+    places,
+    [0, 2, 3].map((i) => `${first + (i + 0.5) * 14}px`),
+    'the card follows the ticks',
+  );
+});
+
 // Adapter wiring: the model's dots drawn, the fade-out's timer, the host hidden with the rail off.
 test("a question's last bookmark deleted: its dot fades out over 160 ms; with the rail off, none", () => {
   const nav = setup({ count: 4 });

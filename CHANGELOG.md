@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Changed the question rail to follow the pointer more smoothly in very long chats, with around a
+  thousand questions or more on the rail.
+
 ### Fixed
 
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
