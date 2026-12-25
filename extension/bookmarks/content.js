@@ -96,11 +96,14 @@
     if (!el) return null;
     const inside = R.paragraphOf(el);
     let blocks = inside ? [inside] : R.paragraphsIn(el).filter((b) => r.intersectsNode(b));
-    const home = R.answerOf(blocks[0])?.root;
-    blocks = blocks.filter((b) => home && R.answerOf(b)?.root === home);
+    // Only the first answer's paragraphs count. `answerOf` can scan the whole answer, so it is asked
+    // once, not for each paragraph.
+    const home = R.answerOf(blocks[0])?.root,
+      siblings = home ? R.paragraphsOf(home) : [],
+      own = new Set(siblings);
+    blocks = blocks.filter((b) => own.has(b));
     if (!blocks.length) return null;
-    const siblings = R.paragraphsOf(home),
-      first = blocks[0],
+    const first = blocks[0],
       last = blocks.at(-1),
       paras = [];
     for (const b of blocks) paras[siblings.indexOf(b)] = textOf(b);

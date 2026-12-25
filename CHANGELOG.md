@@ -7,6 +7,12 @@
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
   rail, and the side chat's questions no longer show up among the chat's.
 
+### Performance
+
+- Reduced the pause while you select text across a long answer, and when you bookmark that selection.
+  With a whole 500-block answer selected on a test page, each check of the selection went from
+  195 ms to 9 ms.
+
 ## [0.1.0-alpha.25] - 2026-12-21
 
 ### Added
