@@ -95,7 +95,7 @@ function tab({ store = memoryStore() } = {}) {
     page: {
       answers: () =>
         [...page.texts.keys()].map((id) => ({ id, paragraphs: () => page.texts.get(id) })),
-      answered: (q) => page.answered.has(q),
+      answered: () => (q) => page.answered.has(q),
       locate(turn, raw) {
         page.located.push(raw);
         return raw ? 10 : null;

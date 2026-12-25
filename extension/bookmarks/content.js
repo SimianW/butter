@@ -35,9 +35,20 @@
           id,
           paragraphs: () => (root.isConnected ? paragraphs(root) : undefined),
         })),
-      answered(ask) {
-        const turn = R.turnByKey(ask);
-        return !!turn && R.answersIn(turn).length > 0;
+      // One look at the mounted turns for all the questions asked; a turn's answers are looked for
+      // when its question is first asked about. Of two turns with one key the first counts.
+      answered() {
+        const turns = new Map(
+            R.turns()
+              .reverse()
+              .map((turn) => [R.turnKeyOf(turn), turn]),
+          ),
+          known = new Map();
+        return (ask) => {
+          if (!turns.has(ask)) return false;
+          if (!known.has(ask)) known.set(ask, R.answersIn(turns.get(ask)).length > 0);
+          return known.get(ask);
+        };
       },
       locate,
       landed: (b) => ButterBookmarkMarker.flash(b.key),
