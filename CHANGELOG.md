@@ -12,6 +12,9 @@
 - Reduced the page lag a bookmark on long code adds while ChatGPT colours code in another answer.
   With a 300-line code block bookmarked on a test page, colouring 130 lines again went from 184 ms to
   24 ms.
+- Reduced the page lag a bookmark on long code adds while it is far out of view: as an answer
+  streams, while you type, and while anything on the page moves. With a 300-line code block
+  bookmarked on a test page, 40 frames of a streaming answer went from 177 ms to 17 ms.
 
 ## [0.1.0-alpha.25] - 2026-12-21
 
