@@ -61,7 +61,9 @@
       serial = 0,
       sent = '', // what the rail was last sent: question, bookmarks and their stale flags
       sentRevision = null; // and the revision it was sent with
-    const rawOf = new Map(); // hashed message id -> raw id, for every message seen in this tab
+    // Hashed message id -> raw id: each message bookmarked in this tab, and each one listed or on the
+    // page while its conversation held bookmarks.
+    const rawOf = new Map();
     const fresh = new Set(); // keys of bookmarks just made in this tab: their dot grows in
     let onDots = new Set(); // keys of the bookmarks last sent on the earlier-history dots
     const seen = new Map(); // key -> stale, as last resolved in this tab; never stored (#55)
@@ -107,13 +109,17 @@
         publish(conv, { revision: null, groups: new Map() });
         return;
       }
+      const bookmarks = await listOf(owner, conv);
+      if (token !== serial) return;
+      // Most chats hold no bookmarks: then no answer is read and no message id hashed, as finding the
+      // answers visits every element of the page, the hidden chats' too.
+      const any = bookmarks.length > 0;
       // The answers rendered now: a version the list doesn't hold can be on screen.
-      const rendered = page.answers(),
+      const rendered = any ? page.answers() : [],
         ids = rendered.map((a) => a.id);
-      const edits = [...(replacedBy.get(conv) ?? [])];
-      const [bookmarks, hashes, shown, moved] = await Promise.all([
-        listOf(owner, conv),
-        Promise.all(items.map((x) => digest(x.id))),
+      const edits = any ? [...(replacedBy.get(conv) ?? [])] : [];
+      const [hashes, shown, moved] = await Promise.all([
+        Promise.all(any ? items.map((x) => digest(x.id)) : []),
         Promise.all(ids.map(digest)),
         Promise.all(edits.map((pair) => Promise.all(pair.map(digest)))),
       ]);
@@ -194,6 +200,9 @@
       // Its question's time orders it in earlier history (#66); unknown for one sent in this tab.
       const asked = questions.find((x) => x.id === ask)?.at;
       const [convHash, msg, askHash] = await Promise.all([digest(conv), digest(id), digest(ask)]);
+      // The chat's first bookmark: `refresh` read no ids before it, and this answer may unmount before
+      // the next one.
+      rawOf.set(msg, id);
       const bookmark = {
         account: owner,
         conv: convHash,
