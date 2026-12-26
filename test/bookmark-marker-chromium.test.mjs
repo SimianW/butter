@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { TEXT, bookmark, pixel, question, turnHtml } from './helpers/marker-page.mjs';
 import { BOTH, DARK, LIGHT, PHRASE, marker, phrase, shows } from './helpers/marker-tests.mjs';
 
-/* global document, window, CSS, getSelection, requestAnimationFrame, MessageChannel -- run in the page */
+/* global document, window, CSS, getSelection, requestAnimationFrame, MessageChannel, PointerEvent -- run in the page */
 
 marker(
   'exactly the bookmarked text is marked, across elements',
@@ -309,5 +309,30 @@ marker(
     const own = await draws('article [data-markdown-text-style] > p:last-of-type');
     assert.ok(own >= 2 && own <= 5, `${own} draws in a second of streaming`);
     await shows(page, phrase());
+  },
+);
+
+marker(
+  'a staleness check reads each bookmarked paragraph once and no other',
+  [0, 4, 4, 9].map((para, i) => ({ ...bookmark(para), start: i })),
+  async (page) => {
+    await page.waitForFunction(() => CSS.highlights.size);
+    await page.waitForTimeout(400);
+    // The paragraphs whose text is read when the pointer reaches the rail.
+    const read = await page.evaluate(async () => {
+      const own = document.createTreeWalker,
+        read = [];
+      document.createTreeWalker = function (root, ...rest) {
+        read.push(root.textContent);
+        return own.call(this, root, ...rest);
+      };
+      document
+        .querySelector('chatgpt-butter-nav')
+        .dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true }));
+      await new Promise((r) => setTimeout(r, 300));
+      delete document.createTreeWalker;
+      return read;
+    });
+    assert.deepEqual(read, [TEXT[0], TEXT[4], TEXT[9]]);
   },
 );

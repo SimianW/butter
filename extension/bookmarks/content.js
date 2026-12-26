@@ -81,8 +81,13 @@
     mounted: (turn) => ButterBookmarkMarker.mounted(turn),
   };
 
-  // A rendered answer's paragraphs, as text.
-  const paragraphs = (answer) => R.paragraphsOf(answer).map(textOf);
+  // A rendered answer's paragraph texts by index (undefined past the last), each read from the page
+  // when first asked for: a long answer has hundreds, and its bookmarks need a few.
+  const paragraphs = (answer) => {
+    const blocks = R.paragraphsOf(answer),
+      texts = [];
+    return (i) => (texts[i] ??= blocks[i] && textOf(blocks[i]));
+  };
   // The reader's selection inside one answer, as a bookmark's range: anchored to its first
   // paragraph, ending at that answer's last selected paragraph. `blocks` are the paragraphs it
   // touches. Null when nothing is selected or the selection holds no answer text. With `full` false

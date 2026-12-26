@@ -14,9 +14,7 @@
   // A paragraph (a bookmark's `para`, #51): a top-level block of an answer root (paragraph,
   // heading, code block, table, blockquote), except that each item of a top-level list is a
   // paragraph of its own. Items of a nested list belong to their top-level item.
-  const KIDS = [':not(ul, ol)', ':is(ul, ol) > li'],
-    PARAGRAPH = KIDS.map((k) => `${ANSWER} > ${k}`).join(', '),
-    OWN = KIDS.map((k) => `:scope > ${k}`).join(', ');
+  const PARAGRAPH = `${ANSWER} > :not(ul, ol), ${ANSWER} > :is(ul, ol) > li`;
   // The element that carries an answer's message id. Older chats wrap the answer in
   // [data-message-author-role="assistant"][data-message-id]; live chats (checked on 2026-11-08,
   // notes/runs/2026-11-08-bookmarks-live) have neither, and the answer's ancestor carries
@@ -149,7 +147,11 @@
       return root && answerAt(root);
     },
     // An answer root's paragraphs, in document order: their index is a bookmark's `para`.
-    paragraphsOf: (answerRoot) => [...answerRoot.querySelectorAll(OWN)],
+    // Walks the blocks only: a selector would visit every element, thousands in a formula-heavy answer.
+    paragraphsOf: (answerRoot) =>
+      [...answerRoot.children].flatMap((el) =>
+        el.matches('ul, ol') ? [...el.children].filter((item) => item.matches('li')) : [el],
+      ),
     // The paragraph `node` is in, or null.
     paragraphOf: (node) => closest(node, PARAGRAPH),
     // The paragraphs under `el`, of any answer, in document order.
