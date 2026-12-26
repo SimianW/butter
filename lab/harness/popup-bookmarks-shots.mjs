@@ -98,6 +98,7 @@ try {
           marks.put({ ...b, key: ButterBookmarks.key(b) });
         }
         await new Promise((ok, no) => ((tx.oncomplete = ok), (tx.onerror = () => no(tx.error))));
+        bookmarkTotal = null; // the worker's kept usage: these rows did not come through it
       },
       bookmarks,
     );

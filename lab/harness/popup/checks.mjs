@@ -44,6 +44,7 @@ export const seedStores = (worker, bookmarks) =>
       marks.put({ ...b, key: ButterBookmarks.key(b) });
     }
     await new Promise((ok, no) => ((tx.oncomplete = ok), (tx.onerror = () => no(tx.error))));
+    bookmarkTotal = null; // the worker's kept usage: these rows did not come through it
   }, bookmarks);
 
 // A fresh profile is a real install: the worker writes the settings marker (defaults version 6),
