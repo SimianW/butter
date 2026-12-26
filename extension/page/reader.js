@@ -90,10 +90,56 @@
       r.height < 2 * b.height
     );
   };
+  // The pill looks every frame, and a walk of the whole page each time is slow in a long chat. So the
+  // first look reads every button's label, and later ones only those a MutationObserver saw added or
+  // changed; whether a button is visible is read at every look, as a stylesheet alone can change it.
+  // `takeRecords` brings in what the page changed just before the look. `nativeDone` ends the watch.
+  const BUTTON = 'button, [role="button"]';
+  let watch = null; // { observer, unread: buttons to read, asks: those labelled "Ask ChatGPT" }
+  const noteButtons = (records) => {
+    const { unread, asks } = watch;
+    for (const { target, addedNodes } of records) {
+      // Its role may be gone; while it is a button, the next line has it read again.
+      unread.delete(target);
+      asks.delete(target);
+      for (let b = closest(target, BUTTON); b; b = closest(b.parentElement, BUTTON)) unread.add(b);
+      for (const el of addedNodes) {
+        if (el.nodeType !== 1) continue;
+        if (el.matches(BUTTON)) unread.add(el);
+        for (const b of el.querySelectorAll(BUTTON)) unread.add(b);
+      }
+    }
+  };
+  const watchButtons = () => {
+    const observer = new MutationObserver(noteButtons);
+    observer.observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributeFilter: ['role', 'aria-label'],
+    });
+    watch = { observer, unread: new Set(document.querySelectorAll(BUTTON)), asks: new Set() };
+  };
+  const nativeDone = () => {
+    watch?.observer.disconnect();
+    watch = null;
+  };
+  const askButton = () => {
+    if (watch) noteButtons(watch.observer.takeRecords());
+    else watchButtons();
+    const { unread, asks } = watch;
+    for (const b of unread)
+      if (b.isConnected && labels.nativeAsk.test(label(b).replace(/^❝\s*/, ''))) asks.add(b);
+      else asks.delete(b);
+    unread.clear();
+    for (const b of asks) if (!b.isConnected) asks.delete(b);
+    // The first visible one in the page's order.
+    return [...asks]
+      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+      .find(visible);
+  };
   const nativeAsk = () => {
-    const button = [...document.querySelectorAll('button, [role="button"]')].find(
-      (el) => labels.nativeAsk.test(label(el).replace(/^❝\s*/, '')) && visible(el),
-    );
+    const button = askButton();
     if (!button) return null;
     const at = button.getBoundingClientRect();
     let box = button;
@@ -169,6 +215,7 @@
     labels,
     visible,
     nativeAsk,
+    nativeDone,
     nativeBusy: ({ button }) => busy(button),
     nativeStyle,
   };
