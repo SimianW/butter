@@ -336,3 +336,48 @@ marker(
     assert.deepEqual(read, [TEXT[0], TEXT[4], TEXT[9]]);
   },
 );
+
+// The paragraphs whose text a draw reads, walk by walk: text (0 and 4), a formula, code, a table,
+// ChatGPT's widget for long code and a list item, several with more than one bookmark.
+marker(
+  'a draw reads each bookmarked paragraph once and no other, and keeps nothing for the next draw',
+  [
+    bookmark(0, PHRASE),
+    bookmark(0, 'ANALYZE'),
+    bookmark(1, 'cost is c=a'),
+    bookmark(2, 'LIMIT'),
+    bookmark(2, 'orders'),
+    bookmark(3, '1204'),
+    bookmark(5, 'orders;'),
+    bookmark(5, 'ANALYZE'),
+    bookmark(9, 'ANALYZE'),
+  ],
+  async (page) => {
+    await page.waitForFunction(() => CSS.highlights.size);
+    await page.waitForTimeout(400);
+    const draw = (change) =>
+      page.evaluate(async (change) => {
+        if (change)
+          document.querySelector('[data-markdown-text-style] > p').lastChild.data = change;
+        const own = document.createTreeWalker,
+          read = [];
+        document.createTreeWalker = function (root, ...rest) {
+          const text = root.textContent;
+          read.push(root.querySelector('button, .katex-mathml') ? text.slice(0, 9) : text);
+          return own.call(this, root, ...rest);
+        };
+        const before = [...CSS.highlights.values()][0];
+        if (!change) window.ButterBookmarkMarker.redraw();
+        await new Promise((r) => setTimeout(r, 400));
+        delete document.createTreeWalker;
+        return { read, drawn: [...CSS.highlights.values()][0] !== before };
+      }, change);
+    const others = ['Here the ', 'sqlCopySE', TEXT[3], 'sqlCopyVA', TEXT[9]];
+    assert.deepEqual(await draw(), { read: [TEXT[0], ...others], drawn: true });
+    const changed = ' gathered by ANALYZE before it plans.';
+    assert.deepEqual(await draw(changed), {
+      read: [`The planner reads table statistics${changed}`, ...others],
+      drawn: true,
+    });
+  },
+);

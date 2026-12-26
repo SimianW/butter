@@ -10,7 +10,7 @@
     R = ButterPageReader,
     K = ButterCommandKeys; // the Bookmark command's key and its relay: commands/keys.js
   // A paragraph's text and what a bookmark covers of it: bookmarks/paragraph.js.
-  const { textNodes, textOf, measure, offsetOf, fillOf } = ButterParagraph;
+  const { read, textOf, measure, offsetOf, fillOf } = ButterParagraph;
   const HEADER = 52; // ChatGPT's fixed header overlaps the top of the chat's scroller (rail/model.js)
   const strings = (zh) => (zh ? { sel: '为选中内容加书签' } : { sel: 'Bookmark selection' });
   const zh = () => document.documentElement?.getAttribute('data-butter-lang') === 'zh';
@@ -33,7 +33,7 @@
       answers: () =>
         R.answersIn(document).map(({ root, id }) => ({
           id,
-          paragraphs: () => (root.isConnected ? paragraphs(root) : undefined),
+          paragraphs: () => (root.isConnected ? textsOf(paragraphsAt(root)) : undefined),
         })),
       answered(ask) {
         const turn = R.turnByKey(ask);
@@ -42,8 +42,8 @@
       locate,
       landed: (b) => ButterBookmarkMarker.flash(b.key),
       marker(turn, raw, b, seen) {
-        const block = blockIn(turn, raw, b, seen);
-        return block && (spans(block, b) ? { dot: block } : fillOf(block, b));
+        const own = paragraphIn(turn, raw, b, seen);
+        return own && (B.spans(b, own.text) ? { dot: own.block } : fillOf(own, b));
       },
     },
     off: bookmarksOff,
@@ -81,13 +81,15 @@
     mounted: (turn) => ButterBookmarkMarker.mounted(turn),
   };
 
-  // A rendered answer's paragraph texts by index (undefined past the last), each read from the page
-  // when first asked for: a long answer has hundreds, and its bookmarks need a few.
-  const paragraphs = (answer) => {
+  // A rendered answer's paragraphs by index (undefined past the last), each read from the page when
+  // first asked for: a long answer has hundreds, and its bookmarks need a few.
+  const paragraphsAt = (answer) => {
     const blocks = R.paragraphsOf(answer),
-      texts = [];
-    return (i) => (texts[i] ??= blocks[i] && textOf(blocks[i]));
+      own = [];
+    return (i) => (own[i] ??= blocks[i] && read(blocks[i]));
   };
+  // Their texts, as bookmarks/model.js `matches` takes them.
+  const textsOf = (at) => (i) => at(i)?.text;
   // The reader's selection inside one answer, as a bookmark's range: anchored to its first
   // paragraph, ending at that answer's last selected paragraph. `blocks` are the paragraphs it
   // touches. Null when nothing is selected or the selection holds no answer text. With `full` false
@@ -172,30 +174,27 @@
     const tops = blocks.map((b) => b.getBoundingClientRect().top);
     return blocks[B.topParagraph(tops, line)] ?? null;
   };
-  // A bookmark's paragraph in its question's turn, given its answer's raw id (the session keeps
-  // them); null when it is stale now: its answer, paragraph or text no longer there. `seen` keeps
-  // the turn's answers as read, by raw id, for a caller with several bookmarks.
-  const blockIn = (turn, raw, b, seen = new Map()) => {
+  // A bookmark's paragraph, as bookmarks/paragraph.js `read` gives it, in its question's turn, given
+  // its answer's raw id (the session keeps them); null when it is stale now: its answer, paragraph or
+  // text no longer there. `seen` keeps the turn's answers as read, by raw id, for a caller with
+  // several bookmarks.
+  const paragraphIn = (turn, raw, b, seen = new Map()) => {
     if (!seen.has(raw)) {
-      const root = raw && R.answersIn(turn).find((a) => a.id === raw)?.root,
-        blocks = root ? R.paragraphsOf(root) : [];
-      seen.set(raw, { blocks, texts: blocks.map(textOf) });
+      const root = raw && R.answersIn(turn).find((a) => a.id === raw)?.root;
+      seen.set(raw, root ? paragraphsAt(root) : () => undefined);
     }
-    const { blocks, texts } = seen.get(raw),
-      block = blocks[b.para];
-    return block && B.matches(b, texts) ? block : null;
+    const at = seen.get(raw);
+    return B.matches(b, textsOf(at)) ? at(b.para) : null;
   };
-  // Whether bookmark `b`, in paragraph `block`, runs on into later ones.
-  const spans = (block, b) => B.spans(b, textOf(block));
   // Where a bookmark's text is, in px below the top of its question's turn; null (the rail lands at
   // the question's start) when it is stale now. One that spans several paragraphs is at its first
   // one's top, where its only sign, the margin dot, is: a landing puts what is above under the header.
   function locate(turn, raw, b) {
-    const block = blockIn(turn, raw, b);
-    if (!block) return null;
-    let top = block.getBoundingClientRect().top;
-    if (b.start > 0 && !spans(block, b)) {
-      const at = textNodes(block).findLast((x) => x.start <= b.start);
+    const own = paragraphIn(turn, raw, b);
+    if (!own) return null;
+    let top = own.block.getBoundingClientRect().top;
+    if (b.start > 0 && !B.spans(b, own.text)) {
+      const at = own.nodes.findLast((x) => x.start <= b.start);
       if (at && b.start - at.start < at.n.data.length) {
         const r = document.createRange();
         r.setStart(at.n, b.start - at.start);
