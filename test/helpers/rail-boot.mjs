@@ -184,6 +184,11 @@ export function setup({
     (selector === '.warp' ? pageHost : host).shadowRoot.querySelector(selector)
   );
   const ticks = () => select('.ticks').children;
+  // The page's own view, which has the focus and the keys (rail/keys.js); `host` without a frame.
+  const inPage = {
+    select: (selector) => (drain(), pageHost.shadowRoot.querySelector(selector)),
+    ticks: () => inPage.select('.ticks').children,
+  };
   const geometry = () =>
     ticks().map((tick) => {
       const bar = tick.firstChild;
@@ -304,6 +309,7 @@ export function setup({
     send,
     select,
     ticks,
+    inPage,
     geometry,
     host,
     pageHost,

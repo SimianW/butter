@@ -93,9 +93,9 @@ test(
       await pause(how.busy * (how.frames ? 2 : 1) + (how.all ?? 0) + 1500);
       const drawn = await page.evaluate(() => {
         const root = document.querySelector('chatgpt-butter-nav').shadowRoot;
-        return [root.querySelectorAll('iframe').length, root.querySelectorAll('.tick').length];
+        return [root.querySelectorAll('iframe').length, root.host.hasAttribute('data-unseen')];
       });
-      assert.deepEqual(drawn, [3, 0], `${JSON.stringify(how)}: drawn in the frame`);
+      assert.deepEqual(drawn, [3, true], `${JSON.stringify(how)}: drawn in the frame`);
       const { x, y } = (await t.rail()).ticks[8];
       await page.mouse.move(400, 200);
       await page.mouse.move(x, y);
@@ -106,7 +106,7 @@ test(
 );
 
 test(
-  'frames that never answer: the rail draws in the page after about 3.5 s',
+  'the page draws the rail until its frames do; frames that never answer are given up after about 3 s',
   { skip },
   async () => {
     const t = await rail.open();
@@ -126,8 +126,12 @@ test(
         document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelectorAll('.tick')
           .length === 12,
     );
+    assert.ok(Date.now() - from < 2500, 'there at once');
+    await page.waitForFunction(
+      () => !document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('iframe'),
+    );
     const took = Date.now() - from;
-    assert.ok(took > 3000 && took < 6000, `${took} ms`);
+    assert.ok(took > 2900 && took < 6000, `${took} ms`);
     const { x, y } = (await t.rail()).ticks[8];
     await page.mouse.move(x, y);
     await pause(300);

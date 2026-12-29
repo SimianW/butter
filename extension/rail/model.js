@@ -31,6 +31,7 @@
         };
   const PITCH_MAX = 14,
     PAD = 10,
+    PAD_X = 6, // the rail's padding above and beside its stops (.rail in rail/style.js)
     MORE_H = 16,
     RAIL_W = 52,
     BAR_H = 2; // a tick's bar is BAR_H px high (.bar in rail/style.js)
@@ -92,6 +93,15 @@
       if (r < 0 && convs.hasPrev && y >= geo.top - MORE_H) return -1;
       return Math.max(0, Math.min(qs.length - 1, Math.floor(r)));
     };
+    // The stop at `x` in the rail and the viewport's `y`, as `indexAt`; null on the rail's padding.
+    const stopAt = (x, y) =>
+      geo &&
+      x >= PAD_X &&
+      x < RAIL_W - PAD_X &&
+      y >= geo.top - (convs.hasPrev ? MORE_H : 0) &&
+      y < geo.top + qs.length * geo.pitch
+        ? indexAt(y)
+        : null;
     const idAt = (i) => (i === EARLIER ? EARLIER : qs[i]?.id);
     // A mark's index, or null while it has no place: the three dots show only while earlier
     // history isn't loaded.
@@ -218,6 +228,7 @@
       // A question's index in the last render's questions, the tick under a y, a tick's centre.
       index: (id) => idxOf.get(id),
       indexAt,
+      stopAt,
       tickY,
 
       // ---- Measured facts.

@@ -9,11 +9,12 @@
 //   or EARLIER);
 // - `remove(id, b)`: a row's × was clicked;
 // - `focusStop(t)`: focus the rail's stop for index `t` (a tick, or the three dots for EARLIER);
+// - `focused()`: whether a row of the card has the keyboard;
 // - `cool()`: the pointer is gone for good: the rail drops its hover look;
 // - `moved()` (optional): the card was shown, refilled or put away: it may take the pointer elsewhere;
-// - `waits` (optional): in the frame, a card with rows shows once the page has made room for its clicks
-//   (`placed`), as those would else go to the page beneath; a tick's plain card stands in when that
-//   takes more than PLAIN ms, which only a busy page does;
+// - `framed` (optional): in the frame, where nothing takes the focus (rail/keys.js), a card with rows
+//   shows once the page has made room for its clicks (`placed`), as those would else go to the page
+//   beneath; a tick's plain card stands in when that takes more than PLAIN ms, which only a busy page does;
 // - `unseen()` (optional): the page doesn't know yet where the card takes the pointer (it is busy), so
 //   the pointer can't have reached it: the grace goes on.
 // test/rail-card-dom.test.mjs drives it directly; test/rail-card.test.mjs tests the model's card.
@@ -94,14 +95,13 @@
       const h = parseFloat(getComputedStyle(el).height);
       return Math.round(cy - h / 2) + h / 2;
     };
-    const focused = () => card.contains(host.shadowRoot.activeElement);
 
     // Shows the model's card for index `i` (-2: none).
     const show = (i) => {
       const c = model.hover(i);
       if (!c) return;
       forget();
-      if (c.qb && view.waits) {
+      if (c.qb && view.framed) {
         waiting = { c, size: sizeOf(c), timer: setTimeout(() => plain(c), PLAIN) };
         view.moved();
         return;
@@ -182,7 +182,7 @@
         return show(-2);
       }
       leaveTimer = setTimeout(() => {
-        if (overCard || model.pointing || focused()) return;
+        if (overCard || model.pointing || view.focused()) return;
         if (view.unseen?.()) return leaveSoon();
         view.cool();
         show(-2);
@@ -221,16 +221,16 @@
 
     return {
       show,
-      // The keyboard enters the card of index `i`: its first row takes focus.
+      // The keyboard enters the card of index `i`: its first row takes focus (in the page).
       enter(i) {
         show(i);
-        if (waiting) {
+        if (waiting && !waiting.drawn) {
           clearTimeout(waiting.timer);
           waiting.drawn = true;
           draw(waiting.c);
           card.classList.remove('show'); // until it has its place: the keyboard needs none
         }
-        bmc.querySelector('.go')?.focus();
+        if (!view.framed) bmc.querySelector('.go')?.focus();
       },
       // Takes the card off screen without telling the model (the rail hidden).
       hide: () => card.classList.remove('show'),
@@ -293,7 +293,7 @@
       // it; any loading goes on.
       escape(e) {
         if (e.key !== 'Escape' || !model.shownBm || model.shown !== EARLIER) return;
-        if (focused()) return; // the card's own keys handle it
+        if (view.focused()) return; // the card's own keys handle it
         show(-2);
         model.hold(true);
       },

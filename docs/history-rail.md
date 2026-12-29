@@ -23,7 +23,8 @@ A side chat gets a rail of its own, next to the chat's, without bookmarks. A cha
 narrower than 560 px shows no rail: drag the divider between them to make it wider.
 
 The rail is drawn in a frame of the extension, so it keeps following the pointer while ChatGPT is
-busy, during a far jump for example. If the frame can't load, Butter draws the rail in the page.
+busy, during a far jump for example. Until the frame is ready, or if it can't load, Butter draws the
+rail in the page.
 
 Switching **Question rail** off in the popup hides it.
 

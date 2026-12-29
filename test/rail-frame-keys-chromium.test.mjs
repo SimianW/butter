@@ -1,7 +1,10 @@
 // The keyboard after a press on the rail, with the real extension in Chromium
-// (test/helpers/rail-frame-page.mjs): as on main, a click focuses the tick, so the next key is the
-// rail's, also while the page is blocked, and never the composer's; a letter goes on to the composer
-// through the page's own type-to-focus.
+// (test/helpers/rail-frame-page.mjs): as in a page without frames, a click focuses the tick, so the next
+// key is the rail's and never the composer's, also while the page or the frames' process is blocked; a
+// letter goes on to the composer through the page's own type-to-focus. The focus is the page's own
+// (extension/rail/keys.js), and a key struck before the page hears of the press is put right by
+// extension/rail/guard.js (test/rail-frame-stall-chromium.test.mjs). The tables of keys hold for a build
+// without frames too: EXTENSION=<dir>.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { railEval } from '../lab/harness/driver/rail.mjs';
@@ -38,20 +41,21 @@ async function draft(t, text = 'draft') {
 }
 
 test(
-  'Enter 10 ms after a click, and with the page blocked, jumps again and does not send the draft',
+  'Enter right after a click, and with the page blocked, jumps again and does not send the draft',
   { skip },
   async () => {
     for (let k = 0; k < 3; k++) {
       const t = await open();
       await draft(t);
-      // Not at 0 ms: Chrome routes a key by the focus it knows, and learns of the frame's within 3 ms of
-      // the press (measured 2026-12-29); on main, where all is in one process, there is no such gap.
-      await t.click(4, 10);
+      // The pointer is there first: DevTools does not tell the page of its coming, as real input does.
+      await t.page.mouse.move(t.ticks[4].x, t.ticks[4].y);
+      await pause(100);
+      await t.click(4, k * 5);
       await t.press('Enter', 300);
       assert.deepEqual(
         [(await t.state()).sent, (await t.state()).typed],
         [0, 'draft'],
-        `10 ms after, ${k}`,
+        `${k * 5} ms after`,
       );
       await t.page.click('#composer');
       const { x, y } = t.ticks[7];
@@ -83,8 +87,9 @@ test(
     const t = await open();
     const ring = () =>
       railEval(t.page, () => {
-        const a = document.querySelector('chatgpt-butter-nav').shadowRoot.activeElement;
-        return getComputedStyle(a).outlineStyle;
+        const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
+          at = root.querySelector('.ring') ?? root.activeElement ?? root.querySelector('.tick');
+        return getComputedStyle(at).outlineStyle;
       });
     await draft(t);
     await t.click(3);
@@ -145,10 +150,7 @@ test(
     await typing;
     await pause(1500);
     const s = await t.state();
-    // The Enter struck on the blocked page is dropped (the next test); one struck now sends.
-    assert.deepEqual([s.typed, s.active, s.sent], ['a b c d f', 'composer', 1]);
-    await t.press('Enter');
-    assert.equal((await t.state()).sent, 2);
+    assert.deepEqual([s.typed, s.active, s.sent], ['a b c d f', 'composer', 2]);
     assert.notEqual(top, null);
   },
 );
@@ -179,7 +181,7 @@ test('a key the page has no use for leaves the rail its keys', { skip }, async (
 });
 
 test(
-  'keys struck while the page is blocked, right after the click: the draft is safe, the rail goes on',
+  'keys struck while the page is blocked, right after the click: no draft is sent, the rail goes on',
   { skip },
   async () => {
     const t = await open();
@@ -198,10 +200,13 @@ test(
     await pause(500);
     await t.press('ArrowDown');
     assert.match(await t.label(), Q(6));
-    assert.equal((await t.state()).typed, 'draft');
+    // A known difference (rail/guard.js): Backspace came before the page heard of the press, and is the
+    // composer's; without frames it is the tick's, and does nothing.
+    const left = t.framed ? 'draf' : 'draft';
+    assert.deepEqual([(await t.state()).typed, (await t.state()).sent], [left, 0]);
     await t.page.keyboard.type('x');
     await pause(200);
-    assert.deepEqual([(await t.state()).typed, (await t.state()).active], ['draftx', 'composer']);
+    assert.deepEqual([(await t.state()).typed, (await t.state()).active], [`${left}x`, 'composer']);
   },
 );
 
@@ -285,42 +290,42 @@ test(
 );
 
 test(
-  'an Enter after other keys on a blocked page is dropped: no draft goes out but by the reader’s next one',
+  'Enter after other keys on a blocked page does what it does without frames',
   { skip },
   async () => {
-    for (const keys of [
-      ['a', 'Enter'],
-      ['a', 'Tab', 'Enter'],
-      ['a', 'Shift+Tab', 'Enter'],
-      ['a', 'b', 'Control+Backspace', 'Enter'],
-      ['a', 'Shift+Enter'],
+    for (const [keys, sent, typed] of [
+      [['a', 'Enter'], 1, 'drafta'],
+      [['a', 'Tab', 'Enter'], 0, 'drafta'],
+      [['a', 'Shift+Tab', 'Enter'], 0, 'drafta'],
+      [['a', ' ', 'b', 'Control+Backspace', 'Enter'], 1, 'drafta '],
+      [['ArrowDown', 'Enter'], 0, 'draft'],
     ]) {
       const t = await open();
-      await t.page.evaluate(() => {
-        globalThis.enters = 0;
-        const count = (e) => (globalThis.enters += e.key === 'Enter');
-        for (const type of ['keydown', 'keyup']) document.addEventListener(type, count, true);
-      });
       await draft(t);
       await t.click(3, 350);
       await blockedKeys(t, keys);
       const s = await t.state();
-      assert.deepEqual(
-        [s.sent, s.typed.startsWith('drafta'), s.typed.includes('\n')],
-        [0, true, false],
-        keys.join(),
-      );
-      assert.equal(
-        await t.page.evaluate(() => globalThis.enters),
-        0,
-        `${keys.join()}: the page hears none`,
-      );
-      await t.page.click('#composer');
-      await t.press('Enter');
-      assert.equal((await t.state()).sent, 1, 'the next one is the composer’s own');
+      assert.deepEqual([s.sent, s.typed], [sent, typed], keys.join());
     }
   },
 );
+
+test('a paste on a focused tick is the page’s, as any other', { skip }, async () => {
+  const t = await open();
+  await t.context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: 'https://chatgpt.com',
+  });
+  await t.page.evaluate(() => {
+    globalThis.pasted = [];
+    document.addEventListener('paste', (e) =>
+      globalThis.pasted.push(e.clipboardData.getData('text'), e.isTrusted),
+    );
+    return navigator.clipboard.writeText('from the clipboard');
+  });
+  await t.click(4);
+  await t.press('Control+v');
+  assert.deepEqual(await t.page.evaluate(() => globalThis.pasted), ['from the clipboard', true]);
+});
 
 test('two rails: the arrows go on in the one clicked last', { skip }, async () => {
   const t = await open();
@@ -340,15 +345,12 @@ test('two rails: the arrows go on in the one clicked last', { skip }, async () =
       { side },
     );
   const label = (side) =>
-    railEval(
-      t.page,
+    t.page.evaluate(
       (side) =>
-        document.hasFocus() &&
-        document
-          .querySelector(`chatgpt-butter-nav${side && parent === window ? '[data-side-chat]' : ''}`)
+        [...document.querySelectorAll('chatgpt-butter-nav')]
+          .find((host) => host.hasAttribute('data-side-chat') === side)
           .shadowRoot.activeElement?.getAttribute('aria-label'),
       side,
-      { side },
     );
   for (const side of [false, true]) {
     const { x, y } = await at(side);

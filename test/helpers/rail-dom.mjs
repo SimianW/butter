@@ -49,6 +49,9 @@ export class FakeElement {
   focus() {
     FakeElement.focused = this;
   }
+  blur() {
+    if (FakeElement.focused === this) FakeElement.focused = null;
+  }
   addEventListener(type, callback, options) {
     const listeners = this.listeners.get(type) ?? [];
     listeners.push({ callback, once: options?.once, capture: !!options?.capture });
@@ -119,6 +122,7 @@ export class FakeElement {
     });
   }
   matches(selector) {
+    if (selector === ':focus-visible') return FakeElement.focused === this;
     return selector === '[data-turn-key]' && this.hasAttribute('data-turn-key');
   }
   remove() {
@@ -211,6 +215,10 @@ export class FakeElement {
       // No layout and no dynamic lookup here: nothing under a point.
       elementFromPoint: () => null,
       querySelectorAll: () => [],
+      get activeElement() {
+        const at = FakeElement.focused;
+        return at && [...elements.values()].some((el) => el.contains(at)) ? at : null;
+      },
       append(...children) {
         FakeElement.prototype.append.call(this, ...children);
       },

@@ -90,13 +90,13 @@ test(
 );
 
 test(
-  'a card the keyboard opens on a blocked page has its keys at once, and shows once a click lands',
+  'a card the keyboard opens on a blocked page shows once the page is free, where its keys left it',
   { skip },
   async () => {
     const card = (t) =>
       t.view.evaluate(() => {
         const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
-          row = [...root.querySelectorAll('.bmc .go')].indexOf(root.activeElement);
+          row = [...root.querySelectorAll('.bmc .it')].findIndex((x) => x.matches('.at'));
         return { rows: !!root.querySelector('.card.show.qb'), row };
       });
     for (const keys of [
@@ -120,11 +120,7 @@ test(
         await pause(120);
       }
       if (keys.at(-1) !== 'Enter')
-        assert.deepEqual(
-          await card(t),
-          { rows: false, row: keys.length - 1 },
-          'no rows a click would miss',
-        );
+        assert.deepEqual(await card(t), { rows: false, row: -1 }, 'no rows a click would miss');
       await blocked;
       await Promise.all(struck);
       if (keys.at(-1) === 'Enter') {

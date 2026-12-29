@@ -52,6 +52,7 @@ function setup({ count = 5, hasPrev = false, marks = {}, height = 41 } = {}) {
   const view = {
     jumpTo: (id, b, keyboard) => calls.push(['jumpTo', id, b.key, keyboard]),
     remove: (id, b) => calls.push(['remove', id, b.key]),
+    focused: () => els.card.contains(FakeElement.focused),
     focusStop: (t) => {
       calls.push(['focusStop', t]);
       stops.get(t).focus();

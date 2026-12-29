@@ -8,7 +8,7 @@ import path from 'node:path';
 import { butterDriver } from '../driver/butter.mjs';
 import { headed, repo } from '../runner/chromium.mjs';
 import { answer, question, PARAS } from './fixture.mjs';
-import { afterClip, railEval, railShown, railWait } from '../driver/rail.mjs';
+import { afterClip, railEval, railFocus, railShown, railWait } from '../driver/rail.mjs';
 
 // Presses `chord` as real X input (xtest-keys.py). The X pointer stays on the tab strip (screen y
 // 20, above the page): over the page, its own moves would compete with the harness's hover.
@@ -57,7 +57,8 @@ export function driver({ page, worker, shots }) {
   // The card open on the rail, as the tick's card shows a question's bookmarks (#70): its name, role,
   // meta line and question, rows (`why` and `tag`: the row's "answer changed"), footer, the row box
   // and the focused element.
-  const tickCard = () =>
+  const tickCard = async () => ({ ...(await cardNow()), active: await focused() });
+  const cardNow = () =>
     railEval(page, () => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
         c = root.querySelector('.card'),
@@ -65,8 +66,7 @@ export function driver({ page, worker, shots }) {
         r = c.getBoundingClientRect(),
         text = c.querySelector(':scope > .text'),
         meta = c.querySelector(':scope > .meta'),
-        box = root.querySelector('.bmc .rows'),
-        a = root.activeElement;
+        box = root.querySelector('.bmc .rows');
       const rect = (el) => {
         const q = el.getBoundingClientRect();
         return { x: q.left + q.width / 2, y: q.top + q.height / 2, w: q.width, h: q.height };
@@ -107,7 +107,6 @@ export function driver({ page, worker, shots }) {
         warn: root.querySelector('.bmc .warn')?.textContent ?? null,
         box: box && { client: box.clientHeight, scroll: box.scrollHeight },
         rect: { x: r.left, y: r.top, w: r.width, h: r.height },
-        active: a ? { cls: a.className, label: a.getAttribute('aria-label'), text: a.textContent } : null,
       };
     });
   // The tick's card as a stale bookmark shows it: `stale` when its single row is, `one` that row's
@@ -142,10 +141,7 @@ export function driver({ page, worker, shots }) {
   };
   // The rail's element that has focus: its class, name and text.
   const focused = () =>
-    railEval(page, () => {
-      const a = document.querySelector('chatgpt-butter-nav')?.shadowRoot.activeElement;
-      return a ? { cls: a.className, label: a.getAttribute('aria-label'), text: a.textContent } : null;
-    });
+    railFocus(page, (a) => ({ cls: a.className, label: a.getAttribute('aria-label'), text: a.textContent }));
   // Every bookmark dot in the rail's layer, fading ones too.
   const allDots = () => railEval(page, () => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot').length);
   // The tick's card and the rail beside it, shot as `<shots>/<name>.png`.

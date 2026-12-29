@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { launchRail, mark, pause, sideChat, skip } from './helpers/rail-frame-page.mjs';
 
-/* global document, window, getComputedStyle, MessageChannel, chrome -- run in the page */
+/* global document, window, MutationObserver, getComputedStyle, MessageChannel, chrome -- run in the page */
 
 const deferred = [];
 let rail;
@@ -109,7 +109,8 @@ test(
 );
 
 test(
-  'page scripts can’t read the bookmarks, give the frames a port, or get one',
+  // The ticks' names, which hold the excerpts, are in the page for screen readers, as without frames.
+  'page scripts can’t give the frames a port or get one, nor read or drive what is in them',
   { skip },
   async () => {
     const t = await rail.open({ store: [mark(6, 0)], dots: 1 });
@@ -145,6 +146,73 @@ test(
     assert.deepEqual(seen, { got: [], inside: 'blocked', text: false, listed: 1 });
     assert.equal((await t.rail()).ticks.length, 12, 'the rail goes on');
     assert.equal((await t.tickCard()).shown, true);
+  },
+);
+
+test(
+  'the rail stands there at once in a chat that opens, and fades in only when it comes back',
+  { skip },
+  async () => {
+    const t = await rail.open();
+    const { page } = t;
+    // Counts the fades of the rail in the page and in the frame, from their first script on. The page has
+    // the questions a while before it shows their chat, as ChatGPT does: the frames are ready by then.
+    await page.addInitScript(() => {
+      globalThis.fades = 0;
+      const hide = Object.assign(document.createElement('style'), {
+        id: 'hide',
+        textContent: '.thread-scroll-container { display: none }',
+      });
+      new MutationObserver((_, o) => {
+        if (!document.head) return;
+        o.disconnect();
+        document.head.append(hide);
+      }).observe(document, { childList: true, subtree: true });
+      const seen = new WeakSet();
+      new MutationObserver(() => {
+        const root = document.querySelector('chatgpt-butter-nav')?.shadowRoot;
+        if (!root || seen.has(root)) return;
+        seen.add(root);
+        root.addEventListener('transitionrun', (e) => {
+          if (e.target.className.split(' ')[0] === 'rail') globalThis.fades++;
+        });
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.reload();
+    await pause(700);
+    await page.evaluate(() => document.querySelector('#hide').remove());
+    const { railFrame } = await import('../lab/harness/driver/rail.mjs');
+    await t.wait(
+      () =>
+        document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelectorAll('.tick')
+          .length === 12,
+    );
+    await pause(500);
+    const view = await railFrame(page);
+    const fades = async () => [
+      await page.evaluate(() => globalThis.fades),
+      await view.evaluate(() => globalThis.fades),
+    ];
+    assert.deepEqual(await fades(), [0, 0], 'the first time');
+    // No fade is even possible until the rail goes: a frame that draws late, on a busy machine, would
+    // else fade in after it has taken over from the page.
+    if (t.framed)
+      assert.equal(
+        await view.evaluate(() => {
+          const root = document.querySelector('chatgpt-butter-nav').shadowRoot;
+          return getComputedStyle(root.querySelector('.rail')).transitionDuration;
+        }),
+        '0s',
+      );
+    const width = (px) =>
+      page.evaluate((px) => {
+        document.querySelector('.thread-scroll-container').style.width = px;
+      }, px);
+    await width('500px');
+    await pause(500);
+    await width('');
+    await pause(500);
+    assert.equal((await fades())[1], 2, 'out and in again, as the chat gets narrow and wide');
   },
 );
 

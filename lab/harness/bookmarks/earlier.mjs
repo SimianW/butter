@@ -3,7 +3,7 @@
 // chat opens with questions 8 to 12; each earlier page, served 300 ms after it is asked for, brings
 // two more), and store rows made with `seed`.
 import { answer, row, TURNS } from './fixture.mjs';
-import { railEval, railWait } from '../driver/rail.mjs';
+import { railEval, railFocus, railWait } from '../driver/rail.mjs';
 
 export const FIRST = 7;
 export const scene = { first: FIRST, pageDelay: 300 };
@@ -19,7 +19,8 @@ export const LATEST = seed(10, 0, 100),
 export function earlier({ page, open, serve, seedStore }) {
   // The rail: the three dots (their row, the leftmost one's left edge, their name), the dot beside
   // them (#72), the questions' dots with their ticks' names, and the card.
-  const state = () =>
+  const state = async () => ({ ...(await drawn()), active: await railFocus(page, (a) => ({ cls: a.className, label: a.getAttribute('aria-label'), text: a.textContent })) });
+  const drawn = () =>
     railEval(page, () => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
         more = root.querySelector('.more'),
@@ -43,7 +44,6 @@ export function earlier({ page, open, serve, seedStore }) {
         });
       const card = root.querySelector('.card'),
         bmc = root.querySelector('.bmc'),
-        a = root.activeElement,
         cs = getComputedStyle(card);
       return {
         more: !more.hidden,
@@ -88,7 +88,6 @@ export function earlier({ page, open, serve, seedStore }) {
           })),
           rect: rect(card),
         },
-        active: a ? { cls: a.className, label: a.getAttribute('aria-label'), text: a.textContent } : null,
       };
     });
   // The dot beside question `turn`'s tick (0 = the chat's first question), among those loaded.

@@ -13,8 +13,8 @@
       --shadow: 0 10px 30px rgb(0 0 0 / .5), 0 1px 3px rgb(0 0 0 / .3);
       --hoverbg: rgb(255 255 255 / .08); --dot: #e3c766; }
     .rail { position: absolute; top: 0; right: 0; width: ${RAIL_W}px; box-sizing: border-box; padding: ${PAD}px 6px;
-      transform: translate(calc(-1 * var(--r)), var(--y)); opacity: 0; pointer-events: none; will-change: transform;
-      transition: opacity .3s; }
+      transform: translate(calc(-1 * var(--r)), var(--y)); opacity: 0; pointer-events: none; will-change: transform; }
+    :host([data-fades]) .rail { transition: opacity .3s; }
     :host([data-on]) .rail { opacity: 1; pointer-events: auto; }
     .pill { position: absolute; inset: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow);
       opacity: 0; transform: scaleX(.4); transform-origin: right center;
@@ -24,7 +24,7 @@
       width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .more { box-sizing: border-box; height: ${MORE_H}px; gap: 3px; padding-right: 2px; }
     .more i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .35; transition: opacity .2s; }
-    .more:hover i, .more.over i, .more:focus-visible i { opacity: 1; }
+    .more:hover i, .more.over i, .more.ring i, .more:focus-visible i { opacity: 1; }
     .more.busy i { animation: dots .7s ease-in-out infinite alternate; }
     .more.busy i:nth-child(2) { animation-delay: .15s; }
     .more.busy i:nth-child(3) { animation-delay: .3s; }
@@ -35,7 +35,7 @@
     @keyframes dots { from { opacity: 1; } to { opacity: .2; } }
     .bar { position: relative; width: 12px; height: ${BAR_H}px; border-radius: 2px; background: currentColor;
       opacity: ${REST.o}; transform-origin: right center; }
-    button:focus-visible { outline: 2px solid #10a37f; outline-offset: -1px; border-radius: 4px; }
+    button.ring, button:focus-visible { outline: 2px solid #10a37f; outline-offset: -1px; border-radius: 4px; }
     .rail.pressed button:focus-visible { outline: none; }
     .rail.pressed .more:not(:hover, .over):focus-visible i { opacity: .35; }
     .marks { position: absolute; inset: 0; pointer-events: none; }
@@ -64,14 +64,14 @@
     .bare .bmc { margin-top: 2px; padding-top: 0; border-top: 0; }
     .rows { margin: 0 -6px; max-height: calc(var(--rows) * (8px + 1.45em)); overflow-y: auto; overscroll-behavior: contain; }
     .it { display: flex; align-items: center; border-radius: 6px; }
-    .it:hover, .it.over, .it:focus-within { background: var(--hoverbg); }
+    .it:hover, .it.over, .it.at, .it:focus-within { background: var(--hoverbg); }
     .it .go { flex: 1; min-width: 0; justify-content: flex-start; gap: 7px; padding: 4px 6px; }
     .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bmc .it .x { display: none; width: 18px; height: 18px; margin: 0 6px 0 1px; border-radius: 6px; place-items: center;
       justify-content: center;
       color: var(--muted); flex: none; }
-    .bmc .it:hover .x, .bmc .it.over .x, .bmc .it:focus-within .x { display: grid; }
-    .bmc .it .x:hover, .bmc .it .x.over, .bmc .it .x:focus-visible { background: var(--hoverbg); color: inherit; }
+    .bmc .it:hover .x, .bmc .it.over .x, .bmc .it.at .x, .bmc .it:focus-within .x { display: grid; }
+    .bmc .it .x:hover, .bmc .it .x.over, .bmc .it .x.ring, .bmc .it .x:focus-visible { background: var(--hoverbg); color: inherit; }
     .x svg { width: 10px; height: 10px; }
     .it.stale .go, .it.wait .go { color: var(--muted); }
     .why { font-size: 11px; color: var(--muted); flex: none; }
@@ -90,7 +90,7 @@
     @keyframes spin { to { transform: rotate(1turn); } }
     .text { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
       white-space: pre-wrap; overflow-wrap: anywhere; }
-    @media (prefers-reduced-motion: reduce) { .rail, .pill, .cardpos, .card { transition: none; } .wspin, .tick.busy .bar, .more.busy i, .bdot.new { animation: none; }
+    @media (prefers-reduced-motion: reduce) { :host([data-fades]) .rail, .pill, .cardpos, .card { transition: none; } .wspin, .tick.busy .bar, .more.busy i, .bdot.new { animation: none; }
       .bdot.gone { transition: none; } }`;
   globalThis.ButterRailStyle = CSS;
   if (typeof module !== 'undefined') module.exports = CSS;

@@ -333,6 +333,22 @@ test('the tick under a y: the three dots above the first tick while history is u
   assert.equal(r.m.indexAt(400), -2, 'off: no tick');
 });
 
+test('the stop under a press: a tick or the three dots, none on the padding or with the rail off', () => {
+  const r = rail({ count: 3, hasPrev: true });
+  const t = r.m.tickY(0) - (r.m.tickY(1) - r.m.tickY(0)) / 2, // the first tick's top
+    end = 2 * r.m.tickY(2) - r.m.tickY(1) - (r.m.tickY(1) - r.m.tickY(0)) / 2;
+  assert.deepEqual(
+    [t - 17, t - 16, t - 1, t, end - 1, end].map((y) => r.m.stopAt(20, y)),
+    [null, EARLIER, EARLIER, 0, 2, null],
+  );
+  assert.deepEqual(
+    [5, 6, 45, 46].map((x) => r.m.stopAt(x, t)),
+    [null, 0, 0, null],
+  );
+  r.m.hide();
+  assert.equal(r.m.stopAt(20, t), null);
+});
+
 test('the busy tick follows the jump; the rail turns on at a 560 px chat', () => {
   const r = rail();
   r.m.journey({ busy: 'q2' });

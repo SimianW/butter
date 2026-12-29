@@ -107,7 +107,9 @@ export default [
         ButterRailCard: 'readonly', // rail/card.js
         ButterRailView: 'readonly', // rail/view.js
         ButterRailOverCard: 'readonly', // rail/over-card.js
+        ButterRailGuard: 'readonly', // rail/guard.js
         ButterRailInput: 'readonly', // rail/input.js
+        ButterRailKeys: 'readonly', // rail/keys.js
         ButterRailHello: 'readonly', // rail/hello.js
       },
     },

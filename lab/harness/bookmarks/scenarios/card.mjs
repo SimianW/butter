@@ -162,7 +162,8 @@ export default {
     for (let k = 0; k < 30; k++) {
       f = await focused();
       if (f?.cls.startsWith('tick') && f.label.startsWith(Q7)) break;
-      await page.keyboard.press('ArrowDown');
+      // Tab may come in at any tick: with a frame the page has not had the click in the card.
+      await page.keyboard.press(parseInt(f?.label?.match(/question (\d+)/)?.[1] ?? 0, 10) > 7 ? 'ArrowUp' : 'ArrowDown');
     }
     await page.waitForTimeout(250);
     c = await tickCard();

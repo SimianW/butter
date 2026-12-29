@@ -1,17 +1,19 @@
 // Isolated world. Where the rail's view runs (`ButterRailFrames`), for rail/rail.js. The host in
-// ChatGPT's page holds three transparent frames of the extension:
+// ChatGPT's page holds the page's own view (rail/view.js) and, above it, three transparent frames of the
+// extension:
 // - the rail frame (rail/frame.html), a strip as high as the window at the rail's side of the chat, wide
 //   enough for the widest card and its shadow. It draws the whole rail and never takes the pointer;
 // - two pointer sheets above it (rail/sheet.html), which do: one exactly over the rail, and one exactly
 //   over the card while that has bookmark rows. All around them the pointer is the chat's.
 // They run in the extension's process and talk over ports of their own, so a hover needs nothing of the
-// page, which may be blocked. This module gives the frames their ports (rail/hello.js), places them,
-// and gives the page the input it would have had (rail/input.js).
+// page, which may be blocked. The page's own view draws the rail until the frame has drawn the same
+// (`take`), and stays there unseen (`data-unseen`): it has the focus and the keys (rail/keys.js). This
+// module gives the frames their ports (rail/hello.js), places them, gives the page the presses it would
+// have had (rail/input.js), and keeps a press and the keys after it in order (rail/guard.js).
 // Once up, all are watched, the sheets through the rail frame (`ping`): a visible rail whose sheet is
 // gone would take no clicks. A frame that loads afresh (moved in the page, or "Reload frame") starts all again.
 // When the frames can't be used (there is no extension page to load, as in an incognito tab, they do
-// not answer within WAIT ms, or their process is gone), the view is drawn in the page instead, over the
-// same messages.
+// not answer within WAIT ms, or their process is gone), the page's view goes on drawing, or does again.
 (() => {
   const WAIT = 3000, // ms for the frames to say hello
     START = 12000, // for their first answer after it
@@ -19,24 +21,40 @@
     STEP = 100, // of all three
     ORPHAN = 5000; // between pings once no connection can tell of a frame's end
   const STARTS = 4; // sets of frames to try in a page's life
+  const CLOSE = 5, // ms the two clocks are to be known to, asked for this many times at most
+    TRIES = 8;
   const CARD_W = 320, // the widest card (.card in rail/style.js)
     SHADOW = 48; // px beside the rail and the card that their shadows need at most
   const CSS = `
     iframe { position: fixed; border: 0; background: transparent; color-scheme: light; pointer-events: none; }
     .frame { top: 0; height: 100vh; }
-    :host([data-on]) .sheet.up { pointer-events: auto; }
+    :host(:not([data-unseen])) .frame { opacity: 0; }
+    :host([data-unseen]) .rail, :host([data-unseen]) .cardpos { opacity: 0 !important; transition: none !important; will-change: auto; }
+    :host([data-unseen]) .rail *, :host([data-unseen]) .cardpos * { animation: none !important; transition: none !important; }
+    :host([data-on][data-unseen]) .sheet.up { pointer-events: auto; }
+    .sheet.hushed { pointer-events: none !important; }
     :host([data-drag]) iframe { pointer-events: none !important; }`;
   let slots = 0; // the frames of this tab's rails, by their URL's hash
 
-  // `host`, `root`: the rail's host in the page and its shadow root. `connect(port)`: the view is up;
-  // the page half's facts and messages go to `port`. `hear(message)`: one of the view's intents.
-  function ButterRailFrames({ host, root, connect, hear }) {
+  // The two ends of a port within this script: a message arrives at once.
+  const pair = () => {
+    const a = {},
+      b = {};
+    a.postMessage = (data) => b.onmessage({ data });
+    b.postMessage = (data) => a.onmessage({ data });
+    return [a, b];
+  };
+
+  // `host`, `root`: the rail's host in the page and its shadow root. `connect(port, view)`: a view is up
+  // (`page` or `frame`): the page half's facts and messages go to `port`, until `disconnect(port)`.
+  // `hear(message)`: one of a view's intents.
+  function ButterRailFrames({ host, root, connect, disconnect, hear }) {
     const { RAIL_W } = globalThis.ButterRailModel,
       { isReaderInput } = globalThis.ButterLeaveGesture;
     let frame = null, // the rail frame, or null without one
       sheets = null, // { rail, card }
-      up = false, // all have answered: the view is in the frame
-      port = null, // the view's
+      up = false, // all have answered: the frame's view hears the facts
+      port = null, // the frame's view's
       timer = 0, // waits for the frames' hello, or for an answer to a ping
       card = null, // the bookmark card: { n, box }
       over = null; // whether the page last saw the pointer on it; null: the frames have the pointer
@@ -44,7 +62,9 @@
     // ---- The pointer on a bookmark card before its sheet is there, as while the page was busy.
     // When the pointer came to a frame, on the machine's clock. The page hears of its last moves before
     // that afterwards, in its next frame or once it is no longer busy: they say nothing of now.
-    let came = 0;
+    let came = 0,
+      skew = 0, // the frames' clock less the page's
+      slack = Infinity; // and how far off that may be
     const late = (e) => performance.timeOrigin + e.timeStamp <= came + 1;
     const onCard = (e) => {
       if (late(e)) return;
@@ -82,33 +102,67 @@
     };
     // The pointer is over the page: it has left the rail. (The sheet says so itself, unless the event
     // got lost.) One look per visit.
-    let visit = 0,
-      gone = false; // the focus, by a key of the rail's
+    let visit = 0;
     const away = (e) => {
-      if (late(e)) return;
+      if (late(e) || e.composedPath?.().includes(host)) return;
       removeEventListener('pointermove', away, { capture: true });
-      port.postMessage({ type: 'away', visit, at: performance.timeOrigin + e.timeStamp });
+      port.postMessage({ type: 'away', visit, at: performance.timeOrigin + e.timeStamp + skew });
       visit = 0;
     };
     const own = {
       card: cardAt,
       reach(m) {
         over = null;
-        came = m.at ?? 0;
+        came = (m.at ?? 0) - skew;
         if (m.visit && !visit) addEventListener('pointermove', away, { capture: true });
         visit = m.visit ?? visit;
+        if (m.visit) {
+          view.hold(false);
+          guard.sheetHas(true, came);
+        }
         hear(m);
       },
-      input({ event, n, after }) {
-        const was = document.activeElement;
-        ButterRailInput.replay(host, event, after);
-        // Whether a key moved the focus out of the frame. The page may not have seen yet that it is in
-        // there: what had it before and has it still did not get it from this key.
-        const now = document.activeElement;
-        if (now === host) gone = false;
-        else if (now !== was) gone = true;
-        if (n) port.postMessage({ type: 'typed', n, moved: gone });
+      input: ({ event }) => ButterRailInput.replay(host, event),
+      press: (m) => guard.press({ ...m, at: m.at - skew }),
+      answer: (m) => guard.answer(m),
+      left: (m) => guard.sheetHas(false, m.at - skew),
+      drop: () => view.keys.drop(),
+      hold: () => view.hold(true),
+      drawn(m) {
+        take();
+        hear(m);
       },
+    };
+
+    // ---- The page's own view, there from the start.
+    const [mine, its] = pair();
+    mine.onmessage = ({ data }) => {
+      // Where its card is: nobody has to make room for it.
+      if (data.type === 'card') mine.postMessage({ type: 'card', n: data.n });
+      else hear(data);
+    };
+    const view = ButterRailView({
+      host,
+      root,
+      port: its,
+      tell: (type, fields) => port?.postMessage({ type, ...fields }),
+    });
+    const taken = () => host.hasAttribute('data-unseen');
+    const guard = ButterRailGuard({
+      host,
+      keys: view.keys,
+      sheet: () => (taken() && host.hasAttribute('data-on') ? sheets.rail : null),
+      ask: (n) => port?.postMessage({ type: 'ask', n }),
+      hush: (on) => sheets?.rail.classList.toggle('hushed', on),
+      slack: () => slack,
+    });
+    // The frame has drawn the rail: it goes on from here, in one and the same frame of the page.
+    const take = () => {
+      if (taken()) return;
+      host.setAttribute('data-unseen', '');
+      sheets.rail.classList.add('up');
+      guard.placed();
+      view.see(false);
     };
 
     // Escape in the page puts the three dots' card away.
@@ -125,10 +179,6 @@
     for (const type of ['dragleave', 'drop', 'dragend'])
       addEventListener(type, drag(false), { capture: true });
 
-    const listen = (p, more = {}) => {
-      port = p;
-      p.onmessage = ({ data }) => (more[data.type] ?? own[data.type] ?? hear)(data);
-    };
     // `then()` after `ms` in which the page could have heard an answer: counted in short steps, so that a
     // stall, after which a timer can be due before the answer that came meanwhile is read, is one step.
     const wait = (ms, then) => {
@@ -148,18 +198,15 @@
       removeEventListener('pointermove', onCard, { capture: true });
       removeEventListener('pointermove', away, { capture: true });
       for (const el of [frame, ...Object.values(sheets ?? {})]) el?.remove();
-      frame = sheets = card = null;
+      if (port) disconnect(port);
+      frame = sheets = card = port = null;
       up = false;
       visit = 0;
-    };
-
-    // ---- The view in the page.
-    const local = () => {
-      clear();
-      const { port1, port2 } = new MessageChannel();
-      ButterRailView({ host, root, port: port2 });
-      listen(port1);
-      connect(port1);
+      slack = Infinity;
+      guard.reset();
+      if (!taken()) return;
+      host.removeAttribute('data-unseen');
+      view.see(true);
     };
 
     // ---- The view in the frames.
@@ -172,28 +219,33 @@
       let url;
       try {
         url = (file) => chrome.runtime.getURL(file);
-        if (new URL(url('')).protocol !== 'chrome-extension:') return local();
+        if (new URL(url('')).protocol !== 'chrome-extension:') return clear();
         // An incognito tab has no process for a page of an extension that also runs outside.
-        if (chrome.extension?.inIncognitoContext || ++starts > STARTS) return local();
+        if (chrome.extension?.inIncognitoContext || ++starts > STARTS) return clear();
       } catch {
-        return local(); // no extension, or one reloaded since this page opened
+        return clear(); // no extension, or one reloaded since this page opened
       }
-      const { port1: page, port2: view } = new MessageChannel(),
+      const { port1: page, port2: theirs } = new MessageChannel(),
         toRail = new MessageChannel(), // the rail frame's ports to the sheets
         toCard = new MessageChannel();
       const { origin } = new URL(url('')); // the extension's own: a frame navigated elsewhere hears nothing
       let pings = 0, // how often the frames were asked
+        sent = 0, // when they were last
         fresh = false; // a frame said hello again, as another document
       const links = new Set(); // the frames' connections
       // Is each frame there? The page asks the rail frame, which asks the sheet.
       const check = () => {
-        if (!up) return;
+        if (port !== page) return; // not up yet, or no longer the frames there are
         wait(ANSWER, lost);
+        ping();
+      };
+      const ping = () => {
+        sent = performance.now();
         page.postMessage({ type: 'ping', n: ++pings });
       };
       // A frame that did not answer: begin again if another document came up in it, else do without.
       const lost = () => {
-        if (!fresh) return local();
+        if (!fresh) return clear();
         clear();
         framed();
       };
@@ -202,12 +254,21 @@
         clearTimeout(timer);
         timer = 0;
         fresh = false;
-        if (!up) {
-          up = true;
-          sheets.rail.classList.add('up');
-          listen(page, { pong });
-          connect(page);
+        // Two clocks may differ by more than the time between a press and a key; the quickest answer
+        // tells best by how much.
+        const now = performance.now(),
+          off = (now - sent) / 2;
+        if (off < slack) {
+          slack = off;
+          skew = m.at - performance.timeOrigin - (now + sent) / 2;
         }
+        if (slack > CLOSE && pings < TRIES) setTimeout(check, ANSWER);
+        if (up) return;
+        up = true;
+        port = page;
+        page.onmessage = ({ data }) =>
+          data.type === 'pong' ? pong(data) : (own[data.type] ?? hear)(data);
+        connect(page, 'frame');
       };
       const make = (name, file, ports) => {
         const el = document.createElement('iframe'),
@@ -243,7 +304,7 @@
         // They have said hello, so they are there, though perhaps busy; one that dies loses its
         // connection, which ends the wait.
         wait(START, lost);
-        page.postMessage({ type: 'ping', n: ++pings });
+        ping();
       };
       const connected = (connection) => {
         if (connection.name === 'butter-rail') connection.onMessage.addListener(hello);
@@ -270,27 +331,41 @@
         stop = nothing;
       };
       const all = [];
-      all.push(make('frame', 'rail/frame.html', [view, toRail.port1, toCard.port1]));
+      all.push(make('frame', 'rail/frame.html', [theirs, toRail.port1, toCard.port1]));
       all.push(make('rail', 'rail/sheet.html', [toRail.port2]));
       all.push(make('card', 'rail/sheet.html', [toCard.port2]));
       frame = all[0].el;
       sheets = { rail: all[1].el, card: all[2].el };
-      frame.setAttribute('aria-label', 'Butter');
-      for (const el of Object.values(sheets)) {
+      // The names and the focus are the page's own view's.
+      for (const el of [frame, ...Object.values(sheets)]) {
         el.setAttribute('aria-hidden', 'true');
         el.tabIndex = -1;
       }
+      // For a frame or two after a sheet comes, Chrome still sends the page what lands on it.
+      for (const type of ['mousedown', 'click'])
+        sheets.rail.addEventListener(type, (e) =>
+          view.stray(e, sheets.rail.getBoundingClientRect().left),
+        );
+      sheets.card.addEventListener('mousedown', (e) => e.preventDefault());
       kept.observe(root, { childList: true });
       if (last) place(...last);
       chrome.runtime.onConnect.addListener(connected);
-      wait(WAIT, local);
+      wait(WAIT, clear);
     };
 
     // The rail's seat (rail/model.js `seat`) at pixel ratio `dpr`: puts the frames there, on whole
     // device pixels.
     const place = (seat, dpr) => {
+      const { y, height, right } = seat,
+        was = last?.[0];
+      if (
+        !host.hasAttribute('data-on') ||
+        was?.y !== y ||
+        was.height !== height ||
+        was.right !== right
+      )
+        guard.placed();
       last = [seat, dpr];
-      const { y, height, right } = seat;
       if (!frame) return;
       edge = right > SHADOW ? Math.floor((right - SHADOW) * dpr) / dpr : 0;
       const width = right - edge + RAIL_W + 8 + CARD_W + SHADOW;
@@ -298,6 +373,7 @@
       put(sheets.rail, { right, top: y, width: RAIL_W, height });
     };
 
+    connect(mine, 'page');
     return {
       start: framed,
       place,

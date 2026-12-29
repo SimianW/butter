@@ -54,9 +54,10 @@ new machine. Off this Linux box (Windows or macOS), start Chrome with
 
 ## The rail in a harness
 
-The rail is drawn in a frame of the extension, not in the page: read and drive it through
-`harness/driver/rail.mjs`, whose header says where each part is. DevTools input has two quirks there:
-it sends no leave event when the pointer goes from a frame to the page, and after a screenshot with
+The reader sees the rail in a frame of the extension; the page has the same ticks, unseen, for the
+focus and the keys. Read and drive it through `harness/driver/rail.mjs`, whose header says where each
+part is. DevTools input has two quirks there: the page and the frames hear nothing as the pointer goes
+from one to the other (real input tells the page both ways), and after a screenshot with
 `clip` the pointer misses the frames until the page next draws (`afterClip`). Scripts for the live lab
 that still read the page's `chatgpt-butter-nav` for ticks need the same change before their next run.
 

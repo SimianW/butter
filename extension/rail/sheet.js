@@ -4,9 +4,8 @@
 // while that has bookmark rows (`card`). Each pointer event goes straight to the rail frame
 // (rail/frame.js) over a port of the sheet's own, with its place in the sheet: the page has no part in
 // it and may be blocked.
-// A press on the rail focuses its sheet, as Chrome does by itself, and the rail frame then takes the
-// focus to the pressed tick: so the keyboard has left ChatGPT's composer either way, and a key struck in
-// between goes on to the tick. A press on the card moves no focus.
+// A press moves no focus here, so the keyboard stays with ChatGPT's page, which gives the focus to the
+// pressed tick (rail/guard.js) and asks whether there was a press before a key (`ask`).
 // The card's sheet scrolls in place of the card's list of rows (`rows`: its box, its full height and
 // where it is), so that the wheel, a finger and the scrollbar work on it as they do on any list.
 // A file dragged over a sheet is not dropped there, which would open it.
@@ -22,22 +21,18 @@ ButterRailHello((port) => {
   root.addEventListener('pointerenter', send('enter'));
   root.addEventListener('pointerleave', send('leave'));
   addEventListener('pointermove', send('move'));
-  addEventListener('mousedown', (e) => {
-    if (card) e.preventDefault();
-    send('press')(e);
-  });
   for (const type of ButterRailInput.POINTER)
     addEventListener(type, (e) => port.postMessage({ input: ButterRailInput.pack(e) }));
+  addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    send('press')(e);
+  });
   addEventListener('click', send('click'));
-  for (const type of ButterRailInput.KEYS)
-    addEventListener(type, (e) => {
-      e.preventDefault();
-      port.postMessage({ key: ButterRailInput.pack(e) });
-    });
   for (const type of ['dragover', 'drop']) addEventListener(type, (e) => e.preventDefault());
   rows.addEventListener('scroll', () => port.postMessage({ type: 'scroll', top: rows.scrollTop }));
   const hear = {
     ping: ({ n }) => port.postMessage({ type: 'pong', n }), // the page asks, through the rail frame
+    ask: ({ n }) => port.postMessage({ type: 'answer', n }), // after every press before it
     cursor: ({ cursor }) => (root.style.cursor = cursor),
     rows({ box, full, top }) {
       rows.hidden = !box;

@@ -1,6 +1,10 @@
-// The rail's view (`ButterRailView`): everything the reader sees and touches of the rail. It runs in the
-// rail frame (rail/frame.html, a page of the extension with its own process, so it keeps moving while
-// ChatGPT blocks the page), or, when that frame can't be used, in the page itself (rail/frames.js).
+// The rail's view (`ButterRailView`): everything the reader sees and touches of the rail. It runs twice
+// (rail/frames.js):
+// - in the rail frame (rail/frame.html, a page of the extension with its own process, so it keeps
+//   moving while ChatGPT blocks the page): it draws, and has the pointer through the pointer sheets
+//   (`overCard`). Nothing there ever takes the focus;
+// - in ChatGPT's page, where its ticks and rows hold the focus and the names screen readers read. It
+//   draws too, and has the pointer, until the frame does (`see`), and again if the frame is lost.
 // It is the DOM adapter of a rail presentation model of its own (rail/model.js), which it feeds with
 // the facts the page half (rail/rail.js) posts and with the pointer; it builds the DOM in `root`, the
 // shadow root of `host` (its CSS: rail/style.js), patches the rail, its ticks, the three dots and the
@@ -11,8 +15,8 @@
 // - `state`: the facts that changed (rail/rail.js `facts` lists them);
 // - `found {id, keyboard}`: an earlier trip's bookmark is under question `id` now;
 // - `away {visit, at}`: the pointer is over the page since that visit to the rail, seen at time `at`;
-// - `escape`: Escape was pressed in the page;
-// - `typed {n, moved}`: the page has had key `n`; `moved`: that moved the focus there (rail/frame.js);
+// - `escape`: Escape was pressed in the page; `keys`: who holds the keyboard there (rail/keys.js);
+//   `clicked`: the pointer clicked a tick there;
 // - `card {n, over}`: the page has seen card report `n`; `over`, when given: the pointer came onto the
 //   card, or left it, before the card took the pointer;
 // - `ping {n}`: are the view and its sheets still there? (`pong {n}`);
@@ -21,17 +25,22 @@
 // - `go {id}`, `earlier`, `bookmark {id, key, keyboard}`: a jump, numbered `n`: its look shows at
 //   once, before the page answers, and holds until a `jump` fact acknowledges `n`;
 // - `remove {id, key}`; `reach {visit, at}`: the pointer (at time `at`) or focus came to the rail or its
-//   card, by the pointer on the rail for the `visit`-th time;
+//   card, by the pointer on the rail for the `visit`-th time; `left {at}`: it left the rail;
+// - `press {id, at}`: the pointer pressed that stop (null: beside them), which takes the focus in the
+//   page; `drop`: the card the keyboard opened is gone; `hold`: a click put the card away until the
+//   pointer comes back, for the keyboard too;
 // - `card {n, box}`: where the card that takes the pointer is, or null;
 // - `drawn {ticks}`: how many ticks it drew; `boxes {n, ticks}`.
-// test/rail.test.mjs drives it with the page half; test/rail-frame-chromium.test.mjs in Chromium.
+// test/rail.test.mjs drives it with the page half; test/rail-frame-*-chromium.test.mjs in Chromium.
 (() => {
   const { EARLIER, RAIL_W } = globalThis.ButterRailModel;
   const CARD_GAP = 8; // between the rail and its card (.cardpos in rail/style.js)
 
-  // `alive()`: answers a `ping` (by itself, `pong`); `typed(message)`: the page's answer to a key;
-  // `overCard`: in the frame, the card's pointer sheet (rail/over-card.js).
-  function ButterRailView({ host, root, port, alive = null, typed = () => {}, overCard = null }) {
+  // `alive()`: answers a `ping`; `overCard`: the card's pointer sheet (rail/over-card.js): both in the
+  // frame. `tell(type, fields)`: in the page, what the frame's view has to hear of this one.
+  function ButterRailView({ host, root, port, alive = null, overCard = null, tell = () => {} }) {
+    const framed = !!overCard;
+    let draws = true; // in the page only while no frame does
     // What the model reads of a conversation; the conversations themselves are the page half's.
     const convs = { items: [], hasPrev: false };
     const model = ButterRailModel(convs);
@@ -50,6 +59,7 @@
       chat = null, // which conversation the questions are of
       seat = null, // { box, vw, dpr, right }: where the chat is, and the frame's own right edge
       lit = [],
+      stood = null, // the chat whose rail has shown
       top = 0; // the rail's top
 
     // ---- Intents that jump. The clicked tick blinks at once; the page's answer replaces that look.
@@ -59,7 +69,7 @@
     const ask = (type, fields, look) => {
       model.journey({ flying: true, pinned: true, busy: null, wait: null, ...look });
       if (look.active != null) model.setActive(look.active);
-      post(type, { ...fields, n: ++asked });
+      post(type, { ...fields, n: ++asked, view: framed ? 'frame' : 'page' });
       drawJump();
     };
     const drawJump = () => {
@@ -72,18 +82,26 @@
       kick();
     };
     const answered = () => {
-      if (!jump || jump.ack < asked) return;
+      if (!jump || jump.ack[framed ? 'frame' : 'page'] < asked) return;
       const { flying, pinned, busy, wait, active } = jump;
       model.journey({ flying, pinned, busy, wait });
       model.setActive(active);
       drawJump();
     };
+    // The click starts the trip: put the card away until the pointer comes back to the rail.
+    const hold = () => {
+      model.hold(true);
+      if (framed) post('hold');
+    };
+    const clicked = () => {
+      card.show(-2);
+      hold();
+    };
     // Stop `i` (EARLIER: the three dots) was clicked, by the pointer or the keyboard.
     const click = (i, pointer) => {
-      // The click starts the trip: put the card away until the pointer comes back to the rail.
       if (pointer) {
-        card.show(-2);
-        model.hold(true);
+        clicked();
+        if (!draws) tell('clicked');
       }
       const id = model.qs[Math.max(i, 0)]?.id;
       if (id == null) return;
@@ -98,10 +116,11 @@
         );
       const i = model.index(id);
       if (i == null) return;
-      if (keyboard) ticks[i]?.focus();
+      if (keyboard) keys.focusStop(i);
       card.show(-2);
       if (!keyboard) {
-        model.hold(true);
+        hold();
+        if (!draws) tell('clicked');
         if (!model.pointing) rail.classList.remove('hot');
       }
       ask('bookmark', { id, key: b.key, keyboard }, { busy: id, active: id });
@@ -142,17 +161,8 @@
         card.show(-2);
         kick();
       },
-      // A press focuses the stop under it, as a button does by itself, and without the ring the keyboard
-      // gives it; on the rail's padding, none.
-      press(x, y) {
-        const h = ticks.length * parseFloat(host.style.getPropertyValue('--pitch')),
-          { PAD, MORE_H } = ButterRailModel,
-          first = top + PAD + (more.hidden ? 0 : MORE_H);
-        const hit = x >= 6 && x < RAIL_W - 6 && y >= top + PAD && y < first + h;
-        rail.classList.add('pressed');
-        if (hit) stopAt(model.indexAt(y))?.focus();
-        else root.activeElement?.blur();
-      },
+      // A press gives the focus to the stop under it, as on any button.
+      press: (x, y, at) => post('press', { id: keys.idAt(model.stopAt(x, y)), at }),
       click: (y) => click(model.indexAt(y), true),
     };
     rail.addEventListener('pointerenter', (e) => pointer.enter(clock(e)));
@@ -164,40 +174,14 @@
       else pointer.click(e.clientY);
     });
 
-    // ---- Focus and keys. Arrows walk the earlier-history dots and the ticks. ArrowLeft on one that
-    // holds bookmarks enters its card (#70, #72).
-    const stopAt = (t) => (t === EARLIER ? more : ticks[t]);
-    const railKey = (key, target) => {
-      const stops = [...(more.hidden ? [] : [more]), ...ticks],
-        at = stops.indexOf(target);
-      if (at < 0) return false;
-      const k = model.railKey(
-        key,
-        target === more ? EARLIER : ticks.indexOf(target),
-        at,
-        stops.length,
-      );
-      if (!k) return false;
-      if (k.card == null) stops[k.stop].focus();
-      else card.enter(k.card);
-      return true;
-    };
-    const outside = (el) => !el || !(rail.contains(el) || card.holds(el));
-    rail.addEventListener('focusin', (e) => {
-      if (outside(e.relatedTarget)) post('reach');
-      card.show(e.target === more ? EARLIER : ticks.indexOf(e.target));
-    });
-    rail.addEventListener('focusout', (e) => {
-      if (!model.pointing && !card.holds(e.relatedTarget)) card.show(-2);
-    });
-    rail.addEventListener('keydown', (e) => {
-      if (railKey(e.key, e.target)) e.preventDefault();
-    });
-    const anyKey = (e) => {
-      rail.classList.remove('pressed');
-      card.escape(e);
-    };
-    addEventListener('keydown', anyKey, { capture: true });
+    // ---- Focus and keys: rail/keys.js.
+    const keys = ButterRailKeys(
+      {
+        ...{ root, rail, more, model, post, tell },
+        ...{ bmc: $('.bmc'), cardEl: $('.card'), ticks: () => ticks, card: () => card },
+      },
+      framed,
+    );
 
     // ---- The card, and where it takes the pointer. The page gives the frame the pointer there, so it
     // hears of each change; until it has seen the last one, a card the pointer left stays.
@@ -214,6 +198,7 @@
     const report = () => {
       const box = cardBox();
       overCard?.lay(card.waiting ? null : box);
+      keys.show();
       const next = JSON.stringify(box);
       if (next === reported) return;
       reported = next;
@@ -239,11 +224,12 @@
       {
         jumpTo,
         remove: (id, b) => post('remove', { id, key: b.key }),
-        focusStop: (t) => stopAt(t)?.focus(),
+        focusStop: keys.focusStop,
+        focused: keys.inCard,
         cool: () => rail.classList.remove('hot'),
         moved: report,
         unseen: () => seen < reports,
-        waits: !!overCard,
+        framed,
       },
     );
     $('.card').addEventListener('pointerenter', (e) => post('reach', { at: clock(e) }));
@@ -303,12 +289,13 @@
       if (f.moving) requestAnimationFrame(step);
     };
     const kick = () => {
-      if (model.kick(lit, performance.now())) requestAnimationFrame(step);
+      if (draws && model.kick(lit, performance.now())) requestAnimationFrame(step);
     };
 
     const render = () => {
       const n = model.questions();
       if (!on || !seat) {
+        host.setAttribute('data-fades', ''); // out now, and in again (rail/style.js)
         host.removeAttribute('data-on');
         away();
         card.hide();
@@ -340,8 +327,11 @@
       more.hidden = l.moreHidden;
       for (const [name, value] of l.css) host.style.setProperty(name, value);
       top = l.y;
-      host.style.setProperty('--r', `${model.inset(seat.vw) - seat.right}px`); // of the frame
+      host.style.setProperty('--r', `${model.inset(seat.vw) - (framed ? seat.right : 0)}px`);
       host.setAttribute('data-on', '');
+      // A chat's rail stands there at once; one that comes back in the same chat fades in.
+      if (stood !== chat) host.removeAttribute('data-fades');
+      stood = chat;
       // The card goes with its tick, or with the three dots once the last earlier page hides them.
       if (model.shown >= n || (model.shown === EARLIER && l.moreHidden)) card.show(-2);
       kick();
@@ -390,22 +380,32 @@
         }
         report();
         const n = on ? ticks.length : 0;
-        if (n !== drawn) post('drawn', { ticks: (drawn = n) });
+        if (n === drawn) return;
+        drawn = n;
+        const say = () => post('drawn', { ticks: n });
+        if (framed)
+          requestAnimationFrame(() => requestAnimationFrame(say)); // on the screen by then
+        else say();
       },
       found({ id, keyboard }) {
-        if (keyboard) ticks[model.index(id)]?.focus();
+        if (keyboard) keys.focusStop(model.index(id));
         if (keyboard || model.shown === EARLIER) {
           card.show(-2);
-          model.hold(!keyboard);
+          if (keyboard) model.hold(false);
+          else hold();
         }
       },
+      keys(m) {
+        keys.hear(m);
+        kick();
+      },
+      clicked,
       away(m) {
         if (m.visit !== visit) return;
         offAt = m.at;
         away();
       },
-      ping: alive ?? (({ n }) => post('pong', { n })),
-      typed,
+      ping: alive,
       escape: () => card.escape({ key: 'Escape' }),
       card({ n, over }) {
         seen = Math.max(seen, n);
@@ -414,6 +414,7 @@
         if (seen === reports) card.placed();
       },
       boxes({ n }) {
+        if (!draws) return;
         const ticksNow = bars.map((bar) => {
           const r = bar.getBoundingClientRect(),
             t = bar.parentElement.getBoundingClientRect();
@@ -442,13 +443,16 @@
       // The pointer sheet's events, in its own coordinates (the rail's box). Its `leave` can be
       // missing (input sent through DevTools has none), so `away` counts too.
       pointer(type, x, y, at) {
-        if (type === 'leave') return away();
+        if (type === 'leave') {
+          post('left', { at });
+          return away();
+        }
         const late = at <= offAt;
         if (late && (type === 'enter' || type === 'move')) return;
         if (!late && (!inside || type === 'enter')) pointer.enter(at);
         inside = !late;
         if (type === 'click') pointer.click(y + top);
-        else if (type !== 'enter') pointer[type](x, y + top);
+        else if (type !== 'enter') pointer[type](x, y + top, at);
       },
       away,
       // What the card's sheet says, in its own coordinates.
@@ -469,6 +473,22 @@
         if (late) overCard.leave();
       },
       origin,
+
+      keys,
+      // The page got a press or a click that was the pointer sheet's, whose box begins at `left`.
+      stray(e, left) {
+        if (e.type === 'click') return pointer.click(e.clientY);
+        e.preventDefault();
+        keys.press(keys.idAt(model.stopAt(e.clientX - left, e.clientY)));
+      },
+      hold: (on) => model.hold(on),
+      // In the page: the frame draws from now on (false), or this view does again.
+      see(on) {
+        draws = on;
+        keys.told(!on);
+        if (on) render();
+        else if (model.pointing) pointer.leave();
+      },
     };
   }
   globalThis.ButterRailView = ButterRailView;

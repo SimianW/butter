@@ -119,15 +119,15 @@ _Where_: `rail/rail.js`, `rail/link.js`
 
 **View**:
 Everything the reader sees and touches of the rail (ticks, wave, three dots, dots, card, focus),
-with a rail presentation model of its own. It runs in the rail frame, or in the page when the
-frames can't be used, and tells the page half what the reader asked for (its intents).
+with a rail presentation model of its own. It runs in the rail frame, which draws, and in the page
+as the keyboard rail; each tells the page half what the reader asked for (its intents).
 _Avoid_: frame half, UI
 _Where_: `rail/view.js`
 
 **Rail frame**:
 The transparent frame of the extension over the chat's right edge in which the view runs, in the
 extension's own process, so that it keeps moving while ChatGPT blocks the page. It never takes the
-pointer; the pointer sheets do that for it.
+pointer or the focus; the pointer sheets and the keyboard rail do that for it.
 _Avoid_: iframe alone, overlay
 _Where_: `rail/frame.html`, `rail/frames.js`
 
@@ -136,6 +136,19 @@ An empty frame that takes the pointer for the rail frame: one exactly over the r
 the card while that has bookmark rows. All around them the pointer is the chat's.
 _Avoid_: hit area, second frame
 _Where_: `rail/sheet.js`, `rail/over-card.js`
+
+**Keyboard rail**:
+The view in ChatGPT's page: its ticks and rows hold the focus, take the keys and carry the names screen
+readers read. It is unseen while the rail frame draws, which shows its focus; before that, and
+without frames, it is the rail the reader sees.
+_Avoid_: fallback, shadow copy
+_Where_: `rail/view.js`, `rail/keys.js`
+
+**Key guard**:
+What keeps an Enter struck right after a press on the rail from sending the draft, while the page has
+not yet heard of the press: the Enter waits until the pointer sheet says there was none.
+_Avoid_: key replay, lock
+_Where_: `rail/guard.js`
 
 **Rail presentation model**:
 What the rail shows, worked out with no DOM, timers or frames: the conversation's questions and each

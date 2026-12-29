@@ -114,6 +114,7 @@ export async function launchRail(defer, args = [], launch = undefined) {
     return {
       ...t,
       view,
+      framed: !!view.parentFrame(), // drawn in a frame
       between,
       freeze,
       mouse,

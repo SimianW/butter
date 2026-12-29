@@ -7,8 +7,9 @@
 // scroller, its turns and the user's scrolling), the trip (rail/trip.js: a far jump's look) and the
 // jump (rail/jump.js: glide, trip, pin), and hands the bookmarks over. What the reader sees and touches
 // is the view (rail/view.js), which rail/frames.js runs in a frame of the extension, so that it keeps
-// moving while ChatGPT blocks the page. The two talk over one port, in plain data: the page half posts
-// the facts that changed (`facts` below, through rail/link.js), the view posts intents (`intents`).
+// moving while ChatGPT blocks the page, and in the page for the keyboard. Each talks with the page half
+// over a port, in plain data: the page half posts the facts that changed (`facts` below, through
+// rail/link.js), the views post intents (`intents`).
 // The first turn of a side chat (ChatGPT's second chat beside this one) starts a second rail, the
 // side chat's: this function again, given the chat's model as `chat`. It has no bookmarks, which
 // follow the URL's conversation, and no dev trace.
@@ -157,7 +158,7 @@
     host.toggleAttribute('data-side-chat', !!chat);
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML =
-      `<style>${ButterRailStyle}${ButterRailTrip.CSS}${ButterRailFrames.CSS}</style>` +
+      `<style>${ButterRailTrip.CSS}${ButterRailFrames.CSS}</style>` +
       `<div class="warp"><div class="streak"></div></div>`;
     const $ = (s) => root.querySelector(s);
     trip = ButterRailTrip({
@@ -188,11 +189,12 @@
     frames = ButterRailFrames({
       host,
       root,
-      connect(port) {
-        edge = frames.edge;
-        acked = 0; // a new view counts its jumps anew
+      connect(port, view) {
+        edge = frames?.edge ?? 0;
+        acked[view] = 0; // a new view counts its jumps anew
         link.connect(port);
       },
+      disconnect: (port) => link.disconnect(port),
       hear: (m) => {
         intents[m.type]?.(m);
         link.publish();
@@ -207,13 +209,13 @@
     marksSent = 0, // and the marks given
     lit = [], // the questions in the lit band
     shows = false,
-    acked = 0; // the last jump the view asked for that was handled here
+    acked = { page: 0, frame: 0 }; // the last jump each view asked for that was handled here
   const attr = (name) => document.documentElement.getAttribute(name) ?? '';
   const facts = () => {
     const { box, qs, hasPrev } = model;
     const seat = { box, vw: view.vw, dpr: view.dpr, right: edge };
     const jump = {
-      ack: acked,
+      ack: { ...acked },
       flying: model.flying,
       pinned: model.pinned,
       active: model.activeId,
@@ -256,24 +258,24 @@
 
   // ---- The view's intents. A jump's `n` comes back in the `jump` fact, whatever came of it.
   const intents = {
-    go({ id, n }) {
-      acked = n;
+    go({ id, n, view }) {
+      acked[view] = n;
       const i = model.index(id);
       if (i == null || railOff()) return;
       endOpening();
       jump.go(i);
     },
     // The three dots: loads earlier pages.
-    earlier({ n }) {
-      acked = n;
+    earlier({ n, view }) {
+      acked[view] = n;
       if (railOff()) return;
       endOpening();
       jump.earlier();
     },
     // A row's jump, landing on that bookmark's text. A row on the dots' card loads earlier pages
     // until its answer is known and mounted; while they load the dots blink and its row shows a spinner.
-    bookmark({ id, key, keyboard, n }) {
-      acked = n;
+    bookmark({ id, key, keyboard, n, view }) {
+      acked[view] = n;
       const m = model.mark(id),
         b = m?.bookmarks.find((x) => x.key === key),
         i = model.index(id);

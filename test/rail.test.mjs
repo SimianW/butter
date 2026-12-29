@@ -145,26 +145,29 @@ test("a question's last bookmark deleted: its dot fades out over 160 ms; with th
 test('keyboard: ArrowLeft on the three dots enters their card; ArrowRight and Escape return; ArrowDown goes to the first tick', () => {
   const nav = setup({ count: 3, hasPrev: true });
   nav.setMarks({ '-1': [false, false], q0: [false] });
-  const more = nav.select('.more'),
-    ticks = nav.ticks(),
+  const shown = nav.select('.card'); // where the reader sees it
+  const { select } = nav.inPage;
+  const more = select('.more'),
+    ticks = nav.inPage.ticks(),
     key = (el, k, target) => el.emit('keydown', { key: k, target, preventDefault() {} });
-  key(nav.select('.rail'), 'ArrowDown', more);
+  key(select('.rail'), 'ArrowDown', more);
   assert.equal(FakeElement.focused, ticks[0], 'no stop between the three dots and the first tick');
-  key(nav.select('.rail'), 'ArrowUp', ticks[0]);
+  key(select('.rail'), 'ArrowUp', ticks[0]);
   assert.equal(FakeElement.focused, more);
-  key(nav.select('.rail'), 'ArrowLeft', more);
-  const card = nav.select('.card');
+  key(select('.rail'), 'ArrowLeft', more);
+  const card = select('.card');
   nav.frame(); // it shows once the page has made room for its clicks
-  assert.ok(card.classList.contains('show'));
-  assert.equal(card.getAttribute('aria-label'), 'Earlier questions · 2 bookmarks');
-  const go = nav.select('.bmc').querySelectorAll('.go');
+  assert.ok(shown.classList.contains('show'));
+  for (const el of [card, shown])
+    assert.equal(el.getAttribute('aria-label'), 'Earlier questions · 2 bookmarks');
+  const go = select('.bmc').querySelectorAll('.go');
   assert.equal(FakeElement.focused, go[0], 'the first row');
   key(card, 'ArrowDown', go[0]);
   assert.equal(FakeElement.focused, go[1]);
   key(card, 'ArrowRight', go[1]);
   assert.equal(FakeElement.focused, more);
-  key(nav.select('.rail'), 'ArrowLeft', more);
-  key(card, 'Escape', nav.select('.bmc').querySelectorAll('.go')[0]);
+  key(select('.rail'), 'ArrowLeft', more);
+  key(card, 'Escape', select('.bmc').querySelectorAll('.go')[0]);
   assert.equal(FakeElement.focused, more);
 });
 
@@ -173,9 +176,10 @@ test("a left bookmark card goes after 200 ms unless the pointer comes back; Esca
   nav.setMarks({ '-1': [false], q1: [false] });
   const rail = nav.select('.rail'),
     shows = () => nav.select('.card').classList.contains('show'),
-    key = (k, target) => rail.emit('keydown', { key: k, target, preventDefault() {} }),
+    onto = (y) => rail.emit('pointermove', { clientX: 5, clientY: y }),
     wait = (ms) => (nav.advanceClock(ms), nav.runTimers());
-  key('ArrowLeft', nav.ticks()[1]);
+  rail.emit('pointerenter');
+  onto(361 + 10 + 16 + 1.5 * 14); // tick 1
   nav.frame(); // the page has seen where the card is
   rail.emit('pointerleave');
   wait(150);
@@ -185,7 +189,8 @@ test("a left bookmark card goes after 200 ms unless the pointer comes back; Esca
   rail.emit('pointerleave');
   wait(200);
   assert.deepEqual([shows(), rail.classList.contains('hot')], [false, false]);
-  key('ArrowLeft', nav.select('.more'));
+  rail.emit('pointerenter');
+  onto(361 + 10 + 8); // the three dots
   nav.frame();
   assert.ok(shows());
   nav.window.emit('keydown', { key: 'Escape' }, 'capture');
@@ -194,12 +199,12 @@ test("a left bookmark card goes after 200 ms unless the pointer comes back; Esca
 
 test("the last earlier page hides the three dots: their hint card goes; a tick's card stays", () => {
   for (const [stop, stays] of [
-    [(nav) => nav.select('.more'), false], // the plain hint, no bookmarks
-    [(nav) => nav.ticks()[1], true],
+    [(nav) => nav.inPage.select('.more'), false], // the plain hint, no bookmarks
+    [(nav) => nav.inPage.ticks()[1], true],
   ]) {
     const nav = setup({ count: 3, hasPrev: true });
     const shows = () => nav.select('.card').classList.contains('show');
-    nav.select('.rail').emit('focusin', { target: stop(nav) });
+    nav.inPage.select('.rail').emit('focusin', { target: stop(nav) });
     assert.ok(shows());
     nav.send({ type: 'page', conv: conversation, before: 'q0', hasPrev: false, items: [] });
     nav.frame();
@@ -265,8 +270,9 @@ test('one question: one tick and its dot; the arrows keep focus on it; its card 
     nav.dots().map(({ q, center, d }) => [q, center, d]),
     [[0, 17, 4]],
   );
-  const rail = nav.select('.rail'),
-    [tick] = nav.ticks(),
+  const { select, ticks } = nav.inPage;
+  const rail = select('.rail'),
+    [tick] = ticks(),
     key = (el, k, target) => el.emit('keydown', { key: k, target, preventDefault() {} });
   tick.focus();
   rail.emit('focusin', { target: tick });
@@ -277,10 +283,11 @@ test('one question: one tick and its dot; the arrows keep focus on it; its card 
     assert.equal(FakeElement.focused, tick, `${k} stays on the only tick`);
   }
   key(rail, 'ArrowLeft', tick);
-  const card = nav.select('.card');
-  assert.ok(card.classList.contains('show'));
+  const card = select('.card');
+  nav.frame();
+  assert.ok(nav.select('.card').classList.contains('show'));
   assert.equal(card.getAttribute('aria-label'), 'Bookmark · question 1 of 1');
-  const [go] = nav.select('.bmc').querySelectorAll('.go');
+  const [go] = select('.bmc').querySelectorAll('.go');
   assert.equal(FakeElement.focused, go, 'its one row');
   key(card, 'ArrowRight', go);
   assert.equal(FakeElement.focused, tick);
@@ -291,21 +298,23 @@ test('one question: one tick and its dot; the arrows keep focus on it; its card 
 test("card rows jump: a tick's bookmark lands on it; the dots' bookmark blinks the dots until stopped", () => {
   const nav = setup({ count: 5, hasPrev: true });
   nav.setMarks({ '-1': [false], q3: [false, false] });
-  const rail = nav.select('.rail'),
-    more = nav.select('.more'),
+  const { select, ticks } = nav.inPage;
+  const rail = select('.rail'),
+    more = select('.more'),
     key = (el, k, target) => el.emit('keydown', { key: k, target, preventDefault() {} }),
-    row = (k = 0) => nav.select('.bmc').querySelectorAll('.go')[k];
-  key(rail, 'ArrowLeft', nav.ticks()[3]);
+    row = (k = 0) => select('.bmc').querySelectorAll('.go')[k];
+  key(rail, 'ArrowLeft', ticks()[3]);
   row(1).emit('click', { detail: 0 });
   assert.equal(nav.scroller.scrollTop, 400 - 64 + 40, "a glide onto the second's text, 40 px in");
-  assert.equal(FakeElement.focused, nav.ticks()[3]);
+  assert.equal(FakeElement.focused, ticks()[3]);
   key(rail, 'ArrowLeft', more);
   row().emit('click', { detail: 0 });
-  assert.ok(more.classList.contains('busy'), 'the dots blink while pages load');
+  nav.frame();
+  assert.ok(nav.select('.more').classList.contains('busy'), 'the dots blink while pages load');
   assert.equal(nav.select('.bmc').querySelectorAll('.wspin').length, 1, 'its row spins');
   nav.scroller.emit('wheel');
   nav.frame();
-  assert.equal(more.classList.contains('busy'), false);
+  assert.equal(nav.select('.more').classList.contains('busy'), false);
   assert.equal(nav.select('.bmc').querySelectorAll('.wspin').length, 0);
 });
 
@@ -317,10 +326,24 @@ for (const mode of ['pointer', 'keyboard', 'moved']) {
   test(`an earlier ${keyboard ? 'keyboard' : 'pointer'} trip that finds its bookmark ${mode === 'moved' ? "leaves another tick's card shown" : `puts the dots' card away${keyboard ? ' and focuses its tick' : ', held'}`}`, async () => {
     const nav = setup({ count: 3, hasPrev: true });
     nav.setMarks({ '-1': [false, false] }, nav.rev());
+    // The keyboard's own events are in the page; the pointer's in the frame.
     const card = nav.select('.card'),
-      rail = nav.select('.rail');
-    rail.emit('keydown', { key: 'ArrowLeft', target: nav.select('.more'), preventDefault() {} });
-    nav
+      rail = nav.select('.rail'),
+      focus = (i) => nav.inPage.select('.rail').emit('focusin', { target: nav.inPage.ticks()[i] }),
+      onto = (y) => rail.emit('pointermove', { clientX: 5, clientY: y });
+    if (keyboard)
+      nav.inPage.select('.rail').emit('keydown', {
+        ...{ key: 'ArrowLeft', target: nav.inPage.select('.more') },
+        preventDefault() {},
+      });
+    else {
+      rail.emit('pointerenter');
+      onto(parseFloat(nav.host.style['--y']) + 10 + 8); // the three dots
+      nav.frame();
+      rail.emit('pointerleave');
+      card.emit('pointerenter');
+    }
+    (keyboard ? nav.inPage : nav)
       .select('.bmc')
       .querySelectorAll('.go')[0]
       .emit('click', { detail: keyboard ? 0 : 1 });
@@ -349,7 +372,10 @@ for (const mode of ['pointer', 'keyboard', 'moved']) {
     nav.mount(el);
     await until(() => nav.ticks().length === 4); // rendered: the marks can follow its revision
     assert.ok(card.classList.contains('show'), "the dots' card stays while pages load");
-    if (mode === 'moved') rail.emit('focusin', { target: nav.ticks()[1] }); // another tick's card
+    if (mode === 'moved') {
+      rail.emit('pointerenter');
+      onto(parseFloat(nav.host.style['--y']) + 10 + 16 + 1.5 * 14); // another tick's card
+    }
     nav.setMarks(
       { '-1': [{ key: '-1-1', stale: false }], p0: [{ key: '-1-0', stale: false }] },
       nav.rev(),
@@ -357,13 +383,13 @@ for (const mode of ['pointer', 'keyboard', 'moved']) {
     if (mode === 'moved') {
       await until(() => !nav.select('.more').classList.contains('busy')); // found: the wait ended
       assert.ok(card.classList.contains('show'), "tick 1's card stays");
-      rail.emit('focusin', { target: nav.ticks()[2] });
+      focus(2);
       assert.equal(nav.select('.text').textContent, 'Question 1', 'not held: the next card shows');
       return;
     }
     await until(() => !card.classList.contains('show'));
-    if (keyboard) assert.equal(FakeElement.focused, nav.ticks()[0]);
-    rail.emit('focusin', { target: nav.ticks()[1] }); // held: no card until the pointer comes back
+    if (keyboard) assert.equal(FakeElement.focused, nav.inPage.ticks()[0]);
+    focus(1); // held: no card until the pointer comes back
     assert.equal(card.classList.contains('show'), keyboard);
   });
 }
