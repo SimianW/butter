@@ -6,7 +6,7 @@
 // It privately owns the trip in progress: whose jump it is (`tok`), its direction, the content's
 // fade, the placeholder's fade-in and its streaming loop. The jump (rail/jump.js) decides when
 // to depart, redirect, arrive or end; this module does the animating and puts everything back.
-// `ButterRailTrip.CSS` styles `.warp` and `.streak` in the rail's shadow root.
+// `ButterRailTrip.CSS` styles `.warp` and `.streak` in the shadow root of the rail's host in the page.
 // test/rail-trip.test.mjs drives it directly.
 (() => {
   const SPEED = 2.5; // far jumps travel at this many viewport heights per second
@@ -43,7 +43,7 @@
       background: var(--streak); will-change: transform;
       -webkit-mask: url("${STREAK_SVG}") 0 0 / 100% ${STREAK}px repeat-y; mask: url("${STREAK_SVG}") 0 0 / 100% ${STREAK}px repeat-y; }`;
 
-  // `warp` and `streak`: the placeholder layer and its lines, in the rail's shadow root.
+  // `warp` and `streak`: the placeholder layer and its lines, in the page's host.
   // `scroller()`: the visible chat's scroller.
   function ButterRailTrip({ warp, streak, scroller }) {
     let trip = null;

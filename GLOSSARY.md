@@ -107,9 +107,34 @@ _Where_: `stream/throttle-main.js`
 ## History rail
 
 **Rail**:
-The column of ticks at the chat's right edge, one per question, drawn in Butter's own shadow root.
+The column of ticks at the chat's right edge, one per question, drawn in the rail frame.
 _Avoid_: minimap, scrollbar
-_Where_: `rail/rail.js`, `docs/history-rail.md`
+_Where_: `rail/rail.js`, `rail/view.js`, `docs/history-rail.md`
+
+**Page half**:
+The part of the rail that has to be in ChatGPT's page: the conversations, the turn tracker, the jump
+and the trip, and handing the bookmarks over. It tells the view the facts that changed.
+_Avoid_: content side, host (the element)
+_Where_: `rail/rail.js`, `rail/link.js`
+
+**View**:
+Everything the reader sees and touches of the rail (ticks, wave, three dots, dots, card, focus),
+with a rail presentation model of its own. It runs in the rail frame, or in the page when the
+frames can't be used, and tells the page half what the reader asked for (its intents).
+_Avoid_: frame half, UI
+_Where_: `rail/view.js`
+
+**Rail frame**:
+The transparent frame of the extension over the chat's right edge in which the view runs, in the
+extension's own process, so that it keeps moving while ChatGPT blocks the page. It takes the pointer
+only while a card with bookmark rows shows.
+_Avoid_: iframe alone, overlay
+_Where_: `rail/frame.html`, `rail/frames.js`
+
+**Pointer sheet**:
+The empty frame exactly over the rail that takes the pointer for the rail frame.
+_Avoid_: hit area, second frame
+_Where_: `rail/sheet.js`
 
 **Rail presentation model**:
 What the rail shows, worked out with no DOM, timers or frames: the conversation's questions and each
@@ -129,7 +154,7 @@ _Where_: `rail/turns.js`
 One question's line on the rail; it lengthens for the question being read and swells in a wave
 under the pointer.
 _Avoid_: bar, mark
-_Where_: `rail/model.js`, `rail/rail.js`
+_Where_: `rail/model.js`, `rail/view.js`
 
 **Hover wave**:
 The ticks around the pointer swelling and easing back, each tick's progress kept with its question
@@ -147,7 +172,7 @@ _Where_: `rail/grid.js`, `rail/model.js`
 The rail's control above the first tick that stands for earlier history; clicking it loads earlier
 pages.
 _Avoid_: ellipsis, load-more
-_Where_: `rail/model.js`, `rail/rail.js`
+_Where_: `rail/model.js`, `rail/view.js`
 
 **Card**:
 The panel a tick or the three dots shows on hover or focus: the question's meta line and text, plus
@@ -253,7 +278,7 @@ _Where_: `bookmarks/model.js`
 The mark beside a tick (or the three dots) that holds bookmarks: one per question however many it
 holds, hollow when all are stale.
 _Avoid_: badge, indicator, margin dot (the one in the answer)
-_Where_: `rail/model.js`, `rail/rail.js`
+_Where_: `rail/model.js`, `rail/view.js`
 
 **Bookmarks switch**:
 The Bookmarks row on the popup's main page (the `bookmark` key, group `bookmarks`), on unless

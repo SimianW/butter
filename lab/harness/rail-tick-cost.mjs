@@ -13,6 +13,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { railEval, railWait } from './driver/rail.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const n = Number(process.env.N || 200);
@@ -132,15 +133,14 @@ async function run(variant, zoom) {
         ),
       { conversation, n },
     );
-    await page.waitForFunction(
-      (n) =>
+    await railWait(page, (n) =>
         document.querySelector('chatgpt-butter-nav')?.shadowRoot?.querySelectorAll('.bar')
           .length === n,
       n,
     );
     await page.waitForTimeout(800);
     const tops = () =>
-      page.evaluate(() =>
+      railEval(page, () =>
         [...document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bar')].map(
           (b) => b.style.top,
         ),
@@ -156,7 +156,7 @@ async function run(variant, zoom) {
       await page.waitForTimeout(800);
     }
     const topsNow = await tops();
-    const geo = await page.evaluate(() => {
+    const geo = await railEval(page, () => {
       const bars = [
         ...document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bar'),
       ];
@@ -230,7 +230,7 @@ async function run(variant, zoom) {
     const { x, y0, y1 } = geo;
     await page.mouse.move(x, y0);
     await page.waitForTimeout(300);
-    await page.evaluate(() => {
+    await railEval(page, () => {
       window.__frames = [];
       window.__maxScale = 0;
       let last = performance.now();
