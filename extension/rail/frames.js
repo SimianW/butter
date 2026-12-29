@@ -10,8 +10,8 @@
 // (rail/input.js).
 // A click on the rail leaves the keyboard focus in the page. The rail's keys still work on the clicked
 // tick right after it, as they do when a click focuses the tick: the next such key goes to the frame.
-// When the frames can't be used (there is no extension page to load, they do not answer within WAIT ms,
-// or their process is gone), the view is drawn in the page instead, over the same messages.
+// When the frames can't be used (there is no extension page to load, as in an incognito tab, they do
+// not answer within WAIT ms, or their process is gone), the view is drawn in the page instead, over the same messages.
 (() => {
   const WAIT = 3000; // ms for the frames to say hello
   const CARD_W = 320, // the widest card (.card in rail/style.js)
@@ -201,6 +201,8 @@
         try {
           url = (file) => chrome.runtime.getURL(file);
           if (new URL(url('rail/frame.html')).protocol !== 'chrome-extension:') url = null;
+          // An incognito tab has no process for a page of an extension that spans both.
+          if (chrome.extension?.inIncognitoContext) url = null;
         } catch {
           url = null; // no extension, or one reloaded since this page opened
         }
