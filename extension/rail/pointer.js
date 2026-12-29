@@ -3,7 +3,8 @@
 // (rail/owner.js):
 // - the page: its view does everything, unseen, and tells the frame's what there is to see (`look`:
 //   where the pointer is, the row under it, how far the rows are scrolled; the open card goes with the keys,
-//   rail/keys.js). The frame's follows (`led`);
+//   rail/keys.js). The frame's follows (`led`), and says how its bookmark card stands on the screen
+//   (`shows`): a click in the page counts only on a card that the reader sees just so (`saw`);
 // - the sheets: their events go straight to the frame's view, which needs nothing of the page.
 // As the pointer changes hands the frame's view keeps what it shows. Until the sheet's first event, a frame
 // or two later, the page still passes the pointer on.
@@ -13,6 +14,7 @@
 // card's sheet, in the frame (rail/over-card.js).
 (() => {
   const { EARLIER } = globalThis.ButterRailModel;
+  const LATE = 60; // ms for which the page may still get what lands on a sheet that came
   const clock = (e) => performance.timeOrigin + e.timeStamp;
 
   function ButterRailPointer(view, overCard) {
@@ -20,7 +22,7 @@
     let visit = 0; // counts the times the pointer came to the rail
     const onDots = (y) => more.classList.toggle('over', y != null && model.indexAt(y) === EARLIER);
     const enter = (at) => {
-      post('reach', { visit: ++visit, at });
+      post('reach', { visit: ++visit, at, on: 'rail' });
       card().over(false);
       card().stay();
       model.hold(false);
@@ -34,6 +36,22 @@
       card().show(model.indexAt(y));
       kick();
     };
+    // The bookmark card as it stands here: its stop's id, its rows' bookmarks, how far they are scrolled, the
+    // row that looks hovered, and its place; null when none shows.
+    const list = () => {
+      if (!model.shownBm || model.shown === -2 || card().waiting) return null;
+      const id = keys().idAt(model.shown),
+        its = [...bmc.querySelectorAll('.it')],
+        row = its.findIndex((it) => it.matches('.over')),
+        { h, cy } = card().size();
+      return {
+        id,
+        rows: (model.mark(id)?.bookmarks ?? []).map((b) => b.key).join(),
+        top: bmc.querySelector('.rows')?.scrollTop ?? 0,
+        over: row < 0 ? null : [row, !!its[row].querySelector('.x.over')],
+        ...{ h, cy },
+      };
+    };
     const leave = () => {
       onDots(null);
       const stays = model.leave(); // a bookmark card, while the pointer crosses the gap onto it
@@ -46,25 +64,31 @@
     if (!overCard) {
       // ---- In the page.
       let has = true, // the page has the pointer
-        at = null; // where it is over the rail, [x, y], also on its way to the sheet
+        at = null, // where it is over the rail, [x, y], also on its way to the sheet
+        seen = null, // the frame's bookmark card, as it last said it stands
+        caught = true, // and nothing that it said before the page had the pointer is still to be heard
+        opening = false,
+        gave = -Infinity, // when the sheets last got the pointer
+        lent = null, // the row that looks hovered as the frame had it, { row, over }, until the pointer moves
+        known = null; // where the page last heard of the pointer, before that
       const sheet = (el) => !!el?.classList?.contains('sheet');
-      const tell = () => keys().show();
-      const seen = (e) => {
+      const tell = () => opening || keys().show();
+      const passed = (e) => {
         at = [e.clientX, e.clientY];
         tell();
       };
       rail.addEventListener('pointerenter', (e) => {
-        if (!has) return seen(e);
+        if (!has) return passed(e);
         // Back from the sheet, which gave it up: the pointer never left the rail.
         if (sheet(e.relatedTarget)) {
           card().stay();
           rail.classList.add('hot');
         } else enter(clock(e));
-        seen(e);
+        passed(e);
       });
       rail.addEventListener('pointermove', (e) => {
         if (has) move(e.clientX, e.clientY);
-        seen(e);
+        passed(e);
       });
       rail.addEventListener('pointerleave', (e) => {
         if (!has && sheet(e.relatedTarget)) return;
@@ -78,15 +102,30 @@
       });
       cardEl.addEventListener('pointerenter', (e) => post('reach', { at: clock(e) }));
       // Also as the rows scroll under a resting pointer.
-      for (const type of ['pointerover', 'pointerout', 'pointerleave'])
-        cardEl.addEventListener(type, tell);
+      for (const type of ['pointerover', 'pointerout', 'pointerleave', 'pointermove'])
+        cardEl.addEventListener(type, (e) => {
+          if (lent && `${place(e)}` === `${known}`) return; // it has not moved since
+          lend(null);
+          tell();
+        });
+      // Inside a sheet the pointer moves unheard. As it comes back Chrome tells of it where it was last heard.
+      const place = (e) => [e.clientX, e.clientY];
+      for (const type of ['pointerover', 'pointermove'])
+        addEventListener(type, (e) => lent || (known = place(e)), { capture: true, passive: true });
       cardEl.addEventListener('scroll', tell, { capture: true });
       // The row under the pointer on the card, [its place, whether on its ×], as the browser has it.
       const under = () => {
+        if (lent) return lent.over;
         const row = model.shownBm ? bmc.querySelector('.it:hover') : null;
         return (
           row && [[...bmc.querySelectorAll('.it')].indexOf(row), !!row.querySelector('.x:hover')]
         );
+      };
+      const lend = (over) => {
+        lent?.row.classList.remove('over');
+        const row = over && bmc.querySelectorAll('.it')[over[0]];
+        lent = row ? { row, over } : null;
+        row?.classList.add('over');
       };
       return {
         look: () => ({
@@ -96,21 +135,54 @@
           hot: has && rail.classList.contains('hot'),
           top: has && model.shownBm ? (bmc.querySelector('.rows')?.scrollTop ?? 0) : 0,
         }),
-        // The page has the pointer from now on, `open` being the id of the stop whose bookmark card the
-        // frame shows, or null; or the sheets have it: what the page's view had of it goes, but for a card the keyboard
-        // opened.
-        owner(page, open) {
+        opening: () => opening,
+        drew() {},
+        shows: (now) => (seen = now),
+        // Every message the frame sent before now has arrived, and is heard before this one of the page's own.
+        settled() {
+          const { port1, port2 } = new MessageChannel();
+          port1.onmessage = () => {
+            caught = true;
+            port1.close();
+          };
+          port2.postMessage(null);
+        },
+        // Whether the click `e` on a row was on what the reader sees: the frame may be behind, or the page. Also
+        // not where the row's × would be if the page knew of the pointer yet.
+        saw(e) {
+          if (!keys().heard()) return true; // the page draws
+          const now = list(),
+            near = (a, b) => Math.abs(a - b) <= 1;
+          if (!caught || !now || !seen || now.id !== seen.id || now.rows !== seen.rows)
+            return false;
+          if (!near(now.top, seen.top) || !near(now.h, seen.h) || !near(now.cy, seen.cy))
+            return false;
+          const x = e.target.closest('.x') ? null : e.target.closest('.it')?.querySelector('.x'),
+            r = x?.getBoundingClientRect();
+          return !r?.width || e.clientX < r.left || e.clientX > r.right;
+        },
+        // The page has the pointer from now on, and takes over the bookmark card the frame shows, scrolled as it
+        // is; or the sheets have it: what the page's view had of it goes, but for a card the keyboard opened.
+        owner(page) {
           if (has === page) return;
           has = page;
           if (page) {
             at = null;
-            const i = keys().stopOf(open);
+            caught = false;
+            const i = keys().stopOf(seen?.id);
             if (i !== null && model.shown === -2) {
               rail.classList.add('hot');
+              opening = true; // told once it is scrolled
               card().show(i);
+              const rows = bmc.querySelector('.rows');
+              if (rows) rows.scrollTop = seen.top;
+              lend(seen.over);
+              opening = false;
               card().leave();
             }
           } else {
+            gave = performance.now();
+            lend(null);
             onDots(null);
             model.leave();
             rail.classList.remove('hot');
@@ -120,9 +192,11 @@
           }
           tell();
         },
-        // The page got a press or a click that was the sheet's, whose box begins at `left`.
+        // The page got a press, a click or, as the sheet came, a move that was the sheet's, whose box begins at
+        // `left`.
         stray(e, left) {
           if (e.type === 'click') return click(model.indexAt(e.clientY), true);
+          if (e.type === 'pointermove') return void (e.timeStamp < gave + LATE && passed(e));
           e.preventDefault();
           keys().press(keys().idAt(model.stopAt(e.clientX - left, e.clientY)));
         },
@@ -140,7 +214,24 @@
       inside = false;
       if (overCard.leave()) card().over(false);
     };
+    // Says how the bookmark card stands, once it is drawn so.
+    let said = 'null',
+      due = false;
+    const drew = () => {
+      if (due) return;
+      due = true;
+      requestAnimationFrame(() => {
+        due = false;
+        const now = list(),
+          next = JSON.stringify(now);
+        if (next !== said) post('shows', { list: now });
+        said = next;
+      });
+    };
+    cardEl.addEventListener('scroll', drew, { capture: true });
     return {
+      drew,
+      saw: () => true, // it is what the reader sees
       // The page's word on the pointer and its card, `was` the one before. True when the card shown is the
       // page's to say.
       led(now, was) {
@@ -170,9 +261,12 @@
             at: performance.timeOrigin + performance.now(),
             again: true,
           });
-        } else if (inside === 'page' && `${now.at}` !== `${was.at}`) {
-          if (now.at) move(...now.at);
-          else away();
+        } else if (`${now.at}` !== `${was.at}` && inside !== 'sheet') {
+          if (now.at && !inside) enter(performance.timeOrigin + performance.now());
+          if (now.at) {
+            inside = 'page';
+            move(...now.at);
+          } else if (inside) away();
         }
         return false;
       },
@@ -206,6 +300,7 @@
         if (type === 'press') overCard.press();
         if (type === 'click') overCard.click();
         if (late) overCard.leave();
+        drew();
       },
       // The page saw the pointer elsewhere at `at`, after that visit.
       off(m) {

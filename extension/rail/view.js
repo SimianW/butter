@@ -30,7 +30,8 @@
 // - `press {id, at}`: the pointer pressed that stop (null: beside them), which takes the focus in the
 //   page; `drop`: the card the keyboard opened is gone; `hold`: a click put the card away until the
 //   pointer comes back, for the keyboard too;
-// - `card {n, box, id}`: where the card that takes the pointer is, and its stop's id, or null;
+// - `card {n, box}`: where the card that takes the pointer is, or null; `shows {list}`: the bookmark card as
+//   it stands on the screen (rail/pointer.js);
 // - `drawn {ticks}`: how many ticks it drew; `boxes {n, ticks}`.
 // test/rail.test.mjs drives it with the page half; test/rail-frame-*-chromium.test.mjs in Chromium.
 (() => {
@@ -106,7 +107,8 @@
       if (id == null) return;
       ask(i === EARLIER ? 'earlier' : 'go', { id }, { busy: id, active: id });
     };
-    const jumpTo = (id, b, keyboard) => {
+    const jumpTo = (id, b, keyboard, e) => {
+      if (!keyboard && !pointer.saw(e)) return;
       if (id === EARLIER)
         return ask(
           'bookmark',
@@ -152,11 +154,12 @@
       const box = cardBox();
       overCard?.lay(card.waiting ? null : box);
       keys.show();
+      pointer.drew();
       const next = JSON.stringify(box);
       if (next === reported) return;
       reported = next;
       boxes.set(++reports, box);
-      post('card', { n: reports, box, id: box && keys.idAt(model.shown) });
+      post('card', { n: reports, box });
     };
     // Where a sheet's corner is in the page: the card's, as the page has placed it.
     const origin = (name) =>
@@ -176,7 +179,9 @@
       },
       {
         jumpTo,
-        remove: (id, b, keyboard) => post('remove', { id, key: b.key, keyboard }),
+        remove(id, b, keyboard, e) {
+          if (keyboard || pointer.saw(e)) post('remove', { id, key: b.key, keyboard });
+        },
         focusStop: keys.focusStop,
         focused: keys.inCard,
         cool: () => rail.classList.remove('hot'),

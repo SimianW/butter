@@ -87,6 +87,8 @@ test(
     };
     const { x, y } = (await t.rail()).ticks[6];
     t.at = { x, y };
+    assert.equal(await owner(t), 'page', 'until the page first hears of a pointer');
+    await page.mouse.move(600, 300);
     for (const [what, [step, expected]] of Object.entries(steps)) {
       await step();
       await pause(80);
@@ -247,5 +249,92 @@ test(
       assert.ok(Math.abs((await t.block(6, 2)).fromTop - 64) <= 3, `${how}: the row jumped`);
       assert.equal((await t.state()).active, 'composer');
     }
+  },
+);
+
+test(
+  'a scrolled bookmark card keeps its place as the focus goes to the composer: × takes the row it is on',
+  { skip },
+  async () => {
+    for (const stalled of [false, true]) {
+      const store = [0, 2, 3, 4, 5, 6, 7].map((k) => mark(6, k)),
+        t = await rail.open({ store, dots: 1 }),
+        { page } = t;
+      await t.hoverTick(6);
+      let c = await t.ontoRow(1);
+      await page.mouse.wheel(0, 54);
+      await pause(400);
+      const at = (await t.tickCard()).rows[3];
+      await page.mouse.move(at.x - 40, at.y);
+      await pause(80);
+      const x = (await t.tickCard()).rows[3].xAt;
+      await page.mouse.move(x.x, x.y);
+      await pause(120);
+      const before = (await t.tickCard()).rows.map((r) => Math.round(r.y));
+      const busy =
+        stalled &&
+        t.view.evaluate(() => {
+          for (const from = performance.now(); performance.now() - from < 750; );
+        });
+      await pause(60);
+      await page.keyboard.type('a');
+      await pause(170);
+      if (!stalled) {
+        c = await t.tickCard();
+        assert.deepEqual(
+          c.rows.map((r) => Math.round(r.y)),
+          before,
+          'nothing moved',
+        );
+      }
+      await page.mouse.down();
+      await page.mouse.up();
+      await busy;
+      await pause(500);
+      const left = (await t.stored()).map((b) => b.time);
+      const gone = store.flatMap((b, i) => (left.includes(b.time) ? [] : [i]));
+      // Sure of the row, it takes that one; else none. Never another.
+      assert.ok(gone.every((i) => i === 3) && gone.length <= 1, `stalled ${stalled}: ${gone}`);
+      if (!stalled) assert.deepEqual(gone, [3]);
+    }
+  },
+);
+
+test(
+  'rows that changed since the frame drew them take no click: a second × in a stall removes nothing',
+  { skip },
+  async () => {
+    const store = [0, 2, 3, 4].map((k) => mark(6, k)),
+      t = await rail.open({ store, dots: 1 }),
+      { page } = t;
+    if (!t.framed) return; // without frames the reader sees the page's own rows
+    await page.click('#composer');
+    await t.hoverTick(6);
+    await t.ontoRow(0);
+    const x = (await t.tickCard()).rows[0].xAt;
+    await page.mouse.move(x.x, x.y);
+    await pause(120);
+    const busy = t.view.evaluate(() => {
+      for (const from = performance.now(); performance.now() - from < 700; );
+    });
+    await pause(40);
+    for (let i = 0; i < 2; i++) {
+      await page.mouse.down();
+      await page.mouse.up();
+      await pause(200);
+    }
+    assert.equal((await t.stored()).length, 3, 'the reader still sees the first row there');
+    await busy;
+    await pause(200);
+    const row = (await t.tickCard()).rows[0]; // the card is a row shorter
+    await page.mouse.move(row.x, row.y);
+    await pause(80);
+    const next = (await t.tickCard()).rows[0].xAt;
+    await page.mouse.move(next.x, next.y);
+    await pause(120);
+    await page.mouse.down();
+    await page.mouse.up();
+    await pause(400);
+    assert.equal((await t.stored()).length, 2, 'and now the next');
   },
 );

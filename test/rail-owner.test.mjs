@@ -8,11 +8,13 @@ import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../extension/rail/owner.js', import.meta.url), 'utf8');
 
-function setup() {
+function setup({ moved = true } = {}) {
   const listeners = {},
     timers = [],
+    frames = [],
     log = [],
     host = { name: 'rail' },
+    sheet = { name: 'sheet' },
     document = { body: { name: 'body' }, documentElement: { name: 'html' } };
   let stop = false; // the focus in the rail is on a stop, not on a row
   document.activeElement = document.body;
@@ -22,6 +24,8 @@ function setup() {
     addEventListener: (type, f) => (listeners[type] ??= []).push(f),
     queueMicrotask: (f) => f(),
     setTimeout: (f, ms) => timers.push([f, ms]),
+    clearTimeout() {},
+    requestAnimationFrame: (f) => frames.push(f),
   });
   ctx.window = ctx;
   vm.runInContext(source, ctx, { filename: 'rail/owner.js' });
@@ -33,8 +37,15 @@ function setup() {
     change: (sheets) => log.push(sheets ? 'sheets' : 'page'),
     ask: (n) => log.push(`ask ${n}`),
     slack: () => 2,
+    settled() {},
+    // The rail is x 100 and up; its sheet is `sheet`.
+    rail: { is: (el) => el === sheet, at: (x) => x >= 100 },
   });
-  const fire = (type, e = {}) => listeners[type]?.forEach((f) => f({ timeStamp: 0, ...e }));
+  const fire = (type, e = {}) =>
+    listeners[type]?.forEach((f) =>
+      f({ type, timeStamp: 0, composedPath: () => [e.on ?? document.activeElement], ...e }),
+    );
+  if (moved) fire('pointermove', { on: document.body });
   return {
     owner,
     fire,
@@ -50,10 +61,24 @@ function setup() {
       else fire('focusin');
     },
     moved: (el) => (document.activeElement = el),
+    // The page draws `n` times.
+    draw(n) {
+      while (n--) frames.splice(0).forEach((f) => f());
+    },
+    // An Enter on what has the focus: whether it got through.
+    enter(e = {}) {
+      let through = true;
+      const stop = () => (through = false);
+      fire('keydown', { key: 'Enter', preventDefault: stop, stopImmediatePropagation: stop, ...e });
+      if (!e.held) fire('keyup', { key: 'Enter' });
+      return through;
+    },
+    sheet,
     take: () => log.splice(0),
     host,
     body: document.body,
-    editor: { name: 'editor' },
+    editor: { name: 'editor', isContentEditable: true },
+    field: { name: 'field', localName: 'input' },
   };
 }
 
@@ -72,6 +97,15 @@ test('the sheets have the pointer with the focus on a stop or on nothing, the pa
   t.owner.run(false);
   t.focus(t.body);
   assert.deepEqual(t.take(), [], 'no frame: the page keeps it');
+});
+
+test('after a load the page keeps the pointer until it first hears of it', () => {
+  const t = setup({ moved: false });
+  t.owner.run(true);
+  t.focus(t.body);
+  assert.deepEqual(t.take(), [], 'it may rest on the rail');
+  t.fire('pointermove', { on: t.body });
+  assert.deepEqual(t.take(), ['sheets']);
 });
 
 test('a press in the page is let finish before the sheets get the pointer; an editor gets it at once', () => {
@@ -119,22 +153,103 @@ test('a press heard of late takes the focus unless the reader has gone on since'
   assert.deepEqual(t.take(), ['press q4'], 'a row of the card is the rail’s own');
 });
 
-test('a bookmark deleted by a key right after the sheets had the pointer waits for their word', () => {
+test('one Enter in an editor is dropped while a press on the sheet may be on its way, and only then', () => {
+  const t = setup();
+  t.owner.run(true);
+  t.fire('pointerover', { on: t.sheet });
+  t.focus(t.editor);
+  assert.equal(t.enter({ shiftKey: true }), true, 'a line break');
+  assert.equal(t.enter({ isComposing: true }), true, 'an input method’s');
+  assert.equal(t.enter({ keyCode: 229 }), true, 'an input method’s, the old way');
+  t.focus(t.field);
+  assert.equal(t.enter(), true, 'a field’s');
+  t.focus(t.editor);
+  assert.equal(t.enter({ held: true }), false);
+  assert.equal(t.enter({ repeat: true }), false, 'held down');
+  assert.equal(t.enter(), true, 'struck again');
+  assert.equal(t.enter(), true);
+});
+
+test('the sheet is asked once Chrome sends it no more presses; its answer ends the doubt, or 2 s do', () => {
+  const t = setup();
+  t.owner.run(true);
+  t.fire('pointerover', { on: t.sheet });
+  t.focus(t.editor);
+  t.take();
+  t.draw(1);
+  assert.deepEqual(t.take(), []);
+  t.draw(1);
+  const [ask] = t.take();
+  t.owner.answer({ n: +ask.split(' ')[1] });
+  assert.equal(t.enter(), true);
+  // Again, without an answer.
+  t.focus(t.body);
+  t.focus(t.editor);
+  assert.equal(t.enter(), false);
+  t.focus(t.body);
+  t.fire('pointerover', { on: t.body });
+  t.wait(2000);
+  t.focus(t.editor);
+  assert.equal(t.enter(), true, 'the pointer has left, and nothing came for 2 s');
+});
+
+test('a pointer that was not on the rail drops no Enter; one that was there while the page was busy does', () => {
+  const t = setup();
+  t.owner.run(true);
+  t.focus(t.editor);
+  assert.equal(t.enter(), true, 'nothing is known of the pointer');
+  t.focus(t.body);
+  t.fire('pointerover', { on: t.body });
+  t.fire('pointermove', { on: t.body, getCoalescedEvents: () => [{ clientX: 50 }] });
+  t.focus(t.editor);
+  assert.equal(t.enter(), true, 'over the chat');
+  // The focus moved and the page has not drawn since: what follows happened while it was busy.
+  t.focus(t.body);
+  t.focus(t.editor);
+  t.fire('pointermove', {
+    on: t.body,
+    getCoalescedEvents: () => [{ clientX: 120 }, { clientX: 50 }],
+  });
+  assert.equal(t.enter(), false, 'on the rail and off again');
+  // Once it has drawn, the page's own ticks are there.
+  t.draw(2);
+  const [ask] = t.take().filter((x) => x.startsWith('ask'));
+  t.owner.answer({ n: +ask.split(' ')[1] });
+  t.fire('pointermove', { on: t.body, getCoalescedEvents: () => [{ clientX: 120 }] });
+  assert.equal(t.enter(), true);
+});
+
+test('a dropped Enter does not count as the reader going on: the late press takes the focus', () => {
+  const t = setup();
+  t.owner.run(true);
+  t.fire('pointerover', { on: t.sheet });
+  t.focus(t.editor);
+  t.enter({ timeStamp: 300 });
+  t.take();
+  t.owner.press({ id: 'q2', at: 200 });
+  assert.deepEqual(t.take(), ['press q2']);
+});
+
+test('a bookmark deleted by a key while a press may be on its way waits for the sheet’s word', () => {
   const t = setup(),
     ran = [];
+  const asked = () =>
+    +t
+      .take()
+      .filter((x) => x.startsWith('ask'))
+      .at(-1)
+      .split(' ')[1];
   t.owner.run(true);
+  t.owner.once(() => ran.push('no pointer'));
+  t.fire('pointerover', { on: t.sheet });
   t.focus(t.host, false);
   t.owner.once(() => ran.push('first'));
-  const asks = t.take().filter((x) => x.startsWith('ask'));
-  assert.deepEqual([ran, asks], [[], ['ask 1']]);
+  assert.deepEqual(ran, ['no pointer']);
+  const n = asked();
   t.owner.press({ id: 'q5', at: 0 });
-  t.owner.answer({ n: 1 });
-  assert.deepEqual(ran, [], 'a press came before the key: not this row’s');
+  t.owner.answer({ n });
+  assert.deepEqual(ran, ['no pointer'], 'a press came before the key: not this row’s');
   t.owner.once(() => ran.push('second'));
-  t.owner.answer({ n: 2 });
-  assert.deepEqual(ran, ['second']);
-  t.wait(100);
-  t.owner.answer({ n: 3 });
-  t.owner.once(() => ran.push('at once'));
-  assert.deepEqual(ran, ['second', 'at once'], 'nothing is on its way any more');
+  t.owner.answer({ n: asked() });
+  assert.deepEqual(ran, ['no pointer', 'second']);
 });

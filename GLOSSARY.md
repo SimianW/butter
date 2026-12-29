@@ -148,6 +148,8 @@ _Where_: `rail/view.js`, `rail/keys.js`
 Who has the pointer over the rail, decided by the focus: the pointer sheets while it is on a tick, the
 three dots or nothing; the keyboard rail while it is anywhere a key could do harm, an editor above
 all. Then a press and the keys after it stay in order, as both are the page's own.
+In the moment the pointer changes hands a press may still be on its way (the unsure time): one Enter that
+would send is dropped then, if the pointer was on the rail.
 _Avoid_: key guard, lock
 _Where_: `rail/owner.js`, `rail/pointer.js`
 

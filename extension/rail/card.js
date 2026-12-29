@@ -5,9 +5,9 @@
 // before a bookmark card left by the pointer goes, and its keys.
 // rail/view.js builds it once the rail's shadow root exists, with `els`: the host, the rail (only
 // to tell whether focus moved there) and the card's own elements; and `view`, the rail's side:
-// - `jumpTo(id, b, keyboard)`: a row was clicked: jump to bookmark `b` under `id` (a question id
-//   or EARLIER);
-// - `remove(id, b, keyboard)`: a row's × was clicked;
+// - `jumpTo(id, b, keyboard, e)`: a row was clicked, `e` the click: jump to bookmark `b` under `id` (a
+//   question id or EARLIER);
+// - `remove(id, b, keyboard, e)`: a row's × was clicked;
 // - `focusStop(t)`: focus the rail's stop for index `t` (a tick, or the three dots for EARLIER);
 // - `focused()`: whether a row of the card has the keyboard;
 // - `cool()`: the pointer is gone for good: the rail drops its hover look;
@@ -48,7 +48,7 @@
           dot = make('i', 'dot');
         dot.setAttribute('aria-hidden', 'true');
         g.append(dot, make('span', 'tx', b.excerpt));
-        g.addEventListener('click', (ev) => view.jumpTo(id, b, ev.detail === 0));
+        g.addEventListener('click', (ev) => view.jumpTo(id, b, ev.detail === 0, ev));
         // A stale row is grey; in a list it also says so (the space only separates them in its name).
         if (b.stale) {
           it.classList.add('stale');
@@ -63,7 +63,7 @@
           const x = make('button', 'x');
           x.innerHTML = X;
           x.setAttribute('aria-label', model.text.del(b.excerpt));
-          x.addEventListener('click', (ev) => view.remove(id, b, ev.detail === 0));
+          x.addEventListener('click', (ev) => view.remove(id, b, ev.detail === 0, ev));
           it.append(g, x);
         }
         return it;

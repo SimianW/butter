@@ -215,6 +215,20 @@ test(
     await page.mouse.wheel(0, c.rows[0].h * 1.02);
     await pause(400);
     assert.equal((await shown()).indexOf(true), 2);
+    // Turn after turn the rows end where the browser scrolls a list to, not halfway.
+    const list = () =>
+      t.view.evaluate(() => {
+        const l = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.rows');
+        return [Math.round(l.scrollTop), l.scrollHeight - l.clientHeight];
+      });
+    for (let i = 0; i < 8; i++) {
+      await page.mouse.wheel(0, i % 2 ? 400 : -400);
+      await pause(350);
+      const [top, end] = await list();
+      assert.equal(top, i % 2 ? end : 0, `turn ${i}`);
+    }
+    await page.mouse.wheel(0, -400);
+    await pause(350);
     await page.mouse.move(c.rect.x + 60, c.rect.y + 12);
     await pause(100);
     assert.deepEqual([(await shown()).includes(true), await cursor('default')], [false, 'default']);

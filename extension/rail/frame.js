@@ -6,7 +6,7 @@
 // page (rail/input.js).
 ButterRailHello((port, rail, card) => {
   // ms an answer to `ask` waits: Chrome may still be bringing the sheet a press from before it.
-  const MARGIN = 20;
+  const MARGIN = 8;
   const host = document.createElement('chatgpt-butter-nav'),
     root = host.attachShadow({ mode: 'open' });
   document.body.append(host);

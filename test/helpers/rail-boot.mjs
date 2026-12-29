@@ -170,6 +170,7 @@ export function setup({
     return turn;
   });
   resize(scroller);
+  window.emit('pointermove', { target: document.body, clientX: 0, clientY: 0, timeStamp: 0 }); // the pointer is about
   send({
     type: 'page',
     conv: conversation,

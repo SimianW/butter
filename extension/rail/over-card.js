@@ -10,6 +10,7 @@
     const list = () => root.querySelector('.bmc .rows');
     let spot = null, // where the pointer is on the card, in the frame; null: not on it
       had = [], // what has the class from here
+      from = null, // where the sheet last scrolled the list
       pressed = null; // the button the last press was on
     const point = () => {
       const el = spot && root.elementFromPoint(spot.x, spot.y),
@@ -38,7 +39,9 @@
             top: rows?.scrollTop,
           });
         say();
-        if (rows) rows.onscroll = say; // the keyboard scrolls it too
+        // The keyboard and the page scroll it too. What came from the sheet is not said back: it may have
+        // scrolled on, smoothly, and would stop.
+        if (rows) rows.onscroll = () => rows.scrollTop === from || say();
         if (!box) spot = null;
         point();
       },
@@ -67,7 +70,10 @@
       },
       scroll(top) {
         const rows = list();
-        if (rows) rows.scrollTop = top;
+        if (rows) {
+          rows.scrollTop = top;
+          from = rows.scrollTop;
+        }
         point();
       },
     };

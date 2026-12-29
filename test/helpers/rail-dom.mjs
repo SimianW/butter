@@ -68,7 +68,8 @@ export class FakeElement {
       if (phase && listener.capture !== (phase === 'capture')) continue;
       if (!(this.listeners.get(type) ?? []).includes(listener)) continue;
       if (listener.once) this.removeEventListener(type, listener.callback);
-      listener.callback({ target: this, ...event });
+      const target = event.target ?? this;
+      listener.callback({ type, target, composedPath: () => [target], ...event });
     }
   }
   // An event dispatched to a page element, seen from window: capture listeners, then the page's

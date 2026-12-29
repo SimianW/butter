@@ -90,7 +90,7 @@
     const outside = (el) => !el || !(rail.contains(el) || card().holds(el));
     const focused = () => (outside(root.activeElement) ? null : root.activeElement);
     const show = () => {
-      if (told === null) return;
+      if (told === null || pointer().opening()) return;
       const el = focused(),
         row = el ? rows().findIndex((it) => it.contains(el)) : -1,
         stop = el && row < 0 ? indexOf(el) : null;
@@ -146,6 +146,7 @@
       show,
       hear() {},
       ready: () => true,
+      heard: () => told !== null, // by a frame, which draws
       inCard: () => card().holds(root.activeElement),
       // Whether the focus is on a stop; whether the card open is that stop's.
       onStop: () => !!focused() && rail.contains(root.activeElement),

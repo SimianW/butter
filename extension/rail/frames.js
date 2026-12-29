@@ -57,7 +57,7 @@
       port = null, // the frame's view's
       timer = 0, // waits for the frames' hello, or for an answer to a ping
       sheeted = false, // the sheets have the pointer, not the page
-      card = null, // the frame's bookmark card: { n, box, id }
+      card = null, // the frame's bookmark card: { n, box }
       over = null; // whether the page last saw the pointer on it; null: the frames have the pointer
 
     // ---- The pointer on a bookmark card before its sheet is there, as while the page was busy.
@@ -85,8 +85,8 @@
       sheets?.card.classList.toggle('up', on);
       (on ? addEventListener : removeEventListener)('pointermove', onCard, { capture: true });
     };
-    const cardAt = ({ n, box, id }) => {
-      card = box && { n, box, id };
+    const cardAt = ({ n, box }) => {
+      card = box && { n, box };
       over = null;
       if (box)
         put(sheets.card, {
@@ -116,6 +116,7 @@
       reach(m) {
         over = null;
         came = (m.at ?? 0) - skew;
+        if (m.visit && m.on === 'rail') owner.reached();
         if (m.visit && !visit) addEventListener('pointermove', away, { capture: true });
         visit = m.visit ?? visit;
         if (m.again) return; // the pointer was here before, in the page's hands
@@ -127,6 +128,7 @@
       answer: (m) => owner.answer(m),
       drop: () => view.keys.drop(),
       hold: () => view.hold(true),
+      shows: ({ list }) => view.pointer.shows(list),
       drawn(m) {
         take();
         hear(m);
@@ -157,10 +159,19 @@
         over = null;
         sheets.rail.classList.toggle('up', sheeted);
         cover();
-        view.pointer.owner(!sheeted, card?.id);
+        view.pointer.owner(!sheeted);
       },
+      settled: () => view.pointer.settled(),
       ask: (n) => port?.postMessage({ type: 'ask', n }),
       slack: () => slack,
+      rail: {
+        is: (el) => el === sheets?.rail || (!!el?.closest?.('.rail') && root.contains(el)),
+        at(x, y) {
+          const { right, y: top, height } = last?.[0] ?? {},
+            left = innerWidth - right - RAIL_W;
+          return x >= left - 1 && x <= left + RAIL_W + 1 && y >= top - 1 && y <= top + height + 1;
+        },
+      },
     });
     // The frame has drawn the rail: it goes on from here, in one and the same frame of the page.
     const take = () => {
@@ -350,7 +361,7 @@
         el.tabIndex = -1;
       }
       // For a frame or two after a sheet comes, Chrome still sends the page what lands on it.
-      for (const type of ['mousedown', 'click'])
+      for (const type of ['mousedown', 'click', 'pointermove'])
         sheets.rail.addEventListener(type, (e) =>
           view.pointer.stray(e, sheets.rail.getBoundingClientRect().left),
         );
