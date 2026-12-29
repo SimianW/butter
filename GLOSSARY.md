@@ -197,10 +197,18 @@ A jump to a nearby mounted question: a plain smooth scroll.
 _Where_: `rail/jump.js`
 
 **Trip**:
-How a far jump looks: the chat speeds off, placeholder lines stream past on the compositor while
-ChatGPT renders the target, and the chat slides in and stops on it.
+How a far jump looks: the chat fades out, the clicked question comes in at once (the drawn question),
+and the chat fades in under it when ChatGPT has rendered the target. For the three dots, placeholder
+lines stream past until their pages have loaded.
 _Avoid_: animation, flight
 _Where_: `rail/trip.js`, `rail/jump.js`
+
+**Drawn question**:
+The clicked question as Butter draws it during a trip, in the look of a real question bubble on the
+page and exactly where the real one will be. It goes when the real one is there. None is drawn for a
+question with a file or an image, nor for a jump to a bookmark's text.
+_Avoid_: ghost, clone, placeholder (the three dots' lines)
+_Where_: `rail/trip.js`
 
 **Journey**:
 A far jump's bookkeeping behind the trip: its deadline and readiness, carried over when a new click

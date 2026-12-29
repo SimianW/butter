@@ -149,7 +149,7 @@ for (const version of (process.env.VERSION ? [process.env.VERSION] : ['alpha6','
     let last=0,wasVisible=false;
     const frame=t=>{
       const root=document.querySelector('chatgpt-butter-nav')?.shadowRoot,warp=root?.querySelector('.warp');
-      if(warp){const s=getComputedStyle(warp), visible=s.visibility==='visible' && +s.opacity>.01;
+      if(warp){const s=getComputedStyle(warp), visible=s.visibility==='visible' && +s.opacity>.01 || !!root.querySelector('.asked')?.firstElementChild;
         if(wasVisible&&!visible)__jumpResearch.reveals.push({at:performance.now(),kind:'warp-hidden'});
         wasVisible=visible;
       }

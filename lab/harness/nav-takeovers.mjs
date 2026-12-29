@@ -26,7 +26,7 @@ async function setup(source, pending=true) {
     const sc=document.querySelector('.thread-scroll-container'),win=document.querySelector('.window');
     for(let i=0;i<10;i++)win.insertAdjacentHTML('beforeend',`<div><div><article data-turn-key="t${i}"><div data-user-message-bubble>question ${i}</div>${pending?'<div data-math-source>x</div>':''}</article></div></div>`);
     window.fixture={clicks:[],reveals:[]};let shown=false;
-    function sample(){const r=document.querySelector('chatgpt-butter-nav')?.shadowRoot,w=r?.querySelector('.warp');if(w){const s=getComputedStyle(w),on=s.visibility==='visible'&&+s.opacity>.01;if(shown&&!on)fixture.reveals.push(performance.now());shown=on;}requestAnimationFrame(sample);}requestAnimationFrame(sample);
+    function sample(){const r=document.querySelector('chatgpt-butter-nav')?.shadowRoot,w=r?.querySelector('.warp');if(w){const s=getComputedStyle(w),on=s.visibility==='visible'&&+s.opacity>.01||!!r.querySelector('.asked')?.firstElementChild;if(shown&&!on)fixture.reveals.push(performance.now());shown=on;}requestAnimationFrame(sample);}requestAnimationFrame(sample);
     document.addEventListener('click',e=>{if(e.composedPath().some(x=>x?.classList?.contains('tick')))fixture.clicks.push(performance.now());},true);
     sc.scrollTop=2400;
   },pending);

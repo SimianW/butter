@@ -19,6 +19,16 @@
       else if (performance.now() - (state.gone ??= performance.now()) >= LOST) state.lost = true;
       return !!state.lost;
     };
+    // Soon after a chat opens ChatGPT mounts formulas as raw TeX and typesets them a moment later.
+    // Whether question `id`'s turn still has some. A missing one counts as pending: back within the
+    // lost window, its math is checked again.
+    const pendingMath = (id) => {
+      const turn = turns.el(id);
+      return (
+        !turn ||
+        [...turn.querySelectorAll('[data-math-source]')].some((x) => !x.querySelector('.katex'))
+      );
+    };
     // Keeps question `el`'s turn at `targetTop(el, off)`, across a replacement of its virtualized
     // element, until its top has stayed within 2 px for `span` ms or `max` ms pass; resolves to its
     // element then (null while unmounted). `state` carries the target's element, top and since when
@@ -70,7 +80,7 @@
       }
       return false;
     };
-    return { lost, steady, quiet, nextPage };
+    return { lost, pendingMath, steady, quiet, nextPage };
   }
   globalThis.ButterRailReadiness = ButterRailReadiness;
   if (typeof module !== 'undefined') module.exports = ButterRailReadiness;

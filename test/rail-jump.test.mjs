@@ -11,7 +11,7 @@ test('glide or trip: a near mounted question glides, a far or unmounted one or a
   near.jump.go(2);
   assert.equal(near.scroller.scrollTop, 300 - 64, 'a plain smooth scroll to it');
   await near.run(3000);
-  assert.deepEqual(near.trips, [['take', 1, 10_000]], 'no trip departed');
+  assert.equal(near.of('depart').length, 0, 'no trip departed');
 
   const far = setup({ count: 10, gap: 700 });
   far.jump.go(2); // mounted, but 1436 px away: more than 1.5 screens

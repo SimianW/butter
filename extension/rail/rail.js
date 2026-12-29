@@ -146,7 +146,7 @@
   const sc = () => turns.scroller;
 
   // ---- The host in ChatGPT's page: the frames the view runs in (rail/frames.js) and the trip's
-  // placeholder, which the compositor moves by itself.
+  // layers, which the compositor moves by itself.
   let host = null,
     frames = null,
     trip = null, // the trip of a far jump (rail/trip.js), once the host is built
@@ -158,11 +158,12 @@
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML =
       `<style>${ButterRailStyle}${ButterRailTrip.CSS}${ButterRailFrames.CSS}</style>` +
-      `<div class="warp"><div class="streak"></div></div>`;
+      `<div class="warp"><div class="streak"></div></div><div class="asked" aria-hidden="true"></div>`;
     const $ = (s) => root.querySelector(s);
     trip = ButterRailTrip({
       warp: $('.warp'),
       streak: $('.streak'),
+      asked: $('.asked'),
       scroller: () => turns.scroller,
     });
     host.style.display = railOff() ? 'none' : '';

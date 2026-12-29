@@ -68,7 +68,7 @@ async function clickSecondQuestion({ warm, renderAfterMs = Infinity }) {
     nav.runTimers();
     nav.frame();
     await new Promise((resolve) => setImmediate(resolve));
-    if (releasedAfterMs == null && nav.select('.warp').style.visibility === 'hidden')
+    if (releasedAfterMs == null && !nav.ticks()[1].classList.contains('busy'))
       releasedAfterMs = (i + 1) * 16;
   }
   const target = nav.turns[1];

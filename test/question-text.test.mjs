@@ -52,7 +52,7 @@ test('an authored length that does not fit or is not a count falls back to the h
 
 // history/conversation-main.js in a vm, with question-text.js loaded first as the manifest does.
 // A send's `item` carries `q`, the text the rail's card shows.
-function sent(message) {
+function sentItem(message) {
   const events = [];
   const win = {
     addEventListener() {},
@@ -88,8 +88,9 @@ function sent(message) {
     method: 'POST',
     body: JSON.stringify({ conversation_id: null, messages: [message] }),
   });
-  return events.find((e) => e.type === 'send').item.q;
+  return events.find((e) => e.type === 'send').item;
 }
+const sent = (message) => sentItem(message).q;
 const user = (parts, metadata = {}) => ({
   id: 'm1',
   author: { role: 'user' },
@@ -108,4 +109,15 @@ test('a sent question with a selected block carries the typed request as its car
 test('a multi-part question still joins its text parts with a newline and trims', () => {
   assert.equal(sent(user(['  first', { asset: 'image' }, 'second  '])), 'first\nsecond');
   assert.equal(sent(user([{ asset: 'image' }])), '[image]');
+});
+
+test('`extra` marks a question the page shows with more than its text', () => {
+  const extra = (...args) => sentItem(user(...args)).extra;
+  assert.equal(extra(['  plain text ']), undefined);
+  assert.equal(extra(['one', 'two']), undefined);
+  assert.equal(extra(['look', { asset: 'image' }]), true);
+  assert.equal(extra([{ asset: 'image' }]), true);
+  assert.equal(extra(['read this'], { attachments: [{ name: 'a.pdf' }] }), true);
+  assert.equal(extra(['read this'], { attachments: [] }), undefined);
+  assert.equal(extra([selected('Why is this slow?')]), true);
 });
