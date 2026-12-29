@@ -352,6 +352,7 @@
       globalThis.ButterBookmarkPage?.sync(model.conv, model.items, !model.hasPrev, model.rev);
     shows = !turns.covered && model.shows(railOff());
     if (!shows) {
+      if (trip?.active) cancelJump('off'); // its layers go with the rail: the chat must show
       host?.removeAttribute('data-on');
       model.hide();
       // The questions are here before ChatGPT has drawn their chat: the frames can load meanwhile.

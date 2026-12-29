@@ -120,4 +120,7 @@ test('`extra` marks a question the page shows with more than its text', () => {
   assert.equal(extra(['read this'], { attachments: [{ name: 'a.pdf' }] }), true);
   assert.equal(extra(['read this'], { attachments: [] }), undefined);
   assert.equal(extra([selected('Why is this slow?')]), true);
+  // Nothing typed: the bubble has no text, though the rail names the question by the block.
+  assert.equal(extra([selected('')]), true);
+  assert.equal(extra(['pasted'], { codex_excel_authored_prompt_length: 0 }), true);
 });

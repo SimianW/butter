@@ -7,7 +7,6 @@ import test from 'node:test';
 import { setup } from './helpers/rail-jump-setup.mjs';
 
 const far = (opts) => setup({ count: 30, gap: 700, ...opts });
-const plain = (x) => JSON.parse(JSON.stringify(x));
 const landing = (i) => 100 + 700 * i - 64;
 const arrived = (nav) => nav.run(8000, () => nav.of('arrive').length > 0);
 // The chat after a jump to question i: pinned there.
@@ -77,13 +76,17 @@ test('no question for one shown with more than its text, nor for a bookmark; lin
   nav.jump.go(5);
   const mark = { land: () => 300, landed() {} };
   nav.jump.bookmark(9, mark, { key: 'k' });
-  assert.deepEqual(plain(nav.shows), [
-    { n: 20, question: null },
-    { n: 4, question: null },
-  ]);
+  assert.deepEqual(
+    nav.shows.map((s) => [s.n, s.question, s.lines]),
+    [
+      [20, null, undefined],
+      [4, null, undefined],
+    ],
+  );
   const dots = far({ hasPrev: true });
   dots.jump.earlier();
-  assert.deepEqual(plain(dots.shows), [{ n: 1, lines: true }]);
+  assert.deepEqual([dots.shows[0].lines, dots.shows[0].question], [true, undefined]);
+  assert.equal(dots.shows[0].max, 60_000);
 });
 
 test('a drawn question: the chat arrives at rest, with no ring', async () => {
@@ -139,5 +142,42 @@ test('a click on a near question while a trip arrives ends that trip before it g
       ['take', 3],
       ['end', undefined],
     ],
+  );
+});
+
+test('a tick and a bookmark under it are two destinations; the very same one is a repeat', async () => {
+  const nav = await at(25);
+  const mark = { land: () => 300, landed() {} },
+    shown = () => nav.shows.map((s) => s.question?.text ?? null);
+  nav.jump.go(5);
+  nav.jump.bookmark(5, mark, { key: 'a' });
+  nav.jump.bookmark(5, mark, { key: 'a' });
+  assert.deepEqual(shown(), ['q5', null], 'the question goes; the second click changes nothing');
+  nav.jump.bookmark(5, mark, { key: 'b' });
+  nav.jump.go(5);
+  nav.jump.go(5);
+  assert.deepEqual(shown(), ['q5', null, null, 'q5']);
+  await arrived(nav);
+  assert.equal(nav.scroller.scrollTop, landing(5));
+});
+
+test('the side comes from the question numbers, also while a turn beyond the target is mounted', () => {
+  const nav = far();
+  nav.els.get('q12').getBoundingClientRect = () => ({ top: 500 }); // ChatGPT kept it mounted
+  const measure = nav.turns.measure;
+  nav.turns.measure = (seen) => [measure(seen)[0], 12];
+  nav.jump.go(8); // from question 0: later
+  assert.equal(nav.of('depart')[0][3], -1);
+});
+
+test('questions shown with more than text are no pattern for another', () => {
+  const nav = far();
+  nav.model.items = nav.model.items.map((x) => (x.id === 'q0' ? { ...x, extra: true } : x));
+  nav.jump.go(20);
+  const { plain } = nav.shows[0].question;
+  const turn = (id) => ({ getAttribute: () => id });
+  assert.deepEqual(
+    [plain(turn('q0')), plain(turn('q1')), plain(turn('unknown'))],
+    [false, true, true],
   );
 });

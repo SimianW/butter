@@ -44,15 +44,9 @@
       model.journey({ wait: next?.key ?? null });
       view.wait(!!wait);
     };
-    // Waits for the bookmark session to send the marks of the items as they are now.
-    const synced = async (live) => {
-      for (const end = performance.now() + 1500; live() && performance.now() < end; ) {
-        if (model.synced()) return;
-        await frame();
-      }
-    };
 
     let jumpTok = 0,
+      goal = null, // where the last jump goes: a question's id, and a bookmark's key
       journey = null;
     const landedAt = () => {
       model.journey({ flying: false });
@@ -136,10 +130,11 @@
 
     // What a trip to question `i` shows (rail/trip.js `depart`), `el` its turn if mounted, `at` the
     // question the chat is at. No question is drawn for a bookmark's text, nor for one that ChatGPT
-    // shows with more than its text (a file, say: `extra`).
+    // shows with more than its text (a file, say: `extra`); nor is its look taken from such a one.
+    const plain = (turn) => !model.qs[model.index(turn.getAttribute('data-turn-key'))]?.extra;
     const showing = (i, el, at) => {
       const { q, extra } = model.qs[i],
-        drawn = { text: q, el, y: el ? null : turns.estimate(i), inset: TOP_INSET };
+        drawn = { text: q, el, y: el ? null : turns.estimate(i), inset: TOP_INSET, plain };
       return { n: Math.max(1, Math.abs(i - at)), question: landing || extra ? null : drawn };
     };
     // The question the chat is at: the last jump's, else the one on screen nearest to question `i`.
@@ -152,15 +147,16 @@
     // `want`: an earlier trip for a bookmark (its key) on the dots. Pages load only until bookmarks/
     // content.js places it under a question, then the trip lands on its text as a bookmark jump does.
     const jump = async (i, earlier = false, spot = null, want = null) => {
-      landing = spot && !earlier ? { id: model.qs[i].id, ...spot } : null;
-      // Repeated input for the current destination keeps its in-progress readiness work.
+      // Repeated input for the current destination, the question or one bookmark under it, keeps its
+      // in-progress readiness work.
       // (Not during an earlier-dots trip: its target moves to older questions as pages arrive.)
-      if (!earlier && trip().active && !journey?.earlier && model.busy === model.qs[i].id)
+      const to = `${model.qs[i].id} ${spot?.key ?? ''}`;
+      if (!earlier && trip().active && !journey?.earlier && model.busy && goal === to)
         return trace('repeat', () => ({ i }));
-      const flight = journey ?? {
-        end: performance.now() + (earlier ? 60000 : MAX_TRIP),
-        ready: new Map(),
-      };
+      goal = to;
+      landing = spot && !earlier ? { id: model.qs[i].id, ...spot } : null;
+      const max = earlier ? 60000 : MAX_TRIP,
+        flight = journey ?? { end: performance.now() + max, ready: new Map() };
       flight.earlier = earlier;
       const tok = ++jumpTok,
         end = flight.end,
@@ -208,18 +204,18 @@
       // So the trip is played on the compositor, which keeps animating while the page is busy: the
       // chat fades out, the clicked question comes in, and the chat fades in under it once ChatGPT
       // has rendered the target.
-      // Content moves down when going up. Which side the target is on comes from the mounted turns,
-      // whose positions are read now, rather than from records that may be stale; a takeover's
-      // question comes from its own side of the one it replaces.
+      // Content moves down when going up. Which side the target is on comes from the question the chat
+      // is at (a takeover's: the one it replaces). Without another one there, it comes from the mounted
+      // turns, whose positions are read now, rather than from records that may be stale.
       journey = flight;
       const seen = new Set();
       const [, b] = turns.measure(seen);
       const m = earlier
         ? 1
-        : relay && i !== at
+        : i !== at
           ? Math.sign(at - i)
           : -(Math.sign(el ? targetTop(el) - from : b < 0 ? turns.estimate(i) - from : i - b) || 1);
-      const what = earlier ? { n: 1, lines: true } : showing(i, el, at);
+      const what = { max, ...(earlier ? { n: 1, lines: true } : showing(i, el, at)) };
       trace('path', () => ({ tok, path: relay ? 'takeover' : 'trip', m }));
       setBusy(want ? null : id, tok); // a bookmark's trip blinks the dots instead
       let landed = false,
@@ -258,7 +254,7 @@
               await frame();
             }
             if (want) {
-              await synced(live);
+              await waits.synced(live);
               target = model.placed(want);
             }
           }
@@ -479,6 +475,7 @@
       // Jumps to bookmark `b`, of `mark` (the model's marks of question `i`): lands on its text.
       bookmark: (i, mark, b) =>
         jump(i, false, {
+          key: b.key,
           land: (turn) => mark.land(turn, b),
           landed: () => mark.landed(b),
         }),

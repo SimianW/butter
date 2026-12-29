@@ -9,8 +9,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../extension/rail/trip.js', import.meta.url), 'utf8');
-const LINES = { n: 1, lines: true }, // the three dots
-  PLAIN = { n: 1, question: null }; // a question that can't be drawn
+const LINES = { n: 1, lines: true, max: 12_000 }, // the three dots
+  PLAIN = { n: 1, question: null, max: 12_000 }; // a question that can't be drawn
 
 function setup({ reduce = false } = {}) {
   const animations = [],
@@ -109,7 +109,7 @@ test('depart fades the chat out in 140 ms and moves it a little toward the targe
   });
   assert.deepEqual(plain(t.scrolls), [{ top: 2014, behavior: 'smooth' }]); // the chat moves up
   assert.deepEqual(
-    t.timers.map((x) => x.ms),
+    t.timers.map((x) => x.ms).filter((ms) => ms < 1000),
     [140],
   );
   assert.equal(t.of('warp').length + t.of('streak').length, 0);
@@ -248,7 +248,7 @@ test('redirect keeps the chat hidden; the lines come, turn around and go with wh
   assert.equal(second.cancelled, true);
   assert.equal(t.warp.style.visibility, 'hidden');
   assert.deepEqual(
-    t.timers.map((x) => x.ms),
+    t.timers.map((x) => x.ms).filter((ms) => ms < 1000),
     [140, 140, 140, 140, 140],
   );
   assert.equal(t.of('content').length, 1, 'the chat stays hidden');
@@ -296,4 +296,28 @@ test('a scroller 0 px tall still streams the lines with a finite duration', () =
   assert.equal(loops.length, 2);
   for (const loop of loops)
     assert.ok(Number.isFinite(loop.options.duration), 'Element.animate throws on Infinity');
+});
+
+test('a trip that nobody ends ends itself, a second after its jump could last', async () => {
+  const t = setup();
+  t.trip.depart(t.turn, 1, 1, LINES);
+  t.trip.redirect(1, 2, LINES); // a takeover has the first one's time
+  t.timers.find((x) => x.ms === 13_000).callback();
+  await settle();
+  assert.equal(t.trip.active, false);
+  assert.ok(t.animations.every((a) => a.cancelled));
+});
+
+test('an arrival that fails halfway still ends', async () => {
+  const t = setup();
+  t.trip.depart(t.turn, 1, 1, PLAIN);
+  t.content.animate = () => {
+    throw new Error('refused');
+  };
+  assert.throws(() => t.trip.arrive(0, () => 2000));
+  t.trip.end(1); // the jump gives up: it leaves an arriving trip to itself
+  t.timers.find((x) => x.ms === 500).callback();
+  await settle();
+  assert.equal(t.trip.active, false);
+  assert.equal(t.of('content')[0].cancelled, true, 'the chat shows');
 });

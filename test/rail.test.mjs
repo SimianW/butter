@@ -67,12 +67,23 @@ test("a scroll key aimed at the rail itself doesn't cancel a pending jump", asyn
   assert.equal(nav.scroller.scrollTop, 800 - 64, 'the jump goes on and settles on its target');
 });
 
-test('a wheel or Escape during a trip ends it at once: the chat shows, nothing else does', () => {
+test('a wheel, Escape or too narrow a window during a trip ends it at once: the chat shows, nothing else does', () => {
   for (const stop of [
     (nav) => nav.scroller.emit('wheel'),
     // With the focus on the page, in the composer or on the rail itself.
     (nav) => nav.window.emit('keydown', { key: 'Escape', target: nav.document.body }),
     (nav) => nav.window.emit('keydown', { key: 'Escape', target: nav.pageHost }),
+    // The window gets too narrow for the rail, whose host holds the trip's layers.
+    (nav) => {
+      nav.scroller.getBoundingClientRect = () => ({
+        top: 0,
+        bottom: 900,
+        left: 0,
+        right: 520,
+        width: 520,
+      });
+      nav.resize(nav.scroller, 520);
+    },
   ]) {
     const nav = setup({ count: 40, nested: true });
     nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[35] }); // far: a trip

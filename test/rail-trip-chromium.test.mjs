@@ -81,10 +81,10 @@ const install = () => {
     drawn,
     lines: () => getComputedStyle($('.warp')).visibility,
     // A trip to turn `i` from the chat at turn 5; `el` given: it is mounted.
-    go({ i = 9, m = -1, n = 4, text, mounted = false }) {
+    go({ i = 9, m = -1, n = 4, text, mounted = false, plain = () => true }) {
       text ??= turn(i).querySelector('.text').textContent.trim();
-      const question = { text, el: mounted ? turn(i) : null, y: top(i), inset: 64 };
-      return trip.depart(turn(5), m, 1, { n, question });
+      const question = { text, el: mounted ? turn(i) : null, y: top(i), inset: 64, plain };
+      return trip.depart(turn(5), m, 1, { n, question, max: 12_000 });
     },
     land(i = 9) {
       sc.scrollTop = top(i) - 64;
@@ -324,8 +324,14 @@ test('a new click replaces the question at once; ending leaves nothing', async (
   const got = await page.evaluate(async () => {
     const { fx } = globalThis,
       show = (i, m) => {
-        const question = { text: `Question ${i}`, el: null, y: fx.top(i), inset: 64 };
-        fx.trip.redirect(m, i, { n: 3, question });
+        const question = {
+          text: `Question ${i}`,
+          el: null,
+          y: fx.top(i),
+          inset: 64,
+          plain: () => true,
+        };
+        fx.trip.redirect(m, i, { n: 3, question, max: 12_000 });
         return [fx.drawn().textContent, fx.drawn().parentNode.childElementCount];
       };
     await fx.go({});
@@ -358,4 +364,129 @@ test('hidden from screen readers and the pointer, and not shown while the rail i
     return [layer.getAttribute('aria-hidden'), fx.sc.contains(hit), fx.drawn().offsetWidth];
   });
   assert.deepEqual(got, ['true', true, 0]);
+});
+
+// Goes to question 9 and waits until it stands, the chat hidden; with `arrive`, the chat has begun to
+// fade in under it. Then `change()` in the page. What is drawn before it, two frames after it, and at
+// the end; and the chat's opacity then.
+const after9 = (page, { arrive = false, change }) =>
+  page.evaluate(
+    async ([arrive, change]) => {
+      const { fx } = globalThis;
+      await fx.go({});
+      await fx.trip.rest();
+      fx.land();
+      const arriving = () => fx.trip.arrive(0, () => fx.top(9) - 64, fx.turn(9));
+      const done = arrive ? arriving() : null;
+      await fx.frames();
+      const out = [!!fx.drawn()];
+      new Function(change)();
+      await fx.frames();
+      out.push(!!fx.drawn());
+      await (done ?? arriving());
+      const chat = getComputedStyle(document.querySelector('.content'));
+      return [...out, !!fx.drawn(), chat.opacity, fx.trip.active];
+    },
+    [arrive, change],
+  );
+const GOES = [true, false, false, '1', false],
+  STAYS = [true, true, false, '1', false];
+
+test('the chat moves or narrows while the question waits (a side chat, the sidebar): it goes', async (t) => {
+  for (const [change, want] of [
+    [`fx.sc.style.flex = 'none'; fx.sc.style.width = '500px'`, GOES],
+    [`document.querySelector('aside').style.width = '0'`, GOES],
+    [`fx.content.replaceWith(fx.content.cloneNode(true))`, GOES],
+    [`document.title = 'nothing of it'`, STAYS],
+  ])
+    assert.deepEqual(await after9(await open(t), { change }), want, change);
+});
+
+test('the question it lies over changes while the chat arrives: it goes', async (t) => {
+  const above = `const row = document.createElement('div'); row.style.height = '60px'; fx.turn(9).prepend(row);`,
+    again = `const b = fx.turn(9).querySelector('.bubble'); b.replaceWith(b.cloneNode(true));`;
+  for (const [change, want] of [
+    [`document.querySelector('aside').style.width = '0'`, GOES],
+    [above + again, GOES],
+    [`document.documentElement.dataset.theme = 'dark'`, GOES],
+    [`fx.turn(9).querySelector('.text').textContent = 'Edited'`, GOES],
+    [again, STAYS], // the same one in the same place
+  ])
+    assert.deepEqual(await after9(await open(t), { arrive: true, change }), want, change);
+});
+
+test('a page that refuses to be read: no question, but the jump goes on and nothing stays', async (t) => {
+  const refuse = `const real = getComputedStyle;
+    globalThis.getComputedStyle = (el) => {
+      if (el.matches('.bubble')) throw new DOMException('refused', 'SecurityError');
+      return real(el);
+    };`;
+  const page = await open(t);
+  const got = await page.evaluate(async (refuse) => {
+    const { fx } = globalThis;
+    new Function(refuse)();
+    await fx.go({});
+    const out = [fx.trip.active, fx.trip.asked, fx.drawn()];
+    fx.land();
+    await fx.trip.arrive(-24, () => fx.top(9) - 64, fx.turn(9));
+    await new Promise((r) => setTimeout(r, 600));
+    return [...out, fx.trip.active, fx.content.getAnimations().length];
+  }, refuse);
+  assert.deepEqual(got, [true, false, null, false, 0], 'from the start');
+  assert.deepEqual(await after9(await open(t), { change: refuse }), [
+    true,
+    true, // while waiting only the chat's place is read
+    false,
+    '1',
+    false,
+  ]);
+  assert.deepEqual(await after9(await open(t), { arrive: true, change: refuse }), GOES);
+});
+
+test('no canvas is read: a translucent bubble is drawn where Chrome refuses that', async (t) => {
+  const page = await open(t, {}, { theme: 'dark' });
+  const drawn = await page.evaluate(() => {
+    globalThis.CanvasRenderingContext2D.prototype.getImageData = () => {
+      throw new DOMException('refused', 'SecurityError');
+    };
+    globalThis.fx.go({});
+    return globalThis.fx.trip.asked;
+  });
+  assert.equal(drawn, true);
+});
+
+test('where the question will be is not taken from turns with a picture above the text', async (t) => {
+  const page = await open(t);
+  const got = await page.evaluate(async () => {
+    const { fx } = globalThis,
+      key = (turn) => turn.dataset.turnKey,
+      drop = (i) => (fx.turn(i).parentNode.style.height = `${fx.turn(i).offsetHeight}px`);
+    for (const i of [4, 5, 6]) {
+      const picture = document.createElement('div');
+      picture.style.height = '160px';
+      fx.turn(i).prepend(picture);
+    }
+    for (const i of [0, 1, 2, 3, 7, 8, 10, 11]) (drop(i), fx.turn(i).remove());
+    const real = fx.turn(9);
+    drop(9);
+    const y = fx.top(9),
+      row = real.parentNode;
+    real.remove();
+    const go = async (plain) => {
+      const question = { text: 'Hi', el: null, y, inset: 64, plain };
+      await fx.trip.depart(fx.turn(5), -1, 1, { n: 4, question, max: 12_000 });
+      await fx.trip.rest();
+      const drawn = fx.drawn()?.firstElementChild.getBoundingClientRect().top;
+      fx.trip.end();
+      return drawn;
+    };
+    const none = await go(() => false),
+      copied = await go((turn) => key(turn) !== 't4'); // t4's too, had it been left in: 160 px lower
+    fx.turn(4).firstElementChild.remove();
+    const right = await go((turn) => key(turn) === 't4');
+    row.append(real);
+    fx.sc.scrollTop = fx.top(9) - 64;
+    return [none ?? null, copied > right + 100, Math.abs(right - fx.boxes()[1][1]) <= 0.5];
+  });
+  assert.deepEqual(got, [null, true, true]);
 });

@@ -29,6 +29,13 @@
         [...turn.querySelectorAll('[data-math-source]')].some((x) => !x.querySelector('.katex'))
       );
     };
+    // Waits for the bookmark session to send the marks of the items as they are now.
+    const synced = async (live) => {
+      for (const end = performance.now() + 1500; live() && performance.now() < end; ) {
+        if (model.synced()) return;
+        await frame();
+      }
+    };
     // Keeps question `el`'s turn at `targetTop(el, off)`, across a replacement of its virtualized
     // element, until its top has stayed within 2 px for `span` ms or `max` ms pass; resolves to its
     // element then (null while unmounted). `state` carries the target's element, top and since when
@@ -80,7 +87,7 @@
       }
       return false;
     };
-    return { lost, pendingMath, steady, quiet, nextPage };
+    return { lost, pendingMath, synced, steady, quiet, nextPage };
   }
   globalThis.ButterRailReadiness = ButterRailReadiness;
   if (typeof module !== 'undefined') module.exports = ButterRailReadiness;

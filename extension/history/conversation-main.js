@@ -16,7 +16,8 @@
   // an edit's parent can be found. `at` is the message's `create_time` (seconds since the epoch)
   // when ChatGPT gives one: bookmarks order earlier history by it (#66). `q` is the text the bubble
   // shows (history/question-text.js): for a question sent with a selected block, the typed text.
-  // `extra` marks a question the page shows with more than that text: a file, an image, that block.
+  // `extra` marks a question the page shows with more than that text: a file, an image,
+  // that block; or with no text of its own.
   const item = (m) => {
     const c = m?.content;
     let q = null,
@@ -27,12 +28,11 @@
       (c?.content_type === 'text' || c?.content_type === 'multimodal_text')
     ) {
       const text = (c.parts ?? []).filter((p) => typeof p === 'string').join('\n');
-      q =
-        window.ButterQuestionText.shown(text, m.metadata).trim() ||
-        text.trim() ||
-        (c.parts?.length ? '[image]' : null);
+      const shown = window.ButterQuestionText.shown(text, m.metadata).trim();
+      q = shown || text.trim() || (c.parts?.length ? '[image]' : null);
       extra =
-        q !== text.trim() ||
+        !shown ||
+        shown !== text.trim() ||
         c.parts?.some((p) => typeof p !== 'string') ||
         m.metadata?.attachments?.length > 0;
     }

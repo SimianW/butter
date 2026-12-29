@@ -221,6 +221,7 @@ export function setup({ count = 5, gap = 100, hasPrev = false, reduced = false }
     st,
     log,
     views,
+    turns,
     trip,
     trips,
     shows,

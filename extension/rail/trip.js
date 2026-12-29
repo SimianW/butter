@@ -10,13 +10,14 @@
 // full-height box: turn > its wrapper > the window of mounted turns > the box) and the browser's own
 // smooth scrolling. (A transform on the content box would make Chrome repaint all of it.)
 // It privately owns the trip in progress: whose jump it is (`tok`), the content's fades, the drawn
-// question, its look, and the lines. The jump (rail/jump.js) decides when to depart, redirect,
+// question, its look, and the lines; and the end of each: nothing of a trip outlives its jump's time. The jump (rail/jump.js) decides when to depart, redirect,
 // arrive or end; this module does the animating and puts everything back.
 // `ButterRailTrip.CSS` styles its layers in the shadow root of the rail's host in the page.
 // test/rail-trip.test.mjs drives it directly, test/rail-trip-chromium.test.mjs in Chromium.
 (() => {
   const LEAVE = 140, // ms for the chat to fade out; ChatGPT's work starts after it
     SHOW = 200, // ms for it to fade in
+    SPARE = 1000, // ms after its jump's last moment by which a trip that nobody ended ends itself
     LATE = 300, // ms after that by which everything of the trip is gone, however busy the page is
     SPEED = 2.5, // the lines stream at this many viewport heights per second
     STREAK = 420; // height of one repeat of the lines, px
@@ -96,25 +97,21 @@
       el = el.firstElementChild;
     return el.childElementCount || !el.textContent.trim() ? null : el;
   };
-  // The colour a bubble shows on the page: a translucent one on top of what is behind it, since the
-  // drawn one must hide the real one.
-  const colorOf = (bubble) => {
-    const seen = [];
+  // The CSS of the colour a bubble shows on the page: a translucent one on top of what is behind it,
+  // since the drawn one must hide the real one.
+  const backgroundOf = (bubble) => {
+    const over = [];
+    let color = 'Canvas';
     for (let el = bubble; el; el = el.parentElement) {
-      const color = getComputedStyle(el).backgroundColor;
-      if (color === 'rgba(0, 0, 0, 0)') continue;
-      seen.push(color);
-      if (/^rgb\(/.test(color)) break;
+      const own = getComputedStyle(el).backgroundColor;
+      if (own === 'rgba(0, 0, 0, 0)') continue;
+      if (/^rgb\(/.test(own)) {
+        color = own;
+        break;
+      }
+      over.push(`linear-gradient(${own},${own})`);
     }
-    if (seen.length === 1) return seen[0];
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const paint = canvas.getContext('2d', { willReadFrequently: true });
-    for (const color of ['Canvas', ...seen.reverse()]) {
-      paint.fillStyle = color;
-      paint.fillRect(0, 0, 1, 1);
-    }
-    return `rgb(${[...paint.getImageData(0, 0, 1, 1).data.slice(0, 3)].join(' ')})`;
+    return `background-color:${color};background-image:${over.join() || 'none'};`;
   };
   // How far a turn's bubble sits below the turn's top.
   const belowOf = (turn) =>
@@ -161,7 +158,7 @@
     return {
       box:
         copied(style, BOX) +
-        `background-color:${colorOf(bubble)};` +
+        backgroundOf(bubble) +
         `padding:${pads.map((p) => `${Math.max(0, p).toFixed(2)}px`).join(' ')};`,
       text: copied(own, TEXT) + (inBubble ? '' : `direction:${own.direction};`),
       dir: inBubble ? dir.getAttribute('dir') : null,
@@ -216,14 +213,15 @@
       asked.replaceChildren();
     };
     // The look for question `el` (its turn, or null while unmounted): its own bubble's, else that of
-    // the mounted bubble nearest the view. ChatGPT puts a date above some questions, so where a bubble
-    // sits in its turn is taken from the one that sits highest.
-    const look = (el) => {
+    // the mounted bubble nearest the view, of the `plain(turn)` ones: a picture above a bubble moves it.
+    // ChatGPT puts a date above some questions, so where a bubble sits in its turn is taken from the one
+    // that sits highest.
+    const look = (el, plain) => {
       if (el) return lookOf(el);
       const { top, height } = scroller().getBoundingClientRect(),
         mid = top + height / 2;
       const turns = [...scroller().querySelectorAll(TURN)]
-        .filter((turn) => turn.querySelector(BUBBLE))
+        .filter((turn) => turn.querySelector(BUBBLE) && plain(turn))
         .map((turn) => [turn, turn.getBoundingClientRect()])
         .map(([turn, r]) => [turn, Math.max(r.top - mid, mid - r.bottom)])
         .sort((a, b) => a[1] - b[1])
@@ -234,12 +232,12 @@
       }
       return trip.look ?? null; // a takeover's page can hold no turn yet
     };
-    // Draws the question `{ text, el, y, inset }` where the real one will be and has it come in. `y`:
-    // where its turn should be while it has no `el`, in scroll coordinates; `inset`: how far below the
-    // scroller's top a jump lands it, unless the chat's end or top is reached first. Returns whether
-    // it could be drawn.
-    const draw = ({ text, el, y, inset }, m, n) => {
-      const found = look(el);
+    // Draws the question `{ text, el, y, inset, plain }` where the real one will be and has it come in.
+    // `y`: where its turn should be while it has no `el`, in scroll coordinates; `inset`: how far below
+    // the scroller's top a jump lands it, unless the chat's end or top is reached first; `plain`: see
+    // `look`. Returns whether it could be drawn.
+    const draw = ({ text, el, y, inset, plain }, m, n) => {
+      const found = look(el, plain);
       if (!found || !text) return false;
       trip.look = found;
       const sc = scroller(),
@@ -269,7 +267,7 @@
         return false;
       }
       const from = still() ? 'none' : `translateY(${-m * distance(n, sc.clientHeight)}px)`;
-      trip.question = { column, box, text, look: found };
+      trip.question = { column, box, text, look: found, place: placeOf(sc) };
       trip.moves = column.animate(
         [
           { opacity: 0, transform: from },
@@ -297,12 +295,39 @@
       ].every((d) => Math.abs(d) <= 0.5);
     };
 
+    // The drawn question is a copy of what was read once: it goes as soon as that no longer holds. Until
+    // the chat arrives, that is where its scroller is (a side chat or the sidebar can move it); from
+    // then on, the real question it lies over (`turn`), if it is the same.
+    const placeOf = (sc) => {
+      const { left, top, width, height } = sc.getBoundingClientRect();
+      return [left, top, width, height].map(Math.round).join();
+    };
+    const holds = ({ question, content, over }) =>
+      content.isConnected &&
+      placeOf(scroller()) === question.place &&
+      (!over || matches(question, over));
+    const watch = (t, question) => {
+      if (trip !== t || t.question !== question) return;
+      attempt(() => holds(t) || undraw(t));
+      requestAnimationFrame(() => watch(t, question));
+    };
+    // Whatever goes wrong with the drawn question (the page is ChatGPT's, and may refuse to be read), it
+    // is only not there: the jump goes on.
+    const attempt = (work) => {
+      try {
+        return work();
+      } catch {
+        undraw(trip);
+        return false;
+      }
+    };
     // What a trip shows while the chat is away: the lines, or the question if it can be drawn.
     const show = ({ lines: streams, question, n }, m) => {
       undraw(trip);
       if (streams) return lines(m);
       noLines(trip);
-      if (question && trip.content) draw(question, m, n);
+      if (question && trip.content && attempt(() => draw(question, m, n)))
+        watch(trip, trip.question);
     };
     // The chat has gone and what is shown instead is on the screen, moving by itself: only then may
     // ChatGPT's work begin. (`ready`: the compositor has it. It never comes in a hidden tab.)
@@ -311,7 +336,7 @@
         wait(LEAVE),
         trip.moves && Promise.race([trip.moves.ready.catch(() => {}), wait(1000)]),
       ]);
-    // Puts everything back at once.
+    // Puts everything back at once: the one end of every trip.
     const clear = () => {
       const t = trip;
       trip = null;
@@ -321,11 +346,17 @@
       undraw(t);
       noLines(t);
     };
+    // Ends trip `t` in `ms` whatever happens until then, unless told again.
+    const endIn = (t, ms) => {
+      const due = (t.due = {});
+      wait(ms).then(() => trip === t && t.due === due && clear());
+    };
     return {
       // The chat fades out from `turn` (a mounted turn, or null), moving a little, and what is shown
-      // meanwhile comes in: `{ n, lines, question }`, `n` questions away; `lines` (the three dots) or
-      // `question` (see `draw`; null when there is none to draw). `m` = +1 moves things down (going
-      // up the chat), -1 up. Resolves once the chat has gone.
+      // meanwhile comes in: `{ n, lines, question, max }`, `n` questions away; `lines` (the three dots)
+      // or `question` (see `draw`; null when there is none to draw); `max`: ms the jump can last, also
+      // when others take it over.
+      // `m` = +1 moves things down (going up the chat), -1 up. Resolves once the chat has gone.
       depart(turn, m, tok, what) {
         const sc = scroller(),
           box = turn?.parentElement?.parentElement?.parentElement,
@@ -334,6 +365,7 @@
         const from = trip?.content && content ? +getComputedStyle(content).opacity : 1;
         clear();
         trip = { tok, m, content };
+        endIn(trip, what.max + SPARE);
         trip.off = content?.animate([{ opacity: from }, { opacity: 0 }], {
           duration: LEAVE,
           easing: 'cubic-bezier(.2,.7,.4,1)',
@@ -370,27 +402,34 @@
         const t = trip;
         if (!t || t.arriving) return Promise.resolve();
         t.arriving = true;
-        if (!t.content?.isConnected) clear(); // nothing hides the chat any more
-        t.back =
-          trip &&
-          t.content.animate([{ opacity: 0 }, { opacity: 1 }], {
+        endIn(t, SHOW + LATE); // first of all: from here on nobody else ends it
+        if (!t.content?.isConnected)
+          clear(); // nothing hides the chat any more
+        else {
+          const fade = [{ opacity: 1 }, { opacity: 0 }];
+          t.back = t.content.animate([{ opacity: 0 }, { opacity: 1 }], {
             duration: SHOW,
             easing: 'ease-out',
           });
-        t.off?.cancel();
-        const fade = [{ opacity: 1 }, { opacity: 0 }];
-        // The jump leaves the chat up to 2 px off, which would show under the drawn question.
-        if (t.question) scroller().scrollTop = top();
-        // It stays two frames longer than the fade: only then does Chrome draw the real text as sharp
-        // as it is at rest. The page takes it away; should it be busy again by then, the compositor does.
-        if (t.question)
-          t.question.column.animate(
-            fade,
-            matches(t.question, turn)
-              ? { delay: SHOW + LATE, duration: 1, fill: 'forwards' }
-              : { duration: SHOW, easing: 'ease-out', fill: 'forwards' },
-          );
-        if (t.in) t.out = warp.animate(fade, { duration: SHOW, fill: 'forwards' });
+          t.off?.cancel();
+          if (t.in) t.out = warp.animate(fade, { duration: SHOW, fill: 'forwards' });
+          // The same question stays two frames longer than the fade: only then does Chrome draw the real
+          // text as sharp as it is at rest. The page takes it away; should it be busy again by then, the
+          // compositor does.
+          attempt(() => {
+            if (!t.question) return;
+            // The jump leaves the chat up to 2 px off, which would show under the drawn question.
+            scroller().scrollTop = top();
+            const same = matches(t.question, turn);
+            if (same) t.over = turn;
+            t.question.column.animate(
+              fade,
+              same
+                ? { delay: SHOW + LATE, duration: 1, fill: 'forwards' }
+                : { duration: SHOW, easing: 'ease-out', fill: 'forwards' },
+            );
+          });
+        }
         const faded = t.back ? t.back.finished.then(painted, () => {}) : null;
         const done = Promise.race([faded, wait(SHOW + LATE)]).then(() => {
           if (trip === t) clear();

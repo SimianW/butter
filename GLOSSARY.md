@@ -205,8 +205,9 @@ _Where_: `rail/trip.js`, `rail/jump.js`
 
 **Drawn question**:
 The clicked question as Butter draws it during a trip, in the look of a real question bubble on the
-page and exactly where the real one will be. It goes when the real one is there. None is drawn for a
-question with a file or an image, nor for a jump to a bookmark's text.
+page and exactly where the real one will be. It goes when the real one is there, or as soon as what it
+copies changes. None is drawn for a question with a file or an image, nor for a jump to a bookmark's
+text.
 _Avoid_: ghost, clone, placeholder (the three dots' lines)
 _Where_: `rail/trip.js`
 
