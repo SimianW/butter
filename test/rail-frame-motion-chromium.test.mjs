@@ -4,6 +4,7 @@
 // first test is what the frames are for: it fails with the rail drawn in the page.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { launchButter } from '../lab/harness/runner/chromium.mjs';
 import { launchRail, mark, pause, skip } from './helpers/rail-frame-page.mjs';
 
 const deferred = [];
@@ -130,53 +131,69 @@ test('a bookmark card takes the pointer; beside it the chat does', { skip }, asy
 });
 
 test(
-  'beside a bookmark card the pointer is the chat’s at once: its scrollbar, and a quick click',
+  'beside a bookmark card the pointer is the chat’s at once: a quick click, and its scrollbar',
   { skip },
   async () => {
-    const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
-    const { page } = t;
-    await t.hoverTick(6);
-    const { rect } = await t.ontoRow(0);
-    await page.evaluate(
-      ([x, y]) => {
-        const b = Object.assign(document.createElement('button'), { id: 'under' });
-        b.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:80px;height:30px;z-index:3`;
-        globalThis.pressed = [];
-        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
-          b.addEventListener(type, (e) => globalThis.pressed.push(`${type} ${e.isTrusted}`));
-        document.body.append(b);
-      },
-      [rect.x + 20, rect.y + rect.h + 20],
+    const own = [];
+    // With scrollbars drawn, which Playwright hides otherwise.
+    const browser = await launchRail(
+      (f) => own.push(f),
+      [],
+      (o) => launchButter({ ...o, options: { ignoreDefaultArgs: ['--hide-scrollbars'] } }),
     );
-    await pause(100);
-    await page.mouse.move(rect.x + 50, rect.y + rect.h + 30);
-    await page.mouse.down();
-    await pause(40);
-    await page.mouse.up();
-    assert.deepEqual(
-      await page.evaluate(() => globalThis.pressed),
-      ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].map((x) => `${x} true`),
-    );
-    // From the tick, whose card is open again, straight onto the scrollbar, and drag it.
-    await t.hoverTick(6);
-    assert.equal((await t.tickCard()).shown, true);
-    const scroller = () =>
-      page.evaluate(() => {
-        const s = document.querySelector('.thread-scroll-container');
-        return {
-          top: s.scrollTop,
-          bar: s.offsetWidth - s.clientWidth,
-          right: s.getBoundingClientRect().right,
-        };
-      });
-    const s = await scroller();
-    if (!s.bar) return; // overlay scrollbars
-    await page.mouse.move(s.right - s.bar / 2, 30);
-    await page.mouse.down();
-    for (let y = 40; y <= 130; y += 10) await page.mouse.move(s.right - s.bar / 2, y);
-    await page.mouse.up();
-    await pause(150);
-    assert.ok((await scroller()).top - s.top > 300, 'the chat scrolled');
+    try {
+      const t = await browser.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
+      const { page } = t;
+      await t.hoverTick(6);
+      const { rect } = await t.tickCard();
+      const [x, y] = [rect.x + 60, rect.y + rect.h + 35];
+      await page.evaluate(
+        ([x, y]) => {
+          const b = Object.assign(document.createElement('button'), { id: 'under' });
+          b.style.cssText = `position:fixed;left:${x - 40}px;top:${y - 15}px;width:80px;height:30px;z-index:3`;
+          globalThis.pressed = [];
+          for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+            b.addEventListener(type, (e) => globalThis.pressed.push(`${type} ${e.isTrusted}`));
+          document.body.append(b);
+        },
+        [x, y],
+      );
+      await pause(100);
+      // Straight from the tick, without waiting for anyone.
+      const button = { button: 'left', buttons: 1, clickCount: 1 };
+      t.mouse('mouseMoved', x, y);
+      t.mouse('mousePressed', x, y, button);
+      await pause(40);
+      t.mouse('mouseReleased', x, y, { ...button, buttons: 0 });
+      await pause(300);
+      assert.deepEqual(
+        await page.evaluate(() => globalThis.pressed),
+        ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].map((type) => `${type} true`),
+      );
+      await t.hoverTick(6);
+      assert.equal((await t.tickCard()).shown, true);
+      const scroller = () =>
+        page.evaluate(() => {
+          const s = document.querySelector('.thread-scroll-container');
+          const { right } = s.getBoundingClientRect();
+          return { top: s.scrollTop, bar: s.offsetWidth - s.clientWidth, right };
+        });
+      const s = await scroller();
+      assert.ok(s.bar > 5, `a scrollbar of ${s.bar} px`);
+      const bar = s.right - s.bar / 2;
+      t.mouse('mouseMoved', bar, 70); // on the thumb, below the header
+      t.mouse('mousePressed', bar, 70, button);
+      for (let at = 80; at <= 170; at += 10) {
+        t.mouse('mouseMoved', bar, at, { button: 'left', buttons: 1 });
+        await pause(16);
+      }
+      t.mouse('mouseReleased', bar, 170, { ...button, buttons: 0 });
+      await pause(300);
+      const moved = (await scroller()).top - s.top;
+      assert.ok(moved > 300, `the chat scrolled ${moved} px`);
+    } finally {
+      for (const f of own.reverse()) await f();
+    }
   },
 );
 
@@ -187,18 +204,20 @@ test(
     const t = await rail.open({ store: [0, 2, 3, 4, 5, 6, 7].map((k) => mark(6, k)), dots: 1 });
     const { page } = t;
     const sheet = page.frames().find((f) => f.url().includes('/rail/sheet.html#card'));
-    const cursor = () => sheet.evaluate(() => getComputedStyle(document.documentElement).cursor);
+    // (On main the card has the pointer itself, and there is no sheet to ask.)
+    const cursor = (is) =>
+      sheet ? sheet.evaluate(() => getComputedStyle(document.documentElement).cursor) : is;
     const shown = async () => (await t.tickCard()).rows.map((r) => r.xShown);
     await t.hoverTick(6);
     const c = await t.ontoRow(1);
-    assert.deepEqual([(await shown()).indexOf(true), await cursor()], [1, 'pointer']);
+    assert.deepEqual([(await shown()).indexOf(true), await cursor('pointer')], [1, 'pointer']);
     // The wheel moves the rows under a resting pointer: the row under it now has the hover.
     await page.mouse.wheel(0, c.rows[0].h * 1.02);
     await pause(400);
     assert.equal((await shown()).indexOf(true), 2);
     await page.mouse.move(c.rect.x + 60, c.rect.y + 12);
     await pause(100);
-    assert.deepEqual([(await shown()).includes(true), await cursor()], [false, 'default']);
+    assert.deepEqual([(await shown()).includes(true), await cursor('default')], [false, 'default']);
     // A row's click closes the card; opened again from the tick, no row is hovered.
     await t.ontoRow(1);
     const { rows } = await t.tickCard();

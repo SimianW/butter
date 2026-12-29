@@ -154,9 +154,6 @@ test(
   async () => {
     const t = await open();
     await t.page.evaluate(() => document.querySelector('#composer').remove());
-    await t.page.evaluate(() =>
-      document.addEventListener('keydown', (e) => e.stopImmediatePropagation(), { capture: true }),
-    );
     await t.click(2, 1500);
     await t.press('ArrowDown');
     await t.press('Space', 2000);
