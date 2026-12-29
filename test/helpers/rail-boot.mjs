@@ -89,7 +89,7 @@ export function setup({
     },
     clearTimeout: (id) => timers.delete(id),
   };
-  const extension = fakeFrames({ ...globals, performance: { now: () => now } });
+  const extension = fakeFrames({ ...globals, performance: { now: () => now, timeOrigin: 0 } });
   const ctx = vm.createContext({
     ...globals,
     chrome: framed ? extension.chrome : undefined,
@@ -108,7 +108,7 @@ export function setup({
     MutationObserver,
     innerWidth: 1200,
     devicePixelRatio: 1,
-    performance: { now: () => (clockReads++, now) },
+    performance: { now: () => (clockReads++, now), timeOrigin: 0 },
     addEventListener: window.addEventListener.bind(window),
     removeEventListener: window.removeEventListener.bind(window),
     setInterval: (callback) => intervals.push(callback),

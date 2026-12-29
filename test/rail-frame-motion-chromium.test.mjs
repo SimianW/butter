@@ -206,13 +206,12 @@ test(
 );
 
 test(
-  'a pointer move the page hears of late does not take the card from under the pointer',
+  'the pointer straight from the page onto a tick, again and again: the card shows each time',
   { skip },
   async () => {
     const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
     const { x, y } = (await t.rail()).ticks[6];
-    // Chrome gives a page its pointer moves at its next frame: by then the pointer can be on the rail,
-    // and the rail's frame has said so. Several tries, as it takes the right moment in a frame.
+    // (That a move the page hears of late changes nothing: test/rail-pointer.test.mjs.)
     for (let k = 0; k < 12; k++) {
       t.mouse('mouseMoved', 700, 300 + k);
       t.mouse('mouseMoved', x, y);
