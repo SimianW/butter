@@ -105,6 +105,19 @@ export class FakeElement {
   get firstElementChild() {
     return this.children[0] ?? null;
   }
+  // A copy without its content, which is looked up by selector as the rail's template is.
+  cloneNode() {
+    const { offsetWidth, offsetHeight } = this,
+      parts = new Map();
+    return Object.assign(new FakeElement(this.tagName), {
+      offsetWidth,
+      offsetHeight,
+      querySelector(selector) {
+        if (!parts.has(selector)) parts.set(selector, new FakeElement());
+        return parts.get(selector);
+      },
+    });
+  }
   matches(selector) {
     return selector === '[data-turn-key]' && this.hasAttribute('data-turn-key');
   }

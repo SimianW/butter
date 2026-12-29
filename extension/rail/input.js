@@ -32,8 +32,19 @@
     e.type === 'keydown' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey
       ? ({ c: 'copy', a: 'selectAll' }[e.key.toLowerCase()] ?? null)
       : null;
+  // Whether a key types or edits text, for which the page may move the focus to its composer.
+  const edits = (e) =>
+    !e.ctrlKey && !e.altKey && !e.metaKey && ([...e.key].length === 1 || e.key in EDITS);
   // What a key does by itself in a text field, which a scripted event leaves out.
   const EDITS = { Backspace: 'delete', Delete: 'forwardDelete', Enter: 'insertParagraph' };
+  const MOVES = {
+    ArrowLeft: ['left', 'character'],
+    ArrowRight: ['right', 'character'],
+    ArrowUp: ['backward', 'line'],
+    ArrowDown: ['forward', 'line'],
+    Home: ['backward', 'lineboundary'],
+    End: ['forward', 'lineboundary'],
+  };
   const editable = (el) =>
     !!el && (el.isContentEditable || /^(textarea|input)$/.test(el.localName));
   // Dispatches the packed event: a press on `host`; a key there too, or, when it was struck `after`
@@ -50,9 +61,20 @@
     if (type !== 'keydown' || !went) return;
     const act = command({ type, ...init });
     if (act) return void document.execCommand(act);
-    if (init.ctrlKey || init.altKey || init.metaKey || !editable(document.activeElement)) return;
+    if (!editable(document.activeElement)) return;
+    if (
+      moved &&
+      (init.ctrlKey || init.metaKey) &&
+      !init.altKey &&
+      !init.shiftKey &&
+      init.key === 'z'
+    )
+      return void document.execCommand('undo');
+    if (init.ctrlKey || init.altKey || init.metaKey) return;
     if ([...init.key].length === 1) document.execCommand('insertText', false, init.key);
     else if (moved && EDITS[init.key]) document.execCommand(EDITS[init.key]);
+    else if (moved && MOVES[init.key])
+      getSelection().modify(init.shiftKey ? 'extend' : 'move', ...MOVES[init.key]);
   };
-  globalThis.ButterRailInput = { POINTER, KEYS, pack, command, replay };
+  globalThis.ButterRailInput = { POINTER, KEYS, pack, command, edits, replay };
 })();

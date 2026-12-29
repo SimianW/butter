@@ -11,6 +11,9 @@
 // - `focusStop(t)`: focus the rail's stop for index `t` (a tick, or the three dots for EARLIER);
 // - `cool()`: the pointer is gone for good: the rail drops its hover look;
 // - `moved()` (optional): the card was shown, refilled or put away: it may take the pointer elsewhere;
+// - `waits` (optional): in the frame, a card with rows shows once the page has made room for its clicks
+//   (`placed`), as those would else go to the page beneath; a tick's plain card stands in when that
+//   takes more than PLAIN ms, which only a busy page does;
 // - `unseen()` (optional): the page doesn't know yet where the card takes the pointer (it is busy), so
 //   the pointer can't have reached it: the grace goes on.
 // test/rail-card-dom.test.mjs drives it directly; test/rail-card.test.mjs tests the model's card.
@@ -26,7 +29,10 @@
     return e;
   };
 
+  const PLAIN = 60; // ms
+
   function ButterRailCard(model, { host, rail, cardPos, card, meta, text, bmc }, view) {
+    let to = { card, meta, text, bmc }; // what is filled: the card, or its double (`prepare`)
     // ---- The card of a tick or the three dots that hold bookmarks: a row per bookmark, each
     // starting with the rail's dot; one bookmark's row runs to three lines.
     // The rows of a model fill (`c`, a `ButterBookmarks.card` or `questionCard`, for the bookmarks
@@ -62,41 +68,86 @@
         return it;
       });
       rows?.append(...its);
-      bmc.replaceChildren(
+      to.bmc.replaceChildren(
         ...(rows ? [rows] : its),
         ...(c.warn ? [make('div', 'warn', c.warn)] : []),
       );
     };
     // A tick's card when its question holds bookmarks (#70): the question's text, then its bookmarks.
     const fillQuestion = (f) => {
-      text.textContent = f.text;
-      card.setAttribute('role', 'group');
-      card.setAttribute('aria-label', f.group);
+      to.text.textContent = f.text;
+      to.card.setAttribute('role', 'group');
+      to.card.setAttribute('aria-label', f.group);
       fillRows(f);
     };
     // The three dots' card (#72): its meta line, then the bookmarks.
     const fillEarlier = (f) => {
-      meta.hidden = false;
-      meta.textContent = f.meta;
-      card.setAttribute('role', 'group');
-      card.setAttribute('aria-label', f.group);
+      to.meta.hidden = false;
+      to.meta.textContent = f.meta;
+      to.card.setAttribute('role', 'group');
+      to.card.setAttribute('aria-label', f.group);
       fillRows(f);
     };
     // The centre of a tick's card at `cy`, moved so that its top is on a whole pixel: its text and
     // dots then draw as crisply as the page's.
-    const whole = (cy) => {
-      const h = parseFloat(getComputedStyle(card).height);
+    const whole = (cy, el = card) => {
+      const h = parseFloat(getComputedStyle(el).height);
       return Math.round(cy - h / 2) + h / 2;
     };
     const focused = () => card.contains(host.shadowRoot.activeElement);
 
     // Shows the model's card for index `i` (-2: none).
-    const show = (i) => {
+    const show = (i, now = !view.waits) => {
       const c = model.hover(i);
       if (!c) return;
+      forget();
+      if (c.qb && !now) {
+        waiting = { c, size: sizeOf(c), timer: setTimeout(() => plain(c), PLAIN) };
+        view.moved();
+        return;
+      }
       draw(c);
       view.moved?.();
     };
+    // The card with rows that waits for its place, or null: { c, size, timer }.
+    let waiting = null;
+    const forget = () => {
+      clearTimeout(waiting?.timer);
+      waiting = null;
+    };
+    // The size of a card with rows and where its centre goes, from a double that is never drawn.
+    const sizeOf = (c) => {
+      const twin = card.cloneNode(true),
+        own = to;
+      to = { card: twin };
+      for (const part of ['meta', 'text', 'bmc']) to[part] = twin.querySelector(`.${part}`);
+      twin.classList.toggle('qb', c.qb);
+      twin.classList.toggle('bare', c.bare);
+      twin.style.visibility = 'hidden';
+      if (c.earlier) fillEarlier(c.earlier);
+      else {
+        to.meta.textContent = c.meta;
+        to.meta.hidden = c.metaHidden;
+        fillQuestion(c.question);
+      }
+      cardPos.append(twin);
+      const size = { w: twin.offsetWidth, h: twin.offsetHeight };
+      size.cy = whole(centre(c, size.h), twin);
+      twin.remove();
+      to = own;
+      return size;
+    };
+    // What a tick without bookmarks, or the three dots, would show.
+    const plain = (c) => {
+      const { instant, cy } = c,
+        look = { inert: true, instant, qb: false, bare: false, cy };
+      draw(
+        c.earlier
+          ? { ...look, meta: '', metaHidden: true, text: model.text.more }
+          : { ...look, meta: c.meta, metaHidden: c.metaHidden, text: c.text },
+      );
+    };
+    const centre = (c, h) => (c.clamp != null ? Math.max(c.cy, c.clamp + h / 2) : c.cy);
     const draw = (c) => {
       card.inert = c.inert;
       if (c.hide) return void card.classList.remove('show');
@@ -106,9 +157,7 @@
       card.classList.toggle('bare', c.bare);
       if (c.earlier) {
         fillEarlier(c.earlier);
-        let cy = c.cy;
-        if (c.clamp != null) cy = Math.max(cy, c.clamp + card.offsetHeight / 2);
-        host.style.setProperty('--cy', `${whole(cy)}px`);
+        host.style.setProperty('--cy', `${whole(centre(c, card.offsetHeight))}px`);
         card.classList.add('show');
         return;
       }
@@ -127,6 +176,10 @@
       leaveTimer = 0;
     const leaveSoon = () => {
       clearTimeout(leaveTimer);
+      if (waiting) {
+        view.cool(); // no rows to go to
+        return show(-2);
+      }
       leaveTimer = setTimeout(() => {
         if (overCard || model.pointing || focused()) return;
         if (view.unseen?.()) return leaveSoon();
@@ -169,7 +222,11 @@
       show,
       // The keyboard enters the card of index `i`: its first row takes focus.
       enter(i) {
-        show(i);
+        if (waiting) {
+          model.unshow();
+          forget();
+        }
+        show(i, true); // the keyboard needs no room for clicks
         bmc.querySelector('.go')?.focus();
       },
       // Takes the card off screen without telling the model (the rail hidden).
@@ -178,6 +235,7 @@
       // the same row.
       refill() {
         if (!model.shownBm || model.shown === -2) return; // no bookmark card
+        if (waiting) return show(model.unshow());
         const a = host.shadowRoot.activeElement,
           inCard = card.contains(a),
           r = model.refill(
@@ -197,6 +255,24 @@
         if (inCard) bmc.querySelectorAll('.go')[r.row]?.focus();
         view.moved?.();
       },
+      // The page has made room for the card as last reported.
+      placed() {
+        if (!waiting) return;
+        const { c } = waiting;
+        forget();
+        draw(c);
+        view.moved();
+      },
+      get waiting() {
+        return !!waiting;
+      },
+      // The card's size and centre, the one that waits first.
+      size: () =>
+        waiting?.size ?? {
+          w: card.offsetWidth,
+          h: card.offsetHeight,
+          cy: parseFloat(host.style.getPropertyValue('--cy')),
+        },
       // The pointer is on the card, or left it, as the page saw it before the card took the pointer.
       over,
       // Whether `el` is in the card; whether the card spans the viewport's `y` (a layout read).

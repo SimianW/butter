@@ -83,6 +83,7 @@ export function setup({
     },
     cancelAnimationFrame: (id) => frames.delete(id),
     setTimeout(callback, ms) {
+      if (!ms) return microtask(callback); // once the frame's callbacks are done
       const id = nextId++;
       timers.set(id, { callback, at: now + ms });
       return id;

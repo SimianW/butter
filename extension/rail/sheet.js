@@ -24,7 +24,7 @@ ButterRailHello((port) => {
   addEventListener('pointermove', send('move'));
   addEventListener('mousedown', (e) => {
     if (card) e.preventDefault();
-    else send('press')(e);
+    send('press')(e);
   });
   for (const type of ButterRailInput.POINTER)
     addEventListener(type, (e) => port.postMessage({ input: ButterRailInput.pack(e) }));

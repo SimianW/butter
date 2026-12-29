@@ -4,7 +4,7 @@
 // (rail/sheet.js), over the rail and over its bookmark card, whose events it hands to the view: the
 // frame itself never takes the pointer. `input` carries presses, and the keys the rail has no use for,
 // to the page (rail/input.js).
-// Such a key may move the focus there (a letter goes to ChatGPT's composer), which the page can only do
+// A key that types or edits text may move the focus there (to ChatGPT's composer), which the page can only do
 // once it is free: until it has answered (`typed`), every later key goes the same way, so that nothing
 // typed meanwhile is lost or taken for a rail key.
 ButterRailHello((port, rail, card) => {
@@ -56,8 +56,7 @@ ButterRailHello((port, rail, card) => {
   // ---- The keyboard.
   const forward = (e) => {
     port.postMessage({ type: 'input', event: pack(e), n: ++sent, after: !!waits });
-    const alone = ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key);
-    if (e.type === 'keydown' && !alone) waits = sent;
+    if (e.type === 'keydown' && ButterRailInput.edits(e)) waits = sent;
   };
   // A button is pressed by Space only when it comes up, and only if the page did not take the focus for
   // the text it is: the page hears of it first.

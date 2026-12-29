@@ -200,6 +200,60 @@ test(
   },
 );
 
+// Strikes `keys` one after another while the page is blocked, 140 ms apart.
+async function blockedKeys(t, keys) {
+  const blocked = t.freeze(250 + 140 * keys.length + 200);
+  await pause(150);
+  const struck = [];
+  for (const key of keys) {
+    struck.push(t.page.keyboard.press(key));
+    await pause(140);
+  }
+  await blocked;
+  await Promise.all(struck);
+  await pause(500);
+}
+
+test(
+  'Escape and the like leave the rail its keys while the page is blocked',
+  { skip },
+  async () => {
+    for (const [keys, label, cls] of [
+      [['Escape', 'ArrowDown'], 8, 'tick'],
+      [['Escape', 'Tab'], 8, 'tick'],
+      [['F2', 'ArrowDown'], 8, 'tick'],
+      [['Escape', 'ArrowDown', 'Enter'], 8, 'tick'],
+      [['Escape', 'ArrowLeft'], null, 'go'],
+    ]) {
+      const t = await open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
+      await t.click(6, 450);
+      await blockedKeys(t, keys);
+      const f = await t.focused();
+      assert.equal(f?.cls.split(' ')[0], cls, keys.join());
+      if (label) assert.match(f.label, Q(label), keys.join());
+    }
+  },
+);
+
+test(
+  'the caret keys between letters typed while the page is blocked move the caret',
+  { skip },
+  async () => {
+    for (const [keys, typed] of [
+      [['a', 'b', 'ArrowLeft', 'c'], 'draftacb'],
+      [['a', 'b', 'Home', 'c'], 'cdraftab'],
+      [['a', 'Home', 'ArrowRight', 'c', 'End', 'd'], 'dcraftad'],
+      [['a', 'b', 'Shift+ArrowLeft', 'c'], 'draftac'],
+    ]) {
+      const t = await open();
+      await draft(t);
+      await t.click(3, 350);
+      await blockedKeys(t, keys);
+      assert.equal((await t.state()).typed, typed, keys.join());
+    }
+  },
+);
+
 test('two rails: the arrows go on in the one clicked last', { skip }, async () => {
   const t = await open();
   await t.page.evaluate(sideChat);

@@ -1,13 +1,15 @@
 // Rail frame. The bookmark card's side of its pointer sheet (`ButterRailOverCard`): the frame itself
 // never takes the pointer, so what the sheet over the card says (rail/sheet.js, `port`) is done to the
 // card here, in `root`, the rail's shadow root. CSS sees no hover: the row and the button under the
-// pointer get the class `over`. A click goes to the button under it. The sheet scrolls in place of the
+// pointer get the class `over`. A click goes to the button under it if the press was on that very
+// button, as in a browser. The sheet scrolls in place of the
 // card's list of rows, and is told where that is (`lay`).
 // rail/view.js calls it; rail/frame.js makes it. test/rail-frame-motion-chromium.test.mjs drives it.
 (() => {
   function ButterRailOverCard(root, port) {
     const list = () => root.querySelector('.bmc .rows');
-    let spot = null; // where the pointer is on the card, in the frame; null: not on it
+    let spot = null, // where the pointer is on the card, in the frame; null: not on it
+      pressed = null; // the button the last press was on
     const point = () => {
       const el = spot && root.elementFromPoint(spot.x, spot.y),
         under = ['.it', '.x'].map((s) => el?.closest(s) ?? null);
@@ -51,9 +53,16 @@
         spot = { x, y };
         point();
       },
+      press() {
+        pressed = point()?.closest('button') ?? null;
+      },
       click() {
-        const init = { detail: 1, bubbles: true, cancelable: true, composed: true };
-        point()?.closest('button')?.dispatchEvent(new MouseEvent('click', init));
+        const at = point()?.closest('button');
+        if (at && at === pressed)
+          at.dispatchEvent(
+            new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true, composed: true }),
+          );
+        pressed = null;
       },
       scroll(top) {
         const rows = list();

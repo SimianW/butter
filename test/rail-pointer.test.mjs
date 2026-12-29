@@ -78,6 +78,9 @@ test('a bookmark card under the pointer stays when the page hears of an older mo
   const p = pointer(nav),
     card = sheetOf(nav.pageHost, 'card');
   p.enter(2, 1000);
+  assert.equal(p.shows(), false, 'not before the page has put the sheet there');
+  nav.frame();
+  assert.equal(p.shows(), true);
   assert.equal(card.classList.contains('up'), true, 'its sheet is over the card');
   assert.equal(card.style.width, '280px');
   p.leave(1100);

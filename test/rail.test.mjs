@@ -175,6 +175,7 @@ test("a left bookmark card goes after 200 ms unless the pointer comes back; Esca
     key = (k, target) => rail.emit('keydown', { key: k, target, preventDefault() {} }),
     wait = (ms) => (nav.advanceClock(ms), nav.runTimers());
   key('ArrowLeft', nav.ticks()[1]);
+  nav.frame(); // the page has seen where the card is
   rail.emit('pointerleave');
   wait(150);
   rail.emit('pointerenter');
@@ -236,6 +237,7 @@ test("heading left to a bookmark card: within the card's height it stays; outsid
   nav.select('.card').getBoundingClientRect = () => ({ top: y(1) - 20, bottom: y(2) + 1 });
   rail.emit('pointerenter');
   rail.emit('pointermove', { clientX: 30, clientY: y(1) });
+  nav.frame(); // the page has made room for the card's clicks
   assert.equal(text(), 'Question 1');
   rail.emit('pointermove', { clientX: 20, clientY: y(2) }); // left, within the card's span
   assert.equal(text(), 'Question 1', 'the bookmark card stays');
@@ -266,6 +268,7 @@ test('one question: one tick and its dot; the arrows keep focus on it; its card 
     key = (el, k, target) => el.emit('keydown', { key: k, target, preventDefault() {} });
   tick.focus();
   rail.emit('focusin', { target: tick });
+  nav.frame(); // the page has made room for the card's clicks
   assert.equal(nav.select('.meta').textContent, '1 / 1');
   for (const k of ['ArrowDown', 'ArrowUp']) {
     assert.doesNotThrow(() => key(rail, k, tick));

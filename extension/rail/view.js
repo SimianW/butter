@@ -41,8 +41,7 @@
       `<style>${ButterRailStyle}</style><nav class="rail" aria-label="${model.text.label}"><div class="pill"></div>` +
       `<button class="more" aria-label="${model.text.more}"><i></i><i></i><i></i></button><div class="ticks"></div><div class="marks"></div></nav>` +
       `<div class="cardpos instant"><div class="card" role="tooltip"><div class="meta"></div><div class="text"></div><div class="bmc"></div></div></div>`;
-    const own = [...parts.childNodes];
-    root.append(...own);
+    root.append(...parts.childNodes);
     const $ = (s) => root.querySelector(s);
     const [rail, more, tickBox, markBox] = ['.rail', '.more', '.ticks', '.marks'].map($);
     let ticks = [],
@@ -208,14 +207,13 @@
     const boxes = new Map([[0, null]]); // the cards' boxes by report, from the last one seen on
     const cardBox = () => {
       if (!on || !seat || !model.shownBm || model.shown === -2) return null;
-      const { offsetWidth: w, offsetHeight: h } = $('.card'),
-        cy = parseFloat(host.style.getPropertyValue('--cy')),
+      const { w, h, cy } = card.size(),
         x = seat.vw - model.inset(seat.vw) - RAIL_W - CARD_GAP;
       return { left: x - w, right: x, top: cy - h / 2, bottom: cy + h / 2 };
     };
     const report = () => {
       const box = cardBox();
-      overCard?.lay(box);
+      overCard?.lay(card.waiting ? null : box);
       const next = JSON.stringify(box);
       if (next === reported) return;
       reported = next;
@@ -245,6 +243,7 @@
         cool: () => rail.classList.remove('hot'),
         moved: report,
         unseen: () => seen < reports,
+        waits: !!overCard,
       },
     );
     $('.card').addEventListener('pointerenter', (e) => post('reach', { at: clock(e) }));
@@ -412,6 +411,7 @@
         seen = Math.max(seen, n);
         for (const k of boxes.keys()) if (k < seen) boxes.delete(k);
         if (over !== undefined) card.over(over);
+        if (seen === reports) card.placed();
       },
       boxes({ n }) {
         const ticksNow = bars.map((bar) => {
@@ -464,17 +464,11 @@
         const { left, top: above } = origin('card');
         overCard.move(left + x - (seat.vw - seat.right - innerWidth), above + y);
         if (!late) card.over(true);
+        if (type === 'press') overCard.press();
         if (type === 'click') overCard.click();
         if (late) overCard.leave();
       },
       origin,
-      // Takes the view out of the page.
-      end() {
-        on = false;
-        model.hide();
-        removeEventListener('keydown', anyKey, { capture: true });
-        for (const el of own) el.remove();
-      },
     };
   }
   globalThis.ButterRailView = ButterRailView;

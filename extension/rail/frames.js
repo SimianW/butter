@@ -9,16 +9,14 @@
 // and gives the page the input it would have had (rail/input.js).
 // Once up, all are watched, the sheets through the rail frame (`ping`): a visible rail whose sheet is
 // gone would take no clicks. A frame that loads afresh (moved in the page, or "Reload frame") starts all again.
-// Chrome does not keep a page that holds an extension's frame for Back and Forward (bfcache), so a
-// draft in it would be lost. When the page may be left (`beforeunload`; at `pagehide` it is too late),
-// the view moves into the page and the frames go; they come back if the page stays, or is shown again.
 // When the frames can't be used (there is no extension page to load, as in an incognito tab, they do
 // not answer within WAIT ms, or their process is gone), the view is drawn in the page instead, over the
 // same messages.
 (() => {
   const WAIT = 3000, // ms for the frames to say hello
-    ANSWER = 600, // and to answer a ping
-    STAY = 2000, // after which a page that was to be left has stayed
+    START = 12000, // for their first answer after it
+    ANSWER = 600, // and to answer a ping later on
+    STEP = 100, // of all three
     ORPHAN = 5000; // between pings once no connection can tell of a frame's end
   const STARTS = 4; // sets of frames to try in a page's life
   const CARD_W = 320, // the widest card (.card in rail/style.js)
@@ -38,7 +36,6 @@
     let frame = null, // the rail frame, or null without one
       sheets = null, // { rail, card }
       up = false, // all have answered: the view is in the frame
-      inPage = null, // the view in the page, while it is there
       port = null, // the view's
       timer = 0, // waits for the frames' hello, or for an answer to a ping
       card = null, // the bookmark card: { n, box }
@@ -77,7 +74,11 @@
       }
       if (was !== !!box)
         (box ? addEventListener : removeEventListener)('pointermove', onCard, { capture: true });
-      port.postMessage({ type: 'card', n });
+      const placed = () => port.postMessage({ type: 'card', n });
+      if (!box || !up) return placed();
+      // Its sheet takes the pointer from the page's next frame on, not before, and the page may be
+      // blocked again until then. The view shows the rows only once that frame is done.
+      requestAnimationFrame(() => setTimeout(() => up && placed(), 0));
     };
     // The pointer is over the page: it has left the rail. (The sheet says so itself, unless the event
     // got lost.) One look per visit.
@@ -128,15 +129,22 @@
       port = p;
       p.onmessage = ({ data }) => (more[data.type] ?? own[data.type] ?? hear)(data);
     };
+    // `then()` after `ms` in which the page could have heard an answer: counted in short steps, so that a
+    // stall, after which a timer can be due before the answer that came meanwhile is read, is one step.
     const wait = (ms, then) => {
       clearTimeout(timer);
-      // Two turns, as a busy page may have the answer still in its queue.
-      timer = setTimeout(() => (timer = setTimeout(then, 100)), ms);
+      let left = Math.ceil(ms / STEP);
+      const step = () => {
+        if (left-- <= 0) return then();
+        timer = setTimeout(step, STEP);
+      };
+      step();
     };
-    // Takes the frames away, and with them what they had of the pointer.
+    // Takes the frames away, with their ports and what they had of the pointer: nothing of them stays.
     const clear = () => {
       stop();
       clearTimeout(timer);
+      timer = 0;
       removeEventListener('pointermove', onCard, { capture: true });
       removeEventListener('pointermove', away, { capture: true });
       for (const el of [frame, ...Object.values(sheets ?? {})]) el?.remove();
@@ -148,15 +156,15 @@
     // ---- The view in the page.
     const local = () => {
       clear();
-      if (inPage) return;
       const { port1, port2 } = new MessageChannel();
-      inPage = ButterRailView({ host, root, port: port2 });
+      ButterRailView({ host, root, port: port2 });
       listen(port1);
       connect(port1);
     };
 
     // ---- The view in the frames.
-    let stop = () => {}, // forgets the frames there are
+    const nothing = () => {}; // not made where it would keep old frames' ports alive
+    let stop = nothing, // forgets the frames there are
       starts = 0,
       last = null, // where the frames were placed last
       edge = 0;
@@ -197,8 +205,6 @@
         if (!up) {
           up = true;
           sheets.rail.classList.add('up');
-          inPage?.end();
-          inPage = null;
           listen(page, { pong });
           connect(page);
         }
@@ -226,14 +232,17 @@
           links.delete(connection);
           // Its process is gone (Chrome then paints a grey box over the chat), or the extension was
           // reloaded or switched off, which leaves the frames running.
-          check();
+          if (up) check();
+          else lost();
         });
-        if (at.token) return; // it connected again
         at.token = token;
         at.el.contentWindow.postMessage({ token }, origin, at.ports);
-        if (all.some((x) => !x.token)) return;
+        at.ports = null;
+        if (all.some((x) => x.ports)) return;
         page.onmessage = ({ data }) => data.type === 'pong' && pong(data);
-        wait(ANSWER, lost);
+        // They have said hello, so they are there, though perhaps busy; one that dies loses its
+        // connection, which ends the wait.
+        wait(START, lost);
         page.postMessage({ type: 'ping', n: ++pings });
       };
       const connected = (connection) => {
@@ -246,16 +255,19 @@
         if (!timer && (links.size < all.length || !chrome.runtime?.id)) check();
       }, ORPHAN);
       stop = () => {
+        page.close();
+        for (const p of all.flatMap((x) => x.ports ?? [])) p.close();
         kept.disconnect();
         clearInterval(orphan);
         all.length = 0;
         page.onmessage = null;
         try {
           chrome.runtime.onConnect.removeListener(connected);
+          for (const connection of links) connection.disconnect();
         } catch {
           // the extension is gone, and its events with it
         }
-        stop = () => {};
+        stop = nothing;
       };
       const all = [];
       all.push(make('frame', 'rail/frame.html', [view, toRail.port1, toCard.port1]));
@@ -285,13 +297,6 @@
       put(frame, { right: edge, width: Math.ceil(width * dpr) / dpr });
       put(sheets.rail, { right, top: y, width: RAIL_W, height });
     };
-
-    addEventListener('beforeunload', () => {
-      if (!frame) return;
-      local();
-      starts = 0;
-      timer = setTimeout(framed, STAY);
-    });
 
     return {
       start: framed,
