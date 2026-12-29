@@ -15,6 +15,7 @@ import {
   drain,
   fakeFrames,
   microtask,
+  sheetOf,
   viewOf,
 } from './rail-frames.mjs';
 
@@ -189,6 +190,16 @@ export function setup({
     select: (selector) => (drain(), pageHost.shadowRoot.querySelector(selector)),
     ticks: () => inPage.select('.ticks').children,
   };
+  // The pointer over the rail at (x, y) in the page (`enter`, `move`, `leave`, `click`): on its sheet, or
+  // with no frame on the rail itself.
+  const point = (type, x = 5, y = 0) => {
+    const e = { clientX: x, clientY: y, detail: 1, timeStamp: now };
+    if (!framed) return select('.rail').emit(type === 'click' ? type : `pointer${type}`, e);
+    const { document: page, window: win } = sheetOf(pageHost);
+    e.clientY -= parseFloat(host.style['--y']);
+    if (type === 'enter' || type === 'leave') page.documentElement.emit(`pointer${type}`, e);
+    else win.emit(type === 'click' ? type : `pointer${type}`, e);
+  };
   const geometry = () =>
     ticks().map((tick) => {
       const bar = tick.firstChild;
@@ -310,6 +321,7 @@ export function setup({
     select,
     ticks,
     inPage,
+    point,
     geometry,
     host,
     pageHost,

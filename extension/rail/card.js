@@ -7,14 +7,14 @@
 // to tell whether focus moved there) and the card's own elements; and `view`, the rail's side:
 // - `jumpTo(id, b, keyboard)`: a row was clicked: jump to bookmark `b` under `id` (a question id
 //   or EARLIER);
-// - `remove(id, b)`: a row's × was clicked;
+// - `remove(id, b, keyboard)`: a row's × was clicked;
 // - `focusStop(t)`: focus the rail's stop for index `t` (a tick, or the three dots for EARLIER);
 // - `focused()`: whether a row of the card has the keyboard;
 // - `cool()`: the pointer is gone for good: the rail drops its hover look;
 // - `moved()` (optional): the card was shown, refilled or put away: it may take the pointer elsewhere;
-// - `framed` (optional): in the frame, where nothing takes the focus (rail/keys.js), a card with rows
-//   shows once the page has made room for its clicks (`placed`), as those would else go to the page
-//   beneath; a tick's plain card stands in when that takes more than PLAIN ms, which only a busy page does;
+// - `waits()` (optional): in the frame, while the pointer sheets have the pointer, a card with rows shows
+//   once the page has put its sheet there (`placed`), as clicks would else go to the page beneath; a
+//   tick's plain card stands in when that takes more than PLAIN ms, which only a busy page does;
 // - `unseen()` (optional): the page doesn't know yet where the card takes the pointer (it is busy), so
 //   the pointer can't have reached it: the grace goes on.
 // test/rail-card-dom.test.mjs drives it directly; test/rail-card.test.mjs tests the model's card.
@@ -63,7 +63,7 @@
           const x = make('button', 'x');
           x.innerHTML = X;
           x.setAttribute('aria-label', model.text.del(b.excerpt));
-          x.addEventListener('click', () => view.remove(id, b));
+          x.addEventListener('click', (ev) => view.remove(id, b, ev.detail === 0));
           it.append(g, x);
         }
         return it;
@@ -101,7 +101,7 @@
       const c = model.hover(i);
       if (!c) return;
       forget();
-      if (c.qb && view.framed) {
+      if (c.qb && view.waits?.()) {
         waiting = { c, size: sizeOf(c), timer: setTimeout(() => plain(c), PLAIN) };
         view.moved();
         return;
@@ -109,8 +109,7 @@
       draw(c);
       view.moved?.();
     };
-    // The card with rows that waits for its place, or null: { c, size, timer }; `drawn` once the
-    // keyboard is in it, unseen.
+    // The card with rows that waits for its place, or null: { c, size, timer }.
     let waiting = null;
     const forget = () => {
       clearTimeout(waiting?.timer);
@@ -177,7 +176,7 @@
       leaveTimer = 0;
     const leaveSoon = () => {
       clearTimeout(leaveTimer);
-      if (waiting && !waiting.drawn) {
+      if (waiting) {
         view.cool(); // no rows to go to
         return show(-2);
       }
@@ -221,16 +220,10 @@
 
     return {
       show,
-      // The keyboard enters the card of index `i`: its first row takes focus (in the page).
+      // The keyboard enters the card of index `i`: its first row takes focus.
       enter(i) {
         show(i);
-        if (waiting && !waiting.drawn) {
-          clearTimeout(waiting.timer);
-          waiting.drawn = true;
-          draw(waiting.c);
-          card.classList.remove('show'); // until it has its place: the keyboard needs none
-        }
-        if (!view.framed) bmc.querySelector('.go')?.focus();
+        bmc.querySelector('.go')?.focus();
       },
       // Takes the card off screen without telling the model (the rail hidden).
       hide: () => card.classList.remove('show'),
@@ -238,7 +231,7 @@
       // the same row.
       refill() {
         if (!model.shownBm || model.shown === -2) return; // no bookmark card
-        if (waiting && !waiting.drawn) return show(model.unshow());
+        if (waiting) return show(model.unshow());
         const a = host.shadowRoot.activeElement,
           inCard = card.contains(a),
           r = model.refill(
@@ -261,10 +254,9 @@
       // The page has made room for the card as last reported.
       placed() {
         if (!waiting) return;
-        const { c, drawn } = waiting;
+        const { c } = waiting;
         forget();
-        if (drawn) card.classList.add('show');
-        else draw(c);
+        draw(c);
         view.moved();
       },
       get waiting() {
@@ -272,7 +264,7 @@
       },
       // The card's size and centre, the one that waits first.
       size: () =>
-        (!waiting?.drawn && waiting?.size) || {
+        waiting?.size ?? {
           w: card.offsetWidth,
           h: card.offsetHeight,
           cy: parseFloat(host.style.getPropertyValue('--cy')),

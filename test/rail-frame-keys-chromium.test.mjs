@@ -2,8 +2,8 @@
 // (test/helpers/rail-frame-page.mjs): as in a page without frames, a click focuses the tick, so the next
 // key is the rail's and never the composer's, also while the page or the frames' process is blocked; a
 // letter goes on to the composer through the page's own type-to-focus. The focus is the page's own
-// (extension/rail/keys.js), and a key struck before the page hears of the press is put right by
-// extension/rail/guard.js (test/rail-frame-stall-chromium.test.mjs). The tables of keys hold for a build
+// (extension/rail/keys.js), and it decides who has the pointer (extension/rail/owner.js;
+// test/rail-frame-stall-chromium.test.mjs). The tables of keys hold for a build
 // without frames too: EXTENSION=<dir>.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
@@ -181,7 +181,7 @@ test('a key the page has no use for leaves the rail its keys', { skip }, async (
 });
 
 test(
-  'keys struck while the page is blocked, right after the click: no draft is sent, the rail goes on',
+  'keys struck while the page is blocked, right after the click: the draft is safe, the rail goes on',
   { skip },
   async () => {
     const t = await open();
@@ -200,13 +200,10 @@ test(
     await pause(500);
     await t.press('ArrowDown');
     assert.match(await t.label(), Q(6));
-    // A known difference (rail/guard.js): Backspace came before the page heard of the press, and is the
-    // composer's; without frames it is the tick's, and does nothing.
-    const left = t.framed ? 'draf' : 'draft';
-    assert.deepEqual([(await t.state()).typed, (await t.state()).sent], [left, 0]);
+    assert.deepEqual([(await t.state()).typed, (await t.state()).sent], ['draft', 0]);
     await t.page.keyboard.type('x');
     await pause(200);
-    assert.deepEqual([(await t.state()).typed, (await t.state()).active], [`${left}x`, 'composer']);
+    assert.deepEqual([(await t.state()).typed, (await t.state()).active], ['draftx', 'composer']);
   },
 );
 

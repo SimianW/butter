@@ -9,7 +9,8 @@
 // page, which may be blocked. The page's own view draws the rail until the frame has drawn the same
 // (`take`), and stays there unseen (`data-unseen`): it has the focus and the keys (rail/keys.js). This
 // module gives the frames their ports (rail/hello.js), places them, gives the page the presses it would
-// have had (rail/input.js), and keeps a press and the keys after it in order (rail/guard.js).
+// have had (rail/input.js), and takes the pointer sheets away while the focus is where a key could do
+// harm (rail/owner.js): then the page's own view has the pointer, and the frame shows what that does.
 // Once up, all are watched, the sheets through the rail frame (`ping`): a visible rail whose sheet is
 // gone would take no clicks. A frame that loads afresh (moved in the page, or "Reload frame") starts all again.
 // When the frames can't be used (there is no extension page to load, as in an incognito tab, they do
@@ -32,7 +33,6 @@
     :host([data-unseen]) .rail, :host([data-unseen]) .cardpos { opacity: 0 !important; transition: none !important; will-change: auto; }
     :host([data-unseen]) .rail *, :host([data-unseen]) .cardpos * { animation: none !important; transition: none !important; }
     :host([data-on][data-unseen]) .sheet.up { pointer-events: auto; }
-    .sheet.hushed { pointer-events: none !important; }
     :host([data-drag]) iframe { pointer-events: none !important; }`;
   let slots = 0; // the frames of this tab's rails, by their URL's hash
 
@@ -56,7 +56,8 @@
       up = false, // all have answered: the frame's view hears the facts
       port = null, // the frame's view's
       timer = 0, // waits for the frames' hello, or for an answer to a ping
-      card = null, // the bookmark card: { n, box }
+      sheeted = false, // the sheets have the pointer, not the page
+      card = null, // the frame's bookmark card: { n, box, id }
       over = null; // whether the page last saw the pointer on it; null: the frames have the pointer
 
     // ---- The pointer on a bookmark card before its sheet is there, as while the page was busy.
@@ -78,24 +79,25 @@
       for (const [name, px] of Object.entries(css))
         if (el.style[name] !== `${px}px`) el.style[name] = `${px}px`;
     };
-    const cardAt = ({ n, box }) => {
-      const was = !!card;
-      card = box && { n, box };
+    // The card's sheet, and the look-out for the pointer until it is there, while the sheets have it.
+    const cover = () => {
+      const on = sheeted && !!card;
+      sheets?.card.classList.toggle('up', on);
+      (on ? addEventListener : removeEventListener)('pointermove', onCard, { capture: true });
+    };
+    const cardAt = ({ n, box, id }) => {
+      card = box && { n, box, id };
       over = null;
-      if (up) {
-        sheets.card.classList.toggle('up', !!box);
-        if (box)
-          put(sheets.card, {
-            left: box.left,
-            top: box.top,
-            width: box.right - box.left,
-            height: box.bottom - box.top,
-          });
-      }
-      if (was !== !!box)
-        (box ? addEventListener : removeEventListener)('pointermove', onCard, { capture: true });
+      if (box)
+        put(sheets.card, {
+          left: box.left,
+          top: box.top,
+          width: box.right - box.left,
+          height: box.bottom - box.top,
+        });
+      cover();
       const placed = () => port.postMessage({ type: 'card', n });
-      if (!box || !up) return placed();
+      if (!box || !sheeted) return placed();
       // Its sheet takes the pointer from the page's next frame on, not before, and the page may be
       // blocked again until then. The view shows the rows only once that frame is done.
       requestAnimationFrame(() => setTimeout(() => up && placed(), 0));
@@ -116,16 +118,13 @@
         came = (m.at ?? 0) - skew;
         if (m.visit && !visit) addEventListener('pointermove', away, { capture: true });
         visit = m.visit ?? visit;
-        if (m.visit) {
-          view.hold(false);
-          guard.sheetHas(true, came);
-        }
+        if (m.again) return; // the pointer was here before, in the page's hands
+        if (m.visit) view.hold(false);
         hear(m);
       },
       input: ({ event }) => ButterRailInput.replay(host, event),
-      press: (m) => guard.press({ ...m, at: m.at - skew }),
-      answer: (m) => guard.answer(m),
-      left: (m) => guard.sheetHas(false, m.at - skew),
+      press: (m) => owner.press({ ...m, at: m.at - skew }),
+      answer: (m) => owner.answer(m),
       drop: () => view.keys.drop(),
       hold: () => view.hold(true),
       drawn(m) {
@@ -139,6 +138,7 @@
     mine.onmessage = ({ data }) => {
       // Where its card is: nobody has to make room for it.
       if (data.type === 'card') mine.postMessage({ type: 'card', n: data.n });
+      else if (data.type === 'remove' && data.keyboard) owner.once(() => hear(data));
       else hear(data);
     };
     const view = ButterRailView({
@@ -148,21 +148,26 @@
       tell: (type, fields) => port?.postMessage({ type, ...fields }),
     });
     const taken = () => host.hasAttribute('data-unseen');
-    const guard = ButterRailGuard({
+    const owner = ButterRailOwner({
       host,
+      root,
       keys: view.keys,
-      sheet: () => (taken() && host.hasAttribute('data-on') ? sheets.rail : null),
+      change(sheetsHave) {
+        sheeted = sheetsHave;
+        over = null;
+        sheets.rail.classList.toggle('up', sheeted);
+        cover();
+        view.pointer.owner(!sheeted, card?.id);
+      },
       ask: (n) => port?.postMessage({ type: 'ask', n }),
-      hush: (on) => sheets?.rail.classList.toggle('hushed', on),
       slack: () => slack,
     });
     // The frame has drawn the rail: it goes on from here, in one and the same frame of the page.
     const take = () => {
       if (taken()) return;
       host.setAttribute('data-unseen', '');
-      sheets.rail.classList.add('up');
-      guard.placed();
       view.see(false);
+      owner.run(true);
     };
 
     // Escape in the page puts the three dots' card away.
@@ -195,15 +200,18 @@
       stop();
       clearTimeout(timer);
       timer = 0;
-      removeEventListener('pointermove', onCard, { capture: true });
+      owner.run(false);
+      card = null;
+      sheeted = false;
+      cover();
+      view.pointer.owner(true);
       removeEventListener('pointermove', away, { capture: true });
       for (const el of [frame, ...Object.values(sheets ?? {})]) el?.remove();
       if (port) disconnect(port);
-      frame = sheets = card = port = null;
+      frame = sheets = port = null;
       up = false;
       visit = 0;
       slack = Infinity;
-      guard.reset();
       if (!taken()) return;
       host.removeAttribute('data-unseen');
       view.see(true);
@@ -344,7 +352,7 @@
       // For a frame or two after a sheet comes, Chrome still sends the page what lands on it.
       for (const type of ['mousedown', 'click'])
         sheets.rail.addEventListener(type, (e) =>
-          view.stray(e, sheets.rail.getBoundingClientRect().left),
+          view.pointer.stray(e, sheets.rail.getBoundingClientRect().left),
         );
       sheets.card.addEventListener('mousedown', (e) => e.preventDefault());
       kept.observe(root, { childList: true });
@@ -356,15 +364,7 @@
     // The rail's seat (rail/model.js `seat`) at pixel ratio `dpr`: puts the frames there, on whole
     // device pixels.
     const place = (seat, dpr) => {
-      const { y, height, right } = seat,
-        was = last?.[0];
-      if (
-        !host.hasAttribute('data-on') ||
-        was?.y !== y ||
-        was.height !== height ||
-        was.right !== right
-      )
-        guard.placed();
+      const { y, height, right } = seat;
       last = [seat, dpr];
       if (!frame) return;
       edge = right > SHADOW ? Math.floor((right - SHADOW) * dpr) / dpr : 0;

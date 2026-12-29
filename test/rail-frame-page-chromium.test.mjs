@@ -13,7 +13,7 @@ before(async () => {
   if (!skip) rail = await launchRail((f) => deferred.push(f));
 });
 after(async () => {
-  for (const f of deferred.reverse()) await f().catch(() => {});
+  for (const f of deferred.reverse()) await f()?.catch?.(() => {});
 });
 
 test('Tab walks into the rail, through its ticks, and out to the page', { skip }, async () => {

@@ -2,19 +2,23 @@
 // The focus is always in ChatGPT's page, on the page's own view of the rail, which is there unseen
 // while the rail frame draws: so every key is the page's own and goes where it goes on any page, and no
 // frame ever has to pass one on. The frame's view shows what the page's tells it (`keys`): the ring, the
-// row's look and the card the keyboard opened.
-// `keys` is `{ stop, row, x, ring, card }`: the focused stop (a question id or EARLIER), or the focused row of
-// the card and whether its × has it; whether the browser would draw a focus ring; and the stop whose
-// card is open. Null where there is none.
+// row's look and the card.
+// `keys` is `{ stop, row, x, ring, card }` and the pointer's part (rail/pointer.js `look`): the focused stop
+// (a question id or EARLIER), or the focused row of the card and whether its × has it; whether the
+// browser would draw a focus ring; and the stop whose card is open here, by the keyboard, or by the
+// pointer while the page has that. Null where there is none.
 //
-// `view`: the view's elements (`root`, `rail`, `more`, `bmc`, `ticks()`), its `model`, its `card()`, and
-// `post` and `tell`. `framed`: in the frame. test/rail-frame-keys-chromium.test.mjs drives it.
+// `view`: the view's elements (`root`, `rail`, `more`, `bmc`, `ticks()`), its `model`, its `card()` and
+// `pointer()`, and `post` and `tell`. `framed`: in the frame. test/rail-frame-keys-chromium.test.mjs drives it.
 (() => {
   const { EARLIER } = globalThis.ButterRailModel;
-  const NONE = Object.freeze({ stop: null, row: null, x: false, ring: false, card: null });
+  const NONE = Object.freeze({
+    ...{ stop: null, row: null, x: false, ring: false, card: null },
+    ...{ page: true, at: null, over: null, hot: false, top: 0 },
+  });
 
   function ButterRailKeys(view, framed) {
-    const { root, rail, more, bmc, ticks, model, card, post, tell } = view;
+    const { root, rail, more, bmc, ticks, model, card, pointer, post, tell } = view;
     let keys = NONE; // as last told, or in the frame heard
     // A stop is the index of a tick, or EARLIER for the three dots; it goes by its question's id.
     const stopAt = (t) => (t === EARLIER ? more : ticks()[t]);
@@ -23,7 +27,7 @@
       id === EARLIER ? EARLIER : id == null ? null : (model.index(id) ?? null);
     const indexOf = (el) => (el === more ? EARLIER : ticks().indexOf(el));
     const rows = () => [...bmc.querySelectorAll('.it')];
-    const common = { idAt };
+    const common = { idAt, indexOf, stopOf };
 
     if (framed) {
       let hearing = false,
@@ -33,8 +37,8 @@
         had.push([el, name]);
       };
       const show = () => {
-        // The pointer put away the card the keyboard opened, or opened another in its place.
-        if (!hearing && keys.card != null && model.shown !== stopOf(keys.card)) {
+        // The sheet's pointer put away the card the keyboard opened, or opened another in its place.
+        if (!hearing && !keys.page && keys.card != null && model.shown !== stopOf(keys.card)) {
           keys = { ...keys, row: null, card: null };
           post('drop');
         }
@@ -44,30 +48,38 @@
           el = it ? it.querySelector(keys.x ? '.x' : '.go') : stopAt(stopOf(keys.stop));
         if (it) put(it, 'at');
         if (el && keys.ring) put(el, 'ring');
-        return el;
+        const under = keys.over && rows()[keys.over[0]];
+        if (under) put(under, 'over');
+        if (under && keys.over[1]) put(under.querySelector('.x'), 'over');
       };
       return {
         ...common,
         show,
         focusStop() {}, // the page's to do
-        // The page's view holds the keyboard, or opened a card with it: here as it would be there.
         hear({ keys: now }) {
           const was = keys,
             i = stopOf(now.card);
           keys = now;
           hearing = true;
-          if (i == null) {
-            if (was.card != null && (now.stop != null || !model.pointing)) card().show(-2);
-          } else if (now.card !== was.card || now.stop !== was.stop || now.row !== was.row) {
+          if (pointer().led(now, was)) {
+            if (card().waiting) card().placed();
+            if (i != null) model.hold(false);
+            card().show(i ?? -2);
+          } else if (!now.page && i == null) {
+            if (was.card != null && !was.page && (now.stop != null || !model.pointing))
+              card().show(-2);
+          } else if (!now.page && (now.card !== was.card || now.stop !== was.stop)) {
             model.hold(false);
             if (now.card !== was.card) card().show(-2);
-            if (now.row == null) card().show(i);
-            else card().enter(i);
+            card().show(i);
           }
-          const el = show();
+          show();
           hearing = false;
-          if (now.row != null && now.row !== was.row) el?.scrollIntoViewIfNeeded();
+          const list = now.page && bmc.querySelector('.rows');
+          if (list) list.scrollTop = now.top;
         },
+        // The page has made its clicks land on a card itself; or the page's sheet over it has yet to come.
+        ready: () => keys.page,
         inCard: () => keys.row != null,
       };
     }
@@ -88,6 +100,7 @@
         x: row >= 0 && el.className === 'x',
         ring: !!el && !rail.classList.contains('pressed') && el.matches(':focus-visible'),
         card: model.shown === -2 ? null : idAt(model.shown),
+        ...pointer().look(),
       };
       const now = JSON.stringify(keys);
       if (now === told) return;
@@ -110,7 +123,7 @@
     };
     rail.addEventListener('focusin', (e) => {
       if (pressing) return;
-      if (outside(e.relatedTarget)) post('reach');
+      if (outside(e.relatedTarget) && !model.pointing) post('reach');
       card().show(indexOf(e.target));
     });
     rail.addEventListener('focusout', (e) => {
@@ -132,16 +145,18 @@
       ...common,
       show,
       hear() {},
+      ready: () => true,
       inCard: () => card().holds(root.activeElement),
+      // Whether the focus is on a stop; whether the card open is that stop's.
+      onStop: () => !!focused() && rail.contains(root.activeElement),
+      opened: () =>
+        rail.contains(root.activeElement) && model.shown === indexOf(root.activeElement),
       focusStop: (t) => stopAt(t)?.focus(),
       // Whether a frame shows the keys from now on.
       told(on) {
         told = on ? '' : null;
         show();
       },
-      // The rail's element that has the focus, or null; whether `el` is one of the rail's.
-      focused,
-      holds: (el) => !outside(el),
       // The stop `id` was pressed in the frame: it takes the focus as a button does by itself, without
       // the ring the keyboard gives it; null: nothing keeps the focus.
       press(id) {
@@ -152,13 +167,6 @@
         pressing = false;
         card().show(-2);
         show();
-      },
-      // A key struck before the press was heard of, done now to the focused stop.
-      key(key, shift) {
-        const el = root.activeElement,
-          all = stops();
-        if (key === 'Tab') all[all.indexOf(el) + (shift ? -1 : 1)]?.focus();
-        else railKey(key, el);
       },
       // The card is gone in the frame, or shows another stop: its row can't keep the focus.
       drop() {

@@ -5,7 +5,7 @@
 // frame itself never takes the pointer, nor the focus (rail/keys.js). `input` carries presses to the
 // page (rail/input.js).
 ButterRailHello((port, rail, card) => {
-  // ms an answer to `ask` waits: Chrome may still be bringing the sheet a press from before the key.
+  // ms an answer to `ask` waits: Chrome may still be bringing the sheet a press from before it.
   const MARGIN = 20;
   const host = document.createElement('chatgpt-butter-nav'),
     root = host.attachShadow({ mode: 'open' });
@@ -51,6 +51,6 @@ ButterRailHello((port, rail, card) => {
       } else on(data);
     };
   };
-  from('rail', (m) => view.pointer(m.type, m.x, m.y, m.at));
-  from('card', (m) => view.onCard(m));
+  from('rail', view.pointer.onRail);
+  from('card', view.pointer.onCard);
 });

@@ -13,7 +13,7 @@ for (const cancel of ['wheel', 'keyboard', 'send', 'new click']) {
   test(`${cancel} invalidates a pending jump before it can settle or pin its old target`, async () => {
     const nav = setup();
     const click = (index) =>
-      nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[index] });
+      nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[index] });
     click(2); // close mounted turn: waits for scrollend, then settles and follows
     assert.equal(nav.scroller.scrollTop, nav.turns[2].top - 64);
     if (cancel === 'wheel') nav.scroller.emit('wheel');
@@ -54,7 +54,7 @@ for (const cancel of ['wheel', 'keyboard', 'send', 'new click']) {
 
 test("a scroll key aimed at the rail itself doesn't cancel a pending jump", async () => {
   const nav = setup();
-  nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[2] });
+  nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[2] });
   assert.equal(nav.scroller.scrollTop, nav.turns[2].top - 64);
   nav.window.emit('keydown', { key: 'ArrowDown', target: nav.pageHost }); // the rail's own arrows
   nav.turns[2].top = 800; // the target moves before the glide ends
@@ -86,7 +86,7 @@ test('a wheel, Escape or too narrow a window during a trip ends it at once: the 
     },
   ]) {
     const nav = setup({ count: 40, nested: true });
-    nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[35] }); // far: a trip
+    nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[35] }); // far: a trip
     const warp = nav.select('.warp'),
       content = nav.scroller.children[0];
     const json = (x) => JSON.stringify(x.keyframes);
@@ -108,8 +108,7 @@ test('a wheel, Escape or too narrow a window during a trip ends it at once: the 
 test('the rail draws the model: host CSS, tick names, the three dots hidden, card and dot looks, wave frames', () => {
   const nav = setup({ count: 4 });
   nav.setMarks({ q1: [true], q2: [false] });
-  const rail = nav.select('.rail'),
-    card = nav.select('.card'),
+  const card = nav.select('.card'),
     st = nav.host.style;
   assert.deepEqual([st['--y'], st['--pitch'], insetOf(nav.pageHost)], ['368px', '14px', 212]);
   const label = nav.ticks()[1].getAttribute('aria-label');
@@ -119,13 +118,13 @@ test('the rail draws the model: host CSS, tick names, the three dots hidden, car
     nav.dots().map((d) => d.stale),
     [true, false],
   ); // q1 all stale: hollow
-  rail.emit('pointerenter');
-  rail.emit('pointermove', { clientX: 5, clientY: 368 + 10 + 1.5 * 14 }); // tick 1's centre
+  nav.point('enter');
+  nav.point('move', 5, 368 + 10 + 1.5 * 14); // tick 1's centre
   nav.frame();
   const bar = nav.ticks()[1].firstChild;
   assert.deepEqual([bar.style.transform, bar.style.opacity], ['scale(1.375, 1.140)', '0.449']);
   assert.deepEqual([card.inert, card.classList.contains('qb')], [false, true]);
-  rail.emit('pointermove', { clientX: 5, clientY: 368 + 10 + 0.5 * 14 }); // tick 0: no bookmarks
+  nav.point('move', 5, 368 + 10 + 0.5 * 14); // tick 0: no bookmarks
   assert.deepEqual([card.inert, card.classList.contains('qb')], [true, false]);
 });
 
@@ -191,20 +190,20 @@ test("a left bookmark card goes after 200 ms unless the pointer comes back; Esca
   nav.setMarks({ '-1': [false], q1: [false] });
   const rail = nav.select('.rail'),
     shows = () => nav.select('.card').classList.contains('show'),
-    onto = (y) => rail.emit('pointermove', { clientX: 5, clientY: y }),
+    onto = (y) => nav.point('move', 5, y),
     wait = (ms) => (nav.advanceClock(ms), nav.runTimers());
-  rail.emit('pointerenter');
+  nav.point('enter');
   onto(361 + 10 + 16 + 1.5 * 14); // tick 1
   nav.frame(); // the page has seen where the card is
-  rail.emit('pointerleave');
+  nav.point('leave');
   wait(150);
-  rail.emit('pointerenter');
+  nav.point('enter');
   wait(100);
   assert.ok(shows(), 'the pointer came back');
-  rail.emit('pointerleave');
+  nav.point('leave');
   wait(200);
   assert.deepEqual([shows(), rail.classList.contains('hot')], [false, false]);
-  rail.emit('pointerenter');
+  nav.point('enter');
   onto(361 + 10 + 8); // the three dots
   nav.frame();
   assert.ok(shows());
@@ -231,7 +230,7 @@ test("the last earlier page hides the three dots: their hint card goes; a tick's
 // start bookmark and earlier jumps whose busy dots the rail draws.
 test('a remounted target stays pinned: the turn tracker hands new turns to the jump', async () => {
   const nav = setup();
-  nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[2] });
+  nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[2] });
   nav.scroller.emit('scrollend');
   for (let i = 0; i < 80; i++) {
     nav.frame();
@@ -253,17 +252,16 @@ test('a remounted target stays pinned: the turn tracker hands new turns to the j
 test("heading left to a bookmark card: within the card's height it stays; outside, the tick's card shows", () => {
   const nav = setup({ count: 4 });
   nav.setMarks({ q1: [false] });
-  const rail = nav.select('.rail'),
-    y = (j) => 368 + 10 + (j + 0.5) * 14, // tick j's centre
+  const y = (j) => 368 + 10 + (j + 0.5) * 14, // tick j's centre
     text = () => nav.select('.text').textContent;
   nav.select('.card').getBoundingClientRect = () => ({ top: y(1) - 20, bottom: y(2) + 1 });
-  rail.emit('pointerenter');
-  rail.emit('pointermove', { clientX: 30, clientY: y(1) });
+  nav.point('enter');
+  nav.point('move', 30, y(1));
   nav.frame(); // the page has made room for the card's clicks
   assert.equal(text(), 'Question 1');
-  rail.emit('pointermove', { clientX: 20, clientY: y(2) }); // left, within the card's span
+  nav.point('move', 20, y(2)); // left, within the card's span
   assert.equal(text(), 'Question 1', 'the bookmark card stays');
-  rail.emit('pointermove', { clientX: 10, clientY: y(3) }); // left, below it
+  nav.point('move', 10, y(3)); // left, below it
   assert.equal(text(), 'Question 3');
 });
 
@@ -343,19 +341,18 @@ for (const mode of ['pointer', 'keyboard', 'moved']) {
     nav.setMarks({ '-1': [false, false] }, nav.rev());
     // The keyboard's own events are in the page; the pointer's in the frame.
     const card = nav.select('.card'),
-      rail = nav.select('.rail'),
       focus = (i) => nav.inPage.select('.rail').emit('focusin', { target: nav.inPage.ticks()[i] }),
-      onto = (y) => rail.emit('pointermove', { clientX: 5, clientY: y });
+      onto = (y) => nav.point('move', 5, y);
     if (keyboard)
       nav.inPage.select('.rail').emit('keydown', {
         ...{ key: 'ArrowLeft', target: nav.inPage.select('.more') },
         preventDefault() {},
       });
     else {
-      rail.emit('pointerenter');
+      nav.point('enter');
       onto(parseFloat(nav.host.style['--y']) + 10 + 8); // the three dots
       nav.frame();
-      rail.emit('pointerleave');
+      nav.point('leave');
       card.emit('pointerenter');
     }
     (keyboard ? nav.inPage : nav)
@@ -388,7 +385,7 @@ for (const mode of ['pointer', 'keyboard', 'moved']) {
     await until(() => nav.ticks().length === 4); // rendered: the marks can follow its revision
     assert.ok(card.classList.contains('show'), "the dots' card stays while pages load");
     if (mode === 'moved') {
-      rail.emit('pointerenter');
+      nav.point('enter');
       onto(parseFloat(nav.host.style['--y']) + 10 + 16 + 1.5 * 14); // another tick's card
     }
     nav.setMarks(

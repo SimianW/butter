@@ -44,9 +44,9 @@ test('each rail jumps its own chat', () => {
   settle(nav);
   const [main, side] = hosts(nav);
   const click = (host, i) =>
-    viewOf(host)
-      .shadowRoot.querySelector('.rail')
-      .emit('click', { detail: 0, target: ticks(host)[i] });
+    host.shadowRoot
+      .querySelector('.rail')
+      .emit('click', { detail: 0, target: host.shadowRoot.querySelector('.ticks').children[i] });
   click(main, 3);
   assert.deepEqual([nav.scroller.scrollTop, s.scroller.scrollTop], [nav.turns[3].top - 64, 0]);
   click(side, 2);
@@ -85,7 +85,7 @@ test("a send in one chat leaves the other's jump alone", async () => {
   const nav = setup();
   nav.sideChat(['s0', 's1']);
   settle(nav);
-  nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[2] });
+  nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[2] });
   nav.send({ type: 'send', conv: SIDE, parent: 's1', item: { id: 's2', q: 'Side 2' } });
   nav.scroller.emit('scrollend');
   for (let i = 0; i < 80; i++) {

@@ -2,9 +2,9 @@
 // (rail/frames.js):
 // - in the rail frame (rail/frame.html, a page of the extension with its own process, so it keeps
 //   moving while ChatGPT blocks the page): it draws, and has the pointer through the pointer sheets
-//   (`overCard`). Nothing there ever takes the focus;
+//   (`overCard`) while the focus lets them (rail/owner.js). Nothing there ever takes the focus;
 // - in ChatGPT's page, where its ticks and rows hold the focus and the names screen readers read. It
-//   draws too, and has the pointer, until the frame does (`see`), and again if the frame is lost.
+//   draws too until the frame does (`see`), and again if the frame is lost.
 // It is the DOM adapter of a rail presentation model of its own (rail/model.js), which it feeds with
 // the facts the page half (rail/rail.js) posts and with the pointer; it builds the DOM in `root`, the
 // shadow root of `host` (its CSS: rail/style.js), patches the rail, its ticks, the three dots and the
@@ -15,8 +15,8 @@
 // - `state`: the facts that changed (rail/rail.js `facts` lists them);
 // - `found {id, keyboard}`: an earlier trip's bookmark is under question `id` now;
 // - `away {visit, at}`: the pointer is over the page since that visit to the rail, seen at time `at`;
-// - `escape`: Escape was pressed in the page; `keys`: who holds the keyboard there (rail/keys.js);
-//   `clicked`: the pointer clicked a tick there;
+// - `escape`: Escape was pressed in the page; `keys`: what holds the keyboard there, and the pointer
+//   while the page has it (rail/keys.js, rail/pointer.js); `clicked`: the pointer clicked a stop or a row there;
 // - `card {n, over}`: the page has seen card report `n`; `over`, when given: the pointer came onto the
 //   card, or left it, before the card took the pointer;
 // - `ping {n}`: are the view and its sheets still there? (`pong {n}`);
@@ -25,11 +25,12 @@
 // - `go {id}`, `earlier`, `bookmark {id, key, keyboard}`: a jump, numbered `n`: its look shows at
 //   once, before the page answers, and holds until a `jump` fact acknowledges `n`;
 // - `remove {id, key}`; `reach {visit, at}`: the pointer (at time `at`) or focus came to the rail or its
-//   card, by the pointer on the rail for the `visit`-th time; `left {at}`: it left the rail;
+//   card, by the pointer on the rail for the `visit`-th time (`again`: it was there before,
+//   in the page's hands);
 // - `press {id, at}`: the pointer pressed that stop (null: beside them), which takes the focus in the
 //   page; `drop`: the card the keyboard opened is gone; `hold`: a click put the card away until the
 //   pointer comes back, for the keyboard too;
-// - `card {n, box}`: where the card that takes the pointer is, or null;
+// - `card {n, box, id}`: where the card that takes the pointer is, and its stop's id, or null;
 // - `drawn {ticks}`: how many ticks it drew; `boxes {n, ticks}`.
 // test/rail.test.mjs drives it with the page half; test/rail-frame-*-chromium.test.mjs in Chromium.
 (() => {
@@ -96,13 +97,11 @@
     const clicked = () => {
       card.show(-2);
       hold();
+      if (!draws) tell('clicked');
     };
     // Stop `i` (EARLIER: the three dots) was clicked, by the pointer or the keyboard.
     const click = (i, pointer) => {
-      if (pointer) {
-        clicked();
-        if (!draws) tell('clicked');
-      }
+      if (pointer) clicked();
       const id = model.qs[Math.max(i, 0)]?.id;
       if (id == null) return;
       ask(i === EARLIER ? 'earlier' : 'go', { id }, { busy: id, active: id });
@@ -126,62 +125,16 @@
       ask('bookmark', { id, key: b.key, keyboard }, { busy: id, active: id });
     };
 
-    // ---- The pointer over the rail, in the frame's coordinates: from the pointer sheet
-    // (rail/sheet.js) in the frame, from the rail itself in the page.
-    let visit = 0, // counts the times the pointer came to the rail
-      inside = false, // the sheet has the pointer
-      offAt = 0; // when the page last saw it: what a sheet tells from before that comes late
-    const clock = (e) => performance.timeOrigin + e.timeStamp; // the machine's, for the page
-    const pointer = {
-      enter(at) {
-        post('reach', { visit: ++visit, at });
-        card.over(false);
-        card.stay();
-        model.hold(false);
-        rail.classList.add('hot');
-      },
-      move(x, y) {
-        // The three dots' own hover look, which CSS can't see through the sheet.
-        more.classList.toggle('over', model.indexAt(y) === EARLIER);
-        // Heading left from a tick or the three dots to its bookmark card, within the card's height,
-        // the card stays.
-        if (model.move(x, y) && card.spans(y)) return kick();
-        card.show(model.indexAt(y));
-        kick();
-      },
-      leave() {
-        more.classList.remove('over');
-        // A bookmark card stays while the pointer crosses the gap onto it.
-        if (model.leave()) {
-          kick();
-          card.leave();
-          return;
-        }
-        rail.classList.remove('hot');
-        card.show(-2);
-        kick();
-      },
-      // A press gives the focus to the stop under it, as on any button.
-      press: (x, y, at) => post('press', { id: keys.idAt(model.stopAt(x, y)), at }),
-      click: (y) => click(model.indexAt(y), true),
+    // ---- Focus and keys: rail/keys.js. The pointer: rail/pointer.js.
+    const own = {
+      ...{ root, rail, more, bmc: $('.bmc'), cardEl: $('.card'), ticks: () => ticks },
+      ...{ model, post, tell, kick: () => kick(), click, top: () => top },
+      ...{ card: () => card, keys: () => keys, pointer: () => pointer },
+      origin: (name) => origin(name),
+      shift: () => seat.vw - seat.right - innerWidth, // the frame's left edge in the page
     };
-    rail.addEventListener('pointerenter', (e) => pointer.enter(clock(e)));
-    rail.addEventListener('pointermove', (e) => pointer.move(e.clientX, e.clientY));
-    rail.addEventListener('pointerleave', pointer.leave);
-    rail.addEventListener('click', (e) => {
-      if (e.detail === 0) click(e.target === more ? EARLIER : ticks.indexOf(e.target), false);
-      else if (e.target === more) click(EARLIER, true);
-      else pointer.click(e.clientY);
-    });
-
-    // ---- Focus and keys: rail/keys.js.
-    const keys = ButterRailKeys(
-      {
-        ...{ root, rail, more, model, post, tell },
-        ...{ bmc: $('.bmc'), cardEl: $('.card'), ticks: () => ticks, card: () => card },
-      },
-      framed,
-    );
+    const keys = ButterRailKeys(own, framed),
+      pointer = ButterRailPointer(own, overCard);
 
     // ---- The card, and where it takes the pointer. The page gives the frame the pointer there, so it
     // hears of each change; until it has seen the last one, a card the pointer left stays.
@@ -203,7 +156,7 @@
       if (next === reported) return;
       reported = next;
       boxes.set(++reports, box);
-      post('card', { n: reports, box });
+      post('card', { n: reports, box, id: box && keys.idAt(model.shown) });
     };
     // Where a sheet's corner is in the page: the card's, as the page has placed it.
     const origin = (name) =>
@@ -223,16 +176,15 @@
       },
       {
         jumpTo,
-        remove: (id, b) => post('remove', { id, key: b.key }),
+        remove: (id, b, keyboard) => post('remove', { id, key: b.key, keyboard }),
         focusStop: keys.focusStop,
         focused: keys.inCard,
         cool: () => rail.classList.remove('hot'),
         moved: report,
         unseen: () => seen < reports,
-        framed,
+        waits: () => !keys.ready(),
       },
     );
-    $('.card').addEventListener('pointerenter', (e) => post('reach', { at: clock(e) }));
 
     // ---- Bookmarks on the rail. A question that holds bookmarks shows one dot beside its tick (#71),
     // and earlier history that isn't loaded yet one beside the three dots (#72): no pointer events, no
@@ -297,7 +249,7 @@
       if (!on || !seat) {
         host.setAttribute('data-fades', ''); // out now, and in again (rail/style.js)
         host.removeAttribute('data-on');
-        away();
+        pointer.away();
         card.hide();
         model.hide();
         card.show(-2);
@@ -364,7 +316,7 @@
           card.show(-2);
           model.leave();
           rail.classList.remove('hot');
-          away(); // the pointer comes anew once the rail is back
+          pointer.away(); // the pointer comes anew once the rail is back
         }
         if ('chat' in s || 'seat' in s || 'on' in s) render();
         else if ('marks' in s || 'zh' in s) drawMarks();
@@ -399,12 +351,11 @@
         keys.hear(m);
         kick();
       },
-      clicked,
-      away(m) {
-        if (m.visit !== visit) return;
-        offAt = m.at;
-        away();
+      clicked() {
+        card.show(-2);
+        model.hold(true);
       },
+      away: (m) => pointer.off(m),
       ping: alive,
       escape: () => card.escape({ key: 'Escape' }),
       card({ n, over }) {
@@ -433,61 +384,16 @@
     };
     port.onmessage = (e) => hear[e.data.type]?.(e.data);
 
-    // The pointer is elsewhere, seen by whoever has it now.
-    const away = () => {
-      if (inside) pointer.leave();
-      inside = false;
-      if (overCard?.leave()) card.over(false);
-    };
     return {
-      // The pointer sheet's events, in its own coordinates (the rail's box). Its `leave` can be
-      // missing (input sent through DevTools has none), so `away` counts too.
-      pointer(type, x, y, at) {
-        if (type === 'leave') {
-          post('left', { at });
-          return away();
-        }
-        const late = at <= offAt;
-        if (late && (type === 'enter' || type === 'move')) return;
-        if (!late && (!inside || type === 'enter')) pointer.enter(at);
-        inside = !late;
-        if (type === 'click') pointer.click(y + top);
-        else if (type !== 'enter') pointer[type](x, y + top, at);
-      },
-      away,
-      // What the card's sheet says, in its own coordinates.
-      onCard({ type, x, y, at, top: scrolled }) {
-        if (type === 'scroll') return overCard.scroll(scrolled);
-        if (type === 'leave') return away();
-        const late = at <= offAt;
-        if (late && type !== 'click') return;
-        if (type === 'enter') {
-          away(); // from the rail
-          post('reach', { visit: ++visit, at });
-        }
-        const { left, top: above } = origin('card');
-        overCard.move(left + x - (seat.vw - seat.right - innerWidth), above + y);
-        if (!late) card.over(true);
-        if (type === 'press') overCard.press();
-        if (type === 'click') overCard.click();
-        if (late) overCard.leave();
-      },
-      origin,
-
       keys,
-      // The page got a press or a click that was the pointer sheet's, whose box begins at `left`.
-      stray(e, left) {
-        if (e.type === 'click') return pointer.click(e.clientY);
-        e.preventDefault();
-        keys.press(keys.idAt(model.stopAt(e.clientX - left, e.clientY)));
-      },
+      pointer,
+      origin,
       hold: (on) => model.hold(on),
       // In the page: the frame draws from now on (false), or this view does again.
       see(on) {
         draws = on;
         keys.told(!on);
         if (on) render();
-        else if (model.pointing) pointer.leave();
       },
     };
   }

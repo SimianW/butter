@@ -1,11 +1,10 @@
 // A press on the rail and the keys after it while ChatGPT's page, the frames' process or both are stalled,
-// with the real extension in Chromium (test/helpers/rail-frame-page.mjs; extension/rail/guard.js): the
-// page may hear of the press only after the keys. What the keys do is what they do in a page without
-// frames, where EXTENSION=<dir> runs the same tables. The harness's pointer comes through DevTools, which
-// tells the page nothing as it goes onto a frame; the sheet's own word of it stands in.
+// with the real extension in Chromium (test/helpers/rail-frame-page.mjs; extension/rail/owner.js). What the
+// keys do is what they do in a page without frames, where EXTENSION=<dir> runs the same tables; and
+// every key the page hears is the reader's own.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { launchRail, pause, skip } from './helpers/rail-frame-page.mjs';
+import { launchRail, mark, pause, skip } from './helpers/rail-frame-page.mjs';
 
 /* global document -- run in the page */
 
@@ -19,7 +18,7 @@ after(async () => {
 });
 
 const Q = (n) => new RegExp(`^Fixture question ${n} `);
-const CODES = { Enter: 13, Tab: 9, ArrowLeft: 37, ArrowDown: 40 };
+const CODES = { Enter: 13, Tab: 9, ArrowLeft: 37, ArrowDown: 40, Delete: 46 };
 const open = async () => {
   const t = await rail.open();
   return { ...t, ticks: (await t.rail()).ticks };
@@ -34,7 +33,7 @@ const draft = async (t) => {
 
 // Presses tick `i` while the page or the frames' process is stalled for `ms`, then strikes `keys`, the
 // first 150 ms after the press, without waiting for either. Without frames both are the page.
-async function stalledPress(t, stalled, i, keys, { ms = 450, press = true } = {}) {
+async function stalledPress(t, stalled, i, keys, { ms = 450, press = true, off = false } = {}) {
   const cdp = await t.page.context().newCDPSession(t.page),
     { x, y } = t.ticks[i];
   await t.page.mouse.move(x, y);
@@ -47,6 +46,7 @@ async function stalledPress(t, stalled, i, keys, { ms = 450, press = true } = {}
   if (press) t.mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
   await pause(60);
   if (press) t.mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
+  if (off) t.mouse('mouseMoved', 700, 300);
   await pause(90);
   for (const key of keys) {
     const letter = key.length === 1,
@@ -123,21 +123,17 @@ test(
     await draft(t);
     await t.page.mouse.move(t.ticks[5].x, t.ticks[5].y);
     await pause(200);
-    // Typing has taken the pointer from the sheet: the reader's own Enter, and a press on the page's tick.
+    // A press with the composer focused is the page's own event, on its own tick.
     await t.page.evaluate(() => {
       globalThis.trusted = [];
       for (const type of ['keydown', 'click'])
         document.addEventListener(type, (e) => globalThis.trusted.push(type, e.isTrusted), true);
     });
-    await t.page.keyboard.type('b');
-    await pause(250);
     await t.page.keyboard.press('Enter');
     t.mouse('mousePressed', t.ticks[5].x, t.ticks[5].y, { button: 'left', clickCount: 1 });
     t.mouse('mouseReleased', t.ticks[5].x, t.ticks[5].y, { button: 'left', clickCount: 1 });
     await pause(1800);
     assert.deepEqual(await t.page.evaluate(() => globalThis.trusted), [
-      'keydown',
-      true,
       'keydown',
       true,
       'click',
@@ -150,5 +146,41 @@ test(
     await t.page.mouse.move(t.ticks[8].x, t.ticks[8].y);
     await pause(300);
     assert.equal((await t.tickCard()).text, t.QUESTION(8));
+  },
+);
+
+test(
+  'a press during a stall, the pointer moved off the rail, then Enter: no draft is sent',
+  { skip },
+  async () => {
+    const t = await open();
+    for (const stalled of [['frames'], ['page'], ['page', 'frames']]) {
+      await draft(t);
+      await stalledPress(t, stalled, 5, ['Enter'], { off: true });
+      const s = await t.state();
+      assert.deepEqual([s.sent, s.typed], [0, 'draft'], `${stalled}`);
+      assert.match((await t.focused())?.label, Q(6), `${stalled}`);
+    }
+  },
+);
+
+test(
+  'a press on another tick during a stall, then Delete: the row that had the keyboard keeps its bookmark',
+  { skip },
+  async () => {
+    for (const stalled of [['frames'], ['page']])
+      for (const keys of [['Delete'], ['ArrowLeft', 'Delete']]) {
+        const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
+        const ticks = (await t.rail()).ticks;
+        await t.page.mouse.click(ticks[6].x, ticks[6].y);
+        await pause(1500);
+        await t.page.mouse.move(700, 350);
+        await pause(400);
+        if (keys.length === 1) await t.page.keyboard.press('ArrowLeft'); // into its card
+        await pause(400);
+        assert.match((await t.focused()).cls, keys.length === 1 ? /^go/ : /^tick/);
+        await stalledPress({ ...t, ticks }, stalled, 4, keys);
+        assert.equal((await t.stored()).length, 2, `${stalled}: ${keys}`);
+      }
   },
 );

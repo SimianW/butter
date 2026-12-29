@@ -51,6 +51,11 @@ export const sideChat = () => {
 
 // `launch`: the browser's launcher (lab/harness/runner/chromium.mjs).
 export async function launchRail(defer, args = [], launch = undefined) {
+  const thrown = [];
+  // First, so that it runs last, the browser closed. An error thrown in a page, or in a frame, fails the file, whatever its tests looked at.
+  defer(() => {
+    if (thrown.length) throw new Error(`errors in the page: ${thrown.join('; ')}`);
+  });
   const lab = await launchBookmarks({
     markup: 'live',
     shots: '/tmp/butter-rail-frame',
@@ -62,6 +67,7 @@ export async function launchRail(defer, args = [], launch = undefined) {
   // many bookmark dots to wait for.
   const open = async ({ theme = 'light', dots = 0, ...scenario } = {}) => {
     const t = await lab.start(scenario, () => {});
+    t.page.on('pageerror', (e) => thrown.push(e.message));
     await t.page.route('https://chatgpt.com/c/**', (route) =>
       route.fulfill({
         contentType: 'text/html',

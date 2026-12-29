@@ -88,7 +88,7 @@ async function clickSecondQuestion({
       }
     },
   });
-  nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[1] });
+  nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[1] });
   for (let i = 0; i < 800; i++) {
     if (wheelAfterMs != null && i * 16 === wheelAfterMs) nav.scroller.emit('wheel');
     if (wheelWhen?.(events, steps)) {
@@ -253,7 +253,7 @@ async function glideToThirdQuestion(wheelAt) {
       tracer.trace(step, fields);
     },
   });
-  nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[2] });
+  nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[2] });
   let wheeled = false;
   for (let i = 0; i < 400; i++) {
     if (!wheeled && steps.has(wheelAt)) {

@@ -5,7 +5,7 @@
 // (rail/frame.js) over a port of the sheet's own, with its place in the sheet: the page has no part in
 // it and may be blocked.
 // A press moves no focus here, so the keyboard stays with ChatGPT's page, which gives the focus to the
-// pressed tick (rail/guard.js) and asks whether there was a press before a key (`ask`).
+// pressed tick. The page may ask whether every press has been sent (`ask`; rail/owner.js).
 // The card's sheet scrolls in place of the card's list of rows (`rows`: its box, its full height and
 // where it is), so that the wheel, a finger and the scrollbar work on it as they do on any list.
 // A file dragged over a sheet is not dropped there, which would open it.
@@ -32,7 +32,7 @@ ButterRailHello((port) => {
   rows.addEventListener('scroll', () => port.postMessage({ type: 'scroll', top: rows.scrollTop }));
   const hear = {
     ping: ({ n }) => port.postMessage({ type: 'pong', n }), // the page asks, through the rail frame
-    ask: ({ n }) => port.postMessage({ type: 'answer', n }), // after every press before it
+    ask: ({ n }) => port.postMessage({ type: 'answer', n }), // after every press so far
     cursor: ({ cursor }) => (root.style.cursor = cursor),
     rows({ box, full, top }) {
       rows.hidden = !box;

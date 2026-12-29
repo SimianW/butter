@@ -16,7 +16,7 @@ before(async () => {
   if (!skip) rail = await launchRail((f) => deferred.push(f), ['--remote-debugging-port=0']);
 });
 after(async () => {
-  for (const f of deferred.reverse()) await f().catch(() => {});
+  for (const f of deferred.reverse()) await f()?.catch?.(() => {});
 });
 
 test(

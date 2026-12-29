@@ -9,13 +9,14 @@
   function ButterRailOverCard(root, port) {
     const list = () => root.querySelector('.bmc .rows');
     let spot = null, // where the pointer is on the card, in the frame; null: not on it
+      had = [], // what has the class from here
       pressed = null; // the button the last press was on
     const point = () => {
       const el = spot && root.elementFromPoint(spot.x, spot.y),
-        under = ['.it', '.x'].map((s) => el?.closest(s) ?? null);
-      for (const was of root.querySelectorAll('.bmc .over'))
-        if (!under.includes(was)) was.classList.remove('over');
-      for (const now of under) now?.classList.add('over');
+        under = ['.it', '.x'].map((s) => el?.closest(s)).filter(Boolean);
+      for (const was of had) if (!under.includes(was)) was.classList.remove('over');
+      for (const now of under) now.classList.add('over');
+      had = under;
       const cursor = el?.closest('button') ? 'pointer' : 'default';
       port.postMessage({ type: 'cursor', cursor });
       return el;

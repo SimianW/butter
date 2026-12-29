@@ -25,7 +25,8 @@ narrower than 560 px shows no rail: drag the divider between them to make it wid
 
 The rail is drawn in a frame of the extension, so it keeps following the pointer while ChatGPT is
 busy, during a far jump for example. Until the frame is ready, or if it can't load, Butter draws the
-rail in the page.
+rail in the page. While you write, that is with the keyboard in the composer or another field, the rail
+follows the pointer only as fast as ChatGPT lets the page; a click on a tick frees it again.
 
 Switching **Question rail** off in the popup hides it.
 

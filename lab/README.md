@@ -55,7 +55,7 @@ new machine. Off this Linux box (Windows or macOS), start Chrome with
 ## The rail in a harness
 
 The reader sees the rail in a frame of the extension; the page has the same ticks, unseen, for the
-focus and the keys. Read and drive it through `harness/driver/rail.mjs`, whose header says where each
+focus and the keys, and for the pointer while the focus is in an editor or on a control. Read and drive it through `harness/driver/rail.mjs`, whose header says where each
 part is. DevTools input has two quirks there: the page and the frames hear nothing as the pointer goes
 from one to the other (real input tells the page both ways), and after a screenshot with
 `clip` the pointer misses the frames until the page next draws (`afterClip`). Scripts for the live lab
