@@ -119,7 +119,7 @@ test('Tab after a click on the first or last tick leaves the rail', { skip }, as
 });
 
 test(
-  'typing on a focused tick goes to the composer whole: spaces, Enter and Backspace too',
+  'typing on a focused tick goes to the composer whole: spaces and Backspace too',
   { skip },
   async () => {
     const t = await open();
@@ -145,7 +145,10 @@ test(
     await typing;
     await pause(1500);
     const s = await t.state();
-    assert.deepEqual([s.typed, s.active, s.sent], ['a b c d f', 'composer', 2]);
+    // The Enter struck on the blocked page is dropped (the next test); one struck now sends.
+    assert.deepEqual([s.typed, s.active, s.sent], ['a b c d f', 'composer', 1]);
+    await t.press('Enter');
+    assert.equal((await t.state()).sent, 2);
     assert.notEqual(top, null);
   },
 );
@@ -208,6 +211,7 @@ const CODES = {
   Enter: 13,
   Tab: 9,
   Escape: 27,
+  Backspace: 8,
   F2: 113,
   Home: 36,
   End: 35,
@@ -276,6 +280,44 @@ test(
       await t.click(3, 350);
       await blockedKeys(t, keys);
       assert.equal((await t.state()).typed, typed, keys.join());
+    }
+  },
+);
+
+test(
+  'an Enter after other keys on a blocked page is dropped: no draft goes out but by the reader’s next one',
+  { skip },
+  async () => {
+    for (const keys of [
+      ['a', 'Enter'],
+      ['a', 'Tab', 'Enter'],
+      ['a', 'Shift+Tab', 'Enter'],
+      ['a', 'b', 'Control+Backspace', 'Enter'],
+      ['a', 'Shift+Enter'],
+    ]) {
+      const t = await open();
+      await t.page.evaluate(() => {
+        globalThis.enters = 0;
+        const count = (e) => (globalThis.enters += e.key === 'Enter');
+        for (const type of ['keydown', 'keyup']) document.addEventListener(type, count, true);
+      });
+      await draft(t);
+      await t.click(3, 350);
+      await blockedKeys(t, keys);
+      const s = await t.state();
+      assert.deepEqual(
+        [s.sent, s.typed.startsWith('drafta'), s.typed.includes('\n')],
+        [0, true, false],
+        keys.join(),
+      );
+      assert.equal(
+        await t.page.evaluate(() => globalThis.enters),
+        0,
+        `${keys.join()}: the page hears none`,
+      );
+      await t.page.click('#composer');
+      await t.press('Enter');
+      assert.equal((await t.state()).sent, 1, 'the next one is the composer’s own');
     }
   },
 );

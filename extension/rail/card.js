@@ -97,11 +97,11 @@
     const focused = () => card.contains(host.shadowRoot.activeElement);
 
     // Shows the model's card for index `i` (-2: none).
-    const show = (i, now = !view.waits) => {
+    const show = (i) => {
       const c = model.hover(i);
       if (!c) return;
       forget();
-      if (c.qb && !now) {
+      if (c.qb && view.waits) {
         waiting = { c, size: sizeOf(c), timer: setTimeout(() => plain(c), PLAIN) };
         view.moved();
         return;
@@ -109,7 +109,8 @@
       draw(c);
       view.moved?.();
     };
-    // The card with rows that waits for its place, or null: { c, size, timer }.
+    // The card with rows that waits for its place, or null: { c, size, timer }; `drawn` once the
+    // keyboard is in it, unseen.
     let waiting = null;
     const forget = () => {
       clearTimeout(waiting?.timer);
@@ -176,7 +177,7 @@
       leaveTimer = 0;
     const leaveSoon = () => {
       clearTimeout(leaveTimer);
-      if (waiting) {
+      if (waiting && !waiting.drawn) {
         view.cool(); // no rows to go to
         return show(-2);
       }
@@ -222,11 +223,13 @@
       show,
       // The keyboard enters the card of index `i`: its first row takes focus.
       enter(i) {
+        show(i);
         if (waiting) {
-          model.unshow();
-          forget();
+          clearTimeout(waiting.timer);
+          waiting.drawn = true;
+          draw(waiting.c);
+          card.classList.remove('show'); // until it has its place: the keyboard needs none
         }
-        show(i, true); // the keyboard needs no room for clicks
         bmc.querySelector('.go')?.focus();
       },
       // Takes the card off screen without telling the model (the rail hidden).
@@ -235,7 +238,7 @@
       // the same row.
       refill() {
         if (!model.shownBm || model.shown === -2) return; // no bookmark card
-        if (waiting) return show(model.unshow());
+        if (waiting && !waiting.drawn) return show(model.unshow());
         const a = host.shadowRoot.activeElement,
           inCard = card.contains(a),
           r = model.refill(
@@ -258,9 +261,10 @@
       // The page has made room for the card as last reported.
       placed() {
         if (!waiting) return;
-        const { c } = waiting;
+        const { c, drawn } = waiting;
         forget();
-        draw(c);
+        if (drawn) card.classList.add('show');
+        else draw(c);
         view.moved();
       },
       get waiting() {
@@ -268,7 +272,7 @@
       },
       // The card's size and centre, the one that waits first.
       size: () =>
-        waiting?.size ?? {
+        (!waiting?.drawn && waiting?.size) || {
           w: card.offsetWidth,
           h: card.offsetHeight,
           cy: parseFloat(host.style.getPropertyValue('--cy')),

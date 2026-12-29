@@ -154,6 +154,7 @@ test('keyboard: ArrowLeft on the three dots enters their card; ArrowRight and Es
   assert.equal(FakeElement.focused, more);
   key(nav.select('.rail'), 'ArrowLeft', more);
   const card = nav.select('.card');
+  nav.frame(); // it shows once the page has made room for its clicks
   assert.ok(card.classList.contains('show'));
   assert.equal(card.getAttribute('aria-label'), 'Earlier questions · 2 bookmarks');
   const go = nav.select('.bmc').querySelectorAll('.go');
@@ -185,6 +186,7 @@ test("a left bookmark card goes after 200 ms unless the pointer comes back; Esca
   wait(200);
   assert.deepEqual([shows(), rail.classList.contains('hot')], [false, false]);
   key('ArrowLeft', nav.select('.more'));
+  nav.frame();
   assert.ok(shows());
   nav.window.emit('keydown', { key: 'Escape' }, 'capture');
   assert.equal(shows(), false);

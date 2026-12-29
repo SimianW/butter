@@ -36,7 +36,7 @@
   const edits = (e) =>
     !e.ctrlKey && !e.altKey && !e.metaKey && ([...e.key].length === 1 || e.key in EDITS);
   // What a key does by itself in a text field, which a scripted event leaves out.
-  const EDITS = { Backspace: 'delete', Delete: 'forwardDelete', Enter: 'insertParagraph' };
+  const EDITS = { Backspace: 'delete', Delete: 'forwardDelete' };
   const MOVES = {
     ArrowLeft: ['left', 'character'],
     ArrowRight: ['right', 'character'],
@@ -51,12 +51,15 @@
   // another whose answer was still out, wherever that one took the focus. Then does what the browser
   // does with the key where the focus is now: a letter typed on a tick lands in the composer when the
   // page's own listener focuses it.
+  // Except Enter, once a key has moved the focus: it is dropped. Not every key before it can be replayed
+  // in full (Tab, a word deleted), so it could send a draft that is not what the reader left.
   const replay = (host, { type, ...init }, after = false) => {
     Object.assign(init, { bubbles: true, cancelable: true, composed: true });
     const key = KEYS.includes(type);
     const Kind = key ? KeyboardEvent : MOUSE.includes(type) ? MouseEvent : PointerEvent;
     const focused = document.activeElement,
       moved = key && after && focused && focused !== document.body && focused !== host;
+    if (moved && init.key === 'Enter') return;
     const went = (moved ? focused : host).dispatchEvent(new Kind(type, init));
     if (type !== 'keydown' || !went) return;
     const act = command({ type, ...init });

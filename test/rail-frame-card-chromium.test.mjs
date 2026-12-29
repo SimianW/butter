@@ -90,6 +90,63 @@ test(
 );
 
 test(
+  'a card the keyboard opens on a blocked page has its keys at once, and shows once a click lands',
+  { skip },
+  async () => {
+    const card = (t) =>
+      t.view.evaluate(() => {
+        const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
+          row = [...root.querySelectorAll('.bmc .go')].indexOf(root.activeElement);
+        return { rows: !!root.querySelector('.card.show.qb'), row };
+      });
+    for (const keys of [
+      ['ArrowLeft'],
+      ['ArrowLeft', 'ArrowDown'],
+      ['ArrowLeft', 'ArrowDown', 'Enter'],
+    ]) {
+      const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
+      const { page } = t;
+      const { x, y } = await t.hoverTick(6);
+      const [row] = (await t.tickCard()).rows;
+      await page.mouse.click(x, y);
+      await pause(1500);
+      await page.mouse.move(700, 350);
+      await pause(500);
+      const blocked = t.freeze(1200);
+      await pause(120);
+      const struck = [];
+      for (const key of keys) {
+        struck.push(page.keyboard.press(key));
+        await pause(120);
+      }
+      if (keys.at(-1) !== 'Enter')
+        assert.deepEqual(
+          await card(t),
+          { rows: false, row: keys.length - 1 },
+          'no rows a click would miss',
+        );
+      await blocked;
+      await Promise.all(struck);
+      if (keys.at(-1) === 'Enter') {
+        await pause(2000);
+        assert.ok(
+          Math.abs((await t.block(6, 2)).fromTop - 64) <= 3,
+          'Enter jumped to the second bookmark',
+        );
+        continue;
+      }
+      await pause(400);
+      assert.deepEqual(await card(t), { rows: true, row: keys.length - 1 }, 'the page is free');
+      await page.mouse.move(row.x - 40, row.y);
+      await page.mouse.down();
+      await page.mouse.up();
+      await pause(2000);
+      assert.ok(Math.abs((await t.block(6, 0)).fromTop - 64) <= 3, 'and a click lands');
+    }
+  },
+);
+
+test(
   'a free page: the rows are there at the first look, and no other card before them',
   { skip },
   async () => {
