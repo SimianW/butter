@@ -21,7 +21,7 @@
     .frame { top: 0; height: 100vh; }
     :host([data-on]) .frame.takes, :host([data-on]) .sheet { pointer-events: auto; }
     :host([data-drag]) iframe { pointer-events: none !important; }`;
-  const RAIL_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'Enter', ' '];
+  const RAIL_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'Enter', ' ', 'Tab'];
   let slots = 0; // the frames of this tab's rails, by their URL's hash
 
   // `host`, `root`: the rail's host in the page and its shadow root. `connect(port)`: the view is up;
@@ -99,11 +99,11 @@
       else if (e.key !== 'ArrowLeft' || holds(id)) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (e.key.startsWith('Arrow')) {
+        if (e.key !== 'Enter' && e.key !== ' ') {
           stop = null; // the frame has the focus from here on
           frame.focus();
         }
-        port.postMessage({ type: 'key', key: e.key, id });
+        port.postMessage({ type: 'key', key: e.key, back: e.shiftKey, id });
       }
     };
     addEventListener('keydown', key, { capture: true });

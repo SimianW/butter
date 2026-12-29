@@ -12,7 +12,7 @@
 // - `found {id, keyboard}`: an earlier trip's bookmark is under question `id` now;
 // - `away {visit}`: the pointer is over the page since that visit to the rail;
 // - `escape`: Escape was pressed in the page;
-// - `key {key, id}`: a rail key pressed in the page after a click on stop `id` (rail/frames.js);
+// - `key {key, back, id}`: a rail key (`back`: with Shift) pressed in the page after a click on stop `id` (rail/frames.js);
 // - `card {n, over}`: the page has seen card report `n`; `over`, when given: the pointer came onto the
 //   card, or left it, before the card took the pointer;
 // - `ping`: is the view still there? (`pong`);
@@ -373,10 +373,13 @@
       away: (m) => m.visit === visit && away(),
       ping: () => post('pong'),
       escape: () => card.escape({ key: 'Escape' }),
-      key({ key, id }) {
+      key({ key, back, id }) {
         const i = id === EARLIER ? EARLIER : model.index(id);
         if (i == null) return;
         if (key === 'Enter' || key === ' ') click(i, false);
+        else if (key === 'Tab')
+          // From the last or first tick, Tab leaves the rail from here at the next press.
+          (stopAt(back ? i - 1 : i + 1) ?? stopAt(i)).focus();
         else railKey(key, stopAt(i));
       },
       card({ n, over }) {

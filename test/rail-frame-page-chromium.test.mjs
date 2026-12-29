@@ -9,7 +9,7 @@ import { after, before, test } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { launchRail, mark, pause, skip } from './helpers/rail-frame-page.mjs';
 
-/* global document, window, getComputedStyle, getSelection, MessageChannel, chrome -- run in the page */
+/* global MutationObserver, document, window, getComputedStyle, getSelection, MessageChannel, chrome -- run in the page */
 
 const deferred = [];
 let rail;
@@ -71,8 +71,15 @@ test(
       ['composer', 'draft!?'],
       'a letter typed on a tick goes to the composer',
     );
+    await page.mouse.click(x, y);
+    await pause(100);
+    await page.keyboard.press('Shift+Tab');
+    await pause(100);
+    assert.match((await t.focused()).label, /^Fixture question 4 /, 'Tab goes on from the tick');
+    await page.click('#composer');
     // Another key first: the rail's keys are the page's again.
     await page.mouse.click(x, y);
+    await pause(100);
     await page.keyboard.type('.');
     await page.keyboard.press('Enter');
     assert.equal((await t.state()).sent, 1);
