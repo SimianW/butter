@@ -2,11 +2,13 @@
 // It privately owns what the rail shows: the conversation's questions (rail/conversations.js) and
 // each tick's identity, the rail's geometry, the hover wave's progress per question, which ticks
 // are lit (opening, a jump's target, the lit band, pinned), the card (which tick or the three
-// dots it shows, its contents and place, held or not) and the bookmark dots. rail/rail.js, its DOM
-// adapter, feeds it events, measured facts and time, patches the DOM from what it returns (the card
-// through rail/card.js, which measures what only layout knows: the card's height), schedules frames
-// while it says something moves, and runs focus. The jump (rail/jump.js) reads the questions and marks from here and publishes
-// its status (flying, pinned, the active question, the busy tick, the earlier wait) back.
+// dots it shows, its contents and place, held or not) and the bookmark dots. Each half of the rail
+// holds one. The view's (rail/view.js, its DOM adapter) is fed the page half's facts, the pointer and
+// time; the view patches the DOM from what it returns (the card through rail/card.js, which measures
+// what only layout knows: the card's height), schedules frames while it says something moves, and runs
+// focus. The page half's (rail/rail.js) has the conversations and the scroller's box; the jump
+// (rail/jump.js) reads the questions and marks from it and publishes its status (flying, pinned, the
+// active question, the busy tick, the earlier wait) back.
 // test/rail-model.test.mjs and test/rail-card.test.mjs drive it through this interface.
 (() => {
   const B = () => globalThis.ButterBookmarks || require('../bookmarks/model.js');
@@ -238,10 +240,39 @@
       hide() {
         geo = null;
       },
-      // The ticks now at device pixel ratio `dpr` (rail/grid.js): per bar its style (`[transform,
-      // opacity]`), nudge (CSS px down) and whether it is busy; the three dots hidden; the host's CSS.
-      layout(innerWidth, dpr = 1) {
+      // Where the rail sits at device pixel ratio `dpr`: its top `y`, height and `right` inset, and the
+      // CSS of the trip's placeholder (`trip`). The page half places the pointer sheet by it.
+      seat(innerWidth, dpr = 1) {
         const n = qs.length;
+        active = idxOf.get(activeId) ?? -1;
+        // Centered in the part of the chat that isn't under the header or the composer.
+        const top = box.top + HEADER,
+          bottom = box.bottom - COMPOSER,
+          moreH = convs.hasPrev ? MORE_H : 0,
+          fit = Math.min(PITCH_MAX, ((bottom - top - 2 * PAD - moreH) * 0.85) / n);
+        const pitch = grid.snap(fit, dpr); // as layout keeps it, so the ticks are where it puts them
+        const height = 2 * PAD + moreH + n * pitch;
+        const y = Math.round(((top + bottom) / 2 - height / 2) * dpr) / dpr; // on a device pixel
+        geo = { y, top: y + PAD + moreH, pitch };
+        const colW = Math.min(760, box.width - 96); // the text column, for the travel placeholder
+        return {
+          y,
+          height,
+          right: inset(innerWidth),
+          trip: [
+            ['--wl', `${Math.round((box.left + box.right - colW) / 2)}px`],
+            ['--ww', `${Math.round(colW)}px`],
+            ['--wt', `${Math.round(top)}px`],
+            ['--wh', `${Math.round(bottom - top)}px`],
+          ],
+        };
+      },
+      // The ticks now at device pixel ratio `dpr` (rail/grid.js): the rail's top `y`; per bar its style
+      // (`[transform, opacity]`), nudge (CSS px down) and whether it is busy; the three dots hidden;
+      // the host's CSS.
+      layout(innerWidth, dpr = 1) {
+        const { y, right, trip } = api.seat(innerWidth, dpr),
+          n = qs.length;
         // While a chat is opening the bars show the prediction at once, in step with the ticks
         // moving; new bars start at rest.
         const bars = wave.carry(
@@ -251,40 +282,25 @@
             return opening ? [a.s, a.o, 1] : (kept ?? [REST.s, REST.o, 1]);
           },
         );
-        active = idxOf.get(activeId) ?? -1;
-        // Centered in the part of the chat that isn't under the header or the composer.
-        const top = box.top + HEADER,
-          bottom = box.bottom - COMPOSER,
-          moreH = convs.hasPrev ? MORE_H : 0,
-          fit = Math.min(PITCH_MAX, ((bottom - top - 2 * PAD - moreH) * 0.85) / n);
-        const pitch = grid.snap(fit, dpr); // as layout keeps it, so the ticks are where it puts them
-        const h = 2 * PAD + moreH + n * pitch;
-        const y = Math.round(((top + bottom) / 2 - h / 2) * dpr) / dpr; // on a device pixel
-        geo = { y, top: y + PAD + moreH, pitch };
-        const colW = Math.min(760, box.width - 96); // the text column, for the travel placeholder
         return {
+          y,
           bars,
           nudges: qs.map((_, i) => grid.nudge(tickY(i) - BAR_H / 2, BAR_H, dpr)),
           busy: qs.map((x) => x.id === busyId),
           moreHidden: !convs.hasPrev,
-          css: [
-            ['--r', `${inset(innerWidth)}px`],
-            ['--y', `${y}px`],
-            ['--pitch', `${pitch}px`],
-            ['--wl', `${Math.round((box.left + box.right - colW) / 2)}px`],
-            ['--ww', `${Math.round(colW)}px`],
-            ['--wt', `${Math.round(top)}px`],
-            ['--wh', `${Math.round(bottom - top)}px`],
-          ],
+          css: [['--r', `${right}px`], ['--y', `${y}px`], ['--pitch', `${geo.pitch}px`], ...trip],
         };
       },
 
-      // ---- The wave. `kick(ids, now)`: the questions in the lit band now; true when a frame
-      // must be scheduled (none is, and the rail shows). `frame(now)`: one frame's bar styles
+      // ---- The wave. `band(ids)`: the questions in the lit band now; `kick(ids, now)`: so, and true
+      // when a frame must be scheduled (none is, and the rail shows). `frame(now)`: one frame's bar styles
       // (`[j, transform, opacity]`, changed bars only) and dot places, and whether to schedule the
       // next; null once the rail went off.
-      kick(ids, now) {
+      band(ids) {
         litIds = new Set(ids);
+      },
+      kick(ids, now) {
+        api.band(ids);
         return !!geo && wave.start(now);
       },
       frame(now) {
@@ -438,10 +454,13 @@
       rev: () => convs.rev, // its items revision
       qs: () => qs, // the questions as of the last render, frozen
       box: () => box, // the scroller's measured box
+      marks: () => marks, // question id or EARLIER -> its mark
       moving: () => wave.moving, // a frame is scheduled
       flying: () => flying, // the jump's status as it published it
       pinned: () => pinned,
       busy: () => busyId,
+      activeId: () => activeId, // the active question, whether or not it has a tick
+      wait: () => wait, // the bookmark key an earlier trip loads pages for
       active: () => active, // the active tick's index, -1 for none (the dev build's bug file)
       lit: () => qs.flatMap((_, j) => (lit(j) ? [j] : [])), // the lit ticks' indexes (likewise)
       pointing: () => pointerY !== null, // the pointer is over the rail

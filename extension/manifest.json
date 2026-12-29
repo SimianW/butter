@@ -34,6 +34,10 @@
         "rail/jump.js",
         "rail/style.js",
         "rail/card.js",
+        "rail/view.js",
+        "rail/input.js",
+        "rail/frames.js",
+        "rail/link.js",
         "rail/rail.js",
         "page/reader.js",
         "commands/keys.js",
@@ -83,7 +87,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["popup/fonts/nunito-latin.woff2"],
+      "resources": ["popup/fonts/nunito-latin.woff2", "rail/frame.html", "rail/sheet.html"],
       "matches": ["https://chatgpt.com/*"],
       "use_dynamic_url": true
     }

@@ -3,13 +3,16 @@
 // `refill`, `cardKey`); this module privately owns the card's elements and patches them from it:
 // the question tooltip, a row per bookmark, its place (`--cy` on the host), the 200 ms grace
 // before a bookmark card left by the pointer goes, and its keys.
-// rail/rail.js builds it once the rail's shadow root exists, with `els`: the host, the rail (only
+// rail/view.js builds it once the rail's shadow root exists, with `els`: the host, the rail (only
 // to tell whether focus moved there) and the card's own elements; and `view`, the rail's side:
 // - `jumpTo(id, b, keyboard)`: a row was clicked: jump to bookmark `b` under `id` (a question id
 //   or EARLIER);
 // - `remove(id, b)`: a row's × was clicked;
 // - `focusStop(t)`: focus the rail's stop for index `t` (a tick, or the three dots for EARLIER);
-// - `cool()`: the pointer is gone for good: the rail drops its hover look.
+// - `cool()`: the pointer is gone for good: the rail drops its hover look;
+// - `moved()` (optional): the card was shown, refilled or put away: it may take the pointer elsewhere;
+// - `unseen()` (optional): the page doesn't know yet where the card takes the pointer (it is busy), so
+//   the pointer can't have reached it: the grace goes on.
 // test/rail-card-dom.test.mjs drives it directly; test/rail-card.test.mjs tests the model's card.
 (() => {
   const { EARLIER } = globalThis.ButterRailModel || require('./model.js');
@@ -91,6 +94,10 @@
     const show = (i) => {
       const c = model.hover(i);
       if (!c) return;
+      draw(c);
+      view.moved?.();
+    };
+    const draw = (c) => {
       card.inert = c.inert;
       if (c.hide) return void card.classList.remove('show');
       // Slide between ticks; appear in place.
@@ -122,6 +129,7 @@
       clearTimeout(leaveTimer);
       leaveTimer = setTimeout(() => {
         if (overCard || model.pointing || focused()) return;
+        if (view.unseen?.()) return leaveSoon();
         view.cool();
         show(-2);
       }, 200);
@@ -129,14 +137,14 @@
 
     // A click in the card keeps focus (and the reader's selection) where it was.
     card.addEventListener('mousedown', (e) => e.preventDefault());
-    card.addEventListener('pointerenter', () => {
-      overCard = true;
-      clearTimeout(leaveTimer);
-    });
-    card.addEventListener('pointerleave', () => {
-      overCard = false;
-      if (!model.pointing) leaveSoon();
-    });
+    const over = (on) => {
+      if (on === overCard) return;
+      overCard = on;
+      if (on) clearTimeout(leaveTimer);
+      else if (!model.pointing) leaveSoon();
+    };
+    card.addEventListener('pointerenter', () => over(true));
+    card.addEventListener('pointerleave', () => over(false));
     card.addEventListener('focusout', (e) => {
       if (!card.contains(e.relatedTarget) && !rail.contains(e.relatedTarget) && !model.pointing)
         leaveSoon();
@@ -185,7 +193,10 @@
           host.style.setProperty('--cy', `${whole(r.cy)}px`);
         }
         if (inCard) bmc.querySelectorAll('.go')[r.row]?.focus();
+        view.moved?.();
       },
+      // The pointer is on the card, or left it, as the page saw it before the card took the pointer.
+      over,
       // Whether `el` is in the card; whether the card spans the viewport's `y` (a layout read).
       holds: (el) => card.contains(el),
       spans(y) {

@@ -86,7 +86,28 @@ export default [
         ButterRailTrip: 'readonly', // rail/trip.js
         ButterRailJump: 'readonly', // rail/jump.js
         ButterRailStyle: 'readonly', // rail/style.js
+        ButterRailFrames: 'readonly', // rail/frames.js
+        ButterRailLink: 'readonly', // rail/link.js
+      },
+    },
+  },
+  {
+    // The rail's view and where it runs: content scripts before rail/rail.js, and the pages
+    // rail/frame.html and rail/sheet.html, each of which loads what it reads.
+    files: [
+      'extension/rail/view.js',
+      'extension/rail/frames.js',
+      'extension/rail/frame.js',
+      'extension/rail/sheet.js',
+    ],
+    languageOptions: {
+      globals: {
+        ButterRailModel: 'readonly', // rail/model.js
+        ButterRailStyle: 'readonly', // rail/style.js
         ButterRailCard: 'readonly', // rail/card.js
+        ButterRailView: 'readonly', // rail/view.js
+        ButterRailInput: 'readonly', // rail/input.js
+        ButterRailHello: 'readonly', // rail/hello.js
       },
     },
   },
@@ -203,6 +224,7 @@ export default [
       'extension/rail/jump.js',
       'extension/rail/style.js',
       'extension/rail/card.js',
+      'extension/rail/link.js',
       'extension/page/reader.js',
       'extension/dev/allowlist.js',
       'extension/dev/recorder.js',

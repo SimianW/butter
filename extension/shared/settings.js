@@ -105,8 +105,7 @@
     streamLength = length;
     chatSince = turns.length ? chatSince || now : 0;
     const main = mainFacts();
-    const host = document.querySelector('chatgpt-butter-nav');
-    const railReady = !!host?.shadowRoot?.querySelector('.tick');
+    const railReady = globalThis.ButterRail?.drawn > 0; // the rail's view drew a tick (rail/rail.js)
     const railExpected = /\/c\/[0-9a-f-]{36}/.test(path) && turns.length > 0;
     const facts = {
       container: {

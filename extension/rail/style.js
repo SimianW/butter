@@ -1,9 +1,8 @@
-// Isolated world. The rail's look (`ButterRailStyle`): the CSS text of the rail's shadow root, with
-// the trip's fragment (`ButterRailTrip.CSS`) in it. A constant; rail/rail.js puts it in the
-// `<style>` it builds. Loads after rail/model.js (the rail's sizes) and rail/trip.js.
+// The rail's look (`ButterRailStyle`): the CSS text of the rail's shadow root, in the rail frame and in
+// the page. A constant; rail/view.js and rail/frames.js put it in the `<style>` they build. Loads after
+// rail/model.js (the rail's sizes).
 (() => {
   const { RAIL_W, BAR_H, PAD, MORE_H, REST } = globalThis.ButterRailModel || require('./model.js');
-  const ButterRailTrip = globalThis.ButterRailTrip || require('./trip.js');
   const CSS = `
     :host { all: initial; position: fixed; top: 0; right: 0; width: 0; height: 0; z-index: 20; display: block;
       color: #0d0d0d; font: 13px/1.45 ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -25,7 +24,7 @@
       width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .more { box-sizing: border-box; height: ${MORE_H}px; gap: 3px; padding-right: 2px; }
     .more i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .35; transition: opacity .2s; }
-    .more:hover i, .more:focus-visible i { opacity: 1; }
+    .more:hover i, .more.over i, .more:focus-visible i { opacity: 1; }
     .more.busy i { animation: dots .7s ease-in-out infinite alternate; }
     .more.busy i:nth-child(2) { animation-delay: .15s; }
     .more.busy i:nth-child(3) { animation-delay: .3s; }
@@ -89,7 +88,6 @@
     @keyframes spin { to { transform: rotate(1turn); } }
     .text { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
       white-space: pre-wrap; overflow-wrap: anywhere; }
-    ${ButterRailTrip.CSS}
     @media (prefers-reduced-motion: reduce) { .rail, .pill, .cardpos, .card { transition: none; } .wspin, .tick.busy .bar, .more.busy i, .bdot.new { animation: none; }
       .bdot.gone { transition: none; } }`;
   globalThis.ButterRailStyle = CSS;

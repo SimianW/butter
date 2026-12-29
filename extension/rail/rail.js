@@ -1,15 +1,14 @@
 // Isolated world. History rail: one tick per question at the right edge of the chat. Hovering swells
 // the ticks around the pointer like a wave and previews the question; clicking jumps to it.
 // Questions come from history/conversation-main.js (ChatGPT's own API responses); the turn tracker
-// (rail/turns.js) finds every turn ChatGPT mounts. Cost: the rail lives in a shadow root and animates only transform and
-// opacity, so hovering never restyles ChatGPT's page. Layout is read for jumps and their size corrections.
-// This file is the rail's DOM adapter: rail/model.js decides what the rail shows (questions,
-// geometry, the wave, the lit ticks, the card, the bookmark dots); here the shadow DOM is built
-// (its CSS: rail/style.js) and the rail, its ticks, the three dots and the dots patched from it,
-// frames run only while the model says something moves, and focus runs. It installs the turn
-// tracker (rail/turns.js: the scroller, its turns and the user's scrolling), the trip
-// (rail/trip.js: a far jump's look), the jump (rail/jump.js: glide, trip, pin) and the card
-// (rail/card.js: its elements, rows, grace and keys), each holding its own state.
+// (rail/turns.js) finds every turn ChatGPT mounts.
+// This file is the rail's page half: what has to be in ChatGPT's page. It keeps the conversations and
+// what the page says (in a rail presentation model, rail/model.js), installs the turn tracker (the
+// scroller, its turns and the user's scrolling), the trip (rail/trip.js: a far jump's look) and the
+// jump (rail/jump.js: glide, trip, pin), and hands the bookmarks over. What the reader sees and touches
+// is the view (rail/view.js), which rail/frames.js runs in a frame of the extension, so that it keeps
+// moving while ChatGPT blocks the page. The two talk over one port, in plain data: the page half posts
+// the facts that changed (`facts` below, through rail/link.js), the view posts intents (`intents`).
 // The first turn of a side chat (ChatGPT's second chat beside this one) starts a second rail, the
 // side chat's: this function again, given the chat's model as `chat`. It has no bookmarks, which
 // follow the URL's conversation, and no dev trace.
@@ -23,20 +22,12 @@
   document.addEventListener('butter-settings', () => {
     model.lang(zh());
     if (host) {
-      rail.setAttribute('aria-label', model.text.label);
-      const i = model.unshow();
-      if (i !== -2) card.show(i);
-      drawMarks(); // also the three dots' and the ticks' names
       host.style.display = railOff() ? 'none' : '';
       host.inert = !!railOff();
     }
-    if (railOff()) {
-      cancelJump('off');
-      card?.show(-2);
-      model.leave();
-      rail?.classList.remove('hot');
-    }
+    if (railOff()) cancelJump('off');
     changed();
+    link.publish();
   });
   // The dev build's trace hook (dev/rail-trace.js), which records a jump's steps in its bug file;
   // undefined in a store build. `fields()` runs only when the hook is there, so the store build
@@ -86,7 +77,8 @@
     turns.forget();
     turns.reband();
     cancelJump('conversation');
-    card?.show(-2);
+    chats++;
+    marksSent++;
     if (c) {
       opening = { end: performance.now() + 8000, sc: null, top: -1, height: -1, since: 0 };
       model.opening(true);
@@ -153,228 +145,195 @@
   });
   const sc = () => turns.scroller;
 
-  // ---- Rail. Its look: rail/style.js; its card: rail/card.js.
+  // ---- The host in ChatGPT's page: the frames the view runs in (rail/frames.js) and the trip's
+  // placeholder, which the compositor moves by itself.
   let host = null,
-    rail,
-    more,
-    tickBox,
-    markBox,
-    card = null, // the card (rail/card.js), once the rail is built
-    trip = null; // the trip of a far jump (rail/trip.js), once the rail is built
-  let ticks = [],
-    bars = [];
-
+    frames = null,
+    trip = null, // the trip of a far jump (rail/trip.js), once the host is built
+    edge = 0, // the rail frame's right edge, in px from the window's
+    view = { vw: 0, dpr: 1 }; // the window as of the last render
   const build = () => {
     host = document.createElement('chatgpt-butter-nav');
     host.toggleAttribute('data-side-chat', !!chat);
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML =
-      `<style>${ButterRailStyle}</style><nav class="rail" aria-label="${model.text.label}"><div class="pill"></div>` +
-      `<button class="more" aria-label="${model.text.more}"><i></i><i></i><i></i></button><div class="ticks"></div><div class="marks"></div></nav>` +
-      `<div class="cardpos instant"><div class="card" role="tooltip"><div class="meta"></div><div class="text"></div><div class="bmc"></div></div></div>` +
+      `<style>${ButterRailStyle}${ButterRailTrip.CSS}${ButterRailFrames.CSS}</style>` +
       `<div class="warp"><div class="streak"></div></div>`;
     const $ = (s) => root.querySelector(s);
-    [rail, more, tickBox, markBox] = ['.rail', '.more', '.ticks', '.marks'].map($);
-    trip = ButterRailTrip({ warp: $('.warp'), streak: $('.streak'), scroller: sc });
+    trip = ButterRailTrip({
+      warp: $('.warp'),
+      streak: $('.streak'),
+      scroller: () => turns.scroller,
+    });
+    host.style.display = railOff() ? 'none' : '';
+    host.inert = !!railOff();
     document.body.append(host);
-    const dark = () => host.toggleAttribute('data-dark', ButterTheme.dark());
+    const dark = () => {
+      host.toggleAttribute('data-dark', ButterTheme.dark());
+      link.publish();
+    };
     dark();
     // Re-checked when what can carry the theme changes (shared/theme.js: `class`, `data-theme`,
     // which ChatGPT's settings change on a switch without a reload, 2026-11-18, and
     // `data-appearance-mode`). Not `style`, and no computed style: reading one on every change of
-    // <html> forced a style recalc of the whole page while a long chat unloaded (#201).
+    // <html> forced a style recalc of the whole page while a long chat unloaded (#201). And the
+    // page's language and direction, which the frame takes over.
     new MutationObserver(dark).observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ButterTheme.ATTRIBUTES,
+      attributeFilter: [...ButterTheme.ATTRIBUTES, 'lang', 'dir'],
     });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () =>
       setTimeout(dark, 50),
     ); // theme "System"
+    frames = ButterRailFrames({
+      host,
+      root,
+      connect(port) {
+        if (!frames.framed) edge = 0; // the view is in the page
+        link.connect(port);
+      },
+      hear: (m) => {
+        intents[m.type]?.(m);
+        link.publish();
+      },
+      holds: (id) => !!model.mark(id),
+    });
+    frames.start();
+  };
 
-    rail.addEventListener('pointerenter', () => {
-      card.stay();
-      model.hold(false);
-      rail.classList.add('hot');
-    });
-    rail.addEventListener('pointermove', (e) => {
-      // Heading left from a tick or the three dots to its bookmark card, within the card's height,
-      // the card stays.
-      if (model.move(e.clientX, e.clientY) && card.spans(e.clientY)) return kick();
-      card.show(model.indexAt(e.clientY));
-      kick();
-    });
-    rail.addEventListener('pointerleave', () => {
-      // A bookmark card stays while the pointer crosses the gap onto it.
-      if (model.leave()) {
-        kick();
-        card.leave();
-        return;
-      }
-      rail.classList.remove('hot');
-      card.show(-2);
-      kick();
-    });
-    rail.addEventListener('focusin', (e) =>
-      card.show(e.target === more ? -1 : ticks.indexOf(e.target)),
-    );
-    rail.addEventListener('focusout', (e) => {
-      if (!model.pointing && !card.holds(e.relatedTarget)) card.show(-2);
-    });
-    rail.addEventListener('click', (e) => {
+  // ---- Facts for the view: each with what tells whether it changed. Only what is drawn: a question's
+  // text is cut to what its card shows, a bookmark is its key, excerpt and stale flag.
+  let chats = 0, // counts the conversations shown
+    marksSent = 0, // and the marks given
+    lit = [], // the questions in the lit band
+    shows = false,
+    acked = 0; // the last jump the view asked for that was handled here
+  const attr = (name) => document.documentElement.getAttribute(name) ?? '';
+  const facts = () => {
+    const { box, qs, hasPrev } = model;
+    const seat = { box, vw: view.vw, dpr: view.dpr, right: edge };
+    const jump = {
+      ack: acked,
+      flying: model.flying,
+      pinned: model.pinned,
+      active: model.activeId,
+      busy: model.busy,
+      wait: model.wait,
+    };
+    const page = { lang: attr('lang'), dir: attr('dir') };
+    const plain = (name, value) => [name, value, () => value];
+    const data = (name, value) => [name, JSON.stringify(value), () => value];
+    return [
+      plain('zh', zh()),
+      plain('off', !!railOff()),
+      plain('dark', host.hasAttribute('data-dark')),
+      data('page', page),
+      [
+        'chat',
+        `${chats} ${rendered} ${hasPrev}`,
+        () => ({ n: chats, hasPrev, items: qs.map(({ id, q }) => ({ id, q: q.slice(0, 401) })) }),
+      ],
+      [
+        'marks',
+        marksSent,
+        () =>
+          [...model.marks].map(([id, { fresh, bookmarks }]) => [
+            id,
+            {
+              fresh,
+              bookmarks: bookmarks.map(({ key, excerpt, stale }) => ({ key, excerpt, stale })),
+            },
+          ]),
+      ],
+      ...(shows ? [data('seat', seat)] : []),
+      plain('on', shows),
+      data('lit', lit),
+      plain('opening', !!opening),
+      data('jump', jump),
+    ];
+  };
+  const link = ButterRailLink(facts);
+
+  // ---- The view's intents. A jump's `n` comes back in the `jump` fact, whatever came of it.
+  const intents = {
+    go({ id, n }) {
+      acked = n;
+      const i = model.index(id);
+      if (i == null || railOff()) return;
+      endOpening();
+      jump.go(i);
+    },
+    // The three dots: loads earlier pages.
+    earlier({ n }) {
+      acked = n;
       if (railOff()) return;
       endOpening();
-      const i =
-        e.target === more
-          ? -1
-          : e.detail === 0
-            ? ticks.indexOf(e.target)
-            : model.indexAt(e.clientY);
-      // The click starts the trip: put the card away until the pointer comes back to the rail. While
-      // the page is busy, moves on the way out and the leave event arrive late and would hold it up.
-      if (i >= -1 && e.detail !== 0) {
-        card.show(-2);
-        model.hold(true);
+      jump.earlier();
+    },
+    // A row's jump, landing on that bookmark's text. A row on the dots' card loads earlier pages
+    // until its answer is known and mounted; while they load the dots blink and its row shows a spinner.
+    bookmark({ id, key, keyboard, n }) {
+      acked = n;
+      const m = model.mark(id),
+        b = m?.bookmarks.find((x) => x.key === key),
+        i = model.index(id);
+      if (!b || railOff()) return;
+      if (id === EARLIER) {
+        if (!turns.scroller || !model.qs.length) return;
+        endOpening();
+        return jump.earlier(b, keyboard);
       }
-      if (i === -1) jump.earlier();
-      else if (i >= 0) jump.go(i);
+      if (i == null) return;
+      endOpening();
+      jump.bookmark(i, m, b);
+    },
+    remove({ id, key }) {
+      const m = model.mark(id),
+        b = m?.bookmarks.find((x) => x.key === key);
+      if (b && !railOff()) m.remove(b);
+    },
+    reach: () => globalThis.ButterBookmarkPage?.reached?.(),
+    drawn: ({ ticks }) => (drawn = ticks),
+    boxes: ({ n, ...boxes }) => boxesAsked.get(n)?.(boxes),
+  };
+  let drawn = 0; // how many ticks the view drew
+  const boxesAsked = new Map(); // the dev build's questions for the ticks' boxes, by number
+  const askBoxes = () =>
+    new Promise((resolve) => {
+      const n = boxesAsked.size + 1;
+      boxesAsked.set(n, resolve);
+      if (host) link.send({ type: 'boxes', n });
+      else resolve(null);
     });
-    // Arrows walk the earlier-history dots and the ticks. ArrowLeft on one that holds bookmarks
-    // enters its card (#70, #72).
-    rail.addEventListener('keydown', (e) => {
-      const stops = [...(more.hidden ? [] : [more]), ...ticks],
-        at = stops.indexOf(e.target);
-      if (at < 0) return;
-      const t = e.target === more ? EARLIER : ticks.indexOf(e.target),
-        k = model.railKey(e.key, t, at, stops.length);
-      if (!k) return;
-      e.preventDefault();
-      if (k.card == null) return stops[k.stop].focus();
-      card.enter(k.card);
-    });
-    card = ButterRailCard(
-      model,
-      {
-        host,
-        rail,
-        cardPos: $('.cardpos'),
-        card: $('.card'),
-        meta: $('.meta'),
-        text: $('.text'),
-        bmc: $('.bmc'),
-      },
-      {
-        jumpTo,
-        remove: (id, b) => !railOff() && model.mark(id)?.remove(b),
-        focusStop: (t) => (t === EARLIER ? more : ticks[t])?.focus(),
-        cool: () => rail.classList.remove('hot'),
-      },
-    );
-  };
-
-  // ---- Bookmarks on the rail (bookmarks/content.js sends them). A question that holds bookmarks
-  // shows one dot beside its tick (#71), and earlier history that isn't loaded yet one beside the
-  // three dots (#72): no pointer events, no focus, hidden from the accessibility tree; the tick's or
-  // the three dots' name says what they hold, and their card lists them. The model decides which
-  // dots there are, their look and their place.
-  const dotEls = new Map(); // question id or EARLIER -> its dot
-  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const placeDots = (place) => {
-    for (const [id, translate] of place) dotEls.get(id).style.translate = translate;
-  };
-  const drawMarks = () => {
-    const d = model.decorate();
-    // A tick's name holds its question's bookmarks (#70), the three dots' name earlier history's (#72).
-    ticks.forEach((t, i) => i < d.labels.length && t.setAttribute('aria-label', d.labels[i]));
-    more?.setAttribute('aria-label', d.more);
-    // A question's last bookmark deleted, or the last one on the three dots loaded: its dot fades
-    // out (at once under reduced motion).
-    for (const [id, fade] of d.drop) {
-      const el = dotEls.get(id);
-      dotEls.delete(id);
-      if (fade && !reduced()) {
-        el.classList.add('gone');
-        setTimeout(() => el.remove(), 160);
-      } else el.remove();
-    }
-    for (const { id, create, fresh, q, size, look } of d.dots) {
-      let el = dotEls.get(id);
-      if (create) {
-        el = document.createElement('i');
-        el.className = fresh ? 'bdot new' : 'bdot';
-        el.setAttribute('aria-hidden', 'true');
-        markBox.append(el);
-        dotEls.set(id, el);
-      }
-      el.setAttribute('data-q', q);
-      el.style.width = el.style.height = `${size}px`;
-      if (look == null) continue;
-      el.classList.toggle('stale', look === 'hollow');
-      el.classList.toggle('faint', look === 'faint');
-    }
-    placeDots(d.place);
-  };
   if (!chat)
     globalThis.ButterRail = {
       // The rail's width and its right inset from the viewport's right edge, as drawn (`--r`): the
       // bookmark notification (bookmarks/notice.js) sits 8 px left of it. 0 before a chat is seen.
       WIDTH: RAIL_W,
       inset: () => model.inset(innerWidth),
+      // How many ticks the view says it drew (shared/settings.js tells by it whether the rail works).
+      get drawn() {
+        return drawn;
+      },
+      // The bookmarks on the rail (bookmarks/content.js sends them).
       // `revision`: the revision (`rev`) of the items `groups` were worked out from, or null.
       setMarks(conv, { revision, groups }) {
         if (conv !== model.conv) return;
         model.setMarks(revision, groups);
-        if (!host) return;
-        drawMarks();
-        card.refill();
+        marksSent++;
+        link.publish();
       },
     };
 
-  // A row's jump goes through the rail's jump (rail/jump.js), landing on that bookmark's text.
-  // A row on the dots' card loads earlier messages first, with the card left open to show it.
-  const jumpTo = (id, b, keyboard) => {
-    if (id === EARLIER) return earlierJump(b, keyboard);
-    const i = model.index(id),
-      m = model.mark(id);
-    if (i == null || !m || railOff()) return;
-    endOpening();
-    if (keyboard) ticks[i]?.focus();
-    card.show(-2);
-    if (!keyboard) {
-      model.hold(true);
-      if (!model.pointing) rail.classList.remove('hot');
-    }
-    jump.bookmark(i, m, b);
-  };
-  // Loads earlier pages until `b`'s answer is known and mounted, then lands on its text; while
-  // they load the dots blink and its row shows a spinner.
-  const earlierJump = (b, keyboard) => {
-    if (!b || railOff() || !sc() || !model.qs.length) return;
-    endOpening();
-    jump.earlier(b, keyboard);
-  };
-  // Escape puts the dots' card away (rail/card.js).
-  addEventListener('keydown', (e) => card?.escape(e), { capture: true });
-
-  // Hover wave: each bar eases toward its target width/opacity; runs only while the model says
-  // something moves.
-  const step = (now) => {
-    const f = model.frame(now);
-    if (!f) return;
-    for (const [j, transform, opacity] of f.bars) {
-      bars[j].style.transform = transform;
-      bars[j].style.opacity = opacity;
-    }
-    placeDots(f.dots);
-    if (f.moving) requestAnimationFrame(step);
-  };
-  // Ids of the questions on screen, worked out once per animation run rather than per bar.
+  // The questions in the lit band, or the jump's state, may have changed.
   const kick = () => {
-    if (model.kick(turns.onScreen(), performance.now())) requestAnimationFrame(step);
+    lit = turns.onScreen();
+    model.band(lit);
+    link.publish();
   };
-  // The ticks' busy classes, from the model's busy tick (a jump's).
-  const drawBusy = () => ticks.forEach((b, i) => b.classList.toggle('busy', model.busyAt(i)));
 
-  let renderQueued = false;
+  let renderQueued = false,
+    rendered = null; // the items revision of the last render
   const changed = () => {
     if (!renderQueued) {
       renderQueued = true;
@@ -383,72 +342,46 @@
   };
   const render = () => {
     renderQueued = false;
-    const n = model.questions();
+    model.questions();
+    rendered = model.rev;
     // Bookmarks follow the conversation in view whether or not the rail shows: in a chat narrower
     // than 560 px the filled button and its remove work, and leaving a chat (for the home page, say)
     // clears what bookmarks/content.js last sent, so coming Back sends its marks again.
     if (!chat)
       globalThis.ButterBookmarkPage?.sync(model.conv, model.items, !model.hasPrev, model.rev);
-    if (turns.covered || !model.shows(railOff())) {
+    shows = !turns.covered && model.shows(railOff());
+    if (!shows) {
       host?.removeAttribute('data-on');
-      card?.hide();
       model.hide();
-      card?.show(-2);
+      // The questions are here before ChatGPT has drawn their chat: the frames can load meanwhile.
+      if (!host && !model.box && model.qs.length && !railOff() && document.body) build();
+      link.publish();
       return;
     }
     if (!host) {
       if (!document.body) return;
       build();
     }
-    while (ticks.length < n) {
-      const b = document.createElement('button');
-      b.className = 'tick';
-      b.append(document.createElement('span'));
-      b.firstChild.className = 'bar';
-      tickBox.append(b);
-      ticks.push(b);
-    }
-    while (ticks.length > n) ticks.pop().remove();
-    bars = ticks.map((b) => b.firstChild);
-    const l = model.layout(innerWidth, devicePixelRatio);
-    ticks.forEach((b, i) => {
-      b.classList.toggle('busy', l.busy[i]);
-    });
-    l.bars.forEach(([transform, opacity], j) => {
-      bars[j].style.transform = transform;
-      bars[j].style.opacity = opacity;
-      bars[j].style.top = l.nudges[j] ? `${l.nudges[j]}px` : ''; // onto the device-pixel grid
-    });
-    drawMarks();
-    more.hidden = l.moreHidden;
-    for (const [name, value] of l.css) host.style.setProperty(name, value);
+    view = { vw: innerWidth, dpr: devicePixelRatio };
+    const seat = model.seat(view.vw, view.dpr);
+    for (const [name, value] of seat.trip) host.style.setProperty(name, value);
+    edge = frames.place(seat, view.dpr);
     host.setAttribute('data-on', '');
-    // The card goes with its tick, or with the three dots once the last earlier page hides them.
-    if (model.shown >= n || (model.shown === EARLIER && l.moreHidden)) card.show(-2);
     kick();
   };
 
   // ---- Jumping: the jump (rail/jump.js) owns the jump in progress and publishes its status to
-  // the model; the rail lends it the few effects a jump has on the rail's own elements.
+  // the model; the view hears of it as a fact.
   const jump = ButterRailJump(model, turns, () => trip, {
     kick,
-    busy: drawBusy,
-    wait: (on) => {
-      more?.classList.toggle('busy', on);
-      if (model.shown === EARLIER) card?.refill();
-    },
+    busy: () => link.publish(),
+    wait: () => link.publish(),
     // An earlier trip found its bookmark under question `i`: focus follows a keyboard trip to the
     // bookmark's tick; the dots' card goes away.
-    found: (i, keyboard) => {
-      if (keyboard) ticks[i]?.focus();
-      if (keyboard || model.shown === EARLIER) {
-        card?.show(-2);
-        model.hold(!keyboard);
-      }
-    },
+    found: (i, keyboard) => link.send({ type: 'found', id: model.qs[i].id, keyboard }),
     trace,
   });
-  trace('rail', () => ({ model, turns, host: () => host, bars: () => bars }));
+  trace('rail', () => ({ model, turns, host: () => host, boxes: askBoxes }));
   // Stops a jump in progress and shows the chat again at once. `cause`, for the dev build's trace:
   // the user's input (rail/turns.js `scrolled`), `off`, `send` or `conversation`.
   function cancelJump(cause) {
