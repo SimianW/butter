@@ -16,8 +16,10 @@
   // `emit(type, fields)`: records one event. `now()`: the page's clock. `win`: devicePixelRatio
   // and visualViewport.
   function createRailTrace({ emit, now = () => performance.now(), win = globalThis }) {
-    // What rail/rail.js lends the trace: { model, turns, host(), bars() }.
-    let rail = null;
+    // What rail/rail.js lends the trace: { model, turns, host(), boxes() }. `boxes()` asks the rail's
+    // view, which runs in a frame, for its ticks; `measured` is its last answer.
+    let rail = null,
+      measured = null;
     // Jumps not ended yet, by their token: what their start saw, their tries, whether their target
     // mounted, why they were cancelled.
     const jumps = new Map();
@@ -217,6 +219,14 @@
       trace(step, fields) {
         if (Object.hasOwn(steps, step)) steps[step](fields ?? {});
       },
+      // Asks for the ticks' boxes, for the snapshot that follows; gives up after `ms`.
+      async measure(ms = 500) {
+        measured = null;
+        measured = await Promise.race([
+          Promise.resolve(rail?.boxes()),
+          new Promise((r) => setTimeout(r, ms, null)),
+        ]);
+      },
       // The snapshot's `rail` part, before the recorder compares `ids` with ChatGPT's turn order.
       // The model's state first, then the DOM reads.
       snapshot() {
@@ -234,27 +244,24 @@
           hasPrev: model.hasPrev,
         };
         const ids = qs.map((q) => q.id);
-        const host = rail.host(),
-          bars = host ? rail.bars() : [];
+        const host = rail.host();
         const ticks = {
           shown: !!host?.hasAttribute('data-on'),
-          pitch: num(parseFloat(host?.style.getPropertyValue('--pitch'))),
+          pitch: num(parseFloat(measured?.pitch)),
           devicePixelRatio: num(win.devicePixelRatio),
           viewportScale: num(win.visualViewport?.scale),
-          bars: bars.map((bar, index) => {
-            const m = SCALE.exec(bar.style.transform ?? ''),
-              r = bar.getBoundingClientRect(),
-              t = bar.parentElement?.getBoundingClientRect();
+          bars: (measured?.ticks ?? []).map((bar, index) => {
+            const m = SCALE.exec(bar.transform ?? '');
             return {
               index,
               scaleX: m ? num(Number(m[1])) : null,
               scaleY: m ? num(Number(m[2])) : null,
-              opacity: num(parseFloat(bar.style.opacity)),
-              top: num(r.top),
-              height: num(r.height),
-              width: num(r.width),
-              tickTop: num(t?.top),
-              tickHeight: num(t?.height),
+              opacity: num(parseFloat(bar.opacity)),
+              top: num(bar.top),
+              height: num(bar.height),
+              width: num(bar.width),
+              tickTop: num(bar.tickTop),
+              tickHeight: num(bar.tickHeight),
             };
           }),
         };
@@ -275,6 +282,7 @@
     emit: (type, fields) => send('butter-dev-rail', { type, fields }),
   });
   globalThis.__butterRailTrace = trace.trace;
+  globalThis.__butterRailMeasure = trace.measure; // dev/content.js, before it asks for a snapshot
   document.addEventListener('butter-dev-rail-snapshot-request', () => {
     let part;
     try {

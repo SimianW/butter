@@ -1,12 +1,22 @@
 // The rail booted whole over the fake DOM (test/helpers/rail-dom.mjs): every script under rail/ in
 // manifest order with a scroller of planted turns, a conversation's first page, a manual clock for
-// frames and timers, and helpers to drive it. test/rail.test.mjs uses it.
+// frames and timers, and helpers to drive it. test/rail.test.mjs uses it. The rail's view runs in its
+// frame, in a script context of its own (test/helpers/rail-frames.mjs): `host`, `select`, `ticks` and
+// the rest read it there; `pageHost` is the page's own host, with the trip's placeholder.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import bookmarks from '../../extension/bookmarks/model.js';
 import { RAIL_SCRIPTS } from '../../lab/harness/rail-scripts.mjs';
 import { FakeElement, fakeEvents, fakeObservers } from './rail-dom.mjs';
+import {
+  ChromeURL,
+  FakeMessageChannel,
+  drain,
+  fakeFrames,
+  microtask,
+  viewOf,
+} from './rail-frames.mjs';
 
 // The leave gesture and the rail's scripts under rail/ in manifest order, the adapter last (its
 // other dependency, the bookmark rules, is given as a global).
@@ -19,7 +29,8 @@ export const conversation = '12345678-1234-1234-1234-123456789abc';
 
 // `nested`: turns sit in the virtualizer's content box > wrapper > window, as on ChatGPT, rather
 // than straight in the scroller. `width`: the scroller's width (the rail needs 560 px). `trace`:
-// the dev build's trace hook (`__butterRailTrace`), defined before the rail starts.
+// the dev build's trace hook (`__butterRailTrace`), defined before the rail starts. `framed` false: no
+// extension page to load, so the view is drawn in the page (test/rail-in-page.test.mjs).
 export function setup({
   count = 5,
   width = 1000,
@@ -28,6 +39,7 @@ export function setup({
   gutter = 0,
   nested = false,
   trace,
+  framed = !process.env.BUTTER_RAIL_IN_PAGE,
 } = {}) {
   let clockReads = 0; // how often the rail read performance.now()
   let now = 10_000,
@@ -37,7 +49,7 @@ export function setup({
     timers = new Map(),
     intervals = [];
   const document = new FakeElement();
-  document.createElement = (tag) => new FakeElement(tag);
+  document.createElement = (tag) => (tag === 'iframe' ? extension.iframe() : new FakeElement(tag));
   document.body = new FakeElement('body');
   document.documentElement = new FakeElement('html');
   const window = new FakeElement();
@@ -53,8 +65,34 @@ export function setup({
   } = fakeObservers();
   let colorScheme = 'light',
     rootStyleReads = 0; // how often anything asked for <html>'s computed style (#201)
-  const ctx = vm.createContext({
+  // What the page's content script and the rail's frames both have.
+  const globals = {
     ...fakeEvents(),
+    MessageChannel: FakeMessageChannel,
+    URL: ChromeURL,
+    queueMicrotask: microtask,
+    getComputedStyle: (el) => {
+      if (el === document.documentElement) rootStyleReads++;
+      return { colorScheme };
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    requestAnimationFrame(callback) {
+      const id = nextId++;
+      frames.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame: (id) => frames.delete(id),
+    setTimeout(callback, ms) {
+      const id = nextId++;
+      timers.set(id, { callback, at: now + ms });
+      return id;
+    },
+    clearTimeout: (id) => timers.delete(id),
+  };
+  const extension = fakeFrames({ ...globals, performance: { now: () => now } });
+  const ctx = vm.createContext({
+    ...globals,
+    chrome: framed ? extension.chrome : undefined,
     document,
     ButterBookmarks: bookmarks, // the manifest loads bookmarks/model.js before the rail
     // The bookmark page's side of the rail: the items revision the rail last rendered.
@@ -68,28 +106,11 @@ export function setup({
     ResizeObserver,
     IntersectionObserver,
     MutationObserver,
-    getComputedStyle: (el) => {
-      if (el === document.documentElement) rootStyleReads++;
-      return { colorScheme };
-    },
-    matchMedia: () => ({ matches: false, addEventListener() {} }),
     innerWidth: 1200,
     devicePixelRatio: 1,
     performance: { now: () => (clockReads++, now) },
     addEventListener: window.addEventListener.bind(window),
     removeEventListener: window.removeEventListener.bind(window),
-    requestAnimationFrame(callback) {
-      const id = nextId++;
-      frames.set(id, callback);
-      return id;
-    },
-    cancelAnimationFrame: (id) => frames.delete(id),
-    setTimeout(callback, ms) {
-      const id = nextId++;
-      timers.set(id, { callback, at: now + ms });
-      return id;
-    },
-    clearTimeout: (id) => timers.delete(id),
     setInterval: (callback) => intervals.push(callback),
     ...(trace ? { __butterRailTrace: trace } : {}),
   });
@@ -97,12 +118,14 @@ export function setup({
   const frame = (timestamp = now + 16) => {
     // rAF's frame-start timestamp may lag the current performance.now() clock.
     now = Math.max(now, timestamp);
+    drain();
     const due = [...frames.values()];
     frames.clear();
     for (const callback of due) callback(timestamp);
+    drain();
   };
   const flush = () => {
-    for (let i = 0; frames.size && i < 150; i++) frame();
+    for (let i = 0; (extension.load() || frames.size) && i < 150; i++) frame();
     assert.equal(frames.size, 0, 'animation should settle and stop scheduling frames');
   };
   const send = (message) => document.emit('butter-nav', { detail: JSON.stringify(message) });
@@ -152,8 +175,12 @@ export function setup({
     items: turns.map((_, i) => ({ id: `q${i}`, q: `Question ${i}` })),
   });
   flush();
-  const host = document.body.children[0];
-  const select = (selector) => host.shadowRoot.querySelector(selector);
+  const pageHost = document.body.children[0],
+    host = viewOf(pageHost);
+  const select = (selector) => (
+    drain(),
+    (selector === '.warp' ? pageHost : host).shadowRoot.querySelector(selector)
+  );
   const ticks = () => select('.ticks').children;
   const geometry = () =>
     ticks().map((tick) => {
@@ -277,6 +304,7 @@ export function setup({
     ticks,
     geometry,
     host,
+    pageHost,
     scroller,
     turns,
     resize,
@@ -305,6 +333,7 @@ export function setup({
             names.map((attributeName) => ({ type: 'attributes', attributeName, target })),
           );
       }
+      drain();
     },
     rootStyleReads: () => rootStyleReads,
     advanceClock: (ms) => {

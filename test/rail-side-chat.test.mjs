@@ -6,11 +6,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { conversation, setup } from './helpers/rail-boot.mjs';
+import { insetOf, viewOf } from './helpers/rail-frames.mjs';
 
 const SIDE = 'abcdefab-1234-1234-1234-123456789abc';
 const hosts = (nav) => nav.document.body.children.filter((x) => x.tagName === 'chatgpt-butter-nav');
-const on = (host) => host.getAttribute('data-on') === '';
-const ticks = (host) => host.shadowRoot.querySelector('.ticks').children;
+// The page's host shows the frames, the one in the frame the rail: both say so.
+const on = (host) =>
+  host.getAttribute('data-on') === '' && viewOf(host).getAttribute('data-on') === '';
+const ticks = (host) => viewOf(host).shadowRoot.querySelector('.ticks').children;
 const names = (host) => ticks(host).map((t) => t.getAttribute('aria-label'));
 const settle = (nav) => {
   nav.flush();
@@ -23,15 +26,15 @@ const sidePage = (items) => ({ type: 'page', conv: SIDE, before: null, hasPrev: 
 
 test('a side chat opens: the chat keeps its rail in place, and the side chat gets its own', () => {
   const nav = setup();
-  const inset = nav.host.style['--r'];
+  const inset = insetOf(nav.pageHost);
   nav.sideChat(['s0', 's1']);
   settle(nav);
-  assert.equal(on(nav.host), true);
-  assert.equal(nav.host.style['--r'], inset, "still at the chat's edge");
-  assert.deepEqual(names(nav.host), MAIN);
+  assert.equal(on(nav.pageHost), true);
+  assert.equal(insetOf(nav.pageHost), inset, "still at the chat's edge");
+  assert.deepEqual(names(nav.pageHost), MAIN);
   const [, side] = hosts(nav);
   assert.ok(side && on(side), 'a second rail');
-  assert.equal(side.style['--r'], '12px', "at the side chat's edge");
+  assert.equal(insetOf(side), 12, "at the side chat's edge");
   assert.deepEqual(names(side), ['Text of s0', 'Text of s1']);
 });
 
@@ -41,7 +44,9 @@ test('each rail jumps its own chat', () => {
   settle(nav);
   const [main, side] = hosts(nav);
   const click = (host, i) =>
-    host.shadowRoot.querySelector('.rail').emit('click', { detail: 0, target: ticks(host)[i] });
+    viewOf(host)
+      .shadowRoot.querySelector('.rail')
+      .emit('click', { detail: 0, target: ticks(host)[i] });
   click(main, 3);
   assert.deepEqual([nav.scroller.scrollTop, s.scroller.scrollTop], [nav.turns[3].top - 64, 0]);
   click(side, 2);
@@ -57,13 +62,13 @@ test("the side chat's questions never join the chat's, from its first send on", 
   nav.send({ type: 'send', conv: null, parent: 'root', item: { id: 's0', q: 'Side 0' } });
   const s = nav.sideChat(['s0']);
   settle(nav);
-  assert.deepEqual(names(nav.host), MAIN);
+  assert.deepEqual(names(nav.pageHost), MAIN);
   nav.send(sidePage([{ id: 's0', q: 'Side 0' }, { id: 'b0' }]));
   nav.send({ type: 'send', conv: SIDE, parent: 'b0', item: { id: 's1', q: 'Side 1' } });
   s.add('s1');
   nav.navigate(`/c/${conversation}`); // the 700 ms poll; the URL stays the chat's
   settle(nav);
-  assert.deepEqual(names(nav.host), MAIN);
+  assert.deepEqual(names(nav.pageHost), MAIN);
   assert.deepEqual(names(hosts(nav)[1]), ['Side 0', 'Side 1']);
 });
 
@@ -73,7 +78,7 @@ test('a side chat reopened or reloaded shows every question of its conversation,
   nav.sideChat(['s2', 's3']);
   nav.flush();
   assert.deepEqual(names(hosts(nav)[1]), ['Side s0', 'Side s1', 'Side s2', 'Side s3']);
-  assert.deepEqual(names(nav.host), MAIN);
+  assert.deepEqual(names(nav.pageHost), MAIN);
 });
 
 test("a send in one chat leaves the other's jump alone", async () => {
@@ -101,7 +106,7 @@ test("the side chat closed: its rail goes, the chat's stays", () => {
   nav.resize(s.scroller, 0);
   settle(nav);
   assert.deepEqual(hosts(nav).map(on), [true, false]);
-  assert.deepEqual(names(nav.host), MAIN);
+  assert.deepEqual(names(nav.pageHost), MAIN);
 });
 
 test("the side chat's full view covers the chat: the chat's rail hides until it is back", () => {

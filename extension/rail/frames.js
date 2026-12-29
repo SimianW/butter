@@ -28,7 +28,8 @@
   // the page half's facts and messages go to `port`. `hear(message)`: one of the view's intents.
   // `holds(id)`: whether the stop `id` (a question, or EARLIER) has a bookmark card.
   function ButterRailFrames({ host, root, connect, hear, holds }) {
-    const { RAIL_W, EARLIER } = globalThis.ButterRailModel;
+    const { RAIL_W, EARLIER } = globalThis.ButterRailModel,
+      { isReaderInput } = globalThis.ButterLeaveGesture;
     let frame = null, // the rail frame, or null once the view is in the page
       sheet = null,
       port = null,
@@ -86,7 +87,7 @@
 
     // ---- Keys in the page: Escape puts the three dots' card away; the rail's keys after a click on it.
     const key = (e) => {
-      if (!frame || !port || !e.isTrusted) return;
+      if (!frame || !port || !isReaderInput(e)) return;
       if (e.key === 'Escape') return port.postMessage({ type: 'escape' });
       if (stop == null || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
       const id = stop;
@@ -102,7 +103,7 @@
       }
     };
     addEventListener('keydown', key, { capture: true });
-    addEventListener('pointerdown', (e) => e.isTrusted && (stop = null), { capture: true });
+    addEventListener('pointerdown', (e) => isReaderInput(e) && (stop = null), { capture: true });
 
     // A file or text dragged over the page passes the frames by, to ChatGPT's own drop target.
     const drag = (on) => (e) => {

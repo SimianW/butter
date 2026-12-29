@@ -3,7 +3,8 @@
 // jump-latency): the bookmark rules, the theme check and the leave gesture (its dependencies
 // outside rail/), then every script under rail/: its conversations, its wave, the device-pixel
 // grid, the rail model, the turn tracker, the trip, the jump's readiness waits, the jump, the
-// rail's style, its card, and rail/rail.js last. Inject every one, in this order: rail.js reads the
+// rail's style, its card, its view, where the view runs (with no extension to load a frame from, in the
+// page itself), its end of the port, and rail/rail.js last. Inject every one, in this order: rail.js reads the
 // others' globals. The theme check (shared/theme.js, #201), the leave gesture
 // (shared/leave-gesture.js, #171) and the seek card's text (seek/seek-meta.js, until Smoother
 // scrolling was removed) are taken when the manifest loads them, so an older revision's manifest

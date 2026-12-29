@@ -6,6 +6,7 @@
 // by side.
 import { openMockup } from '../mockup.mjs';
 import { A, earlier, LATEST, LIST, scene } from '../earlier.mjs';
+import { afterClip } from '../../driver/rail.mjs';
 
 export default {
   name: 'earlier-shots',
@@ -27,6 +28,7 @@ export default {
         top = Math.max(0, Math.min(s.card.shown ? s.card.rect.top : Infinity, s.dotsY - 12, s.ticks[0] - 12) - 30),
         bottom = Math.max(s.card.shown ? s.card.rect.top + s.card.rect.h : 0, s.ticks.at(-1)) + 30;
       await page.screenshot({ path: `${shots}/${name}.png`, clip: { x: vw - w, y: top, width: w, height: bottom - top } });
+      await afterClip(page);
     };
     for (const [width, size] of [[1400, 'desktop'], [600, 'narrow']])
       for (const lang of ['en', 'zh'])

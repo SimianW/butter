@@ -60,3 +60,16 @@ export const railShown = (page) =>
 // Whether a reader sees anything of the rail: its host shown and on.
 export const railOn = async (page) =>
   (await railShown(page)) && page.evaluate(() => document.querySelector('chatgpt-butter-nav').hasAttribute('data-on'));
+// After a screenshot with `clip`, Chrome sends the pointer to the page instead of the frame under it
+// until the page next draws (measured on Chromium 1254, headed and headless; a whole-window screenshot
+// does not do it). Draws once.
+export const afterClip = (page) =>
+  page.evaluate(async () => {
+    const dot = document.createElement('div');
+    dot.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:.01;will-change:transform;pointer-events:none';
+    const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    document.documentElement.append(dot);
+    await drawn();
+    dot.remove();
+    await drawn();
+  });

@@ -19,6 +19,10 @@ test("the rail's scripts follow the manifest, a new rail/ script included", () =
     'rail/jump.js',
     'rail/style.js',
     'rail/card.js',
+    'rail/view.js',
+    'rail/input.js',
+    'rail/frames.js',
+    'rail/link.js',
     'rail/rail.js',
   ]);
   const manifest = {

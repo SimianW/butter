@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FakeElement } from './helpers/rail-dom.mjs';
 import { conversation, setup } from './helpers/rail-boot.mjs';
+import { insetOf } from './helpers/rail-frames.mjs';
 
 for (const cancel of ['wheel', 'keyboard', 'send', 'new click']) {
   test(`${cancel} invalidates a pending jump before it can settle or pin its old target`, async () => {
@@ -55,7 +56,7 @@ test("a scroll key aimed at the rail itself doesn't cancel a pending jump", asyn
   const nav = setup();
   nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[2] });
   assert.equal(nav.scroller.scrollTop, nav.turns[2].top - 64);
-  nav.window.emit('keydown', { key: 'ArrowDown', target: nav.host }); // the rail's own arrows
+  nav.window.emit('keydown', { key: 'ArrowDown', target: nav.pageHost }); // the rail's own arrows
   nav.turns[2].top = 800; // the target moves before the glide ends
   nav.scroller.scrollTop = 700;
   nav.scroller.emit('scrollend');
@@ -78,6 +79,7 @@ test('a wheel on the chat during a trip ends the trip: the chat and the placehol
   const [fadeOut] = content.animations;
   assert.equal(json(fadeOut), '[{"opacity":1},{"opacity":0}]');
   nav.scroller.emit('wheel');
+  nav.frame(); // the page tells the view at most once per frame
   assert.equal(nav.ticks()[35].classList.contains('busy'), false);
   assert.equal(fadeOut.cancelled, true);
   assert.equal(json(content.animations.at(-1)), '[{"opacity":0},{"opacity":1}]');
@@ -94,7 +96,7 @@ test('the rail draws the model: host CSS, tick names, the three dots hidden, car
   const rail = nav.select('.rail'),
     card = nav.select('.card'),
     st = nav.host.style;
-  assert.deepEqual([st['--y'], st['--pitch'], st['--r']], ['368px', '14px', '212px']);
+  assert.deepEqual([st['--y'], st['--pitch'], insetOf(nav.pageHost)], ['368px', '14px', 212]);
   const label = nav.ticks()[1].getAttribute('aria-label');
   assert.equal(label, 'Question 1 · Bookmark: Bookmark 0 (answer changed)');
   assert.equal(nav.select('.more').hidden, true);
@@ -121,6 +123,7 @@ test("a question's last bookmark deleted: its dot fades out over 160 ms; with th
     { q: 1, right: 16, center: 10 + 1.5 * 14, d: 4, hidden: 'true', stale: false, faint: false },
   ]);
   nav.setMarks({});
+  nav.frame();
   const [gone] = nav.select('.marks').children;
   assert.ok(gone.classList.contains('gone'), 'fading');
   nav.advanceClock(160);
@@ -136,7 +139,7 @@ test("a question's last bookmark deleted: its dot fades out over 160 ms; with th
   nav.runTimers();
   nav.flush();
   assert.equal(nav.dots().length, 0);
-  assert.equal(nav.host.style.display, 'none');
+  assert.equal(nav.pageHost.style.display, 'none');
 });
 
 test('keyboard: ArrowLeft on the three dots enters their card; ArrowRight and Escape return; ArrowDown goes to the first tick', () => {
@@ -296,6 +299,7 @@ test("card rows jump: a tick's bookmark lands on it; the dots' bookmark blinks t
   assert.ok(more.classList.contains('busy'), 'the dots blink while pages load');
   assert.equal(nav.select('.bmc').querySelectorAll('.wspin').length, 1, 'its row spins');
   nav.scroller.emit('wheel');
+  nav.frame();
   assert.equal(more.classList.contains('busy'), false);
   assert.equal(nav.select('.bmc').querySelectorAll('.wspin').length, 0);
 });
@@ -367,6 +371,7 @@ test("the rail follows a switch of ChatGPT's theme without a reload", () => {
   assert.equal(nav.host.hasAttribute('data-dark'), false);
   nav.theme({ 'data-theme': 'dark' }, 'dark');
   assert.equal(nav.host.hasAttribute('data-dark'), true, 'dark after the switch to dark');
+  nav.frame();
   nav.theme({ 'data-theme': 'light' }, 'light');
   assert.equal(nav.host.hasAttribute('data-dark'), false, 'light after the switch back');
 });
@@ -381,6 +386,7 @@ test("the rail reads the theme without <html>'s computed style, and does not wat
     true,
     'data-theme decides, not the computed scheme',
   );
+  nav.frame();
   nav.theme({ 'data-theme': 'light' }, 'dark');
   assert.equal(nav.host.hasAttribute('data-dark'), false);
   assert.equal(nav.rootStyleReads(), 0, 'no computed style of <html> was read');

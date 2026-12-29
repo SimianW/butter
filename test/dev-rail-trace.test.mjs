@@ -110,7 +110,7 @@ async function clickSecondQuestion({
   };
 }
 
-const CLOCK_READS = 162;
+const CLOCK_READS = 156; // 162 while the wave ran in the page: it read the clock six times
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const meta = { bug: 1, round: 1, version: '0.1.0', trigger: 'shortcut' };
 
@@ -319,6 +319,7 @@ test("the snapshot's rail part: the model's state and each bar's style and box",
       width: 12,
     });
   });
+  await tracer.measure(); // the view's answer, from its frame
   const part = JSON.parse(JSON.stringify(tracer.snapshot())); // as it crosses to the recorder
   assert.deepEqual(part.ids, ['q0', 'q1', 'q2']);
   assert.deepEqual(part.state, {

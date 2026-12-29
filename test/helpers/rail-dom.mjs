@@ -95,6 +95,10 @@ export class FakeElement {
     this.children = [];
     children.forEach((child) => this.append(child));
   }
+  // Of the rail's static template: found by selector, below.
+  get childNodes() {
+    return [];
+  }
   get firstChild() {
     return this.children[0];
   }
@@ -190,6 +194,10 @@ export class FakeElement {
     // Only the rail's static template needs lookup; dynamic buttons use append/firstChild.
     const elements = new Map();
     this.shadowRoot = {
+      children: [], // what a script appends: the page's frames
+      append(...children) {
+        FakeElement.prototype.append.call(this, ...children);
+      },
       querySelector(selector) {
         if (!elements.has(selector)) elements.set(selector, new FakeElement());
         return elements.get(selector);
