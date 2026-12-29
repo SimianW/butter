@@ -20,8 +20,8 @@
 // It posts intents, by question id and bookmark key, never by index, as the list can change on the way:
 // - `go {id}`, `earlier`, `bookmark {id, key, keyboard}`: a jump, numbered `n`: its look shows at
 //   once, before the page answers, and holds until a `jump` fact acknowledges `n`;
-// - `remove {id, key}`; `reach {visit}`: the pointer or focus came to the rail or its card, by the
-//   pointer on the rail for the `visit`-th time;
+// - `remove {id, key}`; `reach {visit, at}`: the pointer (at time `at`) or focus came to the rail or its
+//   card, by the pointer on the rail for the `visit`-th time;
 // - `card {n, box, pointing}`: where the card that takes the pointer is, or null;
 // - `drawn {ticks}`: how many ticks it drew; `boxes {n, ticks}`.
 // test/rail.test.mjs drives it with the page half; test/rail-frame-chromium.test.mjs in Chromium.
@@ -109,9 +109,10 @@
     // (rail/sheet.js) in the frame, from the rail itself in the page.
     let visit = 0, // counts the times the pointer came to the rail
       inside = false; // the sheet has the pointer
+    const clock = (e) => performance.timeOrigin + e.timeStamp; // the machine's, for the page
     const pointer = {
-      enter() {
-        post('reach', { visit: ++visit });
+      enter(at) {
+        post('reach', { visit: ++visit, at });
         card.over(false);
         card.stay();
         model.hold(false);
@@ -140,7 +141,7 @@
       },
       click: (y) => click(model.indexAt(y), true),
     };
-    rail.addEventListener('pointerenter', pointer.enter);
+    rail.addEventListener('pointerenter', (e) => pointer.enter(clock(e)));
     rail.addEventListener('pointermove', (e) => pointer.move(e.clientX, e.clientY));
     rail.addEventListener('pointerleave', pointer.leave);
     rail.addEventListener('click', (e) => {
@@ -219,7 +220,7 @@
         unseen: () => seen < reports,
       },
     );
-    $('.card').addEventListener('pointerenter', () => post('reach'));
+    $('.card').addEventListener('pointerenter', (e) => post('reach', { at: clock(e) }));
 
     // ---- Bookmarks on the rail. A question that holds bookmarks shows one dot beside its tick (#71),
     // and earlier history that isn't loaded yet one beside the three dots (#72): no pointer events, no
@@ -413,12 +414,12 @@
     return {
       // The pointer sheet's events, in its own coordinates (the rail's box). Its `leave` can be
       // missing (input sent through DevTools has none), so `away` counts too.
-      pointer(type, x, y) {
+      pointer(type, x, y, at) {
         if (type === 'leave') return away();
-        if (!inside && type !== 'enter') pointer.enter();
+        if (!inside || type === 'enter') pointer.enter(at);
         inside = true;
         if (type === 'click') pointer.click(y + top);
-        else pointer[type]?.(x, y + top);
+        else if (type === 'move') pointer.move(x, y + top);
       },
       away,
       // Whether the frame's point (x, y) is on the card that takes the pointer, or in the gap between

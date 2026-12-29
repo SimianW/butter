@@ -39,8 +39,13 @@
       stop = null; // the stop last clicked with the pointer, while its keys are the rail's
 
     // ---- The pointer on a bookmark card.
+    // When the pointer came to a frame, on the machine's clock. The page hears of its last moves before
+    // that afterwards, in its next frame or once it is no longer busy: they say nothing of now.
+    let came = 0;
+    const late = (e) => performance.timeOrigin + e.timeStamp <= came + 1;
     const takes = (on) => frame?.classList.toggle('takes', on);
     const onCard = (e) => {
+      if (late(e)) return;
       const { left, right, top, bottom } = card.box,
         now = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
       if (now) takes(true);
@@ -61,7 +66,8 @@
     // The pointer is over the page: it has left the rail. (The sheet says so itself, unless the event
     // got lost.) One look per visit.
     let visit = 0;
-    const away = () => {
+    const away = (e) => {
+      if (late(e)) return;
       removeEventListener('pointermove', away, { capture: true });
       port.postMessage({ type: 'away', visit });
       visit = 0;
@@ -72,12 +78,13 @@
         timer = 0;
       },
       card: cardAt,
-      out: () => {
+      out() {
         takes(false);
         over = null;
       },
       reach(m) {
         over = null;
+        came = m.at ?? 0;
         if (m.visit && !visit) addEventListener('pointermove', away, { capture: true });
         visit = m.visit ?? visit;
         hear(m);

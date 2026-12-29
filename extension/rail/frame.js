@@ -18,7 +18,7 @@ ButterRailHello((port, sheet) => {
     port.postMessage({ type: 'input', event: packed, beside });
   };
   sheet.onmessage = ({ data }) => {
-    if (!data.input) return view.pointer(data.type, data.x, data.y);
+    if (!data.input) return view.pointer(data.type, data.x, data.y, data.at);
     const box = root.querySelector('.rail').getBoundingClientRect();
     relay(data.input, { dx: box.left, dy: box.top });
   };

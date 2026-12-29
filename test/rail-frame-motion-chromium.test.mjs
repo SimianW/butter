@@ -204,3 +204,22 @@ test(
     assert.ok((await t.rail()).ticks[5].w < 22, 'at rest or lit');
   },
 );
+
+test(
+  'a pointer move the page hears of late does not take the card from under the pointer',
+  { skip },
+  async () => {
+    const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
+    const { x, y } = (await t.rail()).ticks[6];
+    // Chrome gives a page its pointer moves at its next frame: by then the pointer can be on the rail,
+    // and the rail's frame has said so. Several tries, as it takes the right moment in a frame.
+    for (let k = 0; k < 12; k++) {
+      t.mouse('mouseMoved', 700, 300 + k);
+      t.mouse('mouseMoved', x, y);
+      await pause(330);
+      assert.equal((await t.tickCard()).shown, true, `on the rail, try ${k}`);
+      await t.page.mouse.move(600, 400);
+      await pause(260 + 3 * k);
+    }
+  },
+);

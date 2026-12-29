@@ -6,7 +6,10 @@
 // dropped here, which would open it.
 ButterRailHello((port) => {
   const root = document.documentElement;
-  const send = (type) => (e) => port.postMessage({ type, x: e.clientX, y: e.clientY });
+  const send = (type) => (e) => {
+    const at = performance.timeOrigin + e.timeStamp;
+    port.postMessage({ type, x: e.clientX, y: e.clientY, at });
+  };
   root.addEventListener('pointerenter', send('enter'));
   root.addEventListener('pointerleave', send('leave'));
   addEventListener('pointermove', send('move'));
