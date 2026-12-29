@@ -25,7 +25,7 @@ for(const version of ['alpha6','new']){   // the arms jump-latency.mjs stages by
   });
   document.addEventListener('butter-nav',e=>{try{const d=JSON.parse(e.detail);if(d.type==='page')__edge.pages.push({at:performance.now(),before:d.before,hasPrev:d.hasPrev,items:d.items.length});}catch{}});
   new PerformanceObserver(l=>{for(const e of l.getEntries())__edge.longtasks.push(e.toJSON());}).observe({type:'longtask',buffered:true});
-  const f=()=>{const r=document.querySelector('chatgpt-butter-nav')?.shadowRoot,w=r?.querySelector('.warp');if(w){const s=getComputedStyle(w),v=s.visibility==='visible'&&+s.opacity>.01;if(visible&&!v)__edge.reveals.push({at:performance.now()});visible=v;}requestAnimationFrame(f);};requestAnimationFrame(f);
+  const f=()=>{const r=document.querySelector('chatgpt-butter-nav')?.shadowRoot,w=r?.querySelector('.warp');if(w){const s=getComputedStyle(w),v=s.visibility==='visible'&&+s.opacity>.01||!!r.querySelector('.asked')?.firstElementChild;if(visible&&!v)__edge.reveals.push({at:performance.now()});visible=v;}requestAnimationFrame(f);};requestAnimationFrame(f);
  });
  await p.goto(chat);await p.locator('.ProseMirror').first().waitFor();await p.locator('chatgpt-butter-nav[data-on]').waitFor({state:'attached'});await sleep(2500);
  const done=async()=>p.waitForFunction(()=>{const r=document.querySelector('chatgpt-butter-nav').shadowRoot;return !r.querySelector('.busy')&&getComputedStyle(r.querySelector('.warp')).visibility==='hidden';},{},{timeout:25000});

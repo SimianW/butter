@@ -26,7 +26,7 @@ async function setup(source, pending=true) {
     const sc=document.querySelector('.thread-scroll-container'),win=document.querySelector('.window');
     for(let i=0;i<10;i++)win.insertAdjacentHTML('beforeend',`<div><div><article data-turn-key="t${i}"><div data-user-message-bubble>question ${i}</div>${pending?'<div data-math-source>x</div>':''}</article></div></div>`);
     window.fixture={clicks:[],reveals:[]};let shown=false;
-    function sample(){const r=document.querySelector('chatgpt-butter-nav')?.shadowRoot,w=r?.querySelector('.warp');if(w){const s=getComputedStyle(w),on=s.visibility==='visible'&&+s.opacity>.01;if(shown&&!on)fixture.reveals.push(performance.now());shown=on;}requestAnimationFrame(sample);}requestAnimationFrame(sample);
+    function sample(){const r=document.querySelector('chatgpt-butter-nav')?.shadowRoot,w=r?.querySelector('.warp');if(w){const s=getComputedStyle(w),on=s.visibility==='visible'&&+s.opacity>.01||!!r.querySelector('.asked')?.firstElementChild;if(shown&&!on)fixture.reveals.push(performance.now());shown=on;}requestAnimationFrame(sample);}requestAnimationFrame(sample);
     document.addEventListener('click',e=>{if(e.composedPath().some(x=>x?.classList?.contains('tick')))fixture.clicks.push(performance.now());},true);
     sc.scrollTop=2400;
   },pending);
@@ -58,9 +58,9 @@ try {
       await p.evaluate(()=>{
         let full=false;
         const watch=()=>{
-          const w=document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.warp'),s=getComputedStyle(w);
-          if(s.visibility==='visible'&&+s.opacity>.99)full=true;
-          if(full&&+s.opacity<.95){
+          const shown=+getComputedStyle(document.querySelector('.window')).opacity; // the chat, as the trip fades it
+          if(shown<.01)full=true;
+          if(full&&shown>.05){
             const el=document.querySelector('[data-turn-key="t8"]').parentElement.parentElement;
             el.replaceWith(el.cloneNode(true));document.querySelector('[data-turn-key="t7"]').style.height='3300px';fixture.remounted=true;
           }else requestAnimationFrame(watch);
@@ -74,7 +74,7 @@ try {
       await p.evaluate(()=>{const el=document.querySelector('[data-turn-key="t8"]').parentElement.parentElement;el.replaceWith(el.cloneNode(true));document.querySelector('[data-turn-key="t7"]').style.height='3300px';});
       await p.waitForTimeout(250);
       const r={version,kind:'remount',...await state('t8')};results.push(r);console.log(JSON.stringify(r));assert.equal(r.top,64);
-      await setup(source,false);await click(8);await p.waitForTimeout(310);
+      await setup(source,false);await click(8);await p.waitForTimeout(220);
       await p.evaluate(()=>document.dispatchEvent(new CustomEvent('butter-nav',{detail:JSON.stringify({type:'send',parent:'t9',item:{id:'sent',q:'sent'}})})));
       await done();
       const sent={version,kind:'send-during-readiness',...await state('t8')};results.push(sent);console.log(JSON.stringify(sent));assert.equal(sent.busy,false);assert.equal(sent.warp,'hidden');

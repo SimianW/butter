@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Changed how a far jump from the question rail looks. The question you clicked now comes in at once,
+  from above for an earlier one and from below for a later one, and the chat fades in under it when
+  ChatGPT has it ready. Grey placeholder lines no longer stream past, except while the three dots
+  load earlier questions.
+
 ### Fixed
 
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own

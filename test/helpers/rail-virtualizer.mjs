@@ -214,7 +214,7 @@ export function setup({
     ignore: () => false,
   });
   // The trip's look is not under test: departing and arriving take their usual time but do not
-  // scroll (the real depart scrolls half a viewport toward the target). `tok`: the trip in flight
+  // scroll (the real depart scrolls a few px toward the target). `tok`: the trip in flight
   // (null once it ended and the chat shows).
   const trip = {
     tok: null,
@@ -228,12 +228,14 @@ export function setup({
     },
     depart(turn, m, tok) {
       this.tok = tok;
-      return new Promise((r) => ctx.setTimeout(r, 260));
+      return new Promise((r) => ctx.setTimeout(r, 140));
     },
     redirect(m, tok) {
       this.tok = tok;
-      return new Promise((r) => ctx.setTimeout(r, 260));
+      return new Promise((r) => ctx.setTimeout(r, 140));
     },
+    asked: false,
+    rest: () => Promise.resolve(),
     arrive() {
       this.tok = null;
       return new Promise((r) => ctx.setTimeout(r, 250));

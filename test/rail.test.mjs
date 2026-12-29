@@ -67,25 +67,40 @@ test("a scroll key aimed at the rail itself doesn't cancel a pending jump", asyn
   assert.equal(nav.scroller.scrollTop, 800 - 64, 'the jump goes on and settles on its target');
 });
 
-test('a wheel on the chat during a trip ends the trip: the chat and the placeholder come back', async () => {
-  const nav = setup({ count: 40, nested: true });
-  nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[35] }); // far: a trip
-  const warp = nav.select('.warp'),
-    content = nav.scroller.children[0];
-  const json = (x) => JSON.stringify(x.keyframes);
-  assert.equal(content.name, 'content');
-  assert.equal(warp.style.visibility, 'visible', 'the trip departed');
-  assert.ok(nav.ticks()[35].classList.contains('busy'), 'its tick blinks');
-  const [fadeOut] = content.animations;
-  assert.equal(json(fadeOut), '[{"opacity":1},{"opacity":0}]');
-  nav.scroller.emit('wheel');
-  nav.frame(); // the page tells the view at most once per frame
-  assert.equal(nav.ticks()[35].classList.contains('busy'), false);
-  assert.equal(fadeOut.cancelled, true);
-  assert.equal(json(content.animations.at(-1)), '[{"opacity":0},{"opacity":1}]');
-  assert.equal(json(warp.animations.at(-1)), '[{"opacity":1},{"opacity":0}]');
-  await new Promise((r) => setImmediate(r)); // the placeholder's fade-out finishes
-  assert.equal(warp.style.visibility, 'hidden');
+test('a wheel, Escape or too narrow a window during a trip ends it at once: the chat shows, nothing else does', () => {
+  for (const stop of [
+    (nav) => nav.scroller.emit('wheel'),
+    // With the focus on the page, in the composer or on the rail itself.
+    (nav) => nav.window.emit('keydown', { key: 'Escape', target: nav.document.body }),
+    (nav) => nav.window.emit('keydown', { key: 'Escape', target: nav.pageHost }),
+    // The window gets too narrow for the rail, whose host holds the trip's layers.
+    (nav) => {
+      nav.scroller.getBoundingClientRect = () => ({
+        top: 0,
+        bottom: 900,
+        left: 0,
+        right: 520,
+        width: 520,
+      });
+      nav.resize(nav.scroller, 520);
+    },
+  ]) {
+    const nav = setup({ count: 40, nested: true });
+    nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[35] }); // far: a trip
+    const warp = nav.select('.warp'),
+      content = nav.scroller.children[0];
+    const json = (x) => JSON.stringify(x.keyframes);
+    assert.equal(content.name, 'content');
+    assert.ok(nav.ticks()[35].classList.contains('busy'), 'its tick blinks');
+    const [fadeOut] = content.animations;
+    assert.equal(json(fadeOut), '[{"opacity":1},{"opacity":0}]');
+    stop(nav);
+    nav.frame(); // the page tells the view at most once per frame
+    assert.equal(nav.ticks()[35].classList.contains('busy'), false);
+    assert.equal(fadeOut.cancelled, true);
+    assert.equal(content.animations.length, 1, 'no fade back: it shows at once');
+    assert.equal(warp.style.visibility, 'hidden');
+  }
 });
 
 // The adapter applies what the model returns: CSS values, names, the three dots, the card's

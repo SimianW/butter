@@ -73,7 +73,7 @@
       // The chat stopped on the target: what the user does while it settles there, a few px at
       // most, does not undo that.
       if (j.arrived) return 'landed';
-      // The jump marks itself landed before the chat slides in: one stopped during that did not.
+      // The jump marks itself landed before the chat has faded in: one stopped during that did not.
       if (j.cause) return 'cancelled';
       if (latest > j.tok) return 'superseded';
       if (landed) return 'landed'; // at its deadline, mounted and aligned
@@ -183,7 +183,7 @@
           lost,
         });
       },
-      // The chat stopped on the target (a trip slid in, a glide's smooth scroll ended).
+      // The chat stopped on the target (a trip arrived, a glide's smooth scroll ended).
       arrived({ tok }) {
         const j = jumps.get(tok);
         if (j) j.arrived = true;

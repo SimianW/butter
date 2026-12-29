@@ -193,6 +193,8 @@
       'keydown',
       (e) => {
         const t = e.target;
+        // Escape ends a far jump wherever the focus is; loading for a bookmark goes on (rail/card.js).
+        if (e.key === 'Escape' && model.busy && !model.wait) return scrolled('key');
         if (
           !SCROLL_KEYS.has(e.key) ||
           e.altKey ||

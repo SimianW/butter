@@ -1,7 +1,7 @@
 // Where a harness finds the question rail, for any page. What the reader sees is drawn in a frame of the
 // extension (rail/frame.html), in the shadow root of a `chatgpt-butter-nav` there. The page's own
-// `chatgpt-butter-nav` holds that frame, the pointer sheets over it, the trip's placeholder (`.warp`), and
-// the page's own ticks and rows, unseen (`data-unseen`) once the frame draws: they have the focus
+// `chatgpt-butter-nav` holds that frame, the pointer sheets over it, the trip's layers (the drawn
+// question in `.asked`, the three dots' lines in `.warp`), and the page's own ticks and rows, unseen (`data-unseen`) once the frame draws: they have the focus
 // (`railFocus`). It carries `data-on`, `data-dark`, `display` and `inert`. Without the extension (a
 // fixture that injects the rail's scripts), and until the frame has drawn, the reader sees the page's
 // own, and every helper here reads those.

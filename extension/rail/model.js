@@ -252,7 +252,7 @@
         geo = null;
       },
       // Where the rail sits at device pixel ratio `dpr`: its top `y`, height and `right` inset, and the
-      // CSS of the trip's placeholder (`trip`). The page half places the pointer sheet by it.
+      // CSS of the trip's layers (`trip`). The page half places the pointer sheet by it.
       seat(innerWidth, dpr = 1) {
         const n = qs.length;
         active = idxOf.get(activeId) ?? -1;
@@ -265,7 +265,7 @@
         const height = 2 * PAD + moreH + n * pitch;
         const y = Math.round(((top + bottom) / 2 - height / 2) * dpr) / dpr; // on a device pixel
         geo = { y, top: y + PAD + moreH, pitch };
-        const colW = Math.min(760, box.width - 96); // the text column, for the travel placeholder
+        const colW = Math.min(760, box.width - 96); // the text column, for the three dots' lines
         return {
           y,
           height,
