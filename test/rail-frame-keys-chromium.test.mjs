@@ -173,6 +173,33 @@ test('a key the page has no use for leaves the rail its keys', { skip }, async (
   assert.equal((await t.state()).typed, 'draft');
 });
 
+test(
+  'keys struck while the page is blocked, right after the click: the draft is safe, the rail goes on',
+  { skip },
+  async () => {
+    const t = await open();
+    await draft(t);
+    const { x, y } = t.ticks[4];
+    await t.page.mouse.move(x, y);
+    await pause(150);
+    const blocked = t.freeze(1000);
+    await pause(150);
+    t.mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
+    t.mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
+    await pause(150);
+    const keys = t.page.keyboard.press('Backspace');
+    await blocked;
+    await keys;
+    await pause(500);
+    await t.press('ArrowDown');
+    assert.match(await t.label(), Q(6));
+    assert.equal((await t.state()).typed, 'draft');
+    await t.page.keyboard.type('x');
+    await pause(200);
+    assert.deepEqual([(await t.state()).typed, (await t.state()).active], ['draftx', 'composer']);
+  },
+);
+
 test('two rails: the arrows go on in the one clicked last', { skip }, async () => {
   const t = await open();
   await t.page.evaluate(sideChat);

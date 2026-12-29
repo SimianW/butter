@@ -190,6 +190,7 @@
       root,
       connect(port) {
         edge = frames.edge;
+        acked = 0; // a new view counts its jumps anew
         link.connect(port);
       },
       hear: (m) => {

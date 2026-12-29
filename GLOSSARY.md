@@ -126,15 +126,16 @@ _Where_: `rail/view.js`
 
 **Rail frame**:
 The transparent frame of the extension over the chat's right edge in which the view runs, in the
-extension's own process, so that it keeps moving while ChatGPT blocks the page. It takes the pointer
-only while a card with bookmark rows shows.
+extension's own process, so that it keeps moving while ChatGPT blocks the page. It never takes the
+pointer; the pointer sheets do that for it.
 _Avoid_: iframe alone, overlay
 _Where_: `rail/frame.html`, `rail/frames.js`
 
 **Pointer sheet**:
-The empty frame exactly over the rail that takes the pointer for the rail frame.
+An empty frame that takes the pointer for the rail frame: one exactly over the rail, one exactly over
+the card while that has bookmark rows. All around them the pointer is the chat's.
 _Avoid_: hit area, second frame
-_Where_: `rail/sheet.js`
+_Where_: `rail/sheet.js`, `rail/over-card.js`
 
 **Rail presentation model**:
 What the rail shows, worked out with no DOM, timers or frames: the conversation's questions and each

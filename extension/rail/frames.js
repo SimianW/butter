@@ -7,8 +7,8 @@
 // They run in the extension's process and talk over ports of their own, so a hover needs nothing of the
 // page, which may be blocked. This module gives the frames their ports (rail/hello.js), places them,
 // and gives the page the input it would have had (rail/input.js).
-// Once up, all are watched, the sheets through the rail frame (`ping`): a visible rail whose sheet is gone would
-// take no clicks. A frame that loads afresh (moved in the page, or "Reload frame") starts all again.
+// Once up, all are watched, the sheets through the rail frame (`ping`): a visible rail whose sheet is
+// gone would take no clicks. A frame that loads afresh (moved in the page, or "Reload frame") starts all again.
 // Chrome does not keep a page that holds an extension's frame for Back and Forward (bfcache), so a
 // draft in it would be lost. When the page may be left (`beforeunload`; at `pagehide` it is too late),
 // the view moves into the page and the frames go; they come back if the page stays, or is shown again.
@@ -20,7 +20,7 @@
     ANSWER = 600, // and to answer a ping
     STAY = 2000, // after which a page that was to be left has stayed
     ORPHAN = 5000; // between pings once no connection can tell of a frame's end
-  const STARTS = 4; // pairs of frames to try in a page's life
+  const STARTS = 4; // sets of frames to try in a page's life
   const CARD_W = 320, // the widest card (.card in rail/style.js)
     SHADOW = 48; // px beside the rail and the card that their shadows need at most
   const CSS = `
@@ -81,7 +81,8 @@
     };
     // The pointer is over the page: it has left the rail. (The sheet says so itself, unless the event
     // got lost.) One look per visit.
-    let visit = 0;
+    let visit = 0,
+      gone = false; // the focus, by a key of the rail's
     const away = (e) => {
       if (late(e)) return;
       removeEventListener('pointermove', away, { capture: true });
@@ -98,8 +99,14 @@
         hear(m);
       },
       input({ event, n, after }) {
+        const was = document.activeElement;
         ButterRailInput.replay(host, event, after);
-        if (n) port.postMessage({ type: 'typed', n, moved: document.activeElement !== host });
+        // Whether a key moved the focus out of the frame. The page may not have seen yet that it is in
+        // there: what had it before and has it still did not get it from this key.
+        const now = document.activeElement;
+        if (now === host) gone = false;
+        else if (now !== was) gone = true;
+        if (n) port.postMessage({ type: 'typed', n, moved: gone });
       },
     };
 
@@ -158,7 +165,7 @@
       try {
         url = (file) => chrome.runtime.getURL(file);
         if (new URL(url('')).protocol !== 'chrome-extension:') return local();
-        // An incognito tab has no process for a page of an extension that spans all.
+        // An incognito tab has no process for a page of an extension that also runs outside.
         if (chrome.extension?.inIncognitoContext || ++starts > STARTS) return local();
       } catch {
         return local(); // no extension, or one reloaded since this page opened
