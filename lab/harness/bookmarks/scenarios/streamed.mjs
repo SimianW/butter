@@ -4,6 +4,7 @@
 // unmounts the turn and the bookmarks refresh, and its row still lands on that paragraph once the
 // turn mounts again.
 import { answer, CONV, question, sha, TURNS } from '../fixture.mjs';
+import { railWait } from '../../driver/rail.mjs';
 
 export default {
   name: 'streamed',
@@ -21,7 +22,7 @@ export default {
       },
       [CONV, answer(TURNS - 1), question(SENT), QUESTION(SENT), turnHtml(SENT)],
     );
-    await page.waitForFunction((n) => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.tick').length === n, TURNS + 1, { timeout: 5000 });
+    await railWait(page, (n) => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.tick').length === n, TURNS + 1, { timeout: 5000 });
     await page.waitForTimeout(400);
     const sentMark = await bookmark(SENT, SENT_PARA);
     await sentMark.click();

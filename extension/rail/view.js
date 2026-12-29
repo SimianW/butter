@@ -10,6 +10,7 @@
 // Over `port` it hears:
 // - `state`: the facts that changed (rail/rail.js `facts` lists them);
 // - `found {id, keyboard}`: an earlier trip's bookmark is under question `id` now;
+// - `away {visit}`: the pointer is over the page since that visit to the rail;
 // - `escape`: Escape was pressed in the page;
 // - `key {key, id}`: a rail key pressed in the page after a click on stop `id` (rail/frames.js);
 // - `card {n, over}`: the page has seen card report `n`; `over`, when given: the pointer came onto the
@@ -18,7 +19,8 @@
 // It posts intents, by question id and bookmark key, never by index, as the list can change on the way:
 // - `go {id}`, `earlier`, `bookmark {id, key, keyboard}`: a jump, numbered `n`: its look shows at
 //   once, before the page answers, and holds until a `jump` fact acknowledges `n`;
-// - `remove {id, key}`; `reach`: the pointer or focus came to the rail;
+// - `remove {id, key}`; `reach {visit}`: the pointer or focus came to the rail or its card, by the
+//   pointer on the rail for the `visit`-th time;
 // - `card {n, box, pointing}`: where the card that takes the pointer is, or null;
 // - `drawn {ticks}`: how many ticks it drew; `boxes {n, ticks}`.
 // test/rail.test.mjs drives it with the page half; test/rail-frame-chromium.test.mjs in Chromium.
@@ -104,9 +106,12 @@
 
     // ---- The pointer over the rail, in the frame's coordinates: from the pointer sheet
     // (rail/sheet.js) in the frame, from the rail itself in the page.
+    let visit = 0, // counts the times the pointer came to the rail
+      inside = false; // the sheet has the pointer
     const pointer = {
       enter() {
-        post('reach');
+        post('reach', { visit: ++visit });
+        card.over(false);
         card.stay();
         model.hold(false);
         rail.classList.add('hot');
@@ -364,6 +369,7 @@
           model.hold(!keyboard);
         }
       },
+      away: (m) => m.visit === visit && away(),
       escape: () => card.escape({ key: 'Escape' }),
       key({ key, id }) {
         const i = id === EARLIER ? EARLIER : model.index(id);
@@ -394,9 +400,22 @@
     };
     port.onmessage = (e) => hear[e.data.type]?.(e.data);
 
+    // The pointer is elsewhere, seen by whoever has it now.
+    const away = () => {
+      if (inside) pointer.leave();
+      inside = false;
+    };
     return {
-      // The pointer sheet's events, in its own coordinates (the rail's box).
-      pointer: (type, x, y) => pointer[type]?.(...(type === 'click' ? [y + top] : [x, y + top])),
+      // The pointer sheet's events, in its own coordinates (the rail's box). Its `leave` can be
+      // missing (input sent through DevTools has none), so `away` counts too.
+      pointer(type, x, y) {
+        if (type === 'leave') return away();
+        if (!inside && type !== 'enter') pointer.enter();
+        inside = true;
+        if (type === 'click') pointer.click(y + top);
+        else pointer[type]?.(x, y + top);
+      },
+      away,
       // Whether the frame's point (x, y) is on the card that takes the pointer, or in the gap between
       // it and the rail; and the frame's x in the page's coordinates.
       onCard(x, y) {

@@ -1,10 +1,13 @@
 // The rail schedules no animation frames while nothing moves: the wave and every other rail loop
-// stop once they have settled. A DevTools session finds Butter's isolated world on the page and
-// wraps its requestAnimationFrame there, counting only the calls whose stack comes from a /rail/
-// script (other content scripts, such as the selection pill, may animate). Three idle windows of
+// stop once they have settled. A DevTools session finds Butter's isolated world on the page, and the
+// rail's frame runs its view; requestAnimationFrame is wrapped in both, counting only the calls whose
+// stack comes from a /rail/ script (other content scripts, such as the selection pill, may animate).
+// Three idle windows of
 // 2 s each must count none: after the chat has opened and settled; after a hover wave, the pointer
 // gone from the rail; after a question jump has landed and settled. The wave itself, under the
 // pointer, must count some, which shows the counter sees the rail's frames.
+import { railFrame, railWait } from '../../driver/rail.mjs';
+
 const IDLE_MS = 2000;
 const WRAP = `(() => {
   if (globalThis.__railFrames) return true;
@@ -41,8 +44,10 @@ export default {
     });
     if (butter == null) return;
     await evaluate(butter, WRAP);
-    const frames = () => evaluate(butter, '__railFrames.n');
-    const reset = () => evaluate(butter, '__railFrames.n = 0');
+    const view = await railFrame(page);
+    check('rail-idle: the view runs in its own frame', view !== page.mainFrame() && (await view.evaluate(WRAP)), { url: view.url() });
+    const frames = async () => (await evaluate(butter, '__railFrames.n')) + (await view.evaluate('__railFrames.n'));
+    const reset = () => Promise.all([evaluate(butter, '__railFrames.n = 0'), view.evaluate('__railFrames.n = 0')]);
     const away = () => page.mouse.move(700, 400);
     const idle = async (when) => {
       await reset();
@@ -73,11 +78,12 @@ export default {
     await page.waitForFunction(
       () => {
         const r = document.querySelector('chatgpt-butter-nav').shadowRoot;
-        return !r.querySelector('.busy') && getComputedStyle(r.querySelector('.warp')).visibility === 'hidden';
+        return getComputedStyle(r.querySelector('.warp')).visibility === 'hidden';
       },
       null,
       { timeout: 15000 },
     );
+    await railWait(page, () => !document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.busy'), null, { timeout: 15000 });
     await page.waitForTimeout(3000); // settling follows the question for up to 2 s
     const top = await questionTop(TURNS - 1),
       sc = await page.evaluate(() => {

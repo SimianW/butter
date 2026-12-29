@@ -1,6 +1,7 @@
 // Earlier history: a jump to a bookmark in unloaded history, from the earlier-history card, loads its
 // pages and lands on its text; one over several paragraphs, as here, flashes its margin dot.
 import { landingDriver, mark } from '../landing.mjs';
+import { railWait } from '../../driver/rail.mjs';
 
 const EARLY = { ...mark(2, 2), spans: true };
 
@@ -13,7 +14,7 @@ export default {
     const { open, page, check, pages } = qa;
     const { earlierRowJump, land } = landingDriver(qa);
     await open('light');
-    await page.waitForFunction(() => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot:not(.gone)').length === 1, null, { timeout: 5000 });
+    await railWait(page, () => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot:not(.gone)').length === 1, null, { timeout: 5000 });
     const l = await land(EARLY, async () => {
       await earlierRowJump(EARLY);
       await page.waitForFunction((id) => document.querySelector(`[data-fx-answer="${id}"]`), qa.answer(EARLY.turn), { timeout: 15000 });

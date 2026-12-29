@@ -4,6 +4,7 @@
 // shows without growing and the one beside the three dots goes without fading; Escape while loading
 // puts the card away and the loading goes on.
 import { earlier, FIRST, HINT, LATEST, scene, seed as eseed } from '../earlier.mjs';
+import { railEval } from '../../driver/rail.mjs';
 
 export default {
   name: 'earlier-keys',
@@ -59,7 +60,7 @@ export default {
     l = await landed(3, 2);
     s = await state();
     rec = await recorded();
-    const moved = await page.evaluate(() => [...document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot')].map((el) => el.getAnimations().length));
+    const moved = await railEval(page, () => [...document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot')].map((el) => el.getAnimations().length));
     check('earlier: keyboard alone, Escape while loading puts the card away and the loading goes on',
       loading.card.shown && loading.card.meta === 'Loading earlier questions…' && !away.card.shown && away.busy && l.landed, { loading: loading.card.meta, away: away.card.shown, ...l });
     check('earlier: under reduced motion the moved dot shows without growing and the dot beside the three dots goes without fading',

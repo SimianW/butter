@@ -21,6 +21,7 @@ import { freshPage, headed, launchButter, repo } from '../runner/chromium.mjs';
 import { compare, png } from './compare.mjs';
 import { driver, xkeys } from './driver.mjs';
 import * as fixture from './fixture.mjs';
+import { railWait } from '../driver/rail.mjs';
 
 const { CONV, PAGE_TURNS, TURNS, sha } = fixture;
 
@@ -146,7 +147,8 @@ export async function launchBookmarks({ markup, shots, defer, verbose = !!proces
       page$.theme = theme;
       await current.goto(`https://chatgpt.com/c/${CONV}`);
       await current.waitForSelector('chatgpt-butter-nav[data-on]', { state: 'attached', timeout: 10000 });
-      await current.waitForFunction(
+      await railWait(
+        current,
         (n) => document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelectorAll('.tick').length === n,
         page$.turns - page$.first,
       );

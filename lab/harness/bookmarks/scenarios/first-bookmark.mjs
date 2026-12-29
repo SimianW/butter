@@ -3,6 +3,7 @@
 // no consent card beside it (#158 removed the layout consent card); Undo deletes the bookmark and
 // its dot, and the next save expands it again (light and dark, English and Chinese). Got it leaves
 // only the small card on a third save and after a reload; the pointer on the card holds it.
+import { railWait } from '../../driver/rail.mjs';
 const TURN = 6,
   PARA = 3;
 
@@ -73,8 +74,7 @@ export default {
       check(`first bookmark (${name}): the save drew its dot`, (await rail()).dots.length === 1);
       if (i < 3) {
         await pressNote('undo');
-        await page
-          .waitForFunction(() => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot:not(.gone)').length === 0, null, { timeout: 5000 })
+        await railWait(page, () => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot:not(.gone)').length === 0, null, { timeout: 5000 })
           .catch(() => {});
         await page.waitForTimeout(300);
         const after = await noteCard();

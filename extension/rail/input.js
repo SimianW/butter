@@ -34,5 +34,14 @@
     if (at?.isContentEditable || /^(textarea|input)$/.test(at?.localName))
       document.execCommand('insertText', false, init.key);
   };
-  globalThis.ButterRailInput = { POINTER, KEYS, pack, replay };
+  // The same for a press in the frame beside the card, on what the page has under that point.
+  const under = (host, event) => {
+    const at = (root) => root.elementFromPoint(event.clientX, event.clientY);
+    let el = at(document);
+    while (el?.shadowRoot && at(el.shadowRoot) && at(el.shadowRoot) !== el) el = at(el.shadowRoot);
+    if (event.type === 'mousedown')
+      el?.closest('[contenteditable="true"], textarea, input')?.focus();
+    replay(el ?? host, event);
+  };
+  globalThis.ButterRailInput = { POINTER, KEYS, pack, replay, under };
 })();

@@ -3,6 +3,7 @@
 // chat opens with questions 8 to 12; each earlier page, served 300 ms after it is asked for, brings
 // two more), and store rows made with `seed`.
 import { answer, row, TURNS } from './fixture.mjs';
+import { railEval, railWait } from '../driver/rail.mjs';
 
 export const FIRST = 7;
 export const scene = { first: FIRST, pageDelay: 300 };
@@ -19,7 +20,7 @@ export function earlier({ page, open, serve, seedStore }) {
   // The rail: the three dots (their row, the leftmost one's left edge, their name), the dot beside
   // them (#72), the questions' dots with their ticks' names, and the card.
   const state = () =>
-    page.evaluate(() => {
+    railEval(page, () => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
         more = root.querySelector('.more'),
         mr = more.getBoundingClientRect(),
@@ -98,7 +99,7 @@ export function earlier({ page, open, serve, seedStore }) {
   };
   // Records marks growing in and fading out, in the rail's own layer.
   const record = () =>
-    page.evaluate(() => {
+    railEval(page, () => {
       const box = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.marks');
       globalThis.fxMarks = { gone: 0, grown: 0 };
       new MutationObserver((ms) => {
@@ -108,7 +109,7 @@ export function earlier({ page, open, serve, seedStore }) {
         }
       }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     });
-  const recorded = () => page.evaluate(() => globalThis.fxMarks);
+  const recorded = () => railEval(page, () => globalThis.fxMarks);
   const fromTop = (turn, k) =>
     page.evaluate(
       ([id, k]) => {
@@ -133,7 +134,7 @@ export function earlier({ page, open, serve, seedStore }) {
     serve({ pages: 0 });
     if (rows) await seedStore(rows, { clear: true });
     await open(theme);
-    await page.waitForFunction((n) => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot:not(.gone)').length === n, marks, { timeout: 5000 });
+    await railWait(page, (n) => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot:not(.gone)').length === n, marks, { timeout: 5000 });
     await page.mouse.move(700, 300);
     await page.waitForTimeout(200);
     return state();

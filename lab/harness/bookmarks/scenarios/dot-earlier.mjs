@@ -5,6 +5,7 @@
 // panels when BUTTER_BOOKMARKS_DOT_MOCKUP is set.
 import { row } from '../fixture.mjs';
 import { panels } from '../mockup.mjs';
+import { railEval } from '../../driver/rail.mjs';
 
 // A live bookmark on block `para` of question `turn`'s answer.
 const live = (turn, time, para = 0) => row(turn, para, { time });
@@ -32,19 +33,19 @@ export default {
     // The three dots' top is on half a pixel, which Chrome snaps a device pixel lower at three times
     // the size: a pixel matches when one within a device pixel of it in the mockup does.
     await mockup.strip('s-earlier-light', [], true);
-    const dotsRow = await page.evaluate(() => {
+    const dotsRow = await railEval(page, () => {
       const m = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.more').getBoundingClientRect();
       return { x: m.left + m.width / 2 - 10, y: m.top + m.height / 2 };
     });
     await page.mouse.move(dotsRow.x, dotsRow.y, { steps: 4 });
     await page.waitForTimeout(350);
-    const firstRow = await page.evaluate(() => {
+    const firstRow = await railEval(page, () => {
       const it = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.bmc .it').getBoundingClientRect();
       return { x: it.left + it.width / 2 - 40, y: it.top + it.height / 2 };
     });
     await page.mouse.move(firstRow.x, firstRow.y, { steps: 12 });
     await page.waitForTimeout(400);
-    const earlierCard = await page.evaluate(() => {
+    const earlierCard = await railEval(page, () => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
         c = root.querySelector('.card'),
         q = c.getBoundingClientRect();

@@ -144,6 +144,8 @@
       else if (!model.pointing) leaveSoon();
     };
     card.addEventListener('pointerenter', () => over(true));
+    // In a frame a pointer that left without an event (see rail/view.js) comes back without one too.
+    card.addEventListener('pointermove', () => over(true));
     card.addEventListener('pointerleave', () => over(false));
     card.addEventListener('focusout', (e) => {
       if (!card.contains(e.relatedTarget) && !rail.contains(e.relatedTarget) && !model.pointing)

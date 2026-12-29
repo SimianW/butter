@@ -13,6 +13,7 @@
 import { headed } from '../../runner/chromium.mjs';
 import { evidenceShot } from '../../runner/shot.mjs';
 import { xkeys } from '../driver.mjs';
+import { railWait } from '../../driver/rail.mjs';
 
 export default {
   name: 'save',
@@ -82,8 +83,7 @@ export default {
     await page.screenshot({ path: `${shots}/button-light.png`, clip: { x: hover.b.x - 60, y: hover.b.y - 50, width: 820, height: 260 } });
     await hover.click();
     // The new dot's motion, read before it ends: its animations, their timing and the halo's widest.
-    const motion = await page
-      .waitForFunction(() => {
+    const motion = await railWait(page, () => {
         const d = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.bdot');
         if (!d) return null;
         const halo = d.getAnimations().find((a) => a.animationName === 'dot-halo');

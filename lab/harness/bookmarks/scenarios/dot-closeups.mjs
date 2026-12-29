@@ -6,6 +6,7 @@
 // motion: no grow-in, halo or fade.
 import { goneRow, row } from '../fixture.mjs';
 import { panels } from '../mockup.mjs';
+import { railEval, railWait } from '../../driver/rail.mjs';
 
 // A live bookmark on block `para` of question `turn`'s answer, and a stale one (its paragraph no
 // longer holds its text).
@@ -57,8 +58,7 @@ export default {
     await dotCount(2);
     const made = await bookmark(1, 0);
     await made.click();
-    const paused = await page
-      .waitForFunction(() => {
+    const paused = await railWait(page, () => {
         const d = [...document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot.new')][0];
         if (!d || d.getAnimations().length < 2) return null;
         d.getAnimations().forEach((a) => a.pause());
@@ -66,7 +66,7 @@ export default {
       })
       .then((h) => h.jsonValue());
     await readAt(3);
-    await page.evaluate(() => {
+    await railEval(page, () => {
       for (const a of document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.bdot.new').getAnimations()) a.currentTime = 480;
     });
     await page.waitForTimeout(100);
@@ -74,7 +74,7 @@ export default {
     check('a new bookmark\'s dot: grow-in, then the halo; at its widest, 4 px around the dot', JSON.stringify(paused) === '["dot-in","dot-halo"]' &&
       /4px$/.test(dotBeside(r, 1)?.ring ?? '') && JSON.stringify(lit(r)) === '[[3,21]]', { paused, ring: dotBeside(r, 1)?.ring });
     await mockup.strip('s-new-light');
-    await page.evaluate(() => {
+    await railEval(page, () => {
       for (const a of document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.bdot.new')?.getAnimations() ?? []) a.finish();
     });
     // Reduced motion: no grow-in, no halo, no fade.
@@ -83,13 +83,13 @@ export default {
     const still = await bookmark(4, 0);
     await still.click();
     await dotCount(4);
-    const quiet = await page.evaluate(() =>
+    const quiet = await railEval(page, () =>
       [...document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot')].map((d) => d.getAnimations().length),
     );
     check('reduced motion: a new dot appears with no grow-in and no halo', quiet.every((n) => n === 0), { quiet });
     await removeRow(4, 0); // × on the tick's card, the only remove (#77)
     await page.waitForTimeout(100);
-    const left = await page.evaluate(() => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot').length);
+    const left = await railEval(page, () => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot').length);
     check('reduced motion: a deleted question\'s dot goes at once, with no fade', left === 3, { left });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await mockup.match();

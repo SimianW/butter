@@ -10,28 +10,36 @@ ButterRailHello((port, sheet) => {
     root = host.attachShadow({ mode: 'open' });
   document.body.append(host);
   const view = ButterRailView({ host, root, port });
-  const relay = (packed, dx = 0, dy = 0) => {
+  const relay = (packed, { dx = 0, dy = 0, beside = false } = {}) => {
     if ('clientX' in packed) {
       packed.clientX = view.pageX(packed.clientX) + dx;
       packed.clientY += dy;
     }
-    port.postMessage({ type: 'input', event: packed });
+    port.postMessage({ type: 'input', event: packed, beside });
   };
   sheet.onmessage = ({ data }) => {
     if (!data.input) return view.pointer(data.type, data.x, data.y);
     const box = root.querySelector('.rail').getBoundingClientRect();
-    relay(data.input, box.left, box.top);
+    relay(data.input, { dx: box.left, dy: box.top });
   };
   let out = false;
   const beside = (e) => {
+    view.away(); // from the rail
     const now = !view.onCard(view.pageX(e.clientX), e.clientY);
     if (now && !out) port.postMessage({ type: 'out' });
     out = now;
   };
   document.documentElement.addEventListener('pointerenter', () => (out = false));
   addEventListener('pointermove', beside);
+  // Before the page has let the pointer through (it may be busy), a press beside the card lands here:
+  // it is meant for what the page has there.
   for (const type of ButterRailInput.POINTER)
-    addEventListener(type, (e) => relay(ButterRailInput.pack(e)));
+    addEventListener(type, (e) =>
+      relay(ButterRailInput.pack(e), {
+        beside: e.isTrusted && !view.onCard(view.pageX(e.clientX), e.clientY),
+      }),
+    );
+  addEventListener('mousedown', (e) => e.preventDefault()); // the keyboard stays in the page
   // Tab walks out of the frame by itself; Enter and Space press the focused button.
   const own = (e) => e.defaultPrevented || ['Tab', 'Enter', ' '].includes(e.key);
   for (const type of ButterRailInput.KEYS)

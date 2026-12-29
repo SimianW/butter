@@ -34,7 +34,7 @@
       port = null,
       timer = 0,
       card = null, // the card that takes the pointer: { n, box }
-      over = false, // the page sees the pointer on it
+      over = null, // whether the page last saw the pointer on it; null: the frames have the pointer
       stop = null; // the stop last clicked with the pointer, while its keys are the rail's
 
     // ---- The pointer on a bookmark card.
@@ -50,20 +50,38 @@
     const cardAt = ({ n, box, pointing }) => {
       const was = !!card;
       card = box && { n, box };
-      over = false;
+      over = null;
       if (!box) takes(false);
       else if (pointing) takes(true);
       if (was !== !!box)
         (box ? addEventListener : removeEventListener)('pointermove', onCard, { capture: true });
       port.postMessage({ type: 'card', n });
     };
+    // The pointer is over the page: it has left the rail. (The sheet says so itself, unless the event
+    // got lost.) One look per visit.
+    let visit = 0;
+    const away = () => {
+      removeEventListener('pointermove', away, { capture: true });
+      port.postMessage({ type: 'away', visit });
+      visit = 0;
+    };
     const own = {
       card: cardAt,
       out: () => {
         takes(false);
-        over = false;
+        over = null;
       },
-      input: ({ event }) => ButterRailInput.replay(host, event),
+      reach(m) {
+        over = null;
+        if (m.visit && !visit) addEventListener('pointermove', away, { capture: true });
+        visit = m.visit ?? visit;
+        hear(m);
+      },
+      input({ event, beside }) {
+        if (!beside) return ButterRailInput.replay(host, event);
+        own.out();
+        ButterRailInput.under(host, event);
+      },
     };
 
     // ---- Keys in the page: Escape puts the three dots' card away; the rail's keys after a click on it.
