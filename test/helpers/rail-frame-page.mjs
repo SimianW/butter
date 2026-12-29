@@ -117,9 +117,34 @@ export async function launchRail(defer, args = [], launch = undefined) {
         selected: getSelection().toString(),
         sent: globalThis.sent,
       }));
+    // Who has the pointer over the rail: the pointer sheets, or the page (rail/owner.js).
+    const owner = () =>
+      t.page.evaluate(() =>
+        document
+          .querySelector('chatgpt-butter-nav')
+          .shadowRoot.querySelector('.over-rail')
+          ?.classList.contains('up')
+          ? 'sheets'
+          : 'page',
+      );
+    // Starts a jump by a click on tick `i`: from now on, for a moment after its landing too, the sheets have
+    // the pointer. `back`: the pointer leaves the rail and comes to tick `back`, so that cards show again.
+    const jumping = async (i, back = null) => {
+      const { ticks } = await t.rail();
+      await t.page.mouse.click(ticks[i].x, ticks[i].y);
+      if (view.parentFrame())
+        for (let k = 0; k < 40 && (await owner()) === 'page'; k++) await pause(10);
+      if (back === null) return;
+      await t.page.mouse.move(700, 300);
+      await pause(40);
+      await t.page.mouse.move(ticks[back].x, ticks[back].y);
+      await pause(40);
+    };
     return {
       ...t,
       view,
+      owner,
+      jumping,
       framed: !!view.parentFrame(), // drawn in a frame
       between,
       freeze,

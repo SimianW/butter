@@ -1,11 +1,11 @@
-// Who has the pointer over the rail for every kind of focus, with the real extension in Chromium
-// (test/helpers/rail-frame-page.mjs; extension/rail/owner.js): the pointer sheets only while it is on a
-// tick or on nothing. And a finger's and a pen's press, which the page must have as any other.
+// Who has the pointer over the rail, with the real extension in Chromium (test/helpers/rail-frame-page.mjs;
+// extension/rail/owner.js): the pointer sheets only during a jump, the page at all other times; and what the
+// reader sees and clicks as it changes hands. And a finger's and a pen's press.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { launchRail, mark, pause, skip } from './helpers/rail-frame-page.mjs';
 
-/* global document -- run in the page */
+/* global document, requestAnimationFrame -- run in the page */
 
 const deferred = [];
 let rail;
@@ -16,91 +16,147 @@ after(async () => {
   for (const f of deferred.reverse()) await f();
 });
 
-const owner = (t) =>
-  t.page.evaluate(() =>
-    document
-      .querySelector('chatgpt-butter-nav')
-      .shadowRoot.querySelector('.over-rail')
-      .classList.contains('up')
-      ? 'sheets'
-      : 'page',
-  );
-
 test(
-  'the focus decides who has the pointer, whoever moved it, and wherever it went',
+  'with no jump under way the page has the pointer, wherever the focus is and however it came there',
   { skip },
   async () => {
     const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
     if (!t.framed) return;
     const { page } = t;
-    await page.evaluate(() => {
-      document.querySelector('#composer').insertAdjacentHTML(
-        'afterend',
-        `<div style="position:fixed;left:20px;top:80px;z-index:99">
-          <textarea id="edit"></textarea><input id="search"><a id="link" href="#">l</a>
-          <button id="button">b</button><div id="shadow"></div><iframe id="frame" srcdoc="<input>"></iframe>
-          <dialog id="modal"><button id="ok">ok</button></dialog></div>`,
-      );
-      const root = document.querySelector('#shadow').attachShadow({ mode: 'open' });
-      root.innerHTML = '<input id="deep">';
-    });
-    const focus = (id) => page.evaluate((id) => document.getElementById(id).focus(), id);
-    const nothing = () => page.evaluate(() => document.activeElement.blur());
-    const steps = {
-      'nothing has it': [nothing, 'sheets'],
-      'the composer, by a click': [() => page.click('#composer'), 'page'],
-      'nothing again': [nothing, 'sheets'],
-      'an edited question, by a script': [() => focus('edit'), 'page'],
-      'a search field': [() => focus('search'), 'page'],
-      'a button': [() => focus('button'), 'page'],
-      'a link': [() => focus('link'), 'page'],
-      'a tick, by a click': [() => page.mouse.click(t.at.x, t.at.y), 'sheets'],
-      'an editor in a shadow root': [
-        () =>
-          page.evaluate(() =>
-            document.querySelector('#shadow').shadowRoot.querySelector('#deep').focus(),
-          ),
-        'page',
-      ],
-      'nothing, from there': [
-        () =>
-          page.evaluate(() => document.querySelector('#shadow').shadowRoot.activeElement.blur()),
-        'sheets',
-      ],
-      'a frame of the page': [() => page.frameLocator('#frame').locator('input').click(), 'page'],
-      'a tick, out of that frame': [() => page.mouse.click(t.at.x, t.at.y), 'sheets'],
-      'a dialog that opens': [
-        () => page.evaluate(() => document.querySelector('#modal').showModal()),
-        'page',
-      ],
-      'the dialog closed, back on the tick': [() => page.keyboard.press('Escape'), 'sheets'],
-      'a row of the card, by ArrowLeft': [() => page.keyboard.press('ArrowLeft'), 'page'],
-      'its tick again, by Escape': [() => page.keyboard.press('Escape'), 'sheets'],
-      'the control before it, by Shift+Tab': [
-        async () => {
-          for (let k = 0; k < 7; k++) await page.keyboard.press('Shift+Tab');
-        },
-        'page',
-      ],
-      'the first tick, by Tab': [() => page.keyboard.press('Tab'), 'sheets'],
-      'the composer, by a letter on the tick': [() => page.keyboard.type('a'), 'page'],
-    };
     const { x, y } = (await t.rail()).ticks[6];
-    t.at = { x, y };
-    assert.equal(await owner(t), 'page', 'until the page first hears of a pointer');
-    await page.mouse.move(600, 300);
-    for (const [what, [step, expected]] of Object.entries(steps)) {
-      await step();
+    const over = async (what) => {
+      await page.mouse.move(600, 300);
+      await page.mouse.move(x, y);
       await pause(80);
-      assert.equal(await owner(t), expected, what);
-    }
-    // The focused element taken out of the page: noticed at the latest as the pointer comes to the rail.
-    await focus('edit');
-    await page.evaluate(() => document.querySelector('#edit').remove());
+      assert.equal(await t.owner(), 'page', what);
+      assert.equal((await t.tickCard()).text, t.QUESTION(6), `${what}: and the rail works`);
+      await page.mouse.move(600, 300);
+      await pause(260);
+    };
+    await over('after a load');
+    await page.evaluate(() => document.activeElement.blur());
+    await over('the focus on nothing');
+    await page.mouse.click(x, y);
+    await pause(200);
+    assert.equal(await t.owner(), 'sheets', 'a jump is under way');
     await page.mouse.move(600, 300);
-    await page.mouse.move(x, y);
-    await pause(80);
-    assert.equal(await owner(t), 'sheets', 'the focused element is gone');
+    await pause(2500);
+    assert.equal((await t.focused()).label.slice(0, 18), t.QUESTION(6).slice(0, 18));
+    await over('on a tick, long after its jump');
+    await page.evaluate(() => {
+      const b = document.body.appendChild(document.createElement('button'));
+      b.focus();
+      b.remove();
+    });
+    await over('after a focused element was taken out');
+    await page.evaluate(() => {
+      const d = document.body.appendChild(document.createElement('dialog'));
+      d.showModal();
+      d.close();
+      d.remove();
+      document.activeElement?.blur();
+    });
+    await over('after a dialog');
+    await page.focus('#composer');
+    await over('in the composer');
+  },
+);
+
+test(
+  'during a jump the sheets have the pointer while the focus is on a stop; it ends as the page is calm, or at once',
+  { skip },
+  async () => {
+    const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
+    if (!t.framed) return;
+    const { page } = t;
+    await t.jumping(6);
+    for (const [what, step, expected] of [
+      ['the next tick', () => page.keyboard.press('ArrowDown'), 'sheets'],
+      ['a letter: the composer', () => page.keyboard.type('a'), 'page'],
+      ['nothing', () => page.evaluate(() => document.activeElement.blur()), 'page'],
+    ]) {
+      await step();
+      await pause(40);
+      assert.equal(await t.owner(), expected, what);
+    }
+    // Calm for half a second after the landing, and not before.
+    await t.jumping(1);
+    const seen = [];
+    for (let k = 0; k < 60 && (await t.owner()) === 'sheets'; k++) {
+      seen.push(Math.abs((await t.questionTop(1)) ?? 1e4 - 64) <= 3);
+      await pause(50);
+    }
+    assert.ok(seen.length > 8 && seen.length < 60, `${seen.length} looks`);
+    // The reader's own scrolling ends it.
+    await t.jumping(9);
+    await page.mouse.move(600, 300);
+    await page.mouse.wheel(0, 40);
+    await pause(60);
+    assert.equal(await t.owner(), 'page', 'the wheel');
+  },
+);
+
+// What the frame draws from now on for `ms`: each different look, in order.
+const looks = (t, ms) =>
+  t.view.evaluate(
+    (ms) =>
+      new Promise((done) => {
+        const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
+          seen = [],
+          end = performance.now() + ms;
+        const look = () => {
+          const wide = [...root.querySelectorAll('.bar')].map(
+              (b) => b.getBoundingClientRect().width,
+            ),
+            card = root.querySelector('.card.show');
+          const now = JSON.stringify([
+            root.querySelector('.rail').classList.contains('hot'),
+            wide.indexOf(Math.max(...wide)),
+            card?.querySelector('.text').textContent ?? null,
+            [...root.querySelectorAll('.it')].findIndex((r) => r.matches('.over')),
+          ]);
+          if (seen.at(-1) !== now) seen.push(now);
+          if (performance.now() < end) requestAnimationFrame(look);
+          else done(seen);
+        };
+        look();
+      }),
+    ms,
+  );
+
+test(
+  'the end of a jump under a pointer that rests on a tick or on a card changes nothing the reader sees',
+  { skip },
+  async () => {
+    for (const where of ['tick', 'row', 'tick with a card']) {
+      const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
+      if (!t.framed) return;
+      const { page } = t,
+        i = where === 'tick' ? 3 : 6;
+      await t.jumping(9, i);
+      await pause(120);
+      if (where === 'row') {
+        const { rows } = await t.tickCard();
+        await page.mouse.move(rows[1].x - 40, rows[1].y, { steps: 6 });
+      }
+      await pause(240); // the wave has come to rest
+      assert.equal(await t.owner(), 'sheets', where);
+      const seen = await looks(t, 2000);
+      assert.equal(await t.owner(), 'page', `${where}: the jump is over`);
+      assert.equal(seen.length, 1, `${where}: ${seen.join(' ')}`);
+      if (where === 'row') {
+        await page.mouse.down();
+        await page.mouse.up();
+        await pause(1800);
+        assert.ok(Math.abs((await t.block(6, 2)).fromTop - 64) <= 3, 'and its row jumps');
+      } else {
+        // The pointer leaves: what the page took over goes too.
+        await page.mouse.move(600, 300);
+        await pause(500);
+        const [hot, , card] = JSON.parse((await looks(t, 50))[0]);
+        assert.deepEqual([hot, card], [false, null], where);
+      }
+    }
   },
 );
 

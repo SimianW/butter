@@ -254,7 +254,7 @@ test("heading left to a bookmark card: within the card's height it stays; outsid
   nav.setMarks({ q1: [false] });
   const y = (j) => 368 + 10 + (j + 0.5) * 14, // tick j's centre
     text = () => nav.select('.text').textContent;
-  nav.select('.card').getBoundingClientRect = () => ({ top: y(1) - 20, bottom: y(2) + 1 });
+  nav.inPage.select('.card').getBoundingClientRect = () => ({ top: y(1) - 20, bottom: y(2) + 1 });
   nav.point('enter');
   nav.point('move', 30, y(1));
   nav.frame(); // the page has made room for the card's clicks
@@ -339,7 +339,7 @@ for (const mode of ['pointer', 'keyboard', 'moved']) {
   test(`an earlier ${keyboard ? 'keyboard' : 'pointer'} trip that finds its bookmark ${mode === 'moved' ? "leaves another tick's card shown" : `puts the dots' card away${keyboard ? ' and focuses its tick' : ', held'}`}`, async () => {
     const nav = setup({ count: 3, hasPrev: true });
     nav.setMarks({ '-1': [false, false] }, nav.rev());
-    // The keyboard's own events are in the page; the pointer's in the frame.
+    // The reader's events are the page's; what there is to see is the frame's.
     const card = nav.select('.card'),
       focus = (i) => nav.inPage.select('.rail').emit('focusin', { target: nav.inPage.ticks()[i] }),
       onto = (y) => nav.point('move', 5, y);
@@ -353,9 +353,9 @@ for (const mode of ['pointer', 'keyboard', 'moved']) {
       onto(parseFloat(nav.host.style['--y']) + 10 + 8); // the three dots
       nav.frame();
       nav.point('leave');
-      card.emit('pointerenter');
+      nav.inPage.select('.card').emit('pointerenter');
     }
-    (keyboard ? nav.inPage : nav)
+    nav.inPage
       .select('.bmc')
       .querySelectorAll('.go')[0]
       .emit('click', { detail: keyboard ? 0 : 1 });

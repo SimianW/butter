@@ -150,10 +150,7 @@ test(
     await typing;
     await pause(1500);
     const s = await t.state();
-    // With frames that Enter is dropped, as a press may have come first (extension/rail/owner.js); the next sends.
-    assert.deepEqual([s.typed, s.active, s.sent], ['a b c d f', 'composer', t.framed ? 1 : 2]);
-    if (t.framed) await t.press('Enter');
-    assert.equal((await t.state()).sent, 2);
+    assert.deepEqual([s.typed, s.active, s.sent], ['a b c d f', 'composer', 2]);
     assert.notEqual(top, null);
   },
 );
@@ -305,8 +302,8 @@ test(
       await t.click(3, 350);
       await blockedKeys(t, keys);
       const s = await t.state();
-      // The price of the frames: struck while the page was blocked, with the pointer on the rail, an Enter that
-      // sends is dropped, as a press may have come first.
+      // The price of the frames: struck while a jump blocks the page, an Enter that sends is dropped, as a
+      // press on the rail may have come first.
       assert.deepEqual([s.sent, s.typed], [t.framed ? 0 : sent, typed], keys.join());
       if (t.framed && sent) await t.press('Enter');
       assert.equal((await t.state()).sent, sent, 'the next one sends');

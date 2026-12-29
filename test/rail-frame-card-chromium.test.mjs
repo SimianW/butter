@@ -46,17 +46,14 @@ test(
 );
 
 test(
-  'the page blocked: a tick’s bookmark rows show only once their clicks can land',
+  'the page blocked in a jump: a tick’s bookmark rows show only once their clicks can land',
   { skip },
   async () => {
     const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
     const { page } = t;
     const { x, y } = await t.hoverTick(6);
     const [row] = (await t.tickCard()).rows;
-    await page.mouse.move(700, 350);
-    await pause(500);
-    await page.mouse.move(x, y - 14);
-    await pause(350);
+    await t.jumping(1, 5);
     const card = () =>
       t.view.evaluate(() => {
         const c = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.card');

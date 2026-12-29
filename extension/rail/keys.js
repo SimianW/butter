@@ -149,7 +149,7 @@
       heard: () => told !== null, // by a frame, which draws
       inCard: () => card().holds(root.activeElement),
       // Whether the focus is on a stop; whether the card open is that stop's.
-      onStop: () => !!focused() && rail.contains(root.activeElement),
+      onStop: () => stops().includes(root.activeElement),
       opened: () =>
         rail.contains(root.activeElement) && model.shown === indexOf(root.activeElement),
       focusStop: (t) => stopAt(t)?.focus(),

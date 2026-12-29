@@ -259,35 +259,105 @@ test(
 );
 
 test(
-  'an Enter dropped after a press goes out when struck again; a line break is never dropped',
+  'the page focuses the composer and stalls; a press, an arrow, and once it is free an Enter: the tick’s',
+  { skip },
+  async () => {
+    for (const [key, then] of [
+      ['ArrowDown', 'Enter'],
+      ['ArrowLeft', 'Enter'],
+      ['ArrowLeft', 'Delete'],
+    ]) {
+      const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
+      const { x, y } = (await t.rail()).ticks[6];
+      await draft(t);
+      await t.page.evaluate(() => document.activeElement.blur());
+      await t.page.mouse.move(x, y);
+      await pause(200);
+      const busy = t.page.evaluate(() => {
+        document.querySelector('#composer').focus();
+        for (const from = performance.now(); performance.now() - from < 480; );
+      });
+      await pause(85);
+      t.mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
+      await pause(80);
+      t.mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
+      await pause(100);
+      const struck = t.page.keyboard.press(key);
+      await busy;
+      await struck;
+      await pause(300);
+      await t.page.keyboard.press(then);
+      await pause(400);
+      const s = await t.state();
+      assert.deepEqual([s.sent, s.typed], [0, 'draft'], `${key}, ${then}`);
+      assert.equal((await t.stored()).length, then === 'Delete' ? 1 : 2, `${key}, ${then}`);
+    }
+  },
+);
+
+test(
+  'in a jump: a letter, a press on a tick whose word is late, an arrow; then Enter is the tick’s, not the draft’s',
+  { skip },
+  async () => {
+    const t = await open();
+    if (!t.framed) return;
+    await draft(t);
+    await t.jumping(9);
+    await t.page.keyboard.type('a');
+    // The sheet still has the pointer: Chrome learns otherwise as the page next draws.
+    const { x, y } = t.ticks[5];
+    const stalled = t.view.evaluate(() => {
+      for (const from = performance.now(); performance.now() - from < 500; );
+    });
+    t.mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
+    t.mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
+    await pause(120);
+    await t.page.keyboard.press('ArrowDown');
+    await stalled;
+    await pause(300);
+    await t.page.keyboard.press('Enter');
+    await pause(300);
+    const s = await t.state();
+    assert.deepEqual([s.sent, s.typed, s.active], [0, 'drafta', 'chatgpt-butter-nav']);
+  },
+);
+
+test(
+  'in a jump: while the sheets have not answered no Enter sends, however often; a line break and a dialog’s Enter do',
   { skip },
   async () => {
     const t = await open();
     if (!t.framed) return; // without frames there is no doubt
-    for (const [keys, sent] of [
-      [['Enter'], 0],
-      [['Enter', 'Enter'], 1],
-    ]) {
-      await draft(t);
-      await t.page.evaluate(() => document.activeElement.blur());
-      await t.page.mouse.move(t.ticks[5].x, t.ticks[5].y);
-      await pause(200);
-      const stalled = t.view.evaluate(() => {
-        for (const from = performance.now(); performance.now() - from < 600; );
-      });
-      await pause(40);
-      await t.page.evaluate(() => {
-        globalThis.breaks = 0;
-        document.onkeydown = (e) => (globalThis.breaks += e.key === 'Enter' && e.shiftKey);
-        document.querySelector('#composer').focus();
-      });
-      await t.page.keyboard.press('Shift+Enter');
-      assert.equal(await t.page.evaluate(() => globalThis.breaks), 1, 'the page heard Shift+Enter');
-      await t.page.evaluate(() => (globalThis.sent = 0));
-      for (const key of keys) await t.page.keyboard.press(key);
-      assert.equal((await t.state()).sent, sent, `${keys}`);
-      await stalled;
-      await pause(100);
-    }
+    await draft(t);
+    await t.jumping(9);
+    assert.equal(await t.owner(), 'sheets');
+    const stalled = t.view.evaluate(() => {
+      for (const from = performance.now(); performance.now() - from < 900; );
+    });
+    await pause(40);
+    await t.page.evaluate(() => {
+      globalThis.heard = [];
+      document.onkeydown = (e) =>
+        e.key === 'Enter' && globalThis.heard.push(e.shiftKey ? 'break' : e.target.id);
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div role="dialog"><textarea id="rename"></textarea></div>',
+      );
+      document.querySelector('#composer').focus();
+    });
+    await t.page.keyboard.press('Shift+Enter');
+    await t.page.keyboard.press('Enter');
+    await pause(150);
+    await t.page.keyboard.press('Enter');
+    await t.page.evaluate(() => document.querySelector('#rename').focus());
+    await t.page.keyboard.press('Enter');
+    assert.deepEqual(await t.page.evaluate(() => globalThis.heard), ['break', 'rename']);
+    await t.page.evaluate(() => document.querySelector('#composer').focus());
+    await t.page.keyboard.press('Enter');
+    assert.equal((await t.page.evaluate(() => globalThis.heard)).length, 2);
+    await stalled;
+    await pause(150);
+    await t.page.keyboard.press('Enter');
+    assert.deepEqual((await t.page.evaluate(() => globalThis.heard)).slice(2), ['composer']);
   },
 );

@@ -333,6 +333,7 @@
     lit = turns.onScreen();
     model.band(lit);
     link.publish();
+    frames?.jump(model.flying);
   };
 
   let renderQueued = false,
@@ -392,6 +393,7 @@
   function cancelJump(cause) {
     endOpening();
     jump.cancel(cause);
+    frames?.cancelled();
   }
   return { found: turns.found, heard };
 })();

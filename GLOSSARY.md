@@ -138,18 +138,15 @@ _Avoid_: hit area, second frame
 _Where_: `rail/sheet.js`, `rail/over-card.js`
 
 **Keyboard rail**:
-The view in ChatGPT's page: its ticks and rows hold the focus, take the keys (and the pointer, when it
-is the pointer owner) and carry the names screen readers read. It is unseen while the rail frame draws, which shows its focus; before that, and
-without frames, it is the rail the reader sees.
+The view in ChatGPT's page: its ticks and rows hold the focus, take the keys and, but for a jump, the
+pointer, and carry the names screen readers read. It is unseen while the rail frame draws, which shows
+its focus; before that, and without frames, it is the rail the reader sees.
 _Avoid_: fallback, shadow copy
 _Where_: `rail/view.js`, `rail/keys.js`
 
 **Pointer owner**:
-Who has the pointer over the rail, decided by the focus: the pointer sheets while it is on a tick, the
-three dots or nothing; the keyboard rail while it is anywhere a key could do harm, an editor above
-all. Then a press and the keys after it stay in order, as both are the page's own.
-In the moment the pointer changes hands a press may still be on its way (the unsure time): one Enter that
-would send is dropped then, if the pointer was on the rail.
+Who has the pointer over the rail: the pointer sheets during a jump, from its click until the page is
+calm after the landing, while the focus is on a rail stop; the keyboard rail at all other times.
 _Avoid_: key guard, lock
 _Where_: `rail/owner.js`, `rail/pointer.js`
 

@@ -1,4 +1,4 @@
-// The pointer between ChatGPT's page, the pointer sheet and the rail frame (extension/rail/frames.js,
+// The pointer between ChatGPT's page, the pointer sheet and the rail frame during a jump (extension/rail/frames.js,
 // sheet.js, frame.js, over-card.js), over the fake frames (test/helpers/rail-boot.mjs), each event with its time: what
 // the page hears of late must not undo where the pointer is now.
 import assert from 'node:assert/strict';
@@ -33,6 +33,7 @@ function pointer(nav) {
 test('the sheet drives the rail; a page move from before it had the pointer changes nothing', () => {
   const nav = setup(),
     p = pointer(nav);
+  nav.jumping(0);
   p.enter(2, 1000);
   assert.deepEqual([p.hot(), p.shows(), p.text()], [true, true, 'Question 2']);
   p.page(700, 300, 990); // the page's next frame brings the move from before
@@ -45,6 +46,7 @@ test('the sheet drives the rail; a page move from before it had the pointer chan
 test('a leave the sheet never heard of: a later move on the page takes the card away', () => {
   const nav = setup(),
     p = pointer(nav);
+  nav.jumping(0);
   p.enter(2, 1000);
   p.page(700, 300, 1200);
   assert.deepEqual([p.hot(), p.shows()], [false, false]);
@@ -60,6 +62,7 @@ test('a click the rail frame hears of only after the pointer has left still jump
   const nav = setup(),
     p = pointer(nav),
     { window } = sheetOf(nav.pageHost);
+  nav.jumping(0);
   p.enter(2, 1000);
   p.page(700, 300, 1200);
   const late = { clientX: 30, clientY: FIRST + 2 * ROW };
@@ -75,6 +78,7 @@ test('a bookmark card under the pointer stays when the page hears of an older mo
   const nav = setup();
   nav.setMarks({ q2: [false, false] });
   Object.assign(nav.select('.card'), { offsetWidth: 280, offsetHeight: 100 });
+  nav.jumping(0);
   const p = pointer(nav),
     card = sheetOf(nav.pageHost, 'card');
   p.enter(2, 1000);

@@ -109,41 +109,37 @@ test(
 );
 
 test(
-  // The ticks' names, which hold the excerpts, are in the page for screen readers, as without frames.
+  // The page's own ticks and card hold the excerpts, as without frames.
   'page scripts can’t give the frames a port or get one, nor read or drive what is in them',
   { skip },
   async () => {
     const t = await rail.open({ store: [mark(6, 0)], dots: 1 });
     await t.hoverTick(6);
-    const excerpt = (await t.tickCard()).rows[0].text;
-    const seen = await t.page.evaluate(
-      async (excerpt) => {
-        const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
-          frames = [...root.querySelectorAll('iframe')],
-          got = [];
-        // The frames' own address, in a frame of the page's making.
-        const own = document.createElement('iframe');
-        own.src = frames[0].src;
-        window.addEventListener('message', (e) => got.push(e.data));
-        document.body.append(own);
-        for (const f of [...frames, own]) {
-          const { port1, port2 } = new MessageChannel();
-          port1.onmessage = (e) => got.push(e.data);
-          f.contentWindow.postMessage({ token: '' }, '*', [port2]);
-          f.contentWindow.postMessage({ type: 'state', on: false }, '*');
-        }
-        await new Promise((r) => setTimeout(r, 800));
-        let inside;
-        try {
-          inside = frames[0].contentWindow.document;
-        } catch {
-          inside = 'blocked';
-        }
-        return { got, inside, text: root.textContent.includes(excerpt), listed: window.length };
-      },
-      excerpt.slice(0, 30),
-    );
-    assert.deepEqual(seen, { got: [], inside: 'blocked', text: false, listed: 1 });
+    const seen = await t.page.evaluate(async () => {
+      const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
+        frames = [...root.querySelectorAll('iframe')],
+        got = [];
+      // The frames' own address, in a frame of the page's making.
+      const own = document.createElement('iframe');
+      own.src = frames[0].src;
+      window.addEventListener('message', (e) => got.push(e.data));
+      document.body.append(own);
+      for (const f of [...frames, own]) {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = (e) => got.push(e.data);
+        f.contentWindow.postMessage({ token: '' }, '*', [port2]);
+        f.contentWindow.postMessage({ type: 'state', on: false }, '*');
+      }
+      await new Promise((r) => setTimeout(r, 800));
+      let inside;
+      try {
+        inside = frames[0].contentWindow.document;
+      } catch {
+        inside = 'blocked';
+      }
+      return { got, inside, listed: window.length };
+    });
+    assert.deepEqual(seen, { got: [], inside: 'blocked', listed: 1 });
     assert.equal((await t.rail()).ticks.length, 12, 'the rail goes on');
     assert.equal((await t.tickCard()).shown, true);
   },

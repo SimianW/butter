@@ -9,8 +9,8 @@
 // page, which may be blocked. The page's own view draws the rail until the frame has drawn the same
 // (`take`), and stays there unseen (`data-unseen`): it has the focus and the keys (rail/keys.js). This
 // module gives the frames their ports (rail/hello.js), places them, gives the page the presses it would
-// have had (rail/input.js), and takes the pointer sheets away while the focus is where a key could do
-// harm (rail/owner.js): then the page's own view has the pointer, and the frame shows what that does.
+// have had (rail/input.js), and puts the pointer sheets up only during a jump (rail/owner.js): at all other
+// times the page's own view has the pointer, and the frame shows what that does.
 // Once up, all are watched, the sheets through the rail frame (`ping`): a visible rail whose sheet is
 // gone would take no clicks. A frame that loads afresh (moved in the page, or "Reload frame") starts all again.
 // When the frames can't be used (there is no extension page to load, as in an incognito tab, they do
@@ -116,7 +116,6 @@
       reach(m) {
         over = null;
         came = (m.at ?? 0) - skew;
-        if (m.visit && m.on === 'rail') owner.reached();
         if (m.visit && !visit) addEventListener('pointermove', away, { capture: true });
         visit = m.visit ?? visit;
         if (m.again) return; // the pointer was here before, in the page's hands
@@ -164,14 +163,6 @@
       settled: () => view.pointer.settled(),
       ask: (n) => port?.postMessage({ type: 'ask', n }),
       slack: () => slack,
-      rail: {
-        is: (el) => el === sheets?.rail || (!!el?.closest?.('.rail') && root.contains(el)),
-        at(x, y) {
-          const { right, y: top, height } = last?.[0] ?? {},
-            left = innerWidth - right - RAIL_W;
-          return x >= left - 1 && x <= left + RAIL_W + 1 && y >= top - 1 && y <= top + height + 1;
-        },
-      },
     });
     // The frame has drawn the rail: it goes on from here, in one and the same frame of the page.
     const take = () => {
@@ -361,7 +352,7 @@
         el.tabIndex = -1;
       }
       // For a frame or two after a sheet comes, Chrome still sends the page what lands on it.
-      for (const type of ['mousedown', 'click', 'pointermove'])
+      for (const type of ['mousedown', 'click'])
         sheets.rail.addEventListener(type, (e) =>
           view.pointer.stray(e, sheets.rail.getBoundingClientRect().left),
         );
@@ -388,6 +379,8 @@
     return {
       start: framed,
       place,
+      jump: owner.jump,
+      cancelled: owner.cancelled,
       // How far the view's right edge is from the window's: the rail frame's, or none in the page.
       get edge() {
         return up ? edge : 0;

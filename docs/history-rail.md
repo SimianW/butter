@@ -23,10 +23,10 @@ in view and the clicked tick pulses meanwhile.
 A side chat gets a rail of its own, next to the chat's, without bookmarks. A chat or side chat
 narrower than 560 px shows no rail: drag the divider between them to make it wider.
 
-The rail is drawn in a frame of the extension, so it keeps following the pointer while ChatGPT is
-busy, during a far jump for example. Until the frame is ready, or if it can't load, Butter draws the
-rail in the page. While you write, that is with the keyboard in the composer or another field, the rail
-follows the pointer only as fast as ChatGPT lets the page; a click on a tick frees it again.
+The rail is drawn in a frame of the extension, so during a jump it keeps following the pointer while
+ChatGPT is busy: from the click until the chat has landed and come to rest. At other times it follows as
+fast as ChatGPT lets the page. Until the frame is ready, or if it can't load, Butter draws the rail in
+the page.
 
 Switching **Question rail** off in the popup hides it.
 

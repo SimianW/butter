@@ -15,7 +15,6 @@ import {
   drain,
   fakeFrames,
   microtask,
-  sheetOf,
   viewOf,
 } from './rail-frames.mjs';
 
@@ -74,7 +73,7 @@ export function setup({
     queueMicrotask: microtask,
     getComputedStyle: (el) => {
       if (el === document.documentElement) rootStyleReads++;
-      return { colorScheme };
+      return { colorScheme, height: '0px' };
     },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     requestAnimationFrame(callback) {
@@ -170,7 +169,6 @@ export function setup({
     return turn;
   });
   resize(scroller);
-  window.emit('pointermove', { target: document.body, clientX: 0, clientY: 0, timeStamp: 0 }); // the pointer is about
   send({
     type: 'page',
     conv: conversation,
@@ -191,15 +189,19 @@ export function setup({
     select: (selector) => (drain(), pageHost.shadowRoot.querySelector(selector)),
     ticks: () => inPage.select('.ticks').children,
   };
-  // The pointer over the rail at (x, y) in the page (`enter`, `move`, `leave`, `click`): on its sheet, or
-  // with no frame on the rail itself.
-  const point = (type, x = 5, y = 0) => {
-    const e = { clientX: x, clientY: y, detail: 1, timeStamp: now };
-    if (!framed) return select('.rail').emit(type === 'click' ? type : `pointer${type}`, e);
-    const { document: page, window: win } = sheetOf(pageHost);
-    e.clientY -= parseFloat(host.style['--y']);
-    if (type === 'enter' || type === 'leave') page.documentElement.emit(`pointer${type}`, e);
-    else win.emit(type === 'click' ? type : `pointer${type}`, e);
+  // The pointer over the rail at (x, y) in the page (`enter`, `move`, `leave`, `click`): on the page's own
+  // rail, which has it but during a jump.
+  const point = (type, x = 5, y = 0) =>
+    inPage.select('.rail').emit(type === 'click' ? type : `pointer${type}`, {
+      ...{ clientX: x, clientY: y, detail: 1, timeStamp: now },
+    });
+  // A jump started with the focus on its tick: the pointer sheets have the pointer until it is over.
+  const jumping = (i) => {
+    const target = inPage.ticks()[i];
+    document.activeElement = pageHost;
+    target.focus();
+    inPage.select('.rail').emit('click', { detail: 0, target });
+    drain();
   };
   const geometry = () =>
     ticks().map((tick) => {
@@ -323,6 +325,7 @@ export function setup({
     ticks,
     inPage,
     point,
+    jumping,
     geometry,
     host,
     pageHost,

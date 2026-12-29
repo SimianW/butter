@@ -21,7 +21,7 @@ after(async () => {
 const BLOCK = 1500;
 
 test(
-  'the page blocked for 1.5 s: the wave and the card follow the pointer all the while',
+  'the page blocked for 1.5 s in a jump: the wave and the card follow the pointer all the while',
   { skip },
   async () => {
     const t = await rail.open();
@@ -29,8 +29,7 @@ test(
       x = r.ticks[0].right - 6,
       from = r.ticks[0].y,
       to = r.ticks.at(-1).y;
-    await t.page.mouse.move(x, from);
-    await pause(400);
+    await t.jumping(11, 0);
     let sliding = true;
     const slide = (async () => {
       for (let i = 0; sliding; i++) {
@@ -53,13 +52,12 @@ test(
 );
 
 test(
-  'a click while the page is blocked: its tick blinks and the card goes at once; then the chat jumps',
+  'a second click while a jump blocks the page: its tick blinks and the card goes at once; then the chat jumps',
   { skip },
   async () => {
     const t = await rail.open();
     const { x, y } = (await t.rail()).ticks[9];
-    await t.page.mouse.move(x, y);
-    await pause(300);
+    await t.jumping(4, 9);
     const blocked = t.freeze(1000);
     await pause(300);
     t.mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
@@ -204,9 +202,11 @@ test(
     const t = await rail.open({ store: [0, 2, 3, 4, 5, 6, 7].map((k) => mark(6, k)), dots: 1 });
     const { page } = t;
     const sheet = page.frames().find((f) => f.url().includes('/rail/sheet.html#card'));
-    // (On main the card has the pointer itself, and there is no sheet to ask.)
-    const cursor = (is) =>
-      sheet ? sheet.evaluate(() => getComputedStyle(document.documentElement).cursor) : is;
+    // (But in a jump the page's card has the pointer itself, and there is no sheet to ask.)
+    const cursor = async (is) =>
+      (await t.owner()) === 'sheets'
+        ? sheet.evaluate(() => getComputedStyle(document.documentElement).cursor)
+        : is;
     const shown = async () => (await t.tickCard()).rows.map((r) => r.xShown);
     await t.hoverTick(6);
     const c = await t.ontoRow(1);
@@ -275,8 +275,7 @@ test(
   async () => {
     const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
     const { x, y } = (await t.rail()).ticks[6];
-    await t.page.mouse.move(x, y - 14);
-    await pause(300);
+    await t.jumping(1, 5);
     const blocked = t.freeze(900);
     await pause(100);
     t.mouse('mouseMoved', x, y);

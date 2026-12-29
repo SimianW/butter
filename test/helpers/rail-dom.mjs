@@ -28,6 +28,7 @@ export class FakeElement {
       },
     };
     this.isConnected = true;
+    this.offsetWidth = this.offsetHeight = 0; // no layout here
     this.textContent = '';
     this.nodeType = 1;
   }
@@ -45,6 +46,9 @@ export class FakeElement {
     };
     (this.animations ??= []).push(a);
     return a;
+  }
+  getBoundingClientRect() {
+    return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
   }
   focus() {
     FakeElement.focused = this;
