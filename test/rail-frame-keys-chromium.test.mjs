@@ -200,17 +200,39 @@ test(
   },
 );
 
-// Strikes `keys` one after another while the page is blocked, 140 ms apart.
+// Strikes `keys` one after another while the page is blocked, 140 ms apart, each with its modifier held
+// (`Shift+ArrowLeft`), without waiting for the page.
+const CODES = {
+  Enter: 13,
+  Tab: 9,
+  Escape: 27,
+  F2: 113,
+  Home: 36,
+  End: 35,
+  ArrowLeft: 37,
+  ArrowRight: 39,
+  ArrowDown: 40,
+};
 async function blockedKeys(t, keys) {
+  const cdp = await t.page.context().newCDPSession(t.page);
   const blocked = t.freeze(250 + 140 * keys.length + 200);
   await pause(150);
-  const struck = [];
-  for (const key of keys) {
-    struck.push(t.page.keyboard.press(key));
+  for (const struck of keys) {
+    const [key, held] = struck.split('+').reverse(),
+      modifiers = { Shift: 8, Control: 2 }[held] ?? 0,
+      letter = key.length === 1;
+    const event = {
+      key,
+      modifiers,
+      code: letter ? `Key${key.toUpperCase()}` : key,
+      windowsVirtualKeyCode: CODES[key] ?? key.toUpperCase().charCodeAt(0),
+    };
+    const text = letter && !modifiers ? key : key === 'Enter' ? '\r' : '';
+    void cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...event, text });
+    void cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
     await pause(140);
   }
   await blocked;
-  await Promise.all(struck);
   await pause(500);
 }
 
@@ -236,17 +258,19 @@ test(
 );
 
 test(
-  'the caret keys between letters typed while the page is blocked move the caret',
+  'caret keys and undo between letters typed while the page is blocked do what they do',
   { skip },
   async () => {
-    for (const [keys, typed] of [
+    for (const [keys, typed, empty] of [
       [['a', 'b', 'ArrowLeft', 'c'], 'draftacb'],
       [['a', 'b', 'Home', 'c'], 'cdraftab'],
       [['a', 'Home', 'ArrowRight', 'c', 'End', 'd'], 'dcraftad'],
       [['a', 'b', 'Shift+ArrowLeft', 'c'], 'draftac'],
+      [['a', 'b', 'Control+z', 'c'], 'c', true],
     ]) {
       const t = await open();
-      await draft(t);
+      if (empty) await t.page.click('#composer');
+      else await draft(t);
       await t.click(3, 350);
       await blockedKeys(t, keys);
       assert.equal((await t.state()).typed, typed, keys.join());
