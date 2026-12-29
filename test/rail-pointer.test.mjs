@@ -1,5 +1,5 @@
 // The pointer between ChatGPT's page, the pointer sheet and the rail frame (extension/rail/frames.js,
-// sheet.js, frame.js), over the fake frames (test/helpers/rail-boot.mjs), each event with its time: what
+// sheet.js, frame.js, over-card.js), over the fake frames (test/helpers/rail-boot.mjs), each event with its time: what
 // the page hears of late must not undo where the pointer is now.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -61,14 +61,17 @@ test('a bookmark card under the pointer stays when the page hears of an older mo
   nav.setMarks({ q2: [false, false] });
   Object.assign(nav.select('.card'), { offsetWidth: 280, offsetHeight: 100 });
   const p = pointer(nav),
-    card = nav.select('.card');
+    card = sheetOf(nav.pageHost, 'card');
   p.enter(2, 1000);
+  assert.equal(card.classList.contains('up'), true, 'its sheet is over the card');
+  assert.equal(card.style.width, '280px');
   p.leave(1100);
-  card.emit('pointerenter', { timeStamp: 1150 });
+  card.document.documentElement.emit('pointerenter', { clientX: 9, clientY: 9, timeStamp: 1150 });
   p.page(300, 400, 1140);
   p.wait(500);
   assert.equal(p.shows(), true);
   p.page(300, 400, 1700); // now it is off the card
   p.wait(500);
   assert.equal(p.shows(), false);
+  assert.equal(card.classList.contains('up'), false);
 });

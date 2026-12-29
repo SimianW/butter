@@ -1,5 +1,5 @@
 // The rail's frames beside ChatGPT's page, with the real extension in Chromium
-// (test/helpers/rail-frame-page.mjs): the keyboard and the selection stay the page's, the frames are
+// (test/helpers/rail-frame-page.mjs): Tab walks through them, a press reaches the page's listeners, they are
 // transparent in every theme, page scripts can neither read nor drive them, and the rail goes on when
 // the frames can't.
 import assert from 'node:assert/strict';
@@ -7,9 +7,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { launchRail, mark, pause, skip } from './helpers/rail-frame-page.mjs';
+import { launchButter } from '../lab/harness/runner/chromium.mjs';
+import { launchRail, mark, pause, sideChat, skip } from './helpers/rail-frame-page.mjs';
 
-/* global MutationObserver, document, window, getComputedStyle, getSelection, MessageChannel, chrome -- run in the page */
+/* global MutationObserver, dispatchEvent, document, window, getComputedStyle, MessageChannel, chrome -- run in the page */
 
 const deferred = [];
 let rail;
@@ -19,81 +20,6 @@ before(async () => {
 after(async () => {
   for (const f of deferred.reverse()) await f().catch(() => {});
 });
-
-const select = (page) =>
-  page.evaluate(() => {
-    const p = document.querySelector('[data-markdown-text-style] p');
-    getSelection().selectAllChildren(p);
-    return getSelection().toString();
-  });
-
-test(
-  'a click on a tick leaves the composer its keyboard and the page its selection',
-  { skip },
-  async () => {
-    const t = await rail.open();
-    const { page } = t,
-      { x, y } = (await t.rail()).ticks[1];
-    await page.click('#composer');
-    await page.keyboard.type('ab');
-    await page.mouse.click(x, y);
-    await page.keyboard.type('cd');
-    assert.deepEqual(await t.state(), { active: 'composer', typed: 'abcd', selected: '', sent: 0 });
-    const text = await select(page);
-    await page.mouse.click(x, y);
-    assert.equal((await t.state()).selected, text);
-  },
-);
-
-test(
-  'after a click the rail’s keys still walk the ticks, and Enter does not send the draft',
-  { skip },
-  async () => {
-    const t = await rail.open();
-    const { page } = t,
-      { x, y } = (await t.rail()).ticks[4];
-    await page.click('#composer');
-    await page.keyboard.type('draft');
-    await page.mouse.click(x, y);
-    await pause(300);
-    await page.keyboard.press('Enter');
-    assert.equal((await t.state()).sent, 0);
-    await page.keyboard.press('ArrowDown');
-    await pause(100);
-    assert.match((await t.focused()).label, /^Fixture question 6 /);
-    await page.keyboard.press('ArrowDown');
-    assert.match((await t.focused()).label, /^Fixture question 7 /);
-    await page.keyboard.type('!?');
-    await pause(100);
-    const { active, typed } = await t.state();
-    assert.deepEqual(
-      [active, typed],
-      ['composer', 'draft!?'],
-      'a letter typed on a tick goes to the composer',
-    );
-    await page.mouse.click(x, y);
-    await pause(100);
-    await page.keyboard.press('Shift+Tab');
-    await pause(100);
-    assert.match((await t.focused()).label, /^Fixture question 4 /, 'Tab goes on from the tick');
-    await page.click('#composer');
-    // Another key first: the rail's keys are the page's again.
-    await page.mouse.click(x, y);
-    await pause(100);
-    await page.keyboard.type('.');
-    await page.keyboard.press('Enter');
-    assert.equal((await t.state()).sent, 1);
-    // So they are once the page itself puts the focus somewhere.
-    await page.mouse.click(x, y);
-    await pause(100);
-    await page.evaluate(() => {
-      document.querySelector('#composer').blur();
-      document.querySelector('#composer').focus();
-    });
-    await page.keyboard.press('Enter');
-    assert.equal((await t.state()).sent, 2);
-  },
-);
 
 test('Tab walks into the rail, through its ticks, and out to the page', { skip }, async () => {
   const t = await rail.open();
@@ -137,6 +63,19 @@ test(
     assert.deepEqual(
       await t.page.evaluate(() => globalThis.heard),
       ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].map((type) => `${type} ${at}`),
+    );
+    // The other buttons, which main's page heard of too.
+    await t.page.evaluate(() => {
+      globalThis.heard = [];
+      for (const type of ['auxclick', 'contextmenu'])
+        document.addEventListener(type, (e) => globalThis.heard.push(`${e.type} ${e.button}`));
+    });
+    for (const button of ['middle', 'right'])
+      await t.page.mouse.click(Math.round(x), Math.round(y), { button });
+    await pause(200);
+    assert.deepEqual(
+      (await t.page.evaluate(() => globalThis.heard)).filter((x) => /^(aux|con)/.test(x)).sort(),
+      ['auxclick 1', 'auxclick 2', 'contextmenu 2'],
     );
   },
 );
@@ -220,20 +159,7 @@ test(
   async () => {
     const t = await rail.open({ store: [mark(6, 0)], dots: 1 });
     const { page } = t;
-    await page.evaluate(() => {
-      const main = document.querySelector('.thread-scroll-container');
-      main.style.width = '700px';
-      const panel = document.createElement('div');
-      panel.setAttribute('data-work-side-chat', 'true');
-      panel.style.cssText = 'position:fixed;left:700px;right:0;top:0;bottom:0;background:#fff';
-      panel.innerHTML = `<div class="thread-scroll-container" style="height:100vh">${[0, 1, 2]
-        .map(
-          (i) =>
-            `<article data-turn-key="side${i}" style="height:500px"><div data-user-message-bubble>Side ${i}</div></article>`,
-        )
-        .join('')}</div>`;
-      document.body.append(panel);
-    });
+    await page.evaluate(sideChat);
     await pause(1500);
     const { railEval } = await import('../lab/harness/driver/rail.mjs');
     const read = () => {
@@ -304,6 +230,46 @@ test(
       return chrome.tabs.sendMessage(tab.id, { type: 'butter-status' });
     });
     assert.equal(states.rail, 'ok');
+  },
+);
+
+test(
+  'a frame that loads afresh, or is lost, does not leave a rail that takes no clicks',
+  { skip },
+  async () => {
+    const frames = () =>
+      document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('iframe').length;
+    const spoil = {
+      'the rail’s sheet reloaded': (root) => {
+        const f = root.querySelector('.sheet');
+        f.src = f.src.replace('#', '?again#');
+      },
+      'the rail frame reloaded': (root) => {
+        const f = root.querySelector('.frame');
+        f.src = f.src.replace('#', '?again#');
+      },
+      'the host moved in the page': (root) => document.body.prepend(root.host),
+      'the card’s sheet reloaded': (root) => {
+        const f = root.querySelector('.over-card');
+        f.src = f.src.replace('#', '?again#');
+      },
+      'the sheet sent elsewhere': (root) => {
+        root.querySelector('.sheet').src = 'about:blank';
+      },
+      'the sheet taken out': (root) => root.querySelector('.sheet').remove(),
+    };
+    for (const [what, how] of Object.entries(spoil)) {
+      const t = await rail.open();
+      await t.page.evaluate(`(${how})(document.querySelector('chatgpt-butter-nav').shadowRoot)`);
+      await pause(1500);
+      const expected = /reloaded|moved/.test(what) ? 3 : 0; // started again, or drawn in the page
+      assert.equal(await t.page.evaluate(frames), expected, what);
+      const r = await t.rail();
+      assert.equal(r.ticks.length, 12, what);
+      await t.page.mouse.click(r.ticks[8].x, r.ticks[8].y);
+      await pause(2300);
+      assert.ok(Math.abs((await t.questionTop(8)) - 64) <= 3, `${what}: a click jumps`);
+    }
   },
 );
 
@@ -398,6 +364,60 @@ test('the extension’s process gone: the rail draws in the page, and works', { 
 });
 
 test(
+  'Back brings the page back as it was left, draft and all, and the rail to its frames',
+  { skip },
+  async () => {
+    const own = [];
+    const browser = await launchRail(
+      (f) => own.push(f),
+      [],
+      (o) =>
+        launchButter({ ...o, options: { ignoreDefaultArgs: ['--disable-back-forward-cache'] } }),
+    );
+    try {
+      const t = await browser.open();
+      const { page } = t;
+      const frames = () =>
+        page.evaluate(
+          () =>
+            document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('iframe')
+              .length,
+        );
+      await page.route('https://fixture.invalid/**', (r) => r.fulfill({ body: 'away' }));
+      await page.click('#composer');
+      await page.keyboard.type('unsaved');
+      for (const round of [1, 2]) {
+        await page.goto('https://fixture.invalid/away');
+        await page.goBack({ waitUntil: 'commit' });
+        await pause(300);
+        assert.equal((await t.state()).typed, 'unsaved', `round ${round}`);
+        assert.equal((await t.rail()).ticks.length, 12, 'the rail is there at once');
+        await pause(2700);
+        assert.equal(await frames(), 3, 'and in its frames again');
+        const { x, y } = (await t.rail()).ticks[7];
+        await page.mouse.move(400, 200);
+        await page.mouse.move(x, y);
+        await pause(300);
+        assert.equal((await t.tickCard()).text, t.QUESTION(7));
+      }
+      // A download asks to leave as well, and the page stays: one rail all the while, then its frames.
+      await page.evaluate(() => dispatchEvent(new Event('beforeunload')));
+      await pause(100);
+      assert.deepEqual([await frames(), (await t.rail()).ticks.length], [0, 12]);
+      await pause(2700);
+      assert.deepEqual([await frames(), (await t.rail()).ticks.length], [3, 12]);
+      const left = await page.evaluate(
+        () =>
+          document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.rail').length,
+      );
+      assert.equal(left, 0, 'the one in the page is gone');
+    } finally {
+      for (const f of own.reverse()) await f();
+    }
+  },
+);
+
+test(
   'the extension switched off under an open chat: its frames go on, as main’s script did',
   { skip },
   async () => {
@@ -430,8 +450,17 @@ test(
             document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('iframe')
               .length,
         ),
-        2,
+        3,
       );
+      // No connection tells of a lost frame any more: a look every 5 s does.
+      await t.page.evaluate(() =>
+        document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.sheet').remove(),
+      );
+      await pause(6500);
+      const r = await t.rail();
+      await t.page.mouse.click(r.ticks[3].x, r.ticks[3].y);
+      await pause(2500);
+      assert.ok(Math.abs((await t.questionTop(3)) - 64) <= 3, 'a click jumps again');
     } finally {
       for (const f of own.reverse()) await f();
     }

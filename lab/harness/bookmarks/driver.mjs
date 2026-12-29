@@ -251,13 +251,7 @@ export function driver({ page, worker, shots }) {
         ?.getBoundingClientRect();
       return b && { x: b.left + b.width / 2, y: b.top + b.height / 2 };
     }, which);
-    // The pointer first, then the press, as a hand does: coming straight from a bookmark card, the
-    // rail's frame has the pointer for the first two frames (rail/frames.js).
-    if (at) {
-      await page.mouse.move(at.x, at.y);
-      await page.waitForTimeout(60);
-      await page.mouse.click(at.x, at.y);
-    }
+    if (at) await page.mouse.click(at.x, at.y);
     return !!at;
   };
   const block = (turn, k) =>

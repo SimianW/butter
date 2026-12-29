@@ -155,9 +155,6 @@ export default {
 
     // Keyboard alone: Tab into the rail, arrows to tick 7, ArrowLeft into its card.
     await toTop();
-    // A press on the page's margin: a click on a tick leaves the focus in the page, so there may be
-    // nothing to blur, and Tab would go on from that tick.
-    await page.mouse.click(5, 300);
     await page.mouse.move(700, 300);
     await page.evaluate(() => document.activeElement?.blur());
     for (let k = 0; k < 8 && !(await focused())?.cls.startsWith('tick'); k++) await page.keyboard.press('Tab');

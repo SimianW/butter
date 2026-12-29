@@ -195,6 +195,9 @@ export class FakeElement {
     const elements = new Map();
     this.shadowRoot = {
       children: [], // what a script appends: the page's frames
+      // No layout and no dynamic lookup here: nothing under a point.
+      elementFromPoint: () => null,
+      querySelectorAll: () => [],
       append(...children) {
         FakeElement.prototype.append.call(this, ...children);
       },

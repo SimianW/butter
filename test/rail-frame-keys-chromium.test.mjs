@@ -1,0 +1,270 @@
+// The keyboard after a press on the rail, with the real extension in Chromium
+// (test/helpers/rail-frame-page.mjs): as on main, a click focuses the tick, so the next key is the
+// rail's, also while the page is blocked, and never the composer's; a letter goes on to the composer
+// through the page's own type-to-focus.
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { railEval } from '../lab/harness/driver/rail.mjs';
+import { launchRail, mark, pause, sideChat, skip } from './helpers/rail-frame-page.mjs';
+
+/* global window, parent, document, getComputedStyle, getSelection, navigator -- run in the page */
+
+const deferred = [];
+let rail;
+before(async () => {
+  if (!skip) rail = await launchRail((f) => deferred.push(f));
+});
+after(async () => {
+  for (const f of deferred.reverse()) await f();
+});
+
+const Q = (n) => new RegExp(`^Fixture question ${n} `);
+async function open(options) {
+  const t = await rail.open(options);
+  const ticks = (await t.rail()).ticks;
+  const click = async (i, ms = 200) => {
+    await t.page.mouse.click(ticks[i].x, ticks[i].y);
+    await pause(ms);
+  };
+  const press = async (key, ms = 120) => {
+    await t.page.keyboard.press(key);
+    await pause(ms);
+  };
+  return { ...t, ticks, click, press, label: async () => (await t.focused())?.label ?? null };
+}
+async function draft(t, text = 'draft') {
+  await t.page.click('#composer');
+  await t.page.keyboard.type(text);
+}
+
+test(
+  'Enter right after a click jumps again and never sends the draft: at once, and page blocked',
+  { skip },
+  async () => {
+    for (let k = 0; k < 3; k++) {
+      const t = await open();
+      await draft(t);
+      await t.click(4, 0);
+      await t.press('Enter', 300);
+      assert.deepEqual(
+        [(await t.state()).sent, (await t.state()).typed],
+        [0, 'draft'],
+        `at once, ${k}`,
+      );
+      await t.page.click('#composer');
+      const { x, y } = t.ticks[7];
+      await t.page.mouse.move(x, y);
+      await pause(150);
+      const blocked = t.freeze(1400);
+      await pause(150);
+      t.mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
+      t.mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
+      await pause(400);
+      const key = t.page.keyboard.press('Enter');
+      await blocked;
+      await key;
+      await pause(1800);
+      assert.deepEqual(
+        [(await t.state()).sent, (await t.state()).typed],
+        [0, 'draft'],
+        `blocked, ${k}`,
+      );
+      assert.ok(Math.abs((await t.questionTop(7)) - 64) <= 3, 'and the click jumped');
+    }
+  },
+);
+
+test(
+  'a click takes the focus to its tick, without the keyboard’s ring; the rail’s keys go on from there',
+  { skip },
+  async () => {
+    const t = await open();
+    const ring = () =>
+      railEval(t.page, () => {
+        const a = document.querySelector('chatgpt-butter-nav').shadowRoot.activeElement;
+        return getComputedStyle(a).outlineStyle;
+      });
+    await draft(t);
+    await t.click(3);
+    assert.match(await t.label(), Q(4));
+    assert.equal(await ring(), 'none');
+    await t.press('ArrowDown');
+    assert.match(await t.label(), Q(5));
+    assert.equal(await ring(), 'solid');
+    await t.click(8, 1800);
+    assert.match(await t.label(), Q(9), 'the last clicked tick, not the one the arrows left');
+    assert.equal(await ring(), 'none');
+    await t.press('Enter', 1500);
+    assert.ok(Math.abs((await t.questionTop(8)) - 64) <= 3, 'Enter stays on question 9');
+    assert.equal((await t.state()).sent, 0);
+  },
+);
+
+test('Tab after a click on the first or last tick leaves the rail', { skip }, async () => {
+  const t = await open();
+  await t.page.evaluate(() =>
+    document.body.append(Object.assign(document.createElement('button'), { id: 'next' })),
+  );
+  await t.click(11);
+  await t.press('Tab');
+  assert.equal((await t.state()).active, 'next');
+  await t.click(0);
+  await t.press('Shift+Tab');
+  assert.equal((await t.state()).active, 'composer');
+  await t.click(5);
+  await t.press('Tab');
+  assert.match(await t.label(), Q(7));
+});
+
+test(
+  'typing on a focused tick goes to the composer whole: spaces, Enter and Backspace too',
+  { skip },
+  async () => {
+    const t = await open();
+    await t.click(4, 1500);
+    const top = await t.questionTop(4);
+    await t.page.keyboard.type('a b c');
+    await pause(300);
+    assert.deepEqual([(await t.state()).typed, (await t.state()).active], ['a b c', 'composer']);
+    // The same while the page is blocked, where nothing can move the focus until it is free.
+    await t.press('Enter');
+    assert.equal((await t.state()).sent, 1, 'the composer has the keyboard');
+    await t.click(4, 1500);
+    await t.press('ArrowDown');
+    const blocked = t.freeze(1400);
+    await pause(200);
+    const typing = (async () => {
+      await t.page.keyboard.type(' d e');
+      await t.page.keyboard.press('Backspace');
+      await t.page.keyboard.type('f');
+      await t.page.keyboard.press('Enter');
+    })();
+    await blocked;
+    await typing;
+    await pause(1500);
+    const s = await t.state();
+    assert.deepEqual([s.typed, s.active, s.sent], ['a b c d f', 'composer', 2]);
+    assert.notEqual(top, null);
+  },
+);
+
+test(
+  'Space presses the focused tick when the page does not take it for text',
+  { skip },
+  async () => {
+    const t = await open();
+    await t.page.evaluate(() => document.querySelector('#composer').remove());
+    await t.page.evaluate(() =>
+      document.addEventListener('keydown', (e) => e.stopImmediatePropagation(), { capture: true }),
+    );
+    await t.click(2, 1500);
+    await t.press('ArrowDown');
+    await t.press('Space', 2000);
+    assert.ok(Math.abs((await t.questionTop(3)) - 64) <= 3);
+    assert.match(await t.label(), Q(4));
+  },
+);
+
+test('a key the page has no use for leaves the rail its keys', { skip }, async () => {
+  const t = await open();
+  await draft(t);
+  await t.click(4);
+  await t.press('Backspace');
+  await t.press('F2');
+  await t.press('ArrowUp');
+  assert.match(await t.label(), Q(4));
+  assert.equal((await t.state()).typed, 'draft');
+});
+
+test('two rails: the arrows go on in the one clicked last', { skip }, async () => {
+  const t = await open();
+  await t.page.evaluate(sideChat);
+  await pause(1600);
+  const at = (side) =>
+    railEval(
+      t.page,
+      (side) => {
+        const r = document
+          .querySelector(`chatgpt-butter-nav${side && parent === window ? '[data-side-chat]' : ''}`)
+          .shadowRoot.querySelectorAll('.tick')[1];
+        const { right, top, height } = r.getBoundingClientRect();
+        return { x: right - 6, y: top + height / 2 };
+      },
+      side,
+      { side },
+    );
+  const label = (side) =>
+    railEval(
+      t.page,
+      (side) =>
+        document.hasFocus() &&
+        document
+          .querySelector(`chatgpt-butter-nav${side && parent === window ? '[data-side-chat]' : ''}`)
+          .shadowRoot.activeElement?.getAttribute('aria-label'),
+      side,
+      { side },
+    );
+  for (const side of [false, true]) {
+    const { x, y } = await at(side);
+    await t.page.mouse.move(400, 100);
+    await t.page.mouse.click(x, y);
+    await pause(700);
+  }
+  await t.press('ArrowDown', 300);
+  assert.equal(await label(true), 'Side 2');
+  assert.ok(!(await label(false)));
+});
+
+test(
+  'a selection in the chat stays through a click on a tick, and Ctrl+C still copies it',
+  { skip },
+  async () => {
+    const t = await open();
+    const text = await t.page.evaluate(() => {
+      getSelection().selectAllChildren(document.querySelector('[data-markdown-text-style] p'));
+      return getSelection().toString();
+    });
+    await t.context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+      origin: 'https://chatgpt.com',
+    });
+    await t.click(1, 400);
+    assert.equal((await t.state()).selected, text);
+    await t.press('Control+c', 300);
+    await t.page.click('#composer');
+    assert.equal(await t.page.evaluate(() => navigator.clipboard.readText()), text);
+  },
+);
+
+test(
+  'a click on a bookmark row is the row’s alone: nothing under the card hears of it',
+  { skip },
+  async () => {
+    const t = await open({ store: [mark(4, 2)], dots: 1 });
+    await t.page.evaluate(() => {
+      const under = Object.assign(document.createElement('button'), { id: 'under' });
+      under.style.cssText =
+        'position:fixed;right:60px;top:200px;width:350px;height:500px;z-index:10';
+      document.body.append(under);
+      globalThis.heard = [];
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+        document.addEventListener(
+          type,
+          (e) => globalThis.heard.push(`${type} ${e.target.id || e.target.localName}`),
+          true,
+        );
+    });
+    await t.hoverTick(4);
+    const { rows } = await t.ontoRow(0);
+    await t.page.evaluate(() => globalThis.heard.splice(0));
+    await t.page.mouse.click(rows[0].x - 40, rows[0].y);
+    await pause(400);
+    assert.deepEqual(
+      await t.page.evaluate(() => globalThis.heard),
+      ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].map(
+        (x) => `${x} chatgpt-butter-nav`,
+      ),
+    );
+    await pause(2000);
+    assert.ok(Math.abs((await t.block(4, 2)).fromTop - 64) <= 3, 'and the row jumped');
+  },
+);

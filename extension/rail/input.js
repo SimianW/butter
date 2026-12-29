@@ -5,7 +5,16 @@
 // half dispatches it again on the rail's host (`replay`). Not the pointer's moves, and not the keys the
 // rail itself used.
 (() => {
-  const POINTER = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'];
+  const POINTER = [
+    'pointerdown',
+    'mousedown',
+    'pointerup',
+    'mouseup',
+    'click',
+    'auxclick',
+    'contextmenu',
+  ];
+  const MOUSE = ['mousedown', 'mouseup'];
   const KEYS = ['keydown', 'keyup'];
   const FLAGS = ['ctrlKey', 'shiftKey', 'altKey', 'metaKey'];
   const FIELDS = {
@@ -18,30 +27,32 @@
       if (e[name] !== undefined) out[name] = e[name];
     return out;
   };
-  // Dispatches the packed event on `host`; for a letter typed on the rail, puts it where the page's own
-  // listener then moved the focus, as the browser does when the key goes down in the page.
-  const replay = (host, { type, ...init }) => {
+  // The editing command a chord stands for that works on the page's selection, or null.
+  const command = (e) =>
+    e.type === 'keydown' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey
+      ? ({ c: 'copy', a: 'selectAll' }[e.key.toLowerCase()] ?? null)
+      : null;
+  // What a key does by itself in a text field, which a scripted event leaves out.
+  const EDITS = { Backspace: 'delete', Delete: 'forwardDelete', Enter: 'insertParagraph' };
+  const editable = (el) =>
+    !!el && (el.isContentEditable || /^(textarea|input)$/.test(el.localName));
+  // Dispatches the packed event: a press on `host`; a key there too, or, when it was struck `after`
+  // another whose answer was still out, wherever that one took the focus. Then does what the browser
+  // does with the key where the focus is now: a letter typed on a tick lands in the composer when the
+  // page's own listener focuses it.
+  const replay = (host, { type, ...init }, after = false) => {
     Object.assign(init, { bubbles: true, cancelable: true, composed: true });
-    const Kind = KEYS.includes(type)
-      ? KeyboardEvent
-      : type.startsWith('pointer') || type === 'click'
-        ? PointerEvent
-        : MouseEvent;
-    const went = host.dispatchEvent(new Kind(type, init));
-    if (type !== 'keydown' || !went || [...init.key].length !== 1) return;
-    if (init.ctrlKey || init.altKey || init.metaKey) return;
-    const at = document.activeElement;
-    if (at?.isContentEditable || /^(textarea|input)$/.test(at?.localName))
-      document.execCommand('insertText', false, init.key);
+    const key = KEYS.includes(type);
+    const Kind = key ? KeyboardEvent : MOUSE.includes(type) ? MouseEvent : PointerEvent;
+    const focused = document.activeElement,
+      moved = key && after && focused && focused !== document.body && focused !== host;
+    const went = (moved ? focused : host).dispatchEvent(new Kind(type, init));
+    if (type !== 'keydown' || !went) return;
+    const act = command({ type, ...init });
+    if (act) return void document.execCommand(act);
+    if (init.ctrlKey || init.altKey || init.metaKey || !editable(document.activeElement)) return;
+    if ([...init.key].length === 1) document.execCommand('insertText', false, init.key);
+    else if (moved && EDITS[init.key]) document.execCommand(EDITS[init.key]);
   };
-  // The same for a press in the frame beside the card, on what the page has under that point.
-  const under = (host, event) => {
-    const at = (root) => root.elementFromPoint(event.clientX, event.clientY);
-    let el = at(document);
-    while (el?.shadowRoot && at(el.shadowRoot) && at(el.shadowRoot) !== el) el = at(el.shadowRoot);
-    if (event.type === 'mousedown')
-      el?.closest('[contenteditable="true"], textarea, input')?.focus();
-    replay(el ?? host, event);
-  };
-  globalThis.ButterRailInput = { POINTER, KEYS, pack, replay, under };
+  globalThis.ButterRailInput = { POINTER, KEYS, pack, command, replay };
 })();

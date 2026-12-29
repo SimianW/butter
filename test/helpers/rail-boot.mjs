@@ -112,6 +112,7 @@ export function setup({
     addEventListener: window.addEventListener.bind(window),
     removeEventListener: window.removeEventListener.bind(window),
     setInterval: (callback) => intervals.push(callback),
+    clearInterval() {},
     ...(trace ? { __butterRailTrace: trace } : {}),
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });

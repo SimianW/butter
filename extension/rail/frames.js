@@ -1,64 +1,80 @@
 // Isolated world. Where the rail's view runs (`ButterRailFrames`), for rail/rail.js. The host in
-// ChatGPT's page holds two transparent frames of the extension:
+// ChatGPT's page holds three transparent frames of the extension:
 // - the rail frame (rail/frame.html), a strip as high as the window at the rail's side of the chat, wide
-//   enough for the widest card and its shadow. It draws the whole rail and never takes the pointer,
-//   except while a card with bookmark rows shows;
-// - the pointer sheet (rail/sheet.html), exactly the rail's box, above it, which takes the pointer.
-// Both run in the extension's process and talk over a port of their own, so a hover needs nothing of the
+//   enough for the widest card and its shadow. It draws the whole rail and never takes the pointer;
+// - two pointer sheets above it (rail/sheet.html), which do: one exactly over the rail, and one exactly
+//   over the card while that has bookmark rows. All around them the pointer is the chat's.
+// They run in the extension's process and talk over ports of their own, so a hover needs nothing of the
 // page, which may be blocked. This module gives the frames their ports (rail/hello.js), places them,
-// passes the pointer to the card and back, and gives the page the input it would have had
-// (rail/input.js).
-// A click on the rail leaves the keyboard focus in the page. The rail's keys still work on the clicked
-// tick right after it, as they do when a click focuses the tick: the next such key goes to the frame.
+// and gives the page the input it would have had (rail/input.js).
+// Once up, all are watched, the sheets through the rail frame (`ping`): a visible rail whose sheet is gone would
+// take no clicks. A frame that loads afresh (moved in the page, or "Reload frame") starts all again.
+// Chrome does not keep a page that holds an extension's frame for Back and Forward (bfcache), so a
+// draft in it would be lost. When the page may be left (`beforeunload`; at `pagehide` it is too late),
+// the view moves into the page and the frames go; they come back if the page stays, or is shown again.
 // When the frames can't be used (there is no extension page to load, as in an incognito tab, they do
-// not answer within WAIT ms, or their process is gone), the view is drawn in the page instead, over the same messages.
+// not answer within WAIT ms, or their process is gone), the view is drawn in the page instead, over the
+// same messages.
 (() => {
-  const WAIT = 3000; // ms for the frames to say hello
+  const WAIT = 3000, // ms for the frames to say hello
+    ANSWER = 600, // and to answer a ping
+    STAY = 2000, // after which a page that was to be left has stayed
+    ORPHAN = 5000; // between pings once no connection can tell of a frame's end
+  const STARTS = 4; // pairs of frames to try in a page's life
   const CARD_W = 320, // the widest card (.card in rail/style.js)
     SHADOW = 48; // px beside the rail and the card that their shadows need at most
   const CSS = `
     iframe { position: fixed; border: 0; background: transparent; color-scheme: light; pointer-events: none; }
     .frame { top: 0; height: 100vh; }
-    :host([data-on]) .frame.takes, :host([data-on]) .sheet { pointer-events: auto; }
+    :host([data-on]) .sheet.up { pointer-events: auto; }
     :host([data-drag]) iframe { pointer-events: none !important; }`;
-  const RAIL_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'Enter', ' ', 'Tab'];
   let slots = 0; // the frames of this tab's rails, by their URL's hash
 
   // `host`, `root`: the rail's host in the page and its shadow root. `connect(port)`: the view is up;
   // the page half's facts and messages go to `port`. `hear(message)`: one of the view's intents.
-  // `holds(id)`: whether the stop `id` (a question, or EARLIER) has a bookmark card.
-  function ButterRailFrames({ host, root, connect, hear, holds }) {
-    const { RAIL_W, EARLIER } = globalThis.ButterRailModel,
+  function ButterRailFrames({ host, root, connect, hear }) {
+    const { RAIL_W } = globalThis.ButterRailModel,
       { isReaderInput } = globalThis.ButterLeaveGesture;
-    let frame = null, // the rail frame, or null once the view is in the page
-      sheet = null,
-      port = null,
+    let frame = null, // the rail frame, or null without one
+      sheets = null, // { rail, card }
+      up = false, // all have answered: the view is in the frame
+      inPage = null, // the view in the page, while it is there
+      port = null, // the view's
       timer = 0, // waits for the frames' hello, or for an answer to a ping
-      card = null, // the card that takes the pointer: { n, box }
-      over = null, // whether the page last saw the pointer on it; null: the frames have the pointer
-      stop = null; // the stop last clicked with the pointer, while its keys are the rail's
+      card = null, // the bookmark card: { n, box }
+      over = null; // whether the page last saw the pointer on it; null: the frames have the pointer
 
-    // ---- The pointer on a bookmark card.
+    // ---- The pointer on a bookmark card before its sheet is there, as while the page was busy.
     // When the pointer came to a frame, on the machine's clock. The page hears of its last moves before
     // that afterwards, in its next frame or once it is no longer busy: they say nothing of now.
     let came = 0;
     const late = (e) => performance.timeOrigin + e.timeStamp <= came + 1;
-    const takes = (on) => frame?.classList.toggle('takes', on);
     const onCard = (e) => {
       if (late(e)) return;
       const { left, right, top, bottom } = card.box,
         now = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
-      if (now) takes(true);
       if (now === over) return;
       over = now;
       port.postMessage({ type: 'card', n: card.n, over });
     };
-    const cardAt = ({ n, box, pointing }) => {
+    const put = (el, css) => {
+      for (const [name, px] of Object.entries(css))
+        if (el.style[name] !== `${px}px`) el.style[name] = `${px}px`;
+    };
+    const cardAt = ({ n, box }) => {
       const was = !!card;
       card = box && { n, box };
       over = null;
-      if (!box) takes(false);
-      else if (pointing) takes(true);
+      if (up) {
+        sheets.card.classList.toggle('up', !!box);
+        if (box)
+          put(sheets.card, {
+            left: box.left,
+            top: box.top,
+            width: box.right - box.left,
+            height: box.bottom - box.top,
+          });
+      }
       if (was !== !!box)
         (box ? addEventListener : removeEventListener)('pointermove', onCard, { capture: true });
       port.postMessage({ type: 'card', n });
@@ -73,15 +89,7 @@
       visit = 0;
     };
     const own = {
-      pong() {
-        clearTimeout(timer);
-        timer = 0;
-      },
       card: cardAt,
-      out() {
-        takes(false);
-        over = null;
-      },
       reach(m) {
         over = null;
         came = m.at ?? 0;
@@ -89,37 +97,17 @@
         visit = m.visit ?? visit;
         hear(m);
       },
-      input({ event, beside }) {
-        if (!beside) return ButterRailInput.replay(host, event);
-        own.out();
-        ButterRailInput.under(host, event);
+      input({ event, n, after }) {
+        ButterRailInput.replay(host, event, after);
+        if (n) port.postMessage({ type: 'typed', n, moved: document.activeElement !== host });
       },
     };
 
-    // ---- Keys in the page: Escape puts the three dots' card away; the rail's keys after a click on it.
-    const key = (e) => {
-      if (!frame || !port || !isReaderInput(e)) return;
-      if (e.key === 'Escape') return port.postMessage({ type: 'escape' });
-      if (stop == null || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
-      const id = stop;
-      if (!RAIL_KEYS.includes(e.key) || e.ctrlKey || e.altKey || e.metaKey) stop = null;
-      else if (e.key !== 'ArrowLeft' || holds(id)) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (e.key !== 'Enter' && e.key !== ' ') {
-          stop = null; // the frame has the focus from here on
-          frame.focus();
-        }
-        port.postMessage({ type: 'key', key: e.key, back: e.shiftKey, id });
-      }
+    // Escape in the page puts the three dots' card away.
+    const escape = (e) => {
+      if (up && e.key === 'Escape' && isReaderInput(e)) port.postMessage({ type: 'escape' });
     };
-    addEventListener('keydown', key, { capture: true });
-    // Until the reader presses elsewhere, or the focus moves in the page.
-    const elsewhere = (e) => {
-      if (isReaderInput(e)) stop = null;
-    };
-    for (const type of ['pointerdown', 'focusin'])
-      addEventListener(type, elsewhere, { capture: true });
+    addEventListener('keydown', escape, { capture: true });
 
     // A file or text dragged over the page passes the frames by, to ChatGPT's own drop target.
     const drag = (on) => (e) => {
@@ -129,109 +117,181 @@
     for (const type of ['dragleave', 'drop', 'dragend'])
       addEventListener(type, drag(false), { capture: true });
 
-    const listen = (p, then) => {
+    const listen = (p, more = {}) => {
       port = p;
-      p.onmessage = ({ data }) => {
-        if ((data.type === 'go' || data.type === 'earlier') && data.pointer)
-          stop = data.type === 'go' ? data.id : EARLIER;
-        (own[data.type] ?? hear)(data);
-      };
-      then(p);
+      p.onmessage = ({ data }) => (more[data.type] ?? own[data.type] ?? hear)(data);
     };
-
-    // A frame's connection ended. Its process is gone (Chrome then paints a grey box over the chat), or
-    // the extension was reloaded or switched off, which leaves the frames running: ask the view.
-    const check = () => {
-      if (!frame || timer) return;
-      port?.postMessage({ type: 'ping' });
+    const wait = (ms, then) => {
+      clearTimeout(timer);
       // Two turns, as a busy page may have the answer still in its queue.
-      timer = setTimeout(() => (timer = setTimeout(local, 50)), 150);
+      timer = setTimeout(() => (timer = setTimeout(then, 100)), ms);
+    };
+    // Takes the frames away, and with them what they had of the pointer.
+    const clear = () => {
+      stop();
+      clearTimeout(timer);
+      removeEventListener('pointermove', onCard, { capture: true });
+      removeEventListener('pointermove', away, { capture: true });
+      for (const el of [frame, ...Object.values(sheets ?? {})]) el?.remove();
+      frame = sheets = card = null;
+      up = false;
+      visit = 0;
     };
 
     // ---- The view in the page.
     const local = () => {
-      clearTimeout(timer);
-      removeEventListener('pointermove', onCard, { capture: true });
-      frame?.remove();
-      sheet?.remove();
-      frame = sheet = card = stop = null;
+      clear();
+      if (inPage) return;
       const { port1, port2 } = new MessageChannel();
-      ButterRailView({ host, root, port: port2 });
-      listen(port1, connect);
+      inPage = ButterRailView({ host, root, port: port2 });
+      listen(port1);
+      connect(port1);
     };
 
     // ---- The view in the frames.
-    const framed = (url) => {
+    let stop = () => {}, // forgets the frames there are
+      starts = 0,
+      last = null, // where the frames were placed last
+      edge = 0;
+    const framed = () => {
+      let url;
+      try {
+        url = (file) => chrome.runtime.getURL(file);
+        if (new URL(url('')).protocol !== 'chrome-extension:') return local();
+        // An incognito tab has no process for a page of an extension that spans all.
+        if (chrome.extension?.inIncognitoContext || ++starts > STARTS) return local();
+      } catch {
+        return local(); // no extension, or one reloaded since this page opened
+      }
       const { port1: page, port2: view } = new MessageChannel(),
-        { port1: toSheet, port2: fromSheet } = new MessageChannel();
+        toRail = new MessageChannel(), // the rail frame's ports to the sheets
+        toCard = new MessageChannel();
+      const { origin } = new URL(url('')); // the extension's own: a frame navigated elsewhere hears nothing
+      let pings = 0, // how often the frames were asked
+        fresh = false; // a frame said hello again, as another document
+      const links = new Set(); // the frames' connections
+      // Is each frame there? The page asks the rail frame, which asks the sheet.
+      const check = () => {
+        if (!up) return;
+        wait(ANSWER, lost);
+        page.postMessage({ type: 'ping', n: ++pings });
+      };
+      // A frame that did not answer: begin again if another document came up in it, else do without.
+      const lost = () => {
+        if (!fresh) return local();
+        clear();
+        framed();
+      };
+      const pong = (m) => {
+        if (m.n !== pings) return; // to an earlier question
+        clearTimeout(timer);
+        timer = 0;
+        fresh = false;
+        if (!up) {
+          up = true;
+          sheets.rail.classList.add('up');
+          inPage?.end();
+          inPage = null;
+          listen(page, { pong });
+          connect(page);
+        }
+      };
       const make = (name, file, ports) => {
         const el = document.createElement('iframe'),
           slot = `${name}${++slots}`;
-        el.className = name;
+        el.className = file === 'rail/frame.html' ? 'frame' : `sheet over-${name}`;
         el.src = `${url(file)}#${slot}`;
+        el.addEventListener('load', check);
         root.append(el);
-        return { el, slot, ports };
+        return { el, slot, ports, token: null };
       };
-      const both = [
-        make('frame', 'rail/frame.html', [view, toSheet]),
-        make('sheet', 'rail/sheet.html', [fromSheet]),
-      ];
-      [frame, sheet] = both.map((x) => x.el);
-      frame.setAttribute('aria-label', 'Butter');
-      sheet.setAttribute('aria-hidden', 'true');
-      sheet.tabIndex = -1;
-      const { origin } = new URL(url('')); // the extension's own: a frame navigated elsewhere hears nothing
-      const hello = (m, connection) => {
-        const at = both.find((x) => x.slot === m.slot);
-        if (!at || !frame) return;
-        connection.onDisconnect.addListener(check);
-        if (!at.ports) return; // it connected again
-        at.el.contentWindow.postMessage({ token: m.token }, origin, at.ports);
-        at.ports = null;
-        if (both.some((x) => x.ports)) return;
-        clearTimeout(timer);
-        timer = 0;
-        listen(page, connect);
+      const hello = ({ slot, token }, connection) => {
+        const at = all.find((x) => x.slot === slot);
+        if (!at) return;
+        // Another document in the frame, which has no port; or one of the page's own making with the
+        // frame's address, which gets nothing. The frame's own answer tells.
+        if (at.token && at.token !== token) {
+          fresh = true;
+          return check();
+        }
+        links.add(connection);
+        connection.onDisconnect.addListener(() => {
+          links.delete(connection);
+          // Its process is gone (Chrome then paints a grey box over the chat), or the extension was
+          // reloaded or switched off, which leaves the frames running.
+          check();
+        });
+        if (at.token) return; // it connected again
+        at.token = token;
+        at.el.contentWindow.postMessage({ token }, origin, at.ports);
+        if (all.some((x) => !x.token)) return;
+        page.onmessage = ({ data }) => data.type === 'pong' && pong(data);
+        wait(ANSWER, lost);
+        page.postMessage({ type: 'ping', n: ++pings });
       };
       const connected = (connection) => {
         if (connection.name === 'butter-rail') connection.onMessage.addListener(hello);
       };
+      // A frame taken out says nothing. And once the extension was reloaded or switched off, which
+      // leaves the frames running, this script hears of no connection any more.
+      const kept = new MutationObserver(check);
+      const orphan = setInterval(() => {
+        if (!timer && (links.size < all.length || !chrome.runtime?.id)) check();
+      }, ORPHAN);
+      stop = () => {
+        kept.disconnect();
+        clearInterval(orphan);
+        all.length = 0;
+        page.onmessage = null;
+        try {
+          chrome.runtime.onConnect.removeListener(connected);
+        } catch {
+          // the extension is gone, and its events with it
+        }
+        stop = () => {};
+      };
+      const all = [];
+      all.push(make('frame', 'rail/frame.html', [view, toRail.port1, toCard.port1]));
+      all.push(make('rail', 'rail/sheet.html', [toRail.port2]));
+      all.push(make('card', 'rail/sheet.html', [toCard.port2]));
+      frame = all[0].el;
+      sheets = { rail: all[1].el, card: all[2].el };
+      frame.setAttribute('aria-label', 'Butter');
+      for (const el of Object.values(sheets)) {
+        el.setAttribute('aria-hidden', 'true');
+        el.tabIndex = -1;
+      }
+      kept.observe(root, { childList: true });
+      if (last) place(...last);
       chrome.runtime.onConnect.addListener(connected);
-      // A page busy since the start may have the hello still in its queue: look once more.
-      const late = () => both.some((x) => x.ports) && local();
-      timer = setTimeout(() => (timer = setTimeout(late, 500)), WAIT);
+      wait(WAIT, local);
     };
 
+    // The rail's seat (rail/model.js `seat`) at pixel ratio `dpr`: puts the frames there, on whole
+    // device pixels.
+    const place = (seat, dpr) => {
+      last = [seat, dpr];
+      const { y, height, right } = seat;
+      if (!frame) return;
+      edge = right > SHADOW ? Math.floor((right - SHADOW) * dpr) / dpr : 0;
+      const width = right - edge + RAIL_W + 8 + CARD_W + SHADOW;
+      put(frame, { right: edge, width: Math.ceil(width * dpr) / dpr });
+      put(sheets.rail, { right, top: y, width: RAIL_W, height });
+    };
+
+    addEventListener('beforeunload', () => {
+      if (!frame) return;
+      local();
+      starts = 0;
+      timer = setTimeout(framed, STAY);
+    });
+
     return {
-      start() {
-        let url = null;
-        try {
-          url = (file) => chrome.runtime.getURL(file);
-          if (new URL(url('rail/frame.html')).protocol !== 'chrome-extension:') url = null;
-          // An incognito tab has no process for a page of an extension that spans both.
-          if (chrome.extension?.inIncognitoContext) url = null;
-        } catch {
-          url = null; // no extension, or one reloaded since this page opened
-        }
-        if (url) framed(url);
-        else local();
-      },
-      // The rail's seat (rail/model.js `seat`) at pixel ratio `dpr`: puts the frames there, on whole
-      // device pixels, and returns how far the rail frame's right edge is from the window's.
-      place({ y, height, right }, dpr) {
-        if (!frame) return 0;
-        const edge = right > SHADOW ? Math.floor((right - SHADOW) * dpr) / dpr : 0,
-          width = right - edge + RAIL_W + 8 + CARD_W + SHADOW;
-        const set = (el, css) => {
-          for (const [name, px] of Object.entries(css))
-            if (el.style[name] !== `${px}px`) el.style[name] = `${px}px`;
-        };
-        set(frame, { right: edge, width: Math.ceil(width * dpr) / dpr });
-        set(sheet, { right, top: y, width: RAIL_W, height });
-        return edge;
-      },
-      get framed() {
-        return !!frame;
+      start: framed,
+      place,
+      // How far the view's right edge is from the window's: the rail frame's, or none in the page.
+      get edge() {
+        return up ? edge : 0;
       },
     };
   }

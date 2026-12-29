@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <title>Butter</title>
     <style>
-      /* Exactly the rail's box, transparent; the ticks and the three dots fill it but for the rail's
-         padding (rail/model.js PAD, rail/style.js .rail). color-scheme: see rail/frame.html. */
+      /* Transparent, exactly over the rail (#rail…) or its bookmark card (#card…); see rail/sheet.js.
+         color-scheme: see rail/frame.html. */
       html {
         color-scheme: light;
         background: transparent;
@@ -13,14 +13,31 @@
       }
       body {
         margin: 0;
+      }
+      /* The ticks and the three dots fill the rail but for its padding (rail/model.js PAD,
+         rail/style.js .rail). */
+      #ticks {
         position: fixed;
         inset: 10px 6px;
         cursor: pointer;
       }
+      /* Over the card's list of rows: scrolls in its place, unseen. */
+      #rows {
+        position: fixed;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        opacity: 0;
+      }
+      [hidden] {
+        display: none;
+      }
     </style>
     <script src="hello.js"></script>
     <script src="input.js"></script>
-    <script src="sheet.js"></script>
   </head>
-  <body></body>
+  <body>
+    <div id="ticks" hidden></div>
+    <div id="rows" hidden><div></div></div>
+    <script src="sheet.js"></script>
+  </body>
 </html>

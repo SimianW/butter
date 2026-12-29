@@ -34,12 +34,29 @@ const composer = () => {
   });
 };
 
-export async function launchRail(defer, args = []) {
+// Opens a side chat of three questions beside the chat; runs in the page.
+export const sideChat = () => {
+  document.querySelector('.thread-scroll-container').style.width = '700px';
+  const panel = document.createElement('div');
+  panel.setAttribute('data-work-side-chat', 'true');
+  panel.style.cssText = 'position:fixed;left:700px;right:0;top:0;bottom:0;background:#fff';
+  panel.innerHTML = `<div class="thread-scroll-container" style="height:100vh">${[0, 1, 2]
+    .map(
+      (i) =>
+        `<article data-turn-key="side${i}" style="height:500px"><div data-user-message-bubble>Side ${i}</div></article>`,
+    )
+    .join('')}</div>`;
+  document.body.append(panel);
+};
+
+// `launch`: the browser's launcher (lab/harness/runner/chromium.mjs).
+export async function launchRail(defer, args = [], launch = undefined) {
   const lab = await launchBookmarks({
     markup: 'live',
     shots: '/tmp/butter-rail-frame',
     defer,
     args,
+    launch,
   });
   // A chat opened as a scenario of the lab declares it (`scene`, `settings`, `store`). `rows`: how
   // many bookmark dots to wait for.

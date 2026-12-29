@@ -1,0 +1,66 @@
+// Rail frame. The bookmark card's side of its pointer sheet (`ButterRailOverCard`): the frame itself
+// never takes the pointer, so what the sheet over the card says (rail/sheet.js, `port`) is done to the
+// card here, in `root`, the rail's shadow root. CSS sees no hover: the row and the button under the
+// pointer get the class `over`. A click goes to the button under it. The sheet scrolls in place of the
+// card's list of rows, and is told where that is (`lay`).
+// rail/view.js calls it; rail/frame.js makes it. test/rail-frame-motion-chromium.test.mjs drives it.
+(() => {
+  function ButterRailOverCard(root, port) {
+    const list = () => root.querySelector('.bmc .rows');
+    let spot = null; // where the pointer is on the card, in the frame; null: not on it
+    const point = () => {
+      const el = spot && root.elementFromPoint(spot.x, spot.y),
+        under = ['.it', '.x'].map((s) => el?.closest(s) ?? null);
+      for (const was of root.querySelectorAll('.bmc .over'))
+        if (!under.includes(was)) was.classList.remove('over');
+      for (const now of under) now?.classList.add('over');
+      const cursor = el?.closest('button') ? 'pointer' : 'default';
+      port.postMessage({ type: 'cursor', cursor });
+      return el;
+    };
+    return {
+      // The card shows at `box` with its rows as they are now, or doesn't take the pointer (null).
+      lay(box) {
+        const rows = box && list();
+        const say = () =>
+          port.postMessage({
+            type: 'rows',
+            box: rows && {
+              left: rows.offsetLeft + 1, // the card's border
+              top: rows.offsetTop + 1,
+              width: rows.offsetWidth,
+              height: rows.offsetHeight,
+            },
+            full: rows?.scrollHeight,
+            top: rows?.scrollTop,
+          });
+        say();
+        if (rows) rows.onscroll = say; // the keyboard scrolls it too
+        if (!box) spot = null;
+        point();
+      },
+      // The pointer is elsewhere; whether it was on the card.
+      leave() {
+        const was = !!spot;
+        spot = null;
+        if (was) point();
+        return was;
+      },
+      // The pointer is at (x, y) in the frame.
+      move(x, y) {
+        spot = { x, y };
+        point();
+      },
+      click() {
+        const init = { detail: 1, bubbles: true, cancelable: true, composed: true };
+        point()?.closest('button')?.dispatchEvent(new MouseEvent('click', init));
+      },
+      scroll(top) {
+        const rows = list();
+        if (rows) rows.scrollTop = top;
+        point();
+      },
+    };
+  }
+  globalThis.ButterRailOverCard = ButterRailOverCard;
+})();

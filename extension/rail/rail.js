@@ -189,14 +189,13 @@
       host,
       root,
       connect(port) {
-        if (!frames.framed) edge = 0; // the view is in the page
+        edge = frames.edge;
         link.connect(port);
       },
       hear: (m) => {
         intents[m.type]?.(m);
         link.publish();
       },
-      holds: (id) => !!model.mark(id),
     });
     frames.start();
   };
@@ -365,7 +364,8 @@
     view = { vw: innerWidth, dpr: devicePixelRatio };
     const seat = model.seat(view.vw, view.dpr);
     for (const [name, value] of seat.trip) host.style.setProperty(name, value);
-    edge = frames.place(seat, view.dpr);
+    frames.place(seat, view.dpr);
+    edge = frames.edge;
     host.setAttribute('data-on', '');
     kick();
   };

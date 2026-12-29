@@ -94,6 +94,11 @@ export function fakeFrames(globals) {
     el.window = new FakeElement();
     el.document.createElement = (tag) => new FakeElement(tag);
     el.document.body = new FakeElement('body');
+    const byId = new Map(); // a sheet's own two elements
+    el.document.getElementById = (id) => {
+      if (!byId.has(id)) byId.set(id, new FakeElement()).get(id).append(new FakeElement());
+      return byId.get(id);
+    };
     el.document.documentElement = new FakeElement('html');
     el.contentWindow = {
       postMessage: (data, origin, ports) => {
@@ -145,8 +150,9 @@ export const viewOf = (host) => {
   const frame = host?.shadowRoot?.children.find((el) => el.className === 'frame');
   return frame ? frame.document.body.children[0] : host;
 };
-// The pointer sheet over that rail: its element, with `document` and `window`.
-export const sheetOf = (host) => host.shadowRoot.children.find((el) => el.className === 'sheet');
+// The pointer sheet over that rail, or over its bookmark card (`card`): its element, with `document` and `window`.
+export const sheetOf = (host, over = 'rail') =>
+  host.shadowRoot.children.find((el) => el.className === `sheet over-${over}`);
 // How far that rail sits from the window's right edge, in px: the frame's edge, and the rail's in it.
 export const insetOf = (host) => {
   const frame = host.shadowRoot.children.find((el) => el.className === 'frame');

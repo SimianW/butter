@@ -15,7 +15,7 @@ after(async () => {
   for (const f of deferred.reverse()) await f();
 });
 
-/* global document, addEventListener -- run in the page */
+/* global document, addEventListener, getComputedStyle -- run in the page */
 
 const BLOCK = 1500;
 
@@ -130,7 +130,7 @@ test('a bookmark card takes the pointer; beside it the chat does', { skip }, asy
 });
 
 test(
-  'a press beside the card before the page has let the pointer through is not lost',
+  'beside a bookmark card the pointer is the chat’s at once: its scrollbar, and a quick click',
   { skip },
   async () => {
     const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
@@ -139,25 +139,100 @@ test(
     const { rect } = await t.ontoRow(0);
     await page.evaluate(
       ([x, y]) => {
-        const b = Object.assign(document.createElement('button'), {
-          id: 'under',
-          textContent: 'under',
-        });
+        const b = Object.assign(document.createElement('button'), { id: 'under' });
         b.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:80px;height:30px;z-index:3`;
-        b.onclick = () => (globalThis.pressed = (globalThis.pressed ?? 0) + 1);
+        globalThis.pressed = [];
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+          b.addEventListener(type, (e) => globalThis.pressed.push(`${type} ${e.isTrusted}`));
         document.body.append(b);
       },
       [rect.x + 20, rect.y + rect.h + 20],
     );
-    const blocked = t.freeze(600);
+    await pause(100);
+    await page.mouse.move(rect.x + 50, rect.y + rect.h + 30);
+    await page.mouse.down();
+    await pause(40);
+    await page.mouse.up();
+    assert.deepEqual(
+      await page.evaluate(() => globalThis.pressed),
+      ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].map((x) => `${x} true`),
+    );
+    // From the tick, whose card is open again, straight onto the scrollbar, and drag it.
+    await t.hoverTick(6);
+    assert.equal((await t.tickCard()).shown, true);
+    const scroller = () =>
+      page.evaluate(() => {
+        const s = document.querySelector('.thread-scroll-container');
+        return {
+          top: s.scrollTop,
+          bar: s.offsetWidth - s.clientWidth,
+          right: s.getBoundingClientRect().right,
+        };
+      });
+    const s = await scroller();
+    if (!s.bar) return; // overlay scrollbars
+    await page.mouse.move(s.right - s.bar / 2, 30);
+    await page.mouse.down();
+    for (let y = 40; y <= 130; y += 10) await page.mouse.move(s.right - s.bar / 2, y);
+    await page.mouse.up();
     await pause(150);
-    const [x, y] = [rect.x + 50, rect.y + rect.h + 30];
-    t.mouse('mouseMoved', x, y);
-    t.mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
-    t.mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
-    await blocked;
-    await pause(200);
-    assert.equal(await page.evaluate(() => globalThis.pressed), 1);
+    assert.ok((await scroller()).top - s.top > 300, 'the chat scrolled');
+  },
+);
+
+test(
+  'a card’s rows under the pointer: hover, cursor, wheel, and none of it left once the card went',
+  { skip },
+  async () => {
+    const t = await rail.open({ store: [0, 2, 3, 4, 5, 6, 7].map((k) => mark(6, k)), dots: 1 });
+    const { page } = t;
+    const sheet = page.frames().find((f) => f.url().includes('/rail/sheet.html#card'));
+    const cursor = () => sheet.evaluate(() => getComputedStyle(document.documentElement).cursor);
+    const shown = async () => (await t.tickCard()).rows.map((r) => r.xShown);
+    await t.hoverTick(6);
+    const c = await t.ontoRow(1);
+    assert.deepEqual([(await shown()).indexOf(true), await cursor()], [1, 'pointer']);
+    // The wheel moves the rows under a resting pointer: the row under it now has the hover.
+    await page.mouse.wheel(0, c.rows[0].h * 1.02);
+    await pause(400);
+    assert.equal((await shown()).indexOf(true), 2);
+    await page.mouse.move(c.rect.x + 60, c.rect.y + 12);
+    await pause(100);
+    assert.deepEqual([(await shown()).includes(true), await cursor()], [false, 'default']);
+    // A row's click closes the card; opened again from the tick, no row is hovered.
+    await t.ontoRow(1);
+    const { rows } = await t.tickCard();
+    await page.mouse.click(rows[2].x - 40, rows[2].y);
+    await pause(2500);
+    await t.hoverTick(6);
+    const again = await t.tickCard();
+    assert.deepEqual([again.shown, again.rows.some((r) => r.xShown)], [true, false]);
+  },
+);
+
+test(
+  'the rail switched off and on under a resting pointer: its background comes back',
+  { skip },
+  async () => {
+    const t = await rail.open();
+    const { x, y } = (await t.rail()).ticks[5];
+    await t.page.mouse.move(x, y);
+    await pause(400);
+    const pill = () =>
+      t.view.evaluate(
+        () =>
+          +getComputedStyle(
+            document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.pill'),
+          ).opacity,
+      );
+    assert.ok((await pill()) > 0.9);
+    await t.settings({ opts: { rail: false } });
+    await pause(400);
+    await t.settings({});
+    await pause(600);
+    await t.page.mouse.move(x, y + 1);
+    await pause(400);
+    assert.ok((await pill()) > 0.9, 'at the pointer’s next move on the rail');
   },
 );
 
