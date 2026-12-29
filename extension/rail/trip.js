@@ -379,6 +379,8 @@
           });
         t.off?.cancel();
         const fade = [{ opacity: 1 }, { opacity: 0 }];
+        // The jump leaves the chat up to 2 px off, which would show under the drawn question.
+        if (t.question) scroller().scrollTop = top();
         // It stays two frames longer than the fade: only then does Chrome draw the real text as sharp
         // as it is at rest. The page takes it away; should it be busy again by then, the compositor does.
         if (t.question)

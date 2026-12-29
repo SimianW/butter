@@ -308,8 +308,9 @@ test('arriving: the same question stays until the chat is there, another one fad
       await fx.go({ text: 'Hi' });
       await fx.trip.rest();
       fx.land();
+      fx.sc.scrollTop += 2; // as close as the jump puts it
       const el = fx.drawn();
-      const done = fx.trip.arrive(0, () => 0, fx.turn(9));
+      const done = fx.trip.arrive(0, () => fx.top(9) - 64, fx.turn(9));
       const got = [fx.fades(el).at(-1), fx.fades(fx.content)];
       await done;
       return [...got, !!fx.drawn(), fx.trip.active, getComputedStyle(fx.content).opacity];
