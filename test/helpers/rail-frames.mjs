@@ -70,14 +70,14 @@ export class FakeMessageChannel {
 // `globals`: what every script context has. Returns the page's `iframe` maker, its `chrome`, and
 // `load()`, which loads the frames made since and says how many. A loaded frame element has `document` and `window`.
 export function fakeFrames(globals) {
-  const listeners = new Set(), // the content script's chrome.runtime.onMessage
+  const listeners = new Set(), // the content script's chrome.runtime.onConnect
     page = {}, // the page's window, as its frames see it
     due = [];
   const soon = (value) => ({ then: (f) => soon(f(value)), catch: () => soon(value) });
   const chrome = {
     runtime: {
       getURL: (path) => `${EXTENSION}/${path}`,
-      onMessage: {
+      onConnect: {
         addListener: (f) => listeners.add(f),
         removeListener: (f) => listeners.delete(f),
       },
@@ -114,7 +114,16 @@ export function fakeFrames(globals) {
         chrome: {
           tabs: {
             getCurrent: () => soon({ id: 1 }),
-            sendMessage: (tab, message) => soon([...listeners].forEach((f) => f(message))),
+            connect: (tab, { name }) => {
+              const heard = [],
+                connection = {
+                  name,
+                  onMessage: { addListener: (f) => heard.push(f) },
+                  onDisconnect: { addListener() {} },
+                };
+              for (const f of [...listeners]) f(connection);
+              return { postMessage: (m) => heard.forEach((f) => f(m, connection)) };
+            },
           },
         },
       });

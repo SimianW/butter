@@ -33,7 +33,7 @@
     let frame = null, // the rail frame, or null once the view is in the page
       sheet = null,
       port = null,
-      timer = 0,
+      timer = 0, // waits for the frames' hello, or for an answer to a ping
       card = null, // the card that takes the pointer: { n, box }
       over = null, // whether the page last saw the pointer on it; null: the frames have the pointer
       stop = null; // the stop last clicked with the pointer, while its keys are the rail's
@@ -67,6 +67,10 @@
       visit = 0;
     };
     const own = {
+      pong() {
+        clearTimeout(timer);
+        timer = 0;
+      },
       card: cardAt,
       out: () => {
         takes(false);
@@ -123,6 +127,15 @@
       then(p);
     };
 
+    // A frame's connection ended. Its process is gone (Chrome then paints a grey box over the chat), or
+    // the extension was reloaded or switched off, which leaves the frames running: ask the view.
+    const check = () => {
+      if (!frame || timer) return;
+      port?.postMessage({ type: 'ping' });
+      // Two turns, as a busy page may have the answer still in its queue.
+      timer = setTimeout(() => (timer = setTimeout(local, 50)), 150);
+    };
+
     // ---- The view in the page.
     const local = () => {
       clearTimeout(timer);
@@ -156,19 +169,22 @@
       sheet.setAttribute('aria-hidden', 'true');
       sheet.tabIndex = -1;
       const { origin } = new URL(url('')); // the extension's own: a frame navigated elsewhere hears nothing
-      const hello = (m) => {
-        if (m?.type !== 'butter-rail-hello') return;
+      const hello = (m, connection) => {
         const at = both.find((x) => x.slot === m.slot && x.ports);
         if (!at || !frame) return;
         at.el.contentWindow.postMessage({ token: m.token }, origin, at.ports);
         at.ports = null;
+        connection.onDisconnect.addListener(check);
         if (both.some((x) => x.ports)) return;
-        chrome.runtime.onMessage.removeListener(hello);
+        chrome.runtime.onConnect.removeListener(connected);
         clearTimeout(timer);
+        timer = 0;
         listen(page, connect);
-        page.addEventListener('close', () => frame && local()); // the extension's process is gone
       };
-      chrome.runtime.onMessage.addListener(hello);
+      const connected = (connection) => {
+        if (connection.name === 'butter-rail') connection.onMessage.addListener(hello);
+      };
+      chrome.runtime.onConnect.addListener(connected);
       // A page busy since the start may have the hello still in its queue: look once more.
       const late = () => both.some((x) => x.ports) && local();
       timer = setTimeout(() => (timer = setTimeout(late, 500)), WAIT);

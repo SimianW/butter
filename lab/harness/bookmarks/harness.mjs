@@ -25,17 +25,18 @@ import { railWait } from '../driver/rail.mjs';
 
 const { CONV, PAGE_TURNS, TURNS, sha } = fixture;
 
-// `launch` is the Chromium launcher (launchButter); a test passes a fake one, with no browser.
-export async function launchBookmarks({ markup, shots, defer, verbose = !!process.env.VERBOSE, launch = launchButter }) {
+// `launch` is the Chromium launcher (launchButter); a test passes a fake one, with no browser. `args`:
+// more Chromium arguments.
+export async function launchBookmarks({ markup, shots, defer, verbose = !!process.env.VERBOSE, launch = launchButter, args = [] }) {
   const LIVE = markup === 'live';
   await fs.mkdir(shots, { recursive: true });
   const fx = fixture.createFixture({ live: LIVE });
   const { page$ } = fx;
-  const { context, worker, errors } = await launch({
+  const { context, worker, errors, profile } = await launch({
     defer,
     name: 'butter-bookmarks-qa',
     // Grayscale text, as the notice's own compositing layer draws it, for the mockup comparison.
-    args: ['--window-position=0,0', '--disable-lcd-text'],
+    args: ['--window-position=0,0', '--disable-lcd-text', ...args],
   });
   const foreign = [];
   await context.route('**/*', (route) => {
@@ -193,5 +194,5 @@ export async function launchBookmarks({ markup, shots, defer, verbose = !!proces
       log: (...a) => verbose && console.log(...a),
     };
   }
-  return { start, report: () => ({ errors, foreign }) };
+  return { start, profile, report: () => ({ errors, foreign }) };
 }

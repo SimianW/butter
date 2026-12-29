@@ -15,6 +15,7 @@
 // - `key {key, id}`: a rail key pressed in the page after a click on stop `id` (rail/frames.js);
 // - `card {n, over}`: the page has seen card report `n`; `over`, when given: the pointer came onto the
 //   card, or left it, before the card took the pointer;
+// - `ping`: is the view still there? (`pong`);
 // - `boxes {n}`: the dev build asks for the ticks' boxes.
 // It posts intents, by question id and bookmark key, never by index, as the list can change on the way:
 // - `go {id}`, `earlier`, `bookmark {id, key, keyboard}`: a jump, numbered `n`: its look shows at
@@ -370,6 +371,7 @@
         }
       },
       away: (m) => m.visit === visit && away(),
+      ping: () => post('pong'),
       escape: () => card.escape({ key: 'Escape' }),
       key({ key, id }) {
         const i = id === EARLIER ? EARLIER : model.index(id);
