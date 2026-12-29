@@ -83,6 +83,15 @@ test(
     await page.keyboard.type('.');
     await page.keyboard.press('Enter');
     assert.equal((await t.state()).sent, 1);
+    // So they are once the page itself puts the focus somewhere.
+    await page.mouse.click(x, y);
+    await pause(100);
+    await page.evaluate(() => {
+      document.querySelector('#composer').blur();
+      document.querySelector('#composer').focus();
+    });
+    await page.keyboard.press('Enter');
+    assert.equal((await t.state()).sent, 2);
   },
 );
 

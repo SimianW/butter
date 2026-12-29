@@ -112,6 +112,7 @@ export function fakeFrames(globals) {
         removeEventListener: el.window.removeEventListener.bind(el.window),
         innerWidth: 440,
         chrome: {
+          runtime: { id: 'butter' },
           tabs: {
             getCurrent: () => soon({ id: 1 }),
             connect: (tab, { name }) => {
@@ -122,7 +123,10 @@ export function fakeFrames(globals) {
                   onDisconnect: { addListener() {} },
                 };
               for (const f of [...listeners]) f(connection);
-              return { postMessage: (m) => heard.forEach((f) => f(m, connection)) };
+              return {
+                postMessage: (m) => heard.forEach((f) => f(m, connection)),
+                onDisconnect: { addListener() {} },
+              };
             },
           },
         },

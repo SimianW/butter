@@ -107,7 +107,12 @@
       }
     };
     addEventListener('keydown', key, { capture: true });
-    addEventListener('pointerdown', (e) => isReaderInput(e) && (stop = null), { capture: true });
+    // Until the reader presses elsewhere, or the focus moves in the page.
+    const elsewhere = (e) => {
+      if (isReaderInput(e)) stop = null;
+    };
+    for (const type of ['pointerdown', 'focusin'])
+      addEventListener(type, elsewhere, { capture: true });
 
     // A file or text dragged over the page passes the frames by, to ChatGPT's own drop target.
     const drag = (on) => (e) => {
@@ -170,13 +175,13 @@
       sheet.tabIndex = -1;
       const { origin } = new URL(url('')); // the extension's own: a frame navigated elsewhere hears nothing
       const hello = (m, connection) => {
-        const at = both.find((x) => x.slot === m.slot && x.ports);
+        const at = both.find((x) => x.slot === m.slot);
         if (!at || !frame) return;
+        connection.onDisconnect.addListener(check);
+        if (!at.ports) return; // it connected again
         at.el.contentWindow.postMessage({ token: m.token }, origin, at.ports);
         at.ports = null;
-        connection.onDisconnect.addListener(check);
         if (both.some((x) => x.ports)) return;
-        chrome.runtime.onConnect.removeListener(connected);
         clearTimeout(timer);
         timer = 0;
         listen(page, connect);
