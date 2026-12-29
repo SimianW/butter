@@ -10,7 +10,7 @@
 // Over `port` it hears:
 // - `state`: the facts that changed (rail/rail.js `facts` lists them);
 // - `found {id, keyboard}`: an earlier trip's bookmark is under question `id` now;
-// - `away {visit}`: the pointer is over the page since that visit to the rail;
+// - `away {visit, at}`: the pointer is over the page since that visit to the rail, seen at time `at`;
 // - `escape`: Escape was pressed in the page;
 // - `typed {n, moved}`: the page has had key `n`; `moved`: that moved the focus there (rail/frame.js);
 // - `card {n, over}`: the page has seen card report `n`; `over`, when given: the pointer came onto the
@@ -111,7 +111,8 @@
     // ---- The pointer over the rail, in the frame's coordinates: from the pointer sheet
     // (rail/sheet.js) in the frame, from the rail itself in the page.
     let visit = 0, // counts the times the pointer came to the rail
-      inside = false; // the sheet has the pointer
+      inside = false, // the sheet has the pointer
+      offAt = 0; // when the page last saw it: what a sheet tells from before that comes late
     const clock = (e) => performance.timeOrigin + e.timeStamp; // the machine's, for the page
     const pointer = {
       enter(at) {
@@ -399,7 +400,11 @@
           model.hold(!keyboard);
         }
       },
-      away: (m) => m.visit === visit && away(),
+      away(m) {
+        if (m.visit !== visit) return;
+        offAt = m.at;
+        away();
+      },
       ping: alive ?? (({ n }) => post('pong', { n })),
       typed,
       escape: () => card.escape({ key: 'Escape' }),
@@ -438,8 +443,10 @@
       // missing (input sent through DevTools has none), so `away` counts too.
       pointer(type, x, y, at) {
         if (type === 'leave') return away();
-        if (!inside || type === 'enter') pointer.enter(at);
-        inside = true;
+        const late = at <= offAt;
+        if (late && (type === 'enter' || type === 'move')) return;
+        if (!late && (!inside || type === 'enter')) pointer.enter(at);
+        inside = !late;
         if (type === 'click') pointer.click(y + top);
         else if (type !== 'enter') pointer[type](x, y + top);
       },
@@ -448,14 +455,17 @@
       onCard({ type, x, y, at, top: scrolled }) {
         if (type === 'scroll') return overCard.scroll(scrolled);
         if (type === 'leave') return away();
+        const late = at <= offAt;
+        if (late && type !== 'click') return;
         if (type === 'enter') {
           away(); // from the rail
           post('reach', { visit: ++visit, at });
         }
         const { left, top: above } = origin('card');
         overCard.move(left + x - (seat.vw - seat.right - innerWidth), above + y);
-        card.over(true);
+        if (!late) card.over(true);
         if (type === 'click') overCard.click();
+        if (late) overCard.leave();
       },
       origin,
       // Takes the view out of the page.

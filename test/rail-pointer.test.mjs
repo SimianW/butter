@@ -56,6 +56,21 @@ test('a leave the sheet never heard of: a later move on the page takes the card 
   );
 });
 
+test('a click the rail frame hears of only after the pointer has left still jumps, and lights nothing', () => {
+  const nav = setup(),
+    p = pointer(nav),
+    { window } = sheetOf(nav.pageHost);
+  p.enter(2, 1000);
+  p.page(700, 300, 1200);
+  const late = { clientX: 30, clientY: FIRST + 2 * ROW };
+  window.emit('click', { ...late, timeStamp: 1190 });
+  window.emit('pointermove', { ...late, timeStamp: 1191 });
+  assert.equal(nav.scroller.scrollTop, nav.turns[2].top - 64);
+  assert.deepEqual([p.hot(), p.shows()], [false, false]);
+  p.enter(3, 1300);
+  assert.equal(p.hot(), true, 'a new visit counts');
+});
+
 test('a bookmark card under the pointer stays when the page hears of an older move beside it', () => {
   const nav = setup();
   nav.setMarks({ q2: [false, false] });

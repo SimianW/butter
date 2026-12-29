@@ -284,6 +284,43 @@ test(
 );
 
 test(
+  'after a click, and after a press dragged off the rail, the rail eases back; the drag jumps nowhere',
+  { skip },
+  async () => {
+    const t = await rail.open();
+    const ticks = (await t.rail()).ticks;
+    const pill = () =>
+      t.view.evaluate(
+        () =>
+          +getComputedStyle(
+            document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.pill'),
+          ).opacity,
+      );
+    await t.page.mouse.move(ticks[5].x, ticks[5].y);
+    await pause(400);
+    assert.ok((await pill()) > 0.9);
+    await t.page.mouse.down();
+    await t.page.mouse.move(700, 400, { steps: 6 });
+    await pause(400);
+    assert.equal(await pill(), 0, 'dragged off, the button still down');
+    await t.page.mouse.up();
+    await pause(1500);
+    assert.equal(
+      await t.page.evaluate(() => document.querySelector('.thread-scroll-container').scrollTop),
+      0,
+    );
+    await t.page.mouse.move(ticks[5].x, ticks[5].y);
+    await pause(300);
+    await t.page.mouse.down();
+    await t.page.mouse.up();
+    await t.page.mouse.move(600, 300); // one move, straight away
+    await pause(500);
+    assert.equal(await pill(), 0, 'after the click');
+    assert.equal((await t.tickCard()).shown, false);
+  },
+);
+
+test(
   'the pointer leaves the rail for the page: the ticks ease back and the card goes',
   { skip },
   async () => {

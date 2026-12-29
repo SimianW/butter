@@ -86,7 +86,7 @@
     const away = (e) => {
       if (late(e)) return;
       removeEventListener('pointermove', away, { capture: true });
-      port.postMessage({ type: 'away', visit });
+      port.postMessage({ type: 'away', visit, at: performance.timeOrigin + e.timeStamp });
       visit = 0;
     };
     const own = {
