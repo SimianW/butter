@@ -36,7 +36,7 @@ const open = async () => {
   // The chat rests, and the page has the pointer.
   const rest = async () => {
     await pause(1500);
-    assert.equal(await t.owner(), 'page');
+    assert.equal(await t.handedBack(), 'page');
   };
   return { ...t, ticks, down, up, clicks, at, rest };
 };
@@ -127,7 +127,7 @@ test(
           await t.page.evaluate((ms) => {
             const sheet = document
               .querySelector('chatgpt-butter-nav')
-              .shadowRoot.querySelector('.over-rail');
+              .shadowRoot.querySelector('.sheet');
             const seen = new MutationObserver(() => {
               seen.disconnect();
               requestAnimationFrame(() =>

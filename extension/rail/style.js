@@ -64,14 +64,14 @@
     .bare .bmc { margin-top: 2px; padding-top: 0; border-top: 0; }
     .rows { margin: 0 -6px; max-height: calc(var(--rows) * (8px + 1.45em)); overflow-y: auto; overscroll-behavior: contain; }
     .it { display: flex; align-items: center; border-radius: 6px; }
-    .it:hover, .it.over, .it.at, .it:focus-within { background: var(--hoverbg); }
+    .it:hover, .it:focus-within { background: var(--hoverbg); }
     .it .go { flex: 1; min-width: 0; justify-content: flex-start; gap: 7px; padding: 4px 6px; }
     .tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bmc .it .x { display: none; width: 18px; height: 18px; margin: 0 6px 0 1px; border-radius: 6px; place-items: center;
       justify-content: center;
       color: var(--muted); flex: none; }
-    .bmc .it:hover .x, .bmc .it.over .x, .bmc .it.at .x, .bmc .it:focus-within .x { display: grid; }
-    .bmc .it .x:hover, .bmc .it .x.over, .bmc .it .x.ring, .bmc .it .x:focus-visible { background: var(--hoverbg); color: inherit; }
+    .bmc .it:hover .x, .bmc .it:focus-within .x { display: grid; }
+    .bmc .it .x:hover, .bmc .it .x:focus-visible { background: var(--hoverbg); color: inherit; }
     .x svg { width: 10px; height: 10px; }
     .it.stale .go, .it.wait .go { color: var(--muted); }
     .why { font-size: 11px; color: var(--muted); flex: none; }

@@ -142,7 +142,7 @@ test(
       await pause(240); // the wave has come to rest
       assert.equal(await t.owner(), 'sheets', where);
       const seen = await looks(t, 2000);
-      assert.equal(await t.owner(), 'page', `${where}: the jump is over`);
+      assert.equal(await t.handedBack(), 'page', `${where}: the jump is over`);
       assert.equal(seen.length, 1, `${where}: ${seen.join(' ')}`);
       if (where === 'row') {
         await page.mouse.down();

@@ -150,9 +150,9 @@ export const viewOf = (host) => {
   const frame = host?.shadowRoot?.children.find((el) => el.className === 'frame');
   return frame ? frame.document.body.children[0] : host;
 };
-// The pointer sheet over that rail, or over its bookmark card (`card`): its element, with `document` and `window`.
-export const sheetOf = (host, over = 'rail') =>
-  host.shadowRoot.children.find((el) => el.className === `sheet over-${over}`);
+// The pointer sheet over that rail: its element, with `document` and `window`.
+export const sheetOf = (host) =>
+  host.shadowRoot.children.find((el) => /^sheet\b/.test(el.className));
 // How far that rail sits from the window's right edge, in px: the frame's edge, and the rail's in it.
 export const insetOf = (host) => {
   const frame = host.shadowRoot.children.find((el) => el.className === 'frame');

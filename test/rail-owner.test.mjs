@@ -30,16 +30,14 @@ function setup() {
   });
   ctx.window = ctx;
   vm.runInContext(source, ctx, { filename: 'rail/owner.js' });
-  let scrolls; // and the one that hears its card's list scroll
   const inside = []; // the listeners in the rail's shadow root
   const owner = ctx.ButterRailOwner({
     host,
-    root: { addEventListener: (type, f) => (type === 'scroll' ? (scrolls = f) : inside.push(f)) },
+    root: { addEventListener: (type, f) => inside.push(f) },
     keys: { onStop: () => stop, press: (id) => log.push(`press ${id}`) },
     change: (sheets) => log.push(sheets ? 'sheets' : 'page'),
     ask: (n) => log.push(`ask ${n}`),
     slack: () => 2,
-    settled() {},
   });
   const fire = (type, e = {}) =>
     listeners[type]?.forEach((f) =>
@@ -60,7 +58,6 @@ function setup() {
       else fire('focusin');
     },
     moved: (el) => (document.activeElement = el),
-    scrolls: () => scrolls(),
     // The page draws `n` times.
     draw(n, ms = 16) {
       while (n--) {
@@ -195,32 +192,6 @@ test('a press held on the rail keeps the sheets up for up to 3 s; Escape does no
     u.take().filter((x) => !x.startsWith('ask')),
     ['sheets', 'page'],
   );
-});
-
-test('no change of hands while the card’s list scrolls, on either side, but for 3 s at the most', () => {
-  const t = clicked();
-  t.owner.jump(false);
-  t.draw(20);
-  t.scrolls(); // on the frame's side: `rolls`
-  t.draw(100);
-  assert.deepEqual(t.take(), []);
-  t.wait(150);
-  t.draw(1);
-  assert.equal(t.take()[0], 'page');
-  const u = clicked();
-  u.owner.jump(false);
-  u.scrolls();
-  u.draw(200);
-  assert.equal(u.take()[0], 'page', 'it never comes to rest');
-  // The page's own list, as the jump begins.
-  const v = setup();
-  v.owner.run(true);
-  v.focus(v.host, true);
-  v.scrolls();
-  v.owner.jump(true);
-  assert.deepEqual(v.take(), []);
-  v.wait(150);
-  assert.deepEqual(v.take(), ['sheets']);
 });
 
 test('no Enter sends while a press on the sheet may be on its way', () => {

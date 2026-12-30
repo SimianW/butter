@@ -5,7 +5,7 @@
 // panels when BUTTER_BOOKMARKS_DOT_MOCKUP is set.
 import { row } from '../fixture.mjs';
 import { panels } from '../mockup.mjs';
-import { railEval } from '../../driver/rail.mjs';
+import { cardEval, railEval } from '../../driver/rail.mjs';
 
 // A live bookmark on block `para` of question `turn`'s answer.
 const live = (turn, time, para = 0) => row(turn, para, { time });
@@ -39,13 +39,13 @@ export default {
     });
     await page.mouse.move(dotsRow.x, dotsRow.y, { steps: 4 });
     await page.waitForTimeout(350);
-    const firstRow = await railEval(page, () => {
+    const firstRow = await cardEval(page, () => {
       const it = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.bmc .it').getBoundingClientRect();
       return { x: it.left + it.width / 2 - 40, y: it.top + it.height / 2 };
     });
     await page.mouse.move(firstRow.x, firstRow.y, { steps: 12 });
     await page.waitForTimeout(400);
-    const earlierCard = await railEval(page, () => {
+    const earlierCard = await cardEval(page, () => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
         c = root.querySelector('.card'),
         q = c.getBoundingClientRect();

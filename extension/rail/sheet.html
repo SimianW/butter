@@ -4,8 +4,7 @@
     <meta charset="utf-8" />
     <title>Butter</title>
     <style>
-      /* Transparent, exactly over the rail (#rail…) or its bookmark card (#card…); see rail/sheet.js.
-         color-scheme: see rail/frame.html. */
+      /* Transparent, exactly over the rail; see rail/sheet.js. color-scheme: see rail/frame.html. */
       html {
         color-scheme: light;
         background: transparent;
@@ -21,23 +20,12 @@
         inset: 10px 6px;
         cursor: pointer;
       }
-      /* Over the card's list of rows: scrolls in its place, unseen. */
-      #rows {
-        position: fixed;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        opacity: 0;
-      }
-      [hidden] {
-        display: none;
-      }
     </style>
     <script src="hello.js"></script>
     <script src="input.js"></script>
   </head>
   <body>
-    <div id="ticks" hidden></div>
-    <div id="rows" hidden><div></div></div>
+    <div id="ticks"></div>
     <script src="sheet.js"></script>
   </body>
 </html>

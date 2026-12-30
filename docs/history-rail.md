@@ -25,7 +25,8 @@ narrower than 560 px shows no rail: drag the divider between them to make it wid
 
 The rail is drawn in a frame of the extension, so during a jump it keeps following the pointer while
 ChatGPT is busy: from the click until the chat has landed and come to rest. At other times it follows as
-fast as ChatGPT lets the page. Until the frame is ready, or if it can't load, Butter draws the rail in
+fast as ChatGPT lets the page. A card that lists bookmarks is part of the page: while ChatGPT is busy, a
+tick with bookmarks shows its question alone, and the list once the page is free. Until the frame is ready, or if it can't load, Butter draws the rail in
 the page.
 
 Switching **Question rail** off in the popup hides it.

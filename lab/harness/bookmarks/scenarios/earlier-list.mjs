@@ -3,7 +3,7 @@
 // moving to their ticks while the rest stay on the three dots; × deletes one; Escape while loading
 // puts the card away but the loading goes on and lands.
 import { earlier, HINT, LATEST, LIST, scene } from '../earlier.mjs';
-import { railEval } from '../../driver/rail.mjs';
+import { cardEval } from '../../driver/rail.mjs';
 
 export default {
   name: 'earlier-list',
@@ -38,7 +38,7 @@ export default {
       !!under(s, 3) && !!under(s, 4) && !!s.dotsDot && s.moreLabel.startsWith(`${HINT} · Earlier questions · 2 bookmarks: `), { label: s.moreLabel });
     // × deletes that bookmark; the card stays with the other.
     s = await hoverDots(0);
-    const x0 = await railEval(page, () => {
+    const x0 = await cardEval(page, () => {
       const r = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.bmc .it .x').getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     });

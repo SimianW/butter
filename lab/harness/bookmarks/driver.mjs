@@ -8,7 +8,7 @@ import path from 'node:path';
 import { butterDriver } from '../driver/butter.mjs';
 import { headed, repo } from '../runner/chromium.mjs';
 import { answer, question, PARAS } from './fixture.mjs';
-import { afterClip, railEval, railFocus, railShown, railWait } from '../driver/rail.mjs';
+import { afterClip, cardEval, railEval, railFocus, railShown, railWait } from '../driver/rail.mjs';
 
 // Presses `chord` as real X input (xtest-keys.py). The X pointer stays on the tab strip (screen y
 // 20, above the page): over the page, its own moves would compete with the harness's hover.
@@ -59,7 +59,7 @@ export function driver({ page, worker, shots }) {
   // and the focused element.
   const tickCard = async () => ({ ...(await cardNow()), active: await focused() });
   const cardNow = () =>
-    railEval(page, () => {
+    cardEval(page, () => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
         c = root.querySelector('.card'),
         s = getComputedStyle(c),

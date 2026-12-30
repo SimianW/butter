@@ -35,10 +35,6 @@ test(
         f.src = f.src.replace('#', '?again#');
       },
       'the host moved in the page': (root) => document.body.prepend(root.host),
-      'the card’s sheet reloaded': (root) => {
-        const f = root.querySelector('.over-card');
-        f.src = f.src.replace('#', '?again#');
-      },
       'the sheet sent elsewhere': (root) => {
         root.querySelector('.sheet').src = 'about:blank';
       },
@@ -48,7 +44,7 @@ test(
       const t = await rail.open();
       await t.page.evaluate(`(${how})(document.querySelector('chatgpt-butter-nav').shadowRoot)`);
       await pause(1500);
-      const expected = /reloaded|moved/.test(what) ? 3 : 0; // started again, or drawn in the page
+      const expected = /reloaded|moved/.test(what) ? 2 : 0; // started again, or drawn in the page
       assert.equal(await t.page.evaluate(frames), expected, what);
       const r = await t.rail();
       assert.equal(r.ticks.length, 12, what);
@@ -95,7 +91,7 @@ test(
         const root = document.querySelector('chatgpt-butter-nav').shadowRoot;
         return [root.querySelectorAll('iframe').length, root.host.hasAttribute('data-unseen')];
       });
-      assert.deepEqual(drawn, [3, true], `${JSON.stringify(how)}: drawn in the frame`);
+      assert.deepEqual(drawn, [2, true], `${JSON.stringify(how)}: drawn in the frame`);
       const { x, y } = (await t.rail()).ticks[8];
       await page.mouse.move(400, 200);
       await page.mouse.move(x, y);
@@ -173,7 +169,7 @@ test(
           .length === 12,
     );
     await pause(500);
-    assert.equal((await frames()).split(',').length, 3);
+    assert.equal((await frames()).split(',').length, 2);
     await page.mouse.move(400, 200);
     const again = (await t.rail()).ticks[8];
     await page.mouse.move(again.x, again.y);
@@ -226,7 +222,7 @@ test(
     };
     const first = await count(),
       seen = [];
-    for (const name of ['.frame', '.over-rail', '.over-card']) {
+    for (const name of ['.frame', '.sheet']) {
       await reload(name);
       seen.push(await count());
     }
@@ -331,7 +327,7 @@ test(
             document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('iframe')
               .length,
         ),
-        3,
+        2,
       );
       // No connection tells of a lost frame any more: a look every 5 s does.
       await t.page.evaluate(() =>

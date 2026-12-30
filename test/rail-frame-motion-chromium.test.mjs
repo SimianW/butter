@@ -104,7 +104,7 @@ test('a bookmark card takes the pointer; beside it the chat does', { skip }, asy
   await page.mouse.wheel(0, 60);
   await pause(300);
   assert.ok((await t.tickCard()).box.scroll > 0);
-  const rows = await t.view.evaluate(
+  const rows = await t.page.evaluate(
     () => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.rows').scrollTop,
   );
   assert.ok(rows > 0, 'the wheel scrolls the card’s rows');
@@ -196,28 +196,22 @@ test(
 );
 
 test(
-  'a card’s rows under the pointer: hover, cursor, wheel, and none of it left once the card went',
+  'a card’s rows under the pointer: hover, wheel, and none of it left once the card went',
   { skip },
   async () => {
     const t = await rail.open({ store: [0, 2, 3, 4, 5, 6, 7].map((k) => mark(6, k)), dots: 1 });
     const { page } = t;
-    const sheet = page.frames().find((f) => f.url().includes('/rail/sheet.html#card'));
-    // (But in a jump the page's card has the pointer itself, and there is no sheet to ask.)
-    const cursor = async (is) =>
-      (await t.owner()) === 'sheets'
-        ? sheet.evaluate(() => getComputedStyle(document.documentElement).cursor)
-        : is;
     const shown = async () => (await t.tickCard()).rows.map((r) => r.xShown);
     await t.hoverTick(6);
     const c = await t.ontoRow(1);
-    assert.deepEqual([(await shown()).indexOf(true), await cursor('pointer')], [1, 'pointer']);
+    assert.equal((await shown()).indexOf(true), 1);
     // The wheel moves the rows under a resting pointer: the row under it now has the hover.
     await page.mouse.wheel(0, c.rows[0].h * 1.02);
     await pause(400);
     assert.equal((await shown()).indexOf(true), 2);
     // Turn after turn the rows end where the browser scrolls a list to, not halfway.
     const list = () =>
-      t.view.evaluate(() => {
+      t.page.evaluate(() => {
         const l = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.rows');
         return [Math.round(l.scrollTop), l.scrollHeight - l.clientHeight];
       });
@@ -231,7 +225,7 @@ test(
     await pause(350);
     await page.mouse.move(c.rect.x + 60, c.rect.y + 12);
     await pause(100);
-    assert.deepEqual([(await shown()).includes(true), await cursor('default')], [false, 'default']);
+    assert.equal((await shown()).includes(true), false);
     // A row's click closes the card; opened again from the tick, no row is hovered.
     await t.ontoRow(1);
     const { rows } = await t.tickCard();

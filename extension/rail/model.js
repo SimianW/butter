@@ -477,6 +477,7 @@
       pointing: () => pointerY !== null, // the pointer is over the rail
       shown: () => shown, // the card's index (-2: none) and whether it lists bookmarks
       shownBm: () => shownBm,
+      held: () => held, // a click put the card away until the pointer comes back
     };
     for (const [name, get] of Object.entries(published)) Object.defineProperty(api, name, { get });
     return api;

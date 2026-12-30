@@ -108,8 +108,7 @@ test('a wheel, Escape or too narrow a window during a trip ends it at once: the 
 test('the rail draws the model: host CSS, tick names, the three dots hidden, card and dot looks, wave frames', () => {
   const nav = setup({ count: 4 });
   nav.setMarks({ q1: [true], q2: [false] });
-  const card = nav.select('.card'),
-    st = nav.host.style;
+  const st = nav.host.style;
   assert.deepEqual([st['--y'], st['--pitch'], insetOf(nav.pageHost)], ['368px', '14px', 212]);
   const label = nav.ticks()[1].getAttribute('aria-label');
   assert.equal(label, 'Question 1 · Bookmark: Bookmark 0 (answer changed)');
@@ -123,9 +122,15 @@ test('the rail draws the model: host CSS, tick names, the three dots hidden, car
   nav.frame();
   const bar = nav.ticks()[1].firstChild;
   assert.deepEqual([bar.style.transform, bar.style.opacity], ['scale(1.375, 1.140)', '0.449']);
-  assert.deepEqual([card.inert, card.classList.contains('qb')], [false, true]);
+  const looks = () => {
+    const page = nav.inPage.select('.card'),
+      seen = nav.host.shadowRoot.querySelector('.card');
+    return [page.inert, page.classList.contains('qb'), seen === page || seen.style.visibility];
+  };
+  const framed = nav.host !== nav.pageHost;
+  assert.deepEqual(looks(), [false, true, framed ? 'hidden' : true], 'its rows are the page’s');
   nav.point('move', 5, 368 + 10 + 0.5 * 14); // tick 0: no bookmarks
-  assert.deepEqual([card.inert, card.classList.contains('qb')], [true, false]);
+  assert.deepEqual(looks(), [true, false, framed ? '' : true], 'a plain card is the frame’s');
 });
 
 // Adapter wiring: the model's dots drawn, the fade-out's timer, the host hidden with the rail off.
@@ -159,7 +164,6 @@ test("a question's last bookmark deleted: its dot fades out over 160 ms; with th
 test('keyboard: ArrowLeft on the three dots enters their card; ArrowRight and Escape return; ArrowDown goes to the first tick', () => {
   const nav = setup({ count: 3, hasPrev: true });
   nav.setMarks({ '-1': [false, false], q0: [false] });
-  const shown = nav.select('.card'); // where the reader sees it
   const { select } = nav.inPage;
   const more = select('.more'),
     ticks = nav.inPage.ticks(),
@@ -170,10 +174,9 @@ test('keyboard: ArrowLeft on the three dots enters their card; ArrowRight and Es
   assert.equal(FakeElement.focused, more);
   key(select('.rail'), 'ArrowLeft', more);
   const card = select('.card');
-  nav.frame(); // it shows once the page has made room for its clicks
-  assert.ok(shown.classList.contains('show'));
-  for (const el of [card, shown])
-    assert.equal(el.getAttribute('aria-label'), 'Earlier questions · 2 bookmarks');
+  assert.equal(card, nav.select('.card'), 'the one the reader sees');
+  assert.ok(card.classList.contains('show'));
+  assert.equal(card.getAttribute('aria-label'), 'Earlier questions · 2 bookmarks');
   const go = select('.bmc').querySelectorAll('.go');
   assert.equal(FakeElement.focused, go[0], 'the first row');
   key(card, 'ArrowDown', go[0]);

@@ -125,29 +125,30 @@ _Avoid_: frame half, UI
 _Where_: `rail/view.js`
 
 **Rail frame**:
-The transparent frame of the extension over the chat's right edge in which the view runs, in the
-extension's own process, so that it keeps moving while ChatGPT blocks the page. It never takes the
-pointer or the focus; the pointer sheets and the keyboard rail do that for it.
+The transparent frame of the extension over the chat's right edge in which the view draws the ticks, the
+wave and the plain card, in the extension's own process, so that they keep moving while ChatGPT blocks the
+page. It never takes the pointer or the focus; the pointer sheet and the keyboard rail do that for it.
 _Avoid_: iframe alone, overlay
 _Where_: `rail/frame.html`, `rail/frames.js`
 
 **Pointer sheet**:
-An empty frame that takes the pointer for the rail frame: one exactly over the rail, one exactly over
-the card while that has bookmark rows. All around them the pointer is the chat's.
+An empty frame exactly over the rail that takes the pointer for the rail frame during a jump. All around it
+the pointer is the chat's.
 _Avoid_: hit area, second frame
-_Where_: `rail/sheet.js`, `rail/over-card.js`
+_Where_: `rail/sheet.js`
 
 **Keyboard rail**:
-The view in ChatGPT's page: its ticks and rows hold the focus, take the keys and, but for a jump, the
-pointer, and carry the names screen readers read. It is unseen while the rail frame draws, which shows
-its focus; before that, and without frames, it is the rail the reader sees.
+The view in ChatGPT's page: its ticks hold the focus, take the keys and, but for a jump, the pointer, and
+carry the names screen readers read. They are unseen while the rail frame draws, which shows their focus;
+before that, and without frames, they are the rail the reader sees. The card that lists bookmarks is always
+this one's, seen.
 _Avoid_: fallback, shadow copy
 _Where_: `rail/view.js`, `rail/keys.js`
 
 **Pointer owner**:
-Who has the pointer over the rail: the pointer sheets during a jump, from its click until the page is
-calm after the landing, no press is held and the card's list is at rest, while the focus is on a rail stop; the keyboard rail at all
-other times. A click counts once, also when its press goes to one and its release to the other.
+Who has the pointer over the rail: the pointer sheet during a jump, from its click until the page is calm after
+the landing and no press is held, while the focus is on a rail stop; the keyboard rail at all other times. A
+click counts once, also when its press goes to one and its release to the other.
 _Avoid_: key guard, lock
 _Where_: `rail/owner.js`, `rail/pointer.js`
 

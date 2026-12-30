@@ -18,7 +18,7 @@
 
 - Kept the question rail and its card moving with the pointer during a jump, however busy ChatGPT is:
   with a test page blocked for 1.5 s, the rail drew no frame before and now follows the pointer
-  throughout.
+  throughout. A card that lists bookmarks still opens once ChatGPT lets the page.
 - Reduced the short pause after a click, or as the pointer reaches the question rail, in a chat with
   several bookmarks in long answers. With 10 bookmarks in long, formula-heavy answers on a test
   page, the check behind it went from 38 ms to 4 ms.

@@ -1,8 +1,8 @@
 // Where a harness finds the question rail, for any page. What the reader sees is drawn in a frame of the
-// extension (rail/frame.html), in the shadow root of a `chatgpt-butter-nav` there. The page's own
-// `chatgpt-butter-nav` holds that frame, the pointer sheets over it, the trip's layers (the drawn
-// question in `.asked`, the three dots' lines in `.warp`), and the page's own ticks and rows, unseen (`data-unseen`) once the frame draws: they have the focus
-// (`railFocus`). It carries `data-on`, `data-dark`, `display` and `inert`. Without the extension (a
+// extension (rail/frame.html), in the shadow root of a `chatgpt-butter-nav` there, but for the card with
+// bookmark rows, which is the page's (`cardEval`). The page's own `chatgpt-butter-nav` holds that frame, the pointer
+// sheet over it, the trip's layers (the drawn question in `.asked`, the three dots' lines in `.warp`), that card, and
+// the page's own ticks, unseen (`data-unseen`) once the frame draws: they have the focus (`railFocus`). It carries `data-on`, `data-dark`, `display` and `inert`. Without the extension (a
 // fixture that injects the rail's scripts), and until the frame has drawn, the reader sees the page's
 // own, and every helper here reads those.
 //
@@ -55,6 +55,11 @@ export async function railEval(page, fn, arg, options) {
   const frame = await railFrame(page, options);
   return shift(await frame.evaluate(fn, arg), await offset(frame));
 }
+// The same where the card is that the reader sees: in the page when it has bookmark rows.
+export const cardEval = async (page, fn, arg) =>
+  (await page.evaluate(() => !!document.querySelector('chatgpt-butter-nav[data-unseen]')?.shadowRoot.querySelector('.card.qb')))
+    ? page.evaluate(fn, arg)
+    : railEval(page, fn, arg);
 // `page.waitForFunction` there; waits for the frame first.
 export async function railWait(page, fn, arg, { timeout = 30000, ...options } = {}) {
   const end = Date.now() + timeout;

@@ -106,7 +106,6 @@ export default [
         ButterRailStyle: 'readonly', // rail/style.js
         ButterRailCard: 'readonly', // rail/card.js
         ButterRailView: 'readonly', // rail/view.js
-        ButterRailOverCard: 'readonly', // rail/over-card.js
         ButterRailOwner: 'readonly', // rail/owner.js
         ButterRailPointer: 'readonly', // rail/pointer.js
         ButterRailInput: 'readonly', // rail/input.js

@@ -179,10 +179,13 @@ export function setup({
   flush();
   const pageHost = document.body.children[0],
     host = viewOf(pageHost);
-  const select = (selector) => (
-    drain(),
-    (selector === '.warp' ? pageHost : host).shadowRoot.querySelector(selector)
-  );
+  // Where the reader sees it: the trip's layers and a card with bookmark rows in the page.
+  const select = (selector) => {
+    drain();
+    const card = /^\.(card|meta|text|bmc)$/.test(selector),
+      rows = card && pageHost.shadowRoot.querySelector('.card').classList.contains('qb');
+    return (selector === '.warp' || rows ? pageHost : host).shadowRoot.querySelector(selector);
+  };
   const ticks = () => select('.ticks').children;
   // The page's own view, which has the focus and the keys (rail/keys.js); `host` without a frame.
   const inPage = {

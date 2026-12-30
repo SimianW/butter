@@ -2,7 +2,7 @@
 // or the earlier-history card, opens), and what the page shows until it has stopped. `mark` makes the
 // landing scenarios' store rows; PARA, SEL, RUN and STALE are the bookmarks they start from.
 import { answer, row } from './fixture.mjs';
-import { railEval } from '../driver/rail.mjs';
+import { cardEval, railEval } from '../driver/rail.mjs';
 
 // A bookmark on block `para` of question `turn`'s answer (blocks: p, h3, p, p, p, p, li, li), from
 // `start` to `end` (the whole block by default) of `text` (that block's text by default).
@@ -29,7 +29,7 @@ export function landingDriver({ open, page, dotCount, rail, PARAS }) {
     const t = (await rail()).ticks[turn];
     await page.mouse.move(t.x, t.y, { steps: 4 });
     await page.waitForTimeout(350);
-    const at = await railEval(page, (text) => {
+    const at = await cardEval(page, (text) => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
         e = [...root.querySelectorAll('.card.qb.show .bmc .go')].find((x) => x.textContent.includes(text)),
         q = e?.getBoundingClientRect();
@@ -51,7 +51,7 @@ export function landingDriver({ open, page, dotCount, rail, PARAS }) {
     });
     await page.mouse.move(at.x, at.y, { steps: 4 });
     await page.waitForTimeout(350);
-    const row = await railEval(page, (text) => {
+    const row = await cardEval(page, (text) => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
         e = [...root.querySelectorAll('.card.show .bmc .go')].find((x) => x.textContent.includes(text)),
         q = e?.getBoundingClientRect();

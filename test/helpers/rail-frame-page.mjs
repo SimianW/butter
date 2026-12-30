@@ -122,11 +122,16 @@ export async function launchRail(defer, args = [], launch = undefined) {
       t.page.evaluate(() =>
         document
           .querySelector('chatgpt-butter-nav')
-          .shadowRoot.querySelector('.over-rail')
+          .shadowRoot.querySelector('.sheet')
           ?.classList.contains('up')
           ? 'sheets'
           : 'page',
       );
+    // Waits until the page has it again, however slow the machine is; who has it then.
+    const handedBack = async () => {
+      for (let k = 0; k < 100 && (await owner()) !== 'page'; k++) await pause(50);
+      return owner();
+    };
     // Starts a jump by a click on tick `i`: from now on, for a moment after its landing too, the sheets have
     // the pointer. `back`: the pointer leaves the rail and comes to tick `back`, so that cards show again.
     const jumping = async (i, back = null) => {
@@ -144,6 +149,7 @@ export async function launchRail(defer, args = [], launch = undefined) {
       ...t,
       view,
       owner,
+      handedBack,
       jumping,
       framed: !!view.parentFrame(), // drawn in a frame
       between,

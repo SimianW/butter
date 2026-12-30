@@ -1,5 +1,5 @@
 // The pointer between ChatGPT's page, the pointer sheet and the rail frame during a jump (extension/rail/frames.js,
-// sheet.js, frame.js, over-card.js), over the fake frames (test/helpers/rail-boot.mjs), each event with its time: what
+// sheet.js, frame.js, pointer.js), over the fake frames (test/helpers/rail-boot.mjs), each event with its time: what
 // the page hears of late must not undo where the pointer is now.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -76,69 +76,43 @@ test('a click the rail frame hears of only after the pointer has left still jump
   assert.equal(p.hot(), true, 'a new visit counts');
 });
 
-test('a bookmark card under the pointer stays when the page hears of an older move beside it', () => {
+test('a bookmark card is the page’s also during a jump: over the gap onto it, and off it', () => {
   const nav = setup();
   nav.setMarks({ q2: [false, false] });
-  Object.assign(nav.select('.card'), { offsetWidth: 280, offsetHeight: 100 });
   nav.jumping(0);
   const p = pointer(nav),
-    card = sheetOf(nav.pageHost, 'card');
+    card = nav.inPage.select('.card'),
+    frames = nav.pageHost.shadowRoot.children.filter((el) =>
+      /^(frame|sheet)/.test(el.className),
+    ).length;
   p.enter(2, 1000);
-  assert.equal(p.shows(), false, 'not before the page has put the sheet there');
-  nav.frame();
-  assert.equal(p.shows(), true);
-  assert.equal(card.classList.contains('up'), true, 'its sheet is over the card');
-  assert.equal(card.style.width, '280px');
+  assert.equal(nav.select('.card'), card);
+  assert.deepEqual([p.shows(), frames], [true, 2], 'and no sheet for it');
   p.leave(1100);
-  card.document.documentElement.emit('pointerenter', { clientX: 9, clientY: 9, timeStamp: 1150 });
-  p.page(300, 400, 1140);
+  card.emit('pointerenter', { clientX: 900, clientY: 400, timeStamp: 1150 });
   p.wait(500);
-  assert.equal(p.shows(), true);
-  p.page(300, 400, 1700); // now it is off the card
+  assert.deepEqual([p.shows(), p.hot()], [true, true]);
+  card.emit('pointerleave', { clientX: 300, clientY: 400, timeStamp: 1700 });
   p.wait(500);
-  assert.equal(p.shows(), false);
-  assert.equal(card.classList.contains('up'), false);
+  assert.deepEqual([p.shows(), p.hot()], [false, false]);
 });
 
-// The rail frame's half of the pointer alone, told of presses and releases as they are heard of: what it clicks.
+// What a press and a release make (extension/rail/press.js), in the order they are heard of.
 function joined(...heard) {
   const log = [],
-    el = { addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} } };
-  const ctx = vm.createContext({
-    ButterRailModel: { EARLIER: -1 },
-    performance: { timeOrigin: 0, now: () => 0 },
-    requestAnimationFrame() {},
-    setTimeout() {},
-  });
-  for (const file of ['press.js', 'pointer.js'])
-    vm.runInContext(
-      fs.readFileSync(new URL(`../extension/rail/${file}`, import.meta.url), 'utf8'),
-      ctx,
-    );
-  const pointer = ctx.ButterRailPointer(
-    {
-      ...{ rail: el, more: el, cardEl: el, bmc: el, kick() {}, shift: () => 1000 },
-      model: { indexAt: (y) => y / 10 },
-      card: () => ({ over() {} }),
-      post: (type, { event }) => log.push(`${event.type} at ${event.clientX}`),
-      click: (i) => log.push(`tick ${i}`),
-    },
-    {
-      move: (x, y) => log.push(`over ${x},${y}`),
-      press: () => log.push('card pressed'),
-      click: () => log.push('card clicked'),
-      leave: () => log.push('left'),
-    },
-  );
+    ctx = vm.createContext({}),
+    source = new URL('../extension/rail/press.js', import.meta.url);
+  vm.runInContext(fs.readFileSync(source, 'utf8'), ctx);
+  const half = ctx.ButterRailPress(({ x, y }) => log.push(`click at ${x}, ${y}`));
   for (const [press, by, on, y, at, button = 0] of heard)
-    pointer.half({ press, by, on, x: 1200, y, at, button });
+    half({ press, by, on: on === 'rail', x: 1200, y, at, button });
   return log;
 }
 
 test('a press on one side and its release on the other make one click, in either order; no other pair does', () => {
   const down = true,
     up = false,
-    click = ['click at 1200', 'tick 3'];
+    click = ['click at 1200, 30'];
   const table = [
     [
       'sheet, page',
@@ -205,14 +179,6 @@ test('a press on one side and its release on the other make one click, in either
       [],
     ],
     [
-      'from the rail to the card',
-      [
-        [down, 'sheet', 'rail', 30, 100],
-        [up, 'page', 'card', 30, 200],
-      ],
-      [],
-    ],
-    [
       'an older press, heard of after a whole click elsewhere',
       [
         [up, 'sheet', 'rail', 50, 200],
@@ -249,30 +215,6 @@ test('a press on one side and its release on the other make one click, in either
         [down, 'sheet', 'rail', 30, 120, 1],
         [up, 'sheet', 'rail', 30, 140, 1],
         [up, 'page', 'rail', 30, 200],
-      ],
-      [],
-    ],
-    [
-      'the card, where the sheet’s press was noted already',
-      [
-        [down, 'sheet', 'card', 30, 100],
-        [up, 'page', 'card', 30, 200],
-      ],
-      ['click at 1200', 'over 200,30', 'card clicked', 'left'],
-    ],
-    [
-      'the card, pressed in the page',
-      [
-        [down, 'page', 'card', 30, 100],
-        [up, 'sheet', 'card', 30, 200],
-      ],
-      ['over 200,30', 'card pressed', 'click at 1200', 'over 200,30', 'card clicked', 'left'],
-    ],
-    [
-      'the card as it stood can’t be told any more',
-      [
-        [up, 'page', 'card', 30, 200],
-        [down, 'sheet', 'card', 30, 100],
       ],
       [],
     ],

@@ -1,11 +1,11 @@
-// The bookmark card and its pointer sheet, with the real extension in Chromium
-// (test/helpers/rail-frame-page.mjs): a click is a press and a release on the same button, and rows show
-// only where their clicks land.
+// The card with bookmark rows, which is the page's, beside the frame's plain one, with the real extension in
+// Chromium (test/helpers/rail-frame-page.mjs): a click is a press and a release on the same button, and the
+// reader never sees two cards.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { launchRail, mark, pause, skip } from './helpers/rail-frame-page.mjs';
 
-/* global document, MutationObserver -- run in the page */
+/* global document, getComputedStyle, requestAnimationFrame -- run in the page or the frame */
 
 const deferred = [];
 let rail;
@@ -45,39 +45,34 @@ test(
   },
 );
 
+// The card the reader sees in the frame: its text; null when there is none.
+const plain = (t) =>
+  t.view.evaluate(() => {
+    const c = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.card');
+    if (!c.classList.contains('show') || getComputedStyle(c).visibility === 'hidden') return null;
+    return c.querySelectorAll('.it').length ? 'rows' : c.querySelector('.text').textContent;
+  });
+
 test(
-  'the page blocked in a jump: a tick’s bookmark rows show only once their clicks can land',
+  'the page blocked in a jump: a stop with bookmarks shows its question; free again, its rows in its place',
   { skip },
   async () => {
     const t = await rail.open({ store: [mark(6, 0), mark(6, 2)], dots: 1 });
     const { page } = t;
     const { x, y } = await t.hoverTick(6);
     const [row] = (await t.tickCard()).rows;
+    assert.equal(await plain(t), t.framed ? null : 'rows');
     await t.jumping(1, 5);
-    const card = () =>
-      t.view.evaluate(() => {
-        const c = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.card');
-        const shown = c.classList.contains('show');
-        return (
-          shown && { rows: c.classList.contains('qb'), text: c.querySelector('.text').textContent }
-        );
-      });
     const blocked = t.freeze(1200);
     await pause(120);
     t.mouse('mouseMoved', x, y);
     await pause(300);
-    assert.deepEqual(
-      await card(),
-      { rows: false, text: t.QUESTION(6) },
-      'its question, as without bookmarks',
-    );
+    if (t.framed) assert.equal(await plain(t), t.QUESTION(6), 'as without bookmarks');
     await blocked;
     await pause(250);
-    assert.deepEqual(
-      await card(),
-      { rows: true, text: t.QUESTION(6) },
-      'the rows, once the page is free',
-    );
+    if (t.framed) assert.equal(await plain(t), null);
+    const card = await t.tickCard();
+    assert.deepEqual([card.shown, card.rows.length], [true, 2]);
     await page.mouse.move(row.x - 40, row.y, { steps: 6 });
     await page.mouse.down();
     await page.mouse.up();
@@ -87,15 +82,9 @@ test(
 );
 
 test(
-  'a card the keyboard opens on a blocked page shows once the page is free, where its keys left it',
+  'keys on a blocked page: the card they open is where they left it once the page is free',
   { skip },
   async () => {
-    const card = (t) =>
-      t.view.evaluate(() => {
-        const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
-          row = [...root.querySelectorAll('.bmc .it')].findIndex((x) => x.matches('.at'));
-        return { rows: !!root.querySelector('.card.show.qb'), row };
-      });
     for (const keys of [
       ['ArrowLeft'],
       ['ArrowLeft', 'ArrowDown'],
@@ -116,8 +105,6 @@ test(
         struck.push(page.keyboard.press(key));
         await pause(120);
       }
-      if (keys.at(-1) !== 'Enter')
-        assert.deepEqual(await card(t), { rows: false, row: -1 }, 'no rows a click would miss');
       await blocked;
       await Promise.all(struck);
       if (keys.at(-1) === 'Enter') {
@@ -129,7 +116,8 @@ test(
         continue;
       }
       await pause(400);
-      assert.deepEqual(await card(t), { rows: true, row: keys.length - 1 }, 'the page is free');
+      const { shown, rows, active } = await t.tickCard();
+      assert.deepEqual([shown, active.text], [true, rows[keys.length - 1].text]);
       await page.mouse.move(row.x - 40, row.y);
       await page.mouse.down();
       await page.mouse.up();
@@ -140,37 +128,45 @@ test(
 );
 
 test(
-  'a free page: the rows are there at the first look, and no other card before them',
+  'never two cards on a free page, with a jump or without, and the rows are there at once',
   { skip },
   async () => {
     const t = await rail.open({ store: [mark(6, 0), mark(6, 2), mark(9, 2)], dots: 2 });
-    const ticks = (await t.rail()).ticks;
-    await t.view.evaluate(() => {
+    const { ticks } = await t.rail();
+    // Every frame each side draws: whether its card is seen.
+    const watch = (rows) => {
       const c = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.card');
-      const now = () => performance.timeOrigin + performance.now();
       globalThis.looks = [];
-      globalThis.moved = [];
-      new MutationObserver(() => {
-        const shown = c.classList.contains('show') && c.querySelector('.text').textContent;
-        globalThis.looks.push([now(), shown, c.classList.contains('qb')]);
-      }).observe(c, {
-        attributes: true,
-        attributeFilter: ['class'],
-        subtree: true,
-        childList: true,
-      });
-    });
+      const step = () => {
+        const seen = getComputedStyle(c).visibility !== 'hidden' && c.classList.contains('show');
+        globalThis.looks.push([
+          performance.timeOrigin + performance.now(),
+          seen && c.classList.contains('qb') === rows,
+        ]);
+        requestAnimationFrame(step);
+      };
+      step();
+    };
+    await t.page.evaluate(watch, true);
+    if (t.framed) await t.view.evaluate(watch, false);
+    const looks = (where) => where.evaluate(() => globalThis.looks.splice(0));
     const waits = [];
     for (let k = 0; k < 14; k++) {
+      if (k === 7) await t.jumping(0);
       await t.page.mouse.move(700, 300);
       await pause(300 + k);
-      await t.view.evaluate(() => globalThis.looks.splice(0));
+      await Promise.all([looks(t.page), looks(t.view)]);
       const from = Date.now();
       await t.page.mouse.move(ticks[6].x, ticks[6].y);
-      await pause(250);
-      const looks = (await t.view.evaluate(() => globalThis.looks)).filter(([, shown]) => shown);
-      assert.ok(looks.length && looks.every(([, , rows]) => rows), 'only the card with its rows');
-      waits.push(looks[0][0] - from);
+      await pause(130);
+      const page = await looks(t.page),
+        frame = t.framed ? await looks(t.view) : [];
+      assert.deepEqual(
+        frame.filter(([, seen]) => seen),
+        [],
+        'no plain card before the rows',
+      );
+      waits.push(page.find(([, seen]) => seen)[0] - from);
     }
     waits.sort((a, b) => a - b);
     console.log(
