@@ -128,9 +128,10 @@
       },
       press: (m) => owner.press({ ...m, at: m.at - skew }),
       answer: (m) => owner.answer(m),
+      late: (m) => view.pointer.late(m),
       drop: () => view.keys.drop(),
       hold: () => view.hold(true),
-      shows: ({ list }) => view.pointer.shows(list),
+      shows: (m) => view.pointer.shows(m) && owner.rolls(),
       drawn(m) {
         take();
         hear(m);
@@ -183,9 +184,9 @@
     };
     addEventListener('keydown', escape, { capture: true });
 
-    // The page's part of a press that may have its other part on a sheet (rail/pointer.js `half`).
+    // The page's part of a press that may have its other part on a sheet (rail/press.js).
     const half = (e) => {
-      if (!up || e.button || !isReaderInput(e)) return;
+      if (!up || !isReaderInput(e)) return;
       const [el] = e.composedPath(),
         on = (parts) => el.getRootNode?.() === root && !!el.closest(parts);
       // On the sheet itself, as Chrome does not send it there yet: to the browser another thing than the tick.
@@ -193,6 +194,7 @@
         ...{ type: 'half', press: e.type === 'mousedown', x: e.clientX, y: e.clientY },
         on: on('.rail, .over-rail') ? 'rail' : on('.card, .over-card') ? 'card' : null,
         by: on('.sheet') ? 'stray' : 'page',
+        button: e.button,
         at: performance.timeOrigin + e.timeStamp + skew,
       });
     };

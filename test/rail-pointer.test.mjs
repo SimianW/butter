@@ -110,8 +110,11 @@ function joined(...heard) {
     requestAnimationFrame() {},
     setTimeout() {},
   });
-  const source = new URL('../extension/rail/pointer.js', import.meta.url);
-  vm.runInContext(fs.readFileSync(source, 'utf8'), ctx);
+  for (const file of ['press.js', 'pointer.js'])
+    vm.runInContext(
+      fs.readFileSync(new URL(`../extension/rail/${file}`, import.meta.url), 'utf8'),
+      ctx,
+    );
   const pointer = ctx.ButterRailPointer(
     {
       ...{ rail: el, more: el, cardEl: el, bmc: el, kick() {}, shift: () => 1000 },
@@ -127,7 +130,8 @@ function joined(...heard) {
       leave: () => log.push('left'),
     },
   );
-  for (const [press, by, on, y, at] of heard) pointer.half({ press, by, on, x: 1200, y, at });
+  for (const [press, by, on, y, at, button = 0] of heard)
+    pointer.half({ press, by, on, x: 1200, y, at, button });
   return log;
 }
 
@@ -237,6 +241,16 @@ test('a press on one side and its release on the other make one click, in either
         [up, 'sheet', 'rail', 30, 220],
       ],
       click,
+    ],
+    [
+      'another button pressed meanwhile',
+      [
+        [down, 'sheet', 'rail', 30, 100],
+        [down, 'sheet', 'rail', 30, 120, 1],
+        [up, 'sheet', 'rail', 30, 140, 1],
+        [up, 'page', 'rail', 30, 200],
+      ],
+      [],
     ],
     [
       'the card, where the sheet’s press was noted already',

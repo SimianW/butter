@@ -2,8 +2,9 @@
 // ticks, as in a rail without frames, or the pointer sheets above them, in the extension's process.
 // The sheets have it only while a jump the reader started is under way and the focus is on a rail stop: that is
 // when ChatGPT blocks the page and the reader slides over the rail. A jump is over once the chat has
-// landed and the page has then been calm for a while, with no press held on the rail, or at once when it is
-// cancelled. (A press on one side whose release came to the other: rail/pointer.js `half`.)
+// landed and the page has then been calm for a while, with no press held on the rail and its card's
+// list at rest, or at once when it is
+// cancelled. (A press on one side whose release came to the other: rail/press.js.)
 // A press on a sheet reaches the page as a message, which a key struck after it can overtake: the key then
 // acts on what had the focus before. On a stop that does no harm. If the focus leaves it during a jump, for
 // the composer say, the sheets lose the pointer; but Chrome sends it elsewhere only once the page has drawn
@@ -16,6 +17,7 @@
   const CALM = 500, // ms after a landing without a frame later than GAP: ChatGPT has done rendering
     GAP = 50,
     LONGEST = 3000, // and no longer than this
+    STILL = 150, // ms without a scroll: the card's list has come to rest
     LIMIT = 2000; // ms after which a sheet that never answers is taken to have nothing to say
 
   // `root`: the shadow root of `host`. `keys`: the page's (rail/keys.js); `change(sheets)`: the sheets have the
@@ -28,6 +30,7 @@
       sheets = false, // they have the pointer
       down = false, // a press in the page is not over
       held = false, // nor one on a sheet
+      rolling = 0, // the card's list scrolls, on either side
       typed = -Infinity, // when the reader last typed or sent something
       pressed = -Infinity, // and pressed something in the page
       heard = 0, // counts the presses heard of
@@ -48,7 +51,7 @@
     };
     const look = () => {
       const now = running && jumping && onStop();
-      if (now === sheets || (now && down)) return;
+      if (now === sheets || (now && (down || rolling))) return;
       sheets = now;
       if (now) last = 0;
       else {
@@ -81,11 +84,20 @@
         start ??= since = now;
         if (down || held || now - was > GAP) since = now;
         was = now;
-        if (now - since >= CALM || now - start >= LONGEST) over();
+        if ((now - since >= CALM && !rolling) || now - start >= LONGEST) over();
         else calm = requestAnimationFrame(step);
       };
       calm = requestAnimationFrame(step);
     };
+
+    const rolls = () => {
+      clearTimeout(rolling);
+      rolling = setTimeout(() => {
+        rolling = 0;
+        look();
+      }, STILL);
+    };
+    root.addEventListener('scroll', rolls, { capture: true, passive: true });
 
     // In the capture phase, before any script of the page hears of it.
     const on = (type, hear) => addEventListener(type, hear, { capture: true, passive: true });
@@ -154,6 +166,7 @@
         } else if (jumping && !calm) landed();
       },
       cancelled: over,
+      rolls,
       // The reader's press on a sheet began or ended, or the end there of one in the page.
       sheet(type) {
         if (type === 'pointerdown')

@@ -75,7 +75,7 @@
           }
           show();
           hearing = false;
-          const list = now.page && bmc.querySelector('.rows');
+          const list = now.page && now.top !== null && bmc.querySelector('.rows');
           if (list) list.scrollTop = now.top;
         },
         // The page has made its clicks land on a card itself; or the page's sheet over it has yet to come.

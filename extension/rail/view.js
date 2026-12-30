@@ -130,7 +130,7 @@
     // ---- Focus and keys: rail/keys.js. The pointer: rail/pointer.js.
     const own = {
       ...{ root, rail, more, bmc: $('.bmc'), cardEl: $('.card'), ticks: () => ticks },
-      ...{ model, post, tell, kick: () => kick(), click, top: () => top },
+      ...{ model, post, tell, kick: () => kick(), click },
       ...{ card: () => card, keys: () => keys, pointer: () => pointer },
       origin: (name) => origin(name),
       shift: () => seat.vw - seat.right - innerWidth, // the frame's left edge in the page

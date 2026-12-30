@@ -1,6 +1,5 @@
 // One click on the rail or its bookmark card while the pointer changes hands between ChatGPT's page and the
-// pointer sheets, with the real extension in Chromium (test/helpers/rail-frame-page.mjs; extension/rail/pointer.js
-// `half`, owner.js). It counts once, on what was pressed, as in a page without frames, where EXTENSION=<dir>
+// pointer sheets, with the real extension in Chromium (test/helpers/rail-frame-page.mjs; extension/rail/press.js, owner.js). It counts once, on what was pressed, as in a page without frames, where EXTENSION=<dir>
 // runs the same tests.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';

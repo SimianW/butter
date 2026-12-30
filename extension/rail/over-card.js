@@ -22,11 +22,15 @@
       port.postMessage({ type: 'cursor', cursor });
       return el;
     };
+    let say = () => {}; // tells the sheet how the list stands
     return {
+      say: () => say(),
+      // Where the pointer is on the card, in the frame.
+      at: () => spot,
       // The card shows at `box` with its rows as they are now, or doesn't take the pointer (null).
       lay(box) {
         const rows = box && list();
-        const say = () =>
+        say = () =>
           port.postMessage({
             type: 'rows',
             box: rows && {
@@ -41,7 +45,12 @@
         say();
         // The keyboard and the page scroll it too. What came from the sheet is not said back: it may have
         // scrolled on, smoothly, and would stop.
-        if (rows) rows.onscroll = () => rows.scrollTop === from || say();
+        if (rows)
+          rows.onscroll = () => {
+            if (rows.scrollTop === from) return;
+            from = null;
+            say();
+          };
         if (!box) spot = null;
         point();
       },

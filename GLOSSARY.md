@@ -146,7 +146,7 @@ _Where_: `rail/view.js`, `rail/keys.js`
 
 **Pointer owner**:
 Who has the pointer over the rail: the pointer sheets during a jump, from its click until the page is
-calm after the landing and no press is held, while the focus is on a rail stop; the keyboard rail at all
+calm after the landing, no press is held and the card's list is at rest, while the focus is on a rail stop; the keyboard rail at all
 other times. A click counts once, also when its press goes to one and its release to the other.
 _Avoid_: key guard, lock
 _Where_: `rail/owner.js`, `rail/pointer.js`
