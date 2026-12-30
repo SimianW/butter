@@ -234,7 +234,7 @@ test(
 );
 
 test(
-  'the pointer changes hands under a resting or moving pointer: nothing blinks, a held card stays away',
+  'the pointer changes hands under a resting or moving pointer: nothing blinks, a clicked tick’s card stays away',
   { skip },
   async () => {
     const t = await rail.open();
@@ -248,13 +248,19 @@ test(
     await page.mouse.move(ticks[3].x, ticks[3].y);
     await pause(300);
     assert.equal(await look(), t.QUESTION(3));
-    // The click: the card goes and stays away while the pointer slides on, from the page to the sheet.
+    // The click: the card goes and stays away on that tick; it is back as the pointer slides on, from the
+    // page to the sheet.
     await page.mouse.down();
     await page.mouse.up();
+    for (const dy of [1, 0]) {
+      await page.mouse.move(ticks[3].x, ticks[3].y + dy);
+      await pause(60);
+      assert.equal(await look(), null, 'on the clicked tick');
+    }
     for (let i = 4; i < 9; i++) {
       await page.mouse.move(ticks[i].x, ticks[i].y);
-      await pause(30);
-      assert.equal(await look(), null, `sliding, ${i}`);
+      await pause(60);
+      assert.equal(await look(), t.QUESTION(i), `sliding, ${i}`);
     }
     const widest = await t.view.evaluate(() => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot;

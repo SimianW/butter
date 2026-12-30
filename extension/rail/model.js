@@ -45,6 +45,7 @@
   // Earlier history that isn't loaded yet: its key in the marks and its index are both EARLIER
   // (-1, the three dots' index; ButterBookmarks.EARLIER).
   const EARLIER = -1;
+  const HELD = -2; // no stop's index: the card is held away on all of them
   // The three dots' span from the ticks' right end: their 2 px padding, three 3 px dots and two
   // 3 px gaps (see .more in rail/style.js).
   const DOTS_W = 17;
@@ -73,11 +74,11 @@
       pinned = false,
       busyId = null,
       wait = null; // the bookmark key an earlier trip loads pages for
-    // The card: the tick (or EARLIER) it shows, -2 none; whether it lists bookmarks; whether a
-    // click put it away until the pointer comes back.
+    // The card: the tick (or EARLIER) it shows, -2 none; whether it lists bookmarks; the stop
+    // a click put it away on (its index; null: none; HELD: every stop) until the pointer comes back.
     let shown = -2,
       shownBm = false,
-      held = false;
+      held = null;
     // Bookmarks: question id or EARLIER -> { count, fresh, bookmarks, stale, land, landed, remove },
     // the items revision they were worked out from, and the ids with a dot drawn.
     let marks = new Map(),
@@ -178,7 +179,11 @@
     // and for the three dots' card keeps at least half the card's height below `clamp`.
     const hover = (i) => {
       const bm = holds(i);
-      if ((i === shown && bm === shownBm) || (held && i !== -2)) return null;
+      if (i === shown && bm === shownBm) return null;
+      if (held !== null && i !== -2) {
+        if (held === HELD || i === held) return null;
+        held = null; // the reader has gone on to another stop
+      }
       const was = shown;
       shown = i;
       shownBm = bm;
@@ -362,10 +367,10 @@
         pointerY = null;
         return stay;
       },
-      // A click put the card away until the pointer comes back (true), or the pointer or the
-      // keyboard came back (false).
+      // A click put the card away (true) until the pointer goes on to another stop or comes back to the
+      // rail; with the pointer off the rail, on every stop. Or the pointer or the keyboard came back (false).
       hold(on) {
-        held = on;
+        held = !on ? null : pointerY === null ? HELD : indexAt(pointerY);
       },
       hover,
       // Forgets which card shows, so that the next hover fills it afresh; the index it showed.
@@ -392,11 +397,11 @@
       railKey(key, t, at, count) {
         const d = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
         if (key === 'ArrowLeft' && holds(t)) {
-          held = false;
+          held = null;
           return { card: t };
         }
         if (!d) return null;
-        held = false;
+        held = null;
         return { stop: Math.max(0, Math.min(count - 1, at + d)) };
       },
       // Keys in a bookmark card, on row `at` of `count`: arrows between rows, Delete removes one,
@@ -477,7 +482,7 @@
       pointing: () => pointerY !== null, // the pointer is over the rail
       shown: () => shown, // the card's index (-2: none) and whether it lists bookmarks
       shownBm: () => shownBm,
-      held: () => held, // a click put the card away until the pointer comes back
+      held: () => held !== null, // a click put the card away (`hold`)
     };
     for (const [name, get] of Object.entries(published)) Object.defineProperty(api, name, { get });
     return api;

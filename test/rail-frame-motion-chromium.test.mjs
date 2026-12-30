@@ -20,36 +20,41 @@ after(async () => {
 
 const BLOCK = 1500;
 
-test(
-  'the page blocked for 1.5 s in a jump: the wave and the card follow the pointer all the while',
-  { skip },
-  async () => {
-    const t = await rail.open();
-    const r = await t.rail(),
-      x = r.ticks[0].right - 6,
-      from = r.ticks[0].y,
-      to = r.ticks.at(-1).y;
-    await t.jumping(11, 0);
-    let sliding = true;
-    const slide = (async () => {
-      for (let i = 0; sliding; i++) {
-        const q = (i % 60) / 60;
-        t.mouse('mouseMoved', x, from + (to - from) * (q < 0.5 ? q * 2 : 2 - q * 2));
-        await pause(16);
-      }
-    })();
-    const [a, z] = await t.freeze(BLOCK);
-    sliding = false;
-    await slide;
-    const frames = await t.between(a + 30, z - 30);
-    const moved = frames.filter((f, i) => i && f.bars !== frames[i - 1].bars),
-      gaps = frames.slice(1).map((f, i) => f.at - frames[i].at),
-      cards = new Set(frames.map((f) => f.card));
-    assert.ok(moved.length >= 45, `${moved.length} frames in which the wave moved`);
-    assert.ok(Math.max(...gaps) < 150, `the longest gap was ${Math.max(...gaps)} ms`);
-    assert.ok(cards.size >= 8, `the card showed ${cards.size} questions`);
-  },
-);
+// `straight`: the pointer slides on from the clicked tick, without leaving the rail first.
+for (const straight of [false, true])
+  test(
+    `the page blocked for 1.5 s in a jump: the wave and the card follow the pointer all the while${straight ? ', straight on from the click' : ''}`,
+    {
+      skip,
+    },
+    async () => {
+      const t = await rail.open();
+      const r = await t.rail(),
+        x = r.ticks[0].right - 6,
+        from = r.ticks[0].y,
+        to = r.ticks.at(-1).y;
+      await t.jumping(11, straight ? null : 0);
+      await pause(50); // ChatGPT blocks the page only once the chat has faded out
+      let sliding = true;
+      const slide = (async () => {
+        for (let i = 0; sliding; i++) {
+          const q = (i % 60) / 60;
+          t.mouse('mouseMoved', x, from + (to - from) * (q < 0.5 ? q * 2 : 2 - q * 2));
+          await pause(16);
+        }
+      })();
+      const [a, z] = await t.freeze(BLOCK);
+      sliding = false;
+      await slide;
+      const frames = await t.between(a + 30, z - 30);
+      const moved = frames.filter((f, i) => i && f.bars !== frames[i - 1].bars),
+        gaps = frames.slice(1).map((f, i) => f.at - frames[i].at),
+        cards = new Set(frames.map((f) => f.card));
+      assert.ok(moved.length >= 45, `${moved.length} frames in which the wave moved`);
+      assert.ok(Math.max(...gaps) < 150, `the longest gap was ${Math.max(...gaps)} ms`);
+      assert.ok(cards.size >= 8, `the card showed ${cards.size} questions`);
+    },
+  );
 
 test(
   'a second click while a jump blocks the page: its tick blinks and the card goes at once; then the chat jumps',
