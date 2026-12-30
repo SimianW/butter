@@ -155,6 +155,46 @@ test('a jump is over once the page has been calm for 500 ms after landing, or 3 
   assert.deepEqual(v.take(), ['page']);
 });
 
+test('a press held on the rail keeps the sheets up for up to 3 s; Escape does not wait for it', () => {
+  for (const [begins, ends] of [
+    [(t) => t.owner.sheet('pointerdown'), (t) => t.owner.sheet('pointerup')],
+    [(t) => t.owner.sheet('pointerdown'), (t) => t.owner.sheet('pointercancel')],
+    [(t) => t.owner.sheet('pointerdown'), (t) => (t.fire('pointerup'), t.wait(0))],
+    [(t) => t.fire('pointerdown'), (t) => t.owner.sheet('pointerup')], // it was let go on a sheet
+  ]) {
+    const t = clicked();
+    t.owner.jump(false);
+    begins(t);
+    t.draw(100);
+    assert.deepEqual(t.take(), []);
+    ends(t);
+    t.draw(30);
+    assert.deepEqual(t.take(), [], 'its click may start a jump');
+    t.draw(3);
+    assert.deepEqual(t.take(), ['page']);
+  }
+  const t = clicked();
+  t.owner.jump(false);
+  t.owner.sheet('pointerdown');
+  t.draw(200);
+  assert.equal(t.take()[0], 'page', 'never let go, as far as it is known');
+  const u = clicked();
+  u.owner.sheet('pointerdown');
+  u.owner.cancelled();
+  assert.deepEqual(u.take(), ['page']);
+  u.fire('pointerup');
+  u.wait(0);
+  // Heard of late, after its end: it holds nothing.
+  u.owner.sheet('pointerdown');
+  u.owner.jump(true);
+  u.owner.jump(false);
+  u.draw(40);
+  assert.deepEqual(
+    u.take().filter((x) => !x.startsWith('ask')),
+    ['sheets', 'page'],
+  );
+});
+
 test('no Enter sends while a press on the sheet may be on its way', () => {
   const t = clicked();
   t.focus(t.editor);

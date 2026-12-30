@@ -122,7 +122,10 @@
         if (m.visit) view.hold(false);
         hear(m);
       },
-      input: ({ event }) => ButterRailInput.replay(host, event),
+      input({ event }) {
+        ButterRailInput.replay(host, event);
+        owner.sheet(event.type);
+      },
       press: (m) => owner.press({ ...m, at: m.at - skew }),
       answer: (m) => owner.answer(m),
       drop: () => view.keys.drop(),
@@ -172,11 +175,28 @@
       owner.run(true);
     };
 
-    // Escape in the page puts the three dots' card away.
+    // Escape in the page puts the three dots' card away, and ends a jump.
     const escape = (e) => {
-      if (up && e.key === 'Escape' && isReaderInput(e)) port.postMessage({ type: 'escape' });
+      if (!up || e.key !== 'Escape' || !isReaderInput(e)) return;
+      port.postMessage({ type: 'escape' });
+      owner.cancelled();
     };
     addEventListener('keydown', escape, { capture: true });
+
+    // The page's part of a press that may have its other part on a sheet (rail/pointer.js `half`).
+    const half = (e) => {
+      if (!up || e.button || !isReaderInput(e)) return;
+      const [el] = e.composedPath(),
+        on = (parts) => el.getRootNode?.() === root && !!el.closest(parts);
+      // On the sheet itself, as Chrome does not send it there yet: to the browser another thing than the tick.
+      port.postMessage({
+        ...{ type: 'half', press: e.type === 'mousedown', x: e.clientX, y: e.clientY },
+        on: on('.rail, .over-rail') ? 'rail' : on('.card, .over-card') ? 'card' : null,
+        by: on('.sheet') ? 'stray' : 'page',
+        at: performance.timeOrigin + e.timeStamp + skew,
+      });
+    };
+    for (const type of ['mousedown', 'mouseup']) addEventListener(type, half, { capture: true });
 
     // A file or text dragged over the page passes the frames by, to ChatGPT's own drop target.
     const drag = (on) => (e) => {

@@ -2,14 +2,16 @@
 // ticks, as in a rail without frames, or the pointer sheets above them, in the extension's process.
 // The sheets have it only while a jump the reader started is under way and the focus is on a rail stop: that is
 // when ChatGPT blocks the page and the reader slides over the rail. A jump is over once the chat has
-// landed and the page has then been calm for a while, or at once when it is cancelled.
+// landed and the page has then been calm for a while, with no press held on the rail, or at once when it is
+// cancelled. (A press on one side whose release came to the other: rail/pointer.js `half`.)
 // A press on a sheet reaches the page as a message, which a key struck after it can overtake: the key then
 // acts on what had the focus before. On a stop that does no harm. If the focus leaves it during a jump, for
 // the composer say, the sheets lose the pointer; but Chrome sends it elsewhere only once the page has drawn
 // again. So until the sheet has said that every press was sent (`unsure`), an Enter that would send a draft is
 // dropped, never held nor struck again. A press heard of late takes the focus, as it would have, unless the
 // reader has gone on since: typed, sent, or pressed elsewhere.
-// test/rail-owner.test.mjs drives it; test/rail-frame-stall-chromium.test.mjs in Chromium.
+// test/rail-owner.test.mjs drives it; test/rail-frame-stall-chromium.test.mjs and
+// test/rail-frame-click-chromium.test.mjs in Chromium.
 (() => {
   const CALM = 500, // ms after a landing without a frame later than GAP: ChatGPT has done rendering
     GAP = 50,
@@ -25,6 +27,7 @@
       calm = 0, // the wait for it after a landing
       sheets = false, // they have the pointer
       down = false, // a press in the page is not over
+      held = false, // nor one on a sheet
       typed = -Infinity, // when the reader last typed or sent something
       pressed = -Infinity, // and pressed something in the page
       heard = 0, // counts the presses heard of
@@ -76,7 +79,7 @@
       let start, since, was; // the times of frames
       const step = (now) => {
         start ??= since = now;
-        if (now - was > GAP) since = now;
+        if (down || held || now - was > GAP) since = now;
         was = now;
         if (now - since >= CALM || now - start >= LONGEST) over();
         else calm = requestAnimationFrame(step);
@@ -97,7 +100,7 @@
       pressed = clock(e);
     });
     const released = () => {
-      down = false;
+      down = held = false;
       look();
     };
     for (const type of ['pointerup', 'pointercancel', 'dragend'])
@@ -151,6 +154,12 @@
         } else if (jumping && !calm) landed();
       },
       cancelled: over,
+      // The reader's press on a sheet began or ended, or the end there of one in the page.
+      sheet(type) {
+        if (type === 'pointerdown')
+          held = sheets; // else its end came to the page, perhaps before this
+        else if (type === 'pointerup' || type === 'pointercancel') released();
+      },
       // The pointer pressed the stop `id` on a sheet (null: beside the stops) at `at`, on the page's clock.
       press({ id, at }) {
         heard++;

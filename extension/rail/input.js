@@ -8,6 +8,7 @@
     'pointerdown',
     'mousedown',
     'pointerup',
+    'pointercancel',
     'mouseup',
     'click',
     'auxclick',

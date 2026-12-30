@@ -361,6 +361,7 @@
         model.hold(true);
       },
       away: (m) => pointer.off(m),
+      half: (m) => pointer.half(m),
       ping: alive,
       escape: () => card.escape({ key: 'Escape' }),
       card({ n, over }) {

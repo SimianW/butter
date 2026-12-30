@@ -6,6 +6,7 @@
 //   rail/keys.js). The frame's follows (`led`), and says how its bookmark card stands on the screen
 //   (`shows`): a click in the page counts only on a card that the reader sees just so (`saw`);
 // - the sheets: their events go straight to the frame's view, which needs nothing of the page.
+// A press that goes to one of them and its release to the other: the frame's view makes the click (`half`).
 // As the pointer changes hands the frame's view keeps what it shows. Until the sheet's first event, a frame
 // or two later, the page still passes the pointer on.
 //
@@ -224,6 +225,52 @@
       inside = false;
       if (overCard.leave()) card().over(false);
     };
+    // ---- A press on one side and its release on the other, as the pointer changed hands in between: neither
+    // document has the click, so it is made here, as a browser would. Each side tells of both, in either
+    // order: { press, by, on, x, y, at }, `by` a sheet, the page, or the page as the pointer was on a sheet
+    // (`stray`), `on` the rail, its card or neither, at (x, y) in the page.
+    let held = null, // the last press, until it is let go
+      loose = null, // a release whose press is still to be heard of
+      last = 0; // when the last press was let go: what comes from before that is over
+    const join = (from, to) => {
+      last = to.at;
+      if (!from.on || from.on !== to.on) return;
+      const { x, y } = to;
+      post('input', { event: { type: 'click', button: 0, detail: 1, clientX: x, clientY: y } });
+      if (to.on === 'rail') return click(model.indexAt(y), true);
+      overCard.move(x - view.shift(), y);
+      overCard.click();
+      if (pages) overCard.leave();
+    };
+    const half = (now) => {
+      if (now.at < (held?.at ?? last)) return;
+      if (!now.press) {
+        const from = held;
+        held = null;
+        if (!from) loose = now;
+        else if (from.by === now.by) last = now.at;
+        else join(from, now);
+        return;
+      }
+      const to = loose;
+      loose = null;
+      if (to && to.by !== now.by && now.at < to.at) {
+        // What stood on the card at the time of the press can't be told any more.
+        if (now.on === 'rail') join(now, to);
+        return;
+      }
+      held = now;
+      if (now.by !== 'sheet' && now.on === 'card') {
+        overCard.move(now.x - view.shift(), now.y);
+        overCard.press();
+      }
+    };
+    // The same of a sheet's `press` or `release`.
+    const sheets = (on, { type, x, y, at, button }) => {
+      if (button) return;
+      const { left, top } = view.origin(on);
+      half({ press: type === 'press', by: 'sheet', on, x: left + x, y: top + y, at });
+    };
     // Says how the bookmark card stands, once it is drawn so.
     let said = 'null',
       due = false;
@@ -241,6 +288,7 @@
     cardEl.addEventListener('scroll', drew, { capture: true });
     return {
       drew,
+      half,
       saw: () => true, // it is what the reader sees
       // The page's word on the pointer and its card, `was` the one before. True when the card shown is the
       // page's to say.
@@ -285,8 +333,10 @@
       },
       // The rail's sheet: its events in its own coordinates (the rail's box). Its `leave` can be missing
       // (input sent through DevTools has none), so `off` counts too.
-      onRail({ type, x, y: down, at }) {
-        const y = down + view.top();
+      onRail(e) {
+        const { type, x, at } = e,
+          y = e.y + view.top();
+        if (type === 'release') return sheets('rail', e);
         // To the page's ticks beneath, which say so in a moment; or out of the window.
         if (type === 'leave' && pages)
           return void setTimeout(() => pages && inside === 'sheet' && away(), 100);
@@ -297,13 +347,17 @@
         if (!late && inside !== 'page' && (!inside || type === 'enter')) enter(at);
         inside = late ? false : 'sheet';
         if (type === 'click') click(model.indexAt(y), true);
-        else if (type === 'press') post('press', { id: keys().idAt(model.stopAt(x, y)), at });
-        else if (type === 'move') move(x, y);
+        else if (type === 'press') {
+          post('press', { id: keys().idAt(model.stopAt(x, y)), at });
+          sheets('rail', e);
+        } else if (type === 'move') move(x, y);
         if (model.shownBm) drew(); // whether the pointer is on the rail beside its card
       },
       // The card's sheet.
-      onCard({ type, x, y, at, top: scrolled }) {
-        if (type === 'scroll') return overCard.scroll(scrolled);
+      onCard(e) {
+        const { type, x, y, at } = e;
+        if (type === 'scroll') return overCard.scroll(e.top);
+        if (type === 'release') return sheets('card', e);
         if (type === 'leave') return away();
         const late = at <= offAt;
         if (late && type !== 'click') return;
@@ -314,7 +368,10 @@
         const { left, top } = view.origin('card');
         overCard.move(left + x - view.shift(), top + y);
         if (!late) card().over(true);
-        if (type === 'press') overCard.press();
+        if (type === 'press') {
+          overCard.press();
+          sheets('card', e);
+        }
         if (type === 'click') overCard.click();
         if (late) overCard.leave();
         drew();

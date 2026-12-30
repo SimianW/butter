@@ -16,7 +16,7 @@ ButterRailHello((port) => {
   document.getElementById('ticks').hidden = card;
   const send = (type) => (e) => {
     const at = performance.timeOrigin + e.timeStamp;
-    port.postMessage({ type, x: e.clientX, y: e.clientY, at });
+    port.postMessage({ type, x: e.clientX, y: e.clientY, at, button: e.button });
   };
   root.addEventListener('pointerenter', send('enter'));
   root.addEventListener('pointerleave', send('leave'));
@@ -27,6 +27,7 @@ ButterRailHello((port) => {
     e.preventDefault();
     send('press')(e);
   });
+  addEventListener('mouseup', send('release'));
   addEventListener('click', send('click'));
   for (const type of ['dragover', 'drop']) addEventListener(type, (e) => e.preventDefault());
   rows.addEventListener('scroll', () => port.postMessage({ type: 'scroll', top: rows.scrollTop }));

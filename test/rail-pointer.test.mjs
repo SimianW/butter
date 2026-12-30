@@ -2,7 +2,9 @@
 // sheet.js, frame.js, over-card.js), over the fake frames (test/helpers/rail-boot.mjs), each event with its time: what
 // the page hears of late must not undo where the pointer is now.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
+import vm from 'node:vm';
 import { setup } from './helpers/rail-boot.mjs';
 import { sheetOf } from './helpers/rail-frames.mjs';
 
@@ -96,4 +98,170 @@ test('a bookmark card under the pointer stays when the page hears of an older mo
   p.wait(500);
   assert.equal(p.shows(), false);
   assert.equal(card.classList.contains('up'), false);
+});
+
+// The rail frame's half of the pointer alone, told of presses and releases as they are heard of: what it clicks.
+function joined(...heard) {
+  const log = [],
+    el = { addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} } };
+  const ctx = vm.createContext({
+    ButterRailModel: { EARLIER: -1 },
+    performance: { timeOrigin: 0, now: () => 0 },
+    requestAnimationFrame() {},
+    setTimeout() {},
+  });
+  const source = new URL('../extension/rail/pointer.js', import.meta.url);
+  vm.runInContext(fs.readFileSync(source, 'utf8'), ctx);
+  const pointer = ctx.ButterRailPointer(
+    {
+      ...{ rail: el, more: el, cardEl: el, bmc: el, kick() {}, shift: () => 1000 },
+      model: { indexAt: (y) => y / 10 },
+      card: () => ({ over() {} }),
+      post: (type, { event }) => log.push(`${event.type} at ${event.clientX}`),
+      click: (i) => log.push(`tick ${i}`),
+    },
+    {
+      move: (x, y) => log.push(`over ${x},${y}`),
+      press: () => log.push('card pressed'),
+      click: () => log.push('card clicked'),
+      leave: () => log.push('left'),
+    },
+  );
+  for (const [press, by, on, y, at] of heard) pointer.half({ press, by, on, x: 1200, y, at });
+  return log;
+}
+
+test('a press on one side and its release on the other make one click, in either order; no other pair does', () => {
+  const down = true,
+    up = false,
+    click = ['click at 1200', 'tick 3'];
+  const table = [
+    [
+      'sheet, page',
+      [
+        [down, 'sheet', 'rail', 30, 100],
+        [up, 'page', 'rail', 30, 200],
+      ],
+      click,
+    ],
+    [
+      'page, sheet',
+      [
+        [down, 'page', 'rail', 30, 100],
+        [up, 'sheet', 'rail', 30, 200],
+      ],
+      click,
+    ],
+    [
+      'the page’s press fell on a sheet',
+      [
+        [down, 'stray', 'rail', 30, 100],
+        [up, 'page', 'rail', 30, 200],
+      ],
+      click,
+    ],
+    [
+      'release heard of first',
+      [
+        [up, 'page', 'rail', 30, 200],
+        [down, 'sheet', 'rail', 30, 100],
+      ],
+      click,
+    ],
+    [
+      'the other way round',
+      [
+        [up, 'sheet', 'rail', 30, 200],
+        [down, 'page', 'rail', 30, 100],
+      ],
+      click,
+    ],
+    [
+      'one side: the browser’s own click',
+      [
+        [down, 'sheet', 'rail', 30, 100],
+        [up, 'sheet', 'rail', 30, 200],
+      ],
+      [],
+    ],
+    [
+      'let go elsewhere',
+      [
+        [down, 'sheet', 'rail', 30, 100],
+        [up, 'page', null, 30, 200],
+      ],
+      [],
+    ],
+    [
+      'pressed elsewhere',
+      [
+        [down, 'page', null, 30, 100],
+        [up, 'sheet', 'rail', 30, 200],
+      ],
+      [],
+    ],
+    [
+      'from the rail to the card',
+      [
+        [down, 'sheet', 'rail', 30, 100],
+        [up, 'page', 'card', 30, 200],
+      ],
+      [],
+    ],
+    [
+      'an older press, heard of after a whole click elsewhere',
+      [
+        [up, 'sheet', 'rail', 50, 200],
+        [down, 'sheet', 'rail', 70, 300],
+        [up, 'sheet', 'rail', 70, 400],
+        [down, 'page', 'rail', 50, 100],
+      ],
+      [],
+    ],
+    [
+      'an older whole click, heard of while a press is held',
+      [
+        [down, 'sheet', 'rail', 30, 300],
+        [down, 'page', 'rail', 50, 100],
+        [up, 'page', 'rail', 50, 200],
+        [up, 'page', 'rail', 30, 400],
+      ],
+      click,
+    ],
+    [
+      'never twice',
+      [
+        [down, 'sheet', 'rail', 30, 100],
+        [up, 'page', 'rail', 30, 200],
+        [up, 'page', 'rail', 30, 210],
+        [up, 'sheet', 'rail', 30, 220],
+      ],
+      click,
+    ],
+    [
+      'the card, where the sheet’s press was noted already',
+      [
+        [down, 'sheet', 'card', 30, 100],
+        [up, 'page', 'card', 30, 200],
+      ],
+      ['click at 1200', 'over 200,30', 'card clicked', 'left'],
+    ],
+    [
+      'the card, pressed in the page',
+      [
+        [down, 'page', 'card', 30, 100],
+        [up, 'sheet', 'card', 30, 200],
+      ],
+      ['over 200,30', 'card pressed', 'click at 1200', 'over 200,30', 'card clicked', 'left'],
+    ],
+    [
+      'the card as it stood can’t be told any more',
+      [
+        [up, 'page', 'card', 30, 200],
+        [down, 'sheet', 'card', 30, 100],
+      ],
+      [],
+    ],
+  ];
+  for (const [what, heard, does] of table) assert.deepEqual(joined(...heard), does, what);
 });
