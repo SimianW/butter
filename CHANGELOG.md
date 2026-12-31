@@ -20,6 +20,8 @@
 - Reduced the page lag from drawing bookmark fills in long answers, as one comes into view or
   streams. With 20 bookmarks in a 300-line code block on a test page, each draw went from 97 ms to
   8 ms.
+- Reduced the time Butter spends finding the answers in a long chat, as after each click in a chat
+  with bookmarks, to about a third: from 32 to 10 ms each time on a slow computer.
 
 ## [0.1.0-alpha.25] - 2026-12-21
 
