@@ -83,18 +83,22 @@ function memoryStore() {
 }
 
 // One tab: the session over the store and a planted page. `page.texts`: the answers rendered now
-// (raw id -> paragraph texts); `page.answered`: questions whose turn shows an answer.
+// (raw id -> paragraph texts); `page.answered`: questions whose turn shows an answer; `page.scans`:
+// how often the rendered answers were asked for. `hashed`: what was hashed, in order.
 function tab({ store = memoryStore() } = {}) {
-  const page = { texts: new Map(), answered: new Set(), located: [], landed: [] },
+  const page = { texts: new Map(), answered: new Set(), located: [], landed: [], scans: 0 },
+    hashed = [],
     published = [],
     outcomes = [],
     state = { off: false, requests: 0 };
   const session = Session({
     store: store.send,
-    hash: async (s) => sha(s),
+    hash: async (s) => (hashed.push(s), sha(s)),
     page: {
-      answers: () =>
-        [...page.texts.keys()].map((id) => ({ id, paragraphs: () => page.texts.get(id) })),
+      answers() {
+        page.scans++;
+        return [...page.texts.keys()].map((id) => ({ id, paragraphs: () => page.texts.get(id) }));
+      },
       answered: (q) => page.answered.has(q),
       locate(turn, raw) {
         page.located.push(raw);
@@ -126,7 +130,7 @@ function tab({ store = memoryStore() } = {}) {
       line: 20,
       ...o,
     });
-  return { session, store, page, published, outcomes, state, last, marks, save };
+  return { session, store, page, hashed, published, outcomes, state, last, marks, save };
 }
 // A tab signed in, showing conv-1 at revision 1 with both answers rendered.
 async function shown(o) {
