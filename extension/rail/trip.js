@@ -22,9 +22,10 @@
     LATE = 300, // ms after that by which everything of the trip is gone, however busy the page is
     SPEED = 2.5, // the lines stream at this many viewport heights per second
     STREAK = 420, // height of one repeat of the lines, px
+    MEET = 220, // ms for a question drawn at the wrong place to move to the right one
     GAP = 60; // px from the question to the rows: the first is where an answer's first line is
-  const TURN = '[data-turn-key]',
-    BUBBLE = '[data-user-message-bubble]';
+  const TURN = '[data-turn-key]';
+  const { BUBBLE, belowOf, lookOf } = globalThis.ButterRailLook;
   // How far (px) and how long (ms) a question comes in, `n` questions away.
   const near = (n) => Math.min(1, Math.log(Math.max(1, n)) / Math.log(20));
   const distance = (n, height) => Math.min(40 + 120 * near(n), height * 0.2);
@@ -65,115 +66,6 @@
     .asked > div { position: absolute; display: flex; flex-direction: column; }
     ${globalThis.ButterRailRows.CSS}`;
 
-  // ---- The look of a real question bubble, read from the page.
-  // What makes text look and wrap as it does; all inherited, so the text's own element has them.
-  const TEXT =
-    `color font-family font-size font-weight font-style font-stretch font-size-adjust font-kerning
-    font-optical-sizing font-feature-settings font-variation-settings font-variant-ligatures
-    font-variant-caps font-variant-numeric font-variant-east-asian font-variant-alternates
-    font-variant-position font-variant-emoji font-palette letter-spacing word-spacing line-height
-    text-align text-indent text-transform text-rendering text-shadow white-space text-wrap-style
-    tab-size overflow-wrap word-break line-break hyphens text-autospace
-    text-spacing-trim -webkit-font-smoothing -webkit-text-fill-color -webkit-text-stroke-width
-    -webkit-text-stroke-color`.split(/\s+/);
-  const SIDES = ['top', 'right', 'bottom', 'left'];
-  const BOX = [
-    'box-sizing',
-    'max-width',
-    'box-shadow',
-    'border-top-left-radius',
-    'border-top-right-radius',
-    'border-bottom-left-radius',
-    'border-bottom-right-radius',
-    ...SIDES.flatMap((s) => ['width', 'style', 'color'].map((p) => `border-${s}-${p}`)),
-  ];
-  const copied = (style, names) =>
-    names.map((name) => `${name}:${style.getPropertyValue(name)};`).join('');
-  const px = (v) => parseFloat(v) || 0;
-  const inner = (el, style, side) =>
-    px(style.getPropertyValue(`border-${side}-width`)) +
-    px(style.getPropertyValue(`padding-${side}`));
-  // The element that holds a bubble's text, or null when it holds more than one run of plain text.
-  const textOf = (bubble) => {
-    let el = bubble;
-    while (el.childElementCount === 1 && el.textContent === el.firstElementChild.textContent)
-      el = el.firstElementChild;
-    return el.childElementCount || !el.textContent.trim() ? null : el;
-  };
-  // The CSS of the colour a bubble shows on the page: a translucent one on top of what is behind it,
-  // since the drawn one must hide the real one.
-  const backgroundOf = (bubble) => {
-    const over = [];
-    let color = 'Canvas';
-    for (let el = bubble; el; el = el.parentElement) {
-      const own = getComputedStyle(el).backgroundColor;
-      if (own === 'rgba(0, 0, 0, 0)') continue;
-      if (/^rgb\(/.test(own)) {
-        color = own;
-        break;
-      }
-      over.push(`linear-gradient(${own},${own})`);
-    }
-    return `background-color:${color};background-image:${over.join() || 'none'};`;
-  };
-  // How far a turn's bubble sits below the turn's top.
-  const belowOf = (turn) =>
-    turn.querySelector(BUBBLE).getBoundingClientRect().top - turn.getBoundingClientRect().top;
-  // The look of the bubble in `turn`: the CSS of its box and its text, where its column is and at
-  // which side of it bubbles sit, and how far below the turn's top. Null without a plain-text bubble.
-  const lookOf = (turn) => {
-    const bubble = turn.querySelector(BUBBLE),
-      text = bubble && textOf(bubble);
-    if (!text) return null;
-    const b = bubble.getBoundingClientRect();
-    if (!b.width) return null;
-    let block = text;
-    while (block !== bubble && /^inline/.test(getComputedStyle(block).display))
-      block = block.parentElement;
-    const style = getComputedStyle(bubble),
-      own = getComputedStyle(text),
-      at = getComputedStyle(block),
-      t = block.getBoundingClientRect();
-    const gap = (side, d) =>
-      d - px(style.getPropertyValue(`border-${side}-width`)) + inner(block, at, side);
-    const pads = [
-      gap('top', t.top - b.top),
-      gap('right', b.right - t.right),
-      gap('bottom', b.bottom - t.bottom),
-      gap('left', t.left - b.left),
-    ];
-    // The column: the nearest box around the bubble that isn't shrunk to it.
-    let column, left, right;
-    for (let el = bubble.parentElement; ; el = el.parentElement) {
-      const r = el.getBoundingClientRect(),
-        s = getComputedStyle(el);
-      column = s;
-      left = r.left + inner(el, s, 'left');
-      right = r.right - inner(el, s, 'right');
-      if (right - left - b.width > 1 || el === turn) break;
-    }
-    const rtl = column.direction === 'rtl',
-      gaps = { left: b.left - left, right: right - b.right },
-      side = Math.abs(gaps.left - gaps.right) < 1 ? (rtl ? 'left' : 'right') : null;
-    const end = side ?? (gaps.left < gaps.right ? 'left' : 'right');
-    const dir = text.closest('[dir]'),
-      inBubble = dir && bubble.contains(dir);
-    return {
-      box:
-        copied(style, BOX) +
-        backgroundOf(bubble) +
-        `padding:${pads.map((p) => `${Math.max(0, p).toFixed(2)}px`).join(' ')};`,
-      text: copied(own, TEXT) + (inBubble ? '' : `direction:${own.direction};`),
-      dir: inBubble ? dir.getAttribute('dir') : null,
-      lang: text.closest('[lang]')?.getAttribute('lang') ?? '',
-      column: { left, width: right - left },
-      rtl,
-      end,
-      gap: gaps[end],
-      below: belowOf(turn),
-    };
-  };
-
   // `warp` and `streak`: the lines' layer and the lines; `asked`: the drawn question's layer; all in
   // the page's host. `scroller()`: the visible chat's scroller.
   function ButterRailTrip({ warp, streak, asked, scroller }) {
@@ -213,7 +105,7 @@
     // ---- The drawn question.
     const undraw = (t) => {
       t.moves?.cancel();
-      t.question = t.moves = t.rows = null;
+      t.question = t.moves = t.slide = t.rows = null;
       asked.replaceChildren();
     };
     // The look for question `el` (its turn, or null while unmounted): its own bubble's, else that of
@@ -264,7 +156,8 @@
       const sc = scroller(),
         r = sc.getBoundingClientRect(),
         inChat = (x) => x.getBoundingClientRect().top - r.top + sc.scrollTop,
-        top = el ? inChat(el) : Math.max(y, inChat(trip.content)), // no turn is above the content
+        // Its bubble's place: no turn is above the content.
+        top = (el ? inChat(el) : Math.max(y, inChat(trip.content))) + found.below,
         at = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, top - inset));
       Object.assign(asked.style, { left: `${r.left}px`, width: `${sc.clientWidth}px` });
       const column = document.createElement('div'),
@@ -280,7 +173,7 @@
       column.append(box);
       asked.replaceChildren(column);
       const view = asked.getBoundingClientRect();
-      column.style.top = `${r.top + top - at + found.below - view.top}px`;
+      column.style.top = `${r.top + top - at - view.top}px`;
       const b = box.getBoundingClientRect();
       // Between ChatGPT's header and its composer, with room for its first line at least.
       if (b.top < view.top - 1 || b.top + Math.min(b.height, 48) > view.bottom) {
@@ -288,7 +181,7 @@
         return false;
       }
       const from = still() ? 'none' : `translateY(${-m * distance(n, sc.clientHeight)}px)`;
-      trip.question = { column, box, text, look: found };
+      trip.question = { column, box, text, look: found, y: b.top };
       trip.moves = column.animate(
         [
           { opacity: 0, transform: from },
@@ -299,6 +192,15 @@
       );
       drawRows(found, r, b.bottom - view.top + GAP);
       return true;
+    };
+    // Moves `el` of the drawn question's layer `dy` px down from where it is, also from halfway.
+    const shift = (el, dy) => {
+      const from = (parseFloat(getComputedStyle(el).translate.split(' ')[1]) || 0) - dy;
+      el.style.top = `${parseFloat(el.style.top) + dy}px`;
+      if (still()) return null;
+      return el.animate([{ translate: `0 ${from}px` }, { translate: '0 0' }], {
+        ...{ duration: MEET, easing: 'cubic-bezier(.77,0,.175,1)' },
+      });
     };
     // Whether the real question in `turn` is what was drawn, where it was drawn.
     const matches = ({ box, text, look: drawn }, turn) => {
@@ -412,9 +314,30 @@
         trip.m = m;
         return gone();
       },
+      // The real question is there, in `turn`, still hidden: one drawn elsewhere moves over it, with the
+      // rows. ChatGPT measures a turn only as it renders it, so where a chat ends is a guess until then,
+      // and with it where its last questions land.
+      meet(turn) {
+        const t = trip;
+        if (!t?.question || t.arriving) return;
+        attempt(() => {
+          const bubble = turn?.querySelector(BUBBLE),
+            dy = bubble ? bubble.getBoundingClientRect().top - t.question.y : 0;
+          if (Math.abs(dy) <= 2) return; // `arrive` lines the chat up that far
+          t.question.y += dy;
+          t.slide = shift(t.question.column, dy);
+          if (t.rows) shift(t.rows.el, dy);
+        });
+      },
       // The drawn question has stopped (at once without one).
-      rest: () =>
-        Promise.race([trip?.moves?.finished.catch(() => {}), trip?.moves ? wait(1000) : null]),
+      rest: () => {
+        const moving = [trip?.moves, trip?.slide].filter(Boolean);
+        if (!moving.length) return Promise.resolve();
+        return Promise.race([
+          Promise.all(moving.map((a) => a.finished.catch(() => {}))),
+          wait(1000),
+        ]);
+      },
       // Whether a question is drawn.
       get asked() {
         return !!trip?.question;
@@ -484,7 +407,7 @@
       },
     };
   }
-  Object.assign(ButterRailTrip, { CSS, lookOf });
+  Object.assign(ButterRailTrip, { CSS });
   globalThis.ButterRailTrip = ButterRailTrip;
   if (typeof module !== 'undefined') module.exports = ButterRailTrip;
 })();

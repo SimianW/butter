@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 
 /* global document, getComputedStyle, requestAnimationFrame -- run in the page */
 
-const source = ['rows', 'trip']
+const source = ['rows', 'look', 'trip']
   .map((name) =>
     fs.readFileSync(new URL(`../../extension/rail/${name}.js`, import.meta.url), 'utf8'),
   )
@@ -31,9 +31,10 @@ const bubble = (q) =>
   `<div class="unit"><div class="message"><div data-user-message-bubble="true" class="bubble"><div class="col"><div class="rel"><div><div><div class="text" dir="auto">${q}</div></div></div></div></div></div></div></div>`;
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 // `asked`: the question under test, in turn 9 of 12; the others hold `others`. `css`: over the page's.
+// `date`: the turns with a date above their question (true: turn 5).
 const html = ({ asked, others = 'Some other question', date = false, css = '', dir = 'ltr' }) => {
   const turn = (i) =>
-    `<div class="wrapper"><div data-turn-key="t${i}"><div>${date && i === 5 ? '<div class="date">Today 1:56 PM</div>' : ''}<div class="turn">${bubble(escape(i === 9 ? asked : others))}<div class="answer">An answer. ${'More of it. '.repeat(300)}</div></div></div></div></div>`;
+    `<div class="wrapper"><div data-turn-key="t${i}"><div>${(date === true ? [5] : date || []).includes(i) ? '<div class="date">Today 1:56 PM</div>' : ''}<div class="turn">${bubble(escape(i === 9 ? asked : others))}<div class="answer">An answer. ${'More of it. '.repeat(300)}</div></div></div></div></div>`;
   return `<!doctype html><html lang="en" dir="${dir}"><style>
     :root { --bg:#fff; --fg:#0d0d0d; --bubble:#f4f4f4 } :root[data-theme=dark] { --bg:#212121; --fg:#ececec; --bubble:#323232d9; color-scheme:dark }
     * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--fg); font:16px/24px system-ui, sans-serif }
@@ -83,9 +84,10 @@ const install = () => {
     box,
     lines: () => getComputedStyle($('.warp')).visibility,
     // A trip to turn `i` from the chat at turn 5; `el` given: it is mounted.
-    go({ i = 9, m = -1, n = 4, text, mounted = false, plain = () => true, bare = false }) {
+    // `off`: how far from its turn's place the jump believes it to be.
+    go({ i = 9, m = -1, n = 4, text, mounted = false, plain = () => true, bare = false, off = 0 }) {
       text ??= turn(i).querySelector('.text').textContent.trim();
-      const question = { text, el: mounted ? turn(i) : null, y: top(i), inset: 64, plain };
+      const question = { text, el: mounted ? turn(i) : null, y: top(i) + off, inset: 64, plain };
       return trip.depart(turn(5), m, 1, {
         n,
         question: bare ? null : question,
@@ -94,7 +96,7 @@ const install = () => {
       });
     },
     land(i = 9) {
-      sc.scrollTop = top(i) - 64;
+      sc.scrollTop += turn(i).querySelector('.bubble').getBoundingClientRect().top - 64;
     },
     boxes: (i = 9) => [
       drawn() && box(drawn().firstElementChild),

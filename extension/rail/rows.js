@@ -40,6 +40,7 @@
         iterations: Infinity,
       });
     return {
+      el,
       ready: come.ready, // the compositor has them
       // They fade out from where they are, in `ms`.
       go: (ms) =>

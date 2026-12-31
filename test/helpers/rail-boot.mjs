@@ -298,6 +298,7 @@ export function setup({
       const bubble = new FakeElement();
       bubble.className = 'bubble';
       bubble.textContent = `Text of ${key}`;
+      bubble.getBoundingClientRect = turn.getBoundingClientRect;
       turn.querySelector = (s) => (s === '[data-user-message-bubble]' ? bubble : null);
       side.append(turn);
       insert(turn);

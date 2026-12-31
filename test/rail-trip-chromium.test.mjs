@@ -376,7 +376,7 @@ test('no canvas is read: a translucent bubble is drawn where Chrome refuses that
   assert.equal(drawn, true);
 });
 
-test('where the question will be is not taken from turns with a picture above the text', async (t) => {
+test('a picture above the text of the question its look comes from does not move it', async (t) => {
   const page = await open(t);
   const got = await page.evaluate(async () => {
     const { fx } = globalThis,
@@ -402,12 +402,64 @@ test('where the question will be is not taken from turns with a picture above th
       return drawn;
     };
     const none = await go(() => false),
-      copied = await go((turn) => key(turn) !== 't4'); // t4's too, had it been left in: 160 px lower
+      copied = await go((turn) => key(turn) !== 't4'); // t5 and t6 have one
     fx.turn(4).firstElementChild.remove();
     const right = await go((turn) => key(turn) === 't4');
     row.append(real);
     fx.sc.scrollTop = fx.top(9) - 64;
-    return [none ?? null, copied > right + 100, Math.abs(right - fx.boxes()[1][1]) <= 0.5];
+    return [none ?? null, copied === right, Math.abs(right - fx.boxes()[1][1]) <= 0.5];
   });
   assert.deepEqual(got, [null, true, true]);
+});
+
+test('a date above the question, or above the one its look comes from, moves neither', async (t) => {
+  for (const date of [[9], [2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]) {
+    const page = await open(t, { date });
+    const [drawn, real] = await page.evaluate(async () => {
+      const { fx } = globalThis;
+      // As on the real page, the target's turn isn't there to read yet.
+      fx.go({ plain: (turn) => turn !== fx.turn(9) });
+      await fx.trip.rest();
+      fx.land();
+      return fx.boxes();
+    });
+    assert.equal(drawn[1], 64, `dates above ${date}`);
+    assert.deepEqual(drawn, real, `dates above ${date}`);
+  }
+});
+
+test('drawn at the wrong place (a chat’s end not measured yet), it moves over the real one before the chat shows', async (t) => {
+  for (const context of [{}, { reducedMotion: 'reduce' }]) {
+    const page = await open(
+      t,
+      { css: '[data-turn-key=t11] .answer { height:60px; overflow:hidden }' },
+      context,
+    );
+    const got = await page.evaluate(async () => {
+      const { fx } = globalThis;
+      fx.go({ i: 11, off: -3000 }); // believed to have a long answer under it
+      await fx.trip.rest();
+      const [believed] = fx.boxes(11),
+        rows = fx.box(fx.rows()[0]);
+      fx.sc.scrollTop = fx.sc.scrollHeight;
+      fx.trip.meet(fx.turn(11));
+      await fx.frames(3);
+      const [halfway] = fx.boxes(11);
+      await fx.trip.rest();
+      const [drawn, real] = fx.boxes(11),
+        moved = fx.box(fx.rows()[0]);
+      const el = fx.drawn(),
+        done = fx.trip.arrive(0, () => fx.sc.scrollTop, fx.turn(11)),
+        fade = fx.fades(el).at(-1);
+      await done;
+      return { believed, halfway, drawn, real, rows: moved[1] - rows[1], fade };
+    });
+    assert.equal(got.believed[1], 64);
+    assert.ok(got.real[1] > 200, 'control: it lands elsewhere');
+    assert.deepEqual(got.drawn, got.real);
+    assert.ok(Math.abs(got.rows - (got.real[1] - 64)) < 0.1, 'the rows go with it');
+    if (context.reducedMotion) assert.deepEqual(got.halfway, got.real, 'at once');
+    else assert.ok(got.halfway[1] < got.real[1], 'it moves there');
+    assert.deepEqual(got.fade, [[1, 0], 500, 1], 'the same question: no second one fades');
+  }
 });

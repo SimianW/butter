@@ -85,6 +85,8 @@ export default [
         ButterRailTurns: 'readonly', // rail/turns.js
         ButterRailTrip: 'readonly', // rail/trip.js
         ButterRailJump: 'readonly', // rail/jump.js
+        ButterRailLook: 'readonly', // rail/look.js
+        ButterRailLanding: 'readonly', // rail/landing.js
         ButterRailStyle: 'readonly', // rail/style.js
         ButterRailFrames: 'readonly', // rail/frames.js
         ButterRailLink: 'readonly', // rail/link.js
@@ -223,8 +225,10 @@ export default [
       'extension/rail/model.js',
       'extension/rail/turns.js',
       'extension/rail/rows.js',
+      'extension/rail/look.js',
       'extension/rail/trip.js',
       'extension/rail/readiness.js',
+      'extension/rail/landing.js',
       'extension/rail/jump.js',
       'extension/rail/style.js',
       'extension/rail/card.js',

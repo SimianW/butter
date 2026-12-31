@@ -181,3 +181,37 @@ test('questions shown with more than text are no pattern for another', () => {
     [false, true, true],
   );
 });
+
+test('a date above the question: its bubble lands where any other does; a picture stays in view', async () => {
+  for (const [to, extra] of [
+    [5, false],
+    [22, false],
+    [5, true],
+  ]) {
+    const nav = await at(25);
+    nav.els.get(`q${to}`).above = 52;
+    nav.model.items = nav.model.items.map((x) => (x.id === `q${to}` ? { ...x, extra } : x));
+    nav.jump.go(to);
+    await nav.run(8000, () => !nav.st.flying);
+    await nav.run(3000);
+    assert.equal(nav.scroller.scrollTop, landing(to) + (extra ? 0 : 52), `${to} ${extra}`);
+  }
+});
+
+test('a date that comes after the landing does not move the question', async () => {
+  const nav = await at(5);
+  nav.els.get('q5').above = 52;
+  nav.resize(nav.els.get('q5'));
+  assert.equal(nav.scroller.scrollTop, landing(5) + 52);
+});
+
+test('the drawn question is told where the real one is, before the chat shows', async () => {
+  const nav = await at(25);
+  nav.trip.asked = true;
+  nav.trip.met.length = 0;
+  nav.els.get('q5').above = 52;
+  nav.jump.go(5);
+  await arrived(nav);
+  assert.ok(nav.trip.met.length > 0);
+  assert.ok(nav.trip.met.every((y) => y === 64));
+});

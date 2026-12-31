@@ -136,6 +136,7 @@
     kick: () => kick(),
     sync: syncConv,
     scrolled: cancelJump,
+    coasted: () => jump.hold(),
     mounted: (el) => {
       jump.observe(el);
       if (!chat) globalThis.ButterBookmarkPage?.mounted(el);

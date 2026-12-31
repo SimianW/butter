@@ -33,7 +33,7 @@ export function setup({ count = 5, gap = 100, hasPrev = false, reduced = false }
     },
     setTimeout,
   });
-  for (const f of ['../shared/leave-gesture.js', 'readiness.js', 'jump.js'])
+  for (const f of ['../shared/leave-gesture.js', 'readiness.js', 'landing.js', 'jump.js'])
     vm.runInContext(read(f), ctx, { filename: `rail/${f}` });
 
   // The scroller and its turns.
@@ -56,6 +56,8 @@ export function setup({ count = 5, gap = 100, hasPrev = false, reduced = false }
     el.top = top;
     el.getBoundingClientRect = () => ({ top: el.top - scroller.scrollTop });
     el.querySelector = (s) => (s === '[data-user-message-bubble]' ? bubble : null);
+    // `above`: what ChatGPT shows over the bubble (a date), px.
+    bubble.getBoundingClientRect = () => ({ top: el.top + (el.above ?? 0) - scroller.scrollTop });
     bubble.setAttribute = (name) => name === 'data-butter-flash' && flashes.push(id);
     scroller.append(el);
     return el;
@@ -144,6 +146,7 @@ export function setup({ count = 5, gap = 100, hasPrev = false, reduced = false }
     },
     estimate: (i) => els.get(model.qs[i].id)?.top ?? 0,
     retarget: () => {},
+    leaving: () => {},
   };
 
   // The trip, recording each call and the time it came; it departs and redirects in 140 ms. `shows`:
@@ -154,8 +157,15 @@ export function setup({ count = 5, gap = 100, hasPrev = false, reduced = false }
     tok: null,
     asked: false,
     restMs: 0,
+    met: [], // where the real question stood each time the trip was told, px below the chat's top
+    meet(turn) {
+      const bubble = turn?.querySelector('[data-user-message-bubble]');
+      if (bubble) this.met.push(bubble.getBoundingClientRect().top);
+    },
+    // `restMs` from the first time it is asked.
     rest() {
-      return this.restMs ? new Promise((r) => setTimeout(r, this.restMs)) : Promise.resolve();
+      const left = this.restMs && (this.restAt ??= now + this.restMs) - now;
+      return left > 0 ? new Promise((r) => setTimeout(r, left)) : Promise.resolve();
     },
     get active() {
       return this.tok != null;

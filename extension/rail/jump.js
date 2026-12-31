@@ -21,7 +21,6 @@
 //   (dev/rail-trace.js); `fields()` runs only in the dev build.
 // test/rail-jump.test.mjs drives it directly; test/rail-jump-slide.test.mjs, through its slide-in.
 (() => {
-  const TOP_INSET = 64; // a jumped-to question lands this far below the scroller's top
   const PAGE_AT = 240; // ChatGPT loads earlier messages when scrolled within ~230px of the top
   const MAX_EARLIER = 50; // at most 100 older turns / 60s per click; another click continues
   const MAX_TRIP = 12000;
@@ -91,36 +90,9 @@
       model.journey({ pinned: false });
       view.kick(); // back to lighting what is on screen; the set kept up to date while pinned
     };
-    // A bookmark jump lands on the bookmarked text instead of the question: `land(turn)`, px below the
-    // turn's top, or null when the bookmark is stale; `landed()` once the chat has stopped.
-    let landing = null;
-    const landOff = (el) =>
-      (landing && el.getAttribute('data-turn-key') === landing.id && landing.land(el)) || 0;
-    // On a live bookmark, not on its question: its own marker shows it (bookmarks/marker.js), so the
-    // question's bubble doesn't flash. A stale bookmark lands with the flash, as a question jump does.
-    const onBookmark = (el) =>
-      !!landing && el.getAttribute('data-turn-key') === landing.id && landing.land(el) != null;
-    const targetTop = (el, off = 0) =>
-      Math.max(
-        0,
-        Math.min(
-          sc().scrollHeight - sc().clientHeight,
-          sc().scrollTop +
-            el.getBoundingClientRect().top -
-            sc().getBoundingClientRect().top -
-            TOP_INSET +
-            off +
-            landOff(el),
-        ),
-      );
-    // Puts question `id`'s turn, if mounted, `off` px past its landing spot, unless within 2 px.
-    const align = (id, off = 0) => {
-      const el = turns.el(id),
-        t = el && targetTop(el, off);
-      if (el && Math.abs(t - sc().scrollTop) > 2) sc().scrollTop = t;
-    };
-    // Where the turn tracker's estimate puts question `i` at its landing spot (it is not mounted).
-    const estimatedTop = (i) => Math.max(0, turns.estimate(i) - TOP_INSET);
+    // Where a jump lands (rail/landing.js).
+    const land = (globalThis.ButterRailLanding || require('./landing.js'))(model, turns);
+    const { INSET, onBookmark, plain, targetTop, align, estimatedTop } = land;
     const waits = (globalThis.ButterRailReadiness || require('./readiness.js'))(
       model,
       turns,
@@ -131,13 +103,12 @@
     // What a trip to question `i` shows (rail/trip.js `depart`), `el` its turn if mounted, `at` the
     // question the chat is at. No question is drawn for a bookmark's text, nor for one that ChatGPT
     // shows with more than its text (a file, say: `extra`); nor is its look taken from such a one.
-    const plain = (turn) => !model.qs[model.index(turn.getAttribute('data-turn-key'))]?.extra;
     const showing = (i, el, at) => {
       const { q, extra } = model.qs[i],
-        drawn = { text: q, el, y: el ? null : turns.estimate(i), inset: TOP_INSET, plain };
+        drawn = { text: q, el, y: el ? null : turns.estimate(i), inset: INSET, plain };
       return {
-        ...{ n: Math.max(1, Math.abs(i - at)), inset: TOP_INSET },
-        question: landing || extra ? null : drawn,
+        ...{ n: Math.max(1, Math.abs(i - at)), inset: INSET },
+        question: land.bookmark || extra ? null : drawn,
       };
     };
     // The question the chat is at: the last jump's, else the one on screen nearest to question `i`.
@@ -157,13 +128,14 @@
       if (!earlier && trip().active && !journey?.earlier && model.busy && goal === to)
         return trace('repeat', () => ({ i }));
       goal = to;
-      landing = spot && !earlier ? { id: model.qs[i].id, ...spot } : null;
+      land.bookmark = spot && !earlier ? { id: model.qs[i].id, ...spot } : null;
       const max = earlier ? 60000 : MAX_TRIP,
         flight = journey ?? { end: performance.now() + max, ready: new Map() };
       flight.earlier = earlier;
       const tok = ++jumpTok,
         end = flight.end,
         live = () => tok === jumpTok && performance.now() < end;
+      turns.leaving();
       setWait(want ? { key: want, tok } : null);
       anchor?.ro.disconnect();
       anchor = null;
@@ -272,7 +244,7 @@
                 b = m?.bookmarks.find((x) => x.key === want);
               return b ? fn(m, b) : null;
             };
-            landing = {
+            land.bookmark = {
               id,
               land: (turn) => on((m, b) => m.land(turn, b)),
               landed: () => on((m, b) => m.landed(b)),
@@ -370,7 +342,10 @@
             trace('wait', () => ({ tok, wait, live: live(), lost: g.lost }));
           await Promise.all([
             ready.quiet ? null : waits.quiet(here, 4000).then(waited('quiet')),
-            waits.steady(el, here, hold).then(waited('steady')),
+            waits.steady(el, here, hold).then((at) => {
+              waited('steady')();
+              if (here()) trip().meet(at);
+            }),
             trip().rest(),
           ]);
           if (!live()) return;
@@ -378,6 +353,9 @@
             ready.quiet = true;
             el = await waits.steady(el, here, hold);
             waited('recheck')(); // since quiet and steady
+            trip().meet(el);
+            await trip().rest();
+            if (!live()) return;
           }
           if (!g.lost || round === 2 || !model.pinned) break;
         }
@@ -396,7 +374,7 @@
         if (tok === jumpTok) {
           landedAt(); // stopped moving; settle only nudges by a few px
           trace('arrived', () => ({ tok }));
-          landing?.landed();
+          land.bookmark?.landed();
         }
         await settle(el, live);
       } finally {
@@ -412,7 +390,7 @@
             landed = Math.abs(t - sc().scrollTop) <= 2;
             if (landed) {
               if (!trip().asked) flash(el);
-              landing?.landed();
+              land.bookmark?.landed();
             }
           }
         }
@@ -449,7 +427,7 @@
       }
       if (live()) {
         trace('arrived', () => ({ tok: jumpTok }));
-        landing?.landed();
+        land.bookmark?.landed();
       }
       await settle(el, live);
     };
@@ -491,6 +469,16 @@
         jump(0, true, null, b ? b.key : null);
       },
       cancel,
+      // The chat still moves by a scroll from before the jump: once landed, it stays on its question.
+      hold() {
+        const tok = jumpTok,
+          back = () => {
+            if (tok === jumpTok && model.pinned && !model.flying && anchor && !anchor.sliding)
+              align(model.activeId, anchor.off);
+          };
+        back();
+        requestAnimationFrame(back); // the scroll of this very event can come after it
+      },
       // A turn mounted in the visible scroller (the turn tracker's `mounted`): followed while pinned.
       observe: (el) => anchor?.observe(el),
     };

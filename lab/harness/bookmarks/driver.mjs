@@ -170,7 +170,7 @@ export function driver({ page, worker, shots }) {
   const lit = (r) => r.ticks.map((t, i) => [i, Math.round(t.w * 10) / 10]).filter(([, w]) => w !== 12);
   const questionTop = (turn) =>
     page.evaluate(
-      (id) => document.querySelector(`[data-turn-key="${id}"]`).getBoundingClientRect().top - document.querySelector('.thread-scroll-container').getBoundingClientRect().top,
+      (id) => document.querySelector(`[data-turn-key="${id}"] [data-user-message-bubble]`).getBoundingClientRect().top - document.querySelector('.thread-scroll-container').getBoundingClientRect().top,
       question(turn),
     );
   // The selection pill (#77), its cells and label, and text selection: the shared Butter driver.

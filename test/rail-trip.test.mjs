@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source = ['rows', 'trip']
+const source = ['rows', 'look', 'trip']
   .map((name) => fs.readFileSync(new URL(`../extension/rail/${name}.js`, import.meta.url), 'utf8'))
   .join('\n');
 const LINES = { n: 1, lines: true, max: 12_000 }, // the three dots
