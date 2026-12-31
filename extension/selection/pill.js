@@ -269,6 +269,7 @@ svg { display: block; width: 16px; height: 16px; }
     cancelAnimationFrame(frame);
     frame = 0;
     range = native = look = null;
+    globalThis.ButterPageReader?.nativeDone();
     draw(null);
     ids = [];
     for (const c of cells.values()) c.reset?.();
