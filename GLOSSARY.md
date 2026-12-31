@@ -220,11 +220,23 @@ _Where_: `rail/trip.js`, `rail/jump.js`
 
 **Drawn question**:
 The clicked question as Butter draws it during a trip, in the look of a real question bubble on the
-page and exactly where the real one will be. It goes when the real one is there, or as soon as what it
-copies changes. None is drawn for a question with a file or an image, nor for a jump to a bookmark's
+page and where the real one will be; if that was a wrong guess (near the chat's end), it moves over the
+real one before the chat fades in. It goes when the real one is there, or as soon as what it copies changes. None is drawn for a question with a file or an image, nor for a jump to a bookmark's
 text.
 _Avoid_: ghost, clone, placeholder (the three dots' lines)
-_Where_: `rail/trip.js`
+_Where_: `rail/trip.js`, `rail/look.js`
+
+**Landing**:
+Where a jump stops: the question's bubble, or a bookmark's text, 64 px below the chat's top, or as near as
+the chat goes. A date ChatGPT shows above the bubble doesn't count; a picture or a file does.
+_Avoid_: arrival (that is the chat fading in)
+_Where_: `rail/landing.js`
+
+**Coasting**:
+The chat still moving by a scroll from before the click (a trackpad's momentum). It does not stop a jump, as
+the reader's own new scroll does.
+_Avoid_: inertia, kinetic scroll
+_Where_: `rail/turns.js`
 
 **Stand-in rows**:
 The four grey lines, a light sweeping over them, that stand where an answer will be during a trip. They

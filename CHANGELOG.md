@@ -15,6 +15,8 @@
 
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
   rail, and the side chat's questions no longer show up among the chat's.
+- Fixed a jump from the question rail going back to where it started when the chat was still coasting
+  from a trackpad scroll, or a finger brushed the trackpad, just after the click.
 
 ### Performance
 
