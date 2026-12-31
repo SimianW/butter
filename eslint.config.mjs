@@ -222,6 +222,7 @@ export default [
       'extension/rail/grid.js',
       'extension/rail/model.js',
       'extension/rail/turns.js',
+      'extension/rail/rows.js',
       'extension/rail/trip.js',
       'extension/rail/readiness.js',
       'extension/rail/jump.js',

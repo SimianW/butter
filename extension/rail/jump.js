@@ -135,7 +135,10 @@
     const showing = (i, el, at) => {
       const { q, extra } = model.qs[i],
         drawn = { text: q, el, y: el ? null : turns.estimate(i), inset: TOP_INSET, plain };
-      return { n: Math.max(1, Math.abs(i - at)), question: landing || extra ? null : drawn };
+      return {
+        ...{ n: Math.max(1, Math.abs(i - at)), inset: TOP_INSET },
+        question: landing || extra ? null : drawn,
+      };
     };
     // The question the chat is at: the last jump's, else the one on screen nearest to question `i`.
     const nearest = (i) => {

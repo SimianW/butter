@@ -29,6 +29,7 @@
         "rail/model.js",
         "shared/leave-gesture.js",
         "rail/turns.js",
+        "rail/rows.js",
         "rail/trip.js",
         "rail/readiness.js",
         "rail/jump.js",

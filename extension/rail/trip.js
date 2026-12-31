@@ -3,14 +3,15 @@
 // above for an earlier question, from below for a later one, a little farther and longer the more
 // questions lie between. It stops exactly where the real one will be. Once ChatGPT has rendered the
 // target behind it, the chat fades in at rest and the drawn question goes. A question that can't be
-// drawn as ChatGPT draws it isn't: then only the chat fades. The three dots have no question to show
+// drawn as ChatGPT draws it isn't: then only the chat fades. Grey rows stand in for an answer
+// that takes a while (rail/rows.js). The three dots have no question to show
 // until their pages have loaded: placeholder lines stream past instead (`warp`, `streak`).
 // All of it is things the compositor runs by itself, so it keeps moving while the page is busy: the
-// drawn question's transform and opacity, opacity of the chat's content (the virtualizer's
+// drawn question's and the rows' transform and opacity, opacity of the chat's content (the virtualizer's
 // full-height box: turn > its wrapper > the window of mounted turns > the box) and the browser's own
 // smooth scrolling. (A transform on the content box would make Chrome repaint all of it.)
 // It privately owns the trip in progress: whose jump it is (`tok`), the content's fades, the drawn
-// question, its look, and the lines; and the end of each: nothing of a trip outlives its jump's time. The jump (rail/jump.js) decides when to depart, redirect,
+// question, its look, the rows, and the lines; and the end of each: nothing of a trip outlives its jump's time. The jump (rail/jump.js) decides when to depart, redirect,
 // arrive or end; this module does the animating and puts everything back.
 // `ButterRailTrip.CSS` styles its layers in the shadow root of the rail's host in the page.
 // test/rail-trip.test.mjs drives it directly, test/rail-trip-chromium.test.mjs in Chromium.
@@ -20,7 +21,8 @@
     SPARE = 1000, // ms after its jump's last moment by which a trip that nobody ended ends itself
     LATE = 300, // ms after that by which everything of the trip is gone, however busy the page is
     SPEED = 2.5, // the lines stream at this many viewport heights per second
-    STREAK = 420; // height of one repeat of the lines, px
+    STREAK = 420, // height of one repeat of the lines, px
+    GAP = 32; // px from the question to the rows
   const TURN = '[data-turn-key]',
     BUBBLE = '[data-user-message-bubble]';
   // How far (px) and how long (ms) a question comes in, `n` questions away.
@@ -60,7 +62,8 @@
     .asked { position: fixed; top: var(--wt); height: var(--wh); overflow: hidden; pointer-events: none;
       user-select: none; -webkit-user-select: none; }
     :host(:not([data-on])) .asked { display: none; }
-    .asked > div { position: absolute; display: flex; flex-direction: column; }`;
+    .asked > div { position: absolute; display: flex; flex-direction: column; }
+    ${globalThis.ButterRailRows.CSS}`;
 
   // ---- The look of a real question bubble, read from the page.
   // What makes text look and wrap as it does; all inherited, so the text's own element has them.
@@ -164,6 +167,7 @@
       dir: inBubble ? dir.getAttribute('dir') : null,
       lang: text.closest('[lang]')?.getAttribute('lang') ?? '',
       column: { left, width: right - left },
+      rtl,
       end,
       gap: gaps[end],
       below: belowOf(turn),
@@ -209,7 +213,7 @@
     // ---- The drawn question.
     const undraw = (t) => {
       t.moves?.cancel();
-      t.question = t.moves = null;
+      t.question = t.moves = t.rows = null;
       asked.replaceChildren();
     };
     // The look for question `el` (its turn, or null while unmounted): its own bubble's, else that of
@@ -231,6 +235,23 @@
         if (found) return { ...found, below: Math.min(...turns.map(belowOf)) };
       }
       return trip.look ?? null; // a takeover's page can hold no turn yet
+    };
+    // The rows (rail/rows.js) of an answer still to come, in the column of `found` in a chat at `r`, `top` px below the
+    // layer's top.
+    const drawRows = ({ column: { left, width }, rtl }, r, top) => {
+      trip.rows = globalThis.ButterRailRows(asked, {
+        ...{ left: left - r.left, width, top, rtl, still: still() },
+      });
+      trip.place = placeOf(scroller());
+    };
+    // They alone, where the target will be, for one that isn't drawn.
+    const drawTarget = (inset) => {
+      const found = look(null, () => true);
+      if (!found) return;
+      const r = scroller().getBoundingClientRect();
+      Object.assign(asked.style, { left: `${r.left}px`, width: `${scroller().clientWidth}px` });
+      const top = Math.max(0, r.top + inset - asked.getBoundingClientRect().top);
+      drawRows(found, r, top);
     };
     // Draws the question `{ text, el, y, inset, plain }` where the real one will be and has it come in.
     // `y`: where its turn should be while it has no `el`, in scroll coordinates; `inset`: how far below
@@ -267,7 +288,7 @@
         return false;
       }
       const from = still() ? 'none' : `translateY(${-m * distance(n, sc.clientHeight)}px)`;
-      trip.question = { column, box, text, look: found, place: placeOf(sc) };
+      trip.question = { column, box, text, look: found };
       trip.moves = column.animate(
         [
           { opacity: 0, transform: from },
@@ -276,6 +297,7 @@
         ],
         { duration: duration(n), easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' },
       );
+      drawRows(found, r, b.bottom - view.top + GAP);
       return true;
     };
     // Whether the real question in `turn` is what was drawn, where it was drawn.
@@ -302,14 +324,12 @@
       const { left, top, width, height } = sc.getBoundingClientRect();
       return [left, top, width, height].map(Math.round).join();
     };
-    const holds = ({ question, content, over }) =>
-      content.isConnected &&
-      placeOf(scroller()) === question.place &&
-      (!over || matches(question, over));
-    const watch = (t, question) => {
-      if (trip !== t || t.question !== question) return;
+    const holds = ({ question, place, content, over }) =>
+      content.isConnected && placeOf(scroller()) === place && (!over || matches(question, over));
+    const watch = (t, rows) => {
+      if (trip !== t || !rows || t.rows !== rows) return;
       attempt(() => holds(t) || undraw(t));
-      requestAnimationFrame(() => watch(t, question));
+      requestAnimationFrame(() => watch(t, rows));
     };
     // Whatever goes wrong with the drawn question (the page is ChatGPT's, and may refuse to be read), it
     // is only not there: the jump goes on.
@@ -322,19 +342,22 @@
       }
     };
     // What a trip shows while the chat is away: the lines, or the question if it can be drawn.
-    const show = ({ lines: streams, question, n }, m) => {
+    const show = ({ lines: streams, question, inset, n }, m) => {
       undraw(trip);
       if (streams) return lines(m);
       noLines(trip);
-      if (question && trip.content && attempt(() => draw(question, m, n)))
-        watch(trip, trip.question);
+      if (!trip.content) return;
+      if (!question || !attempt(() => draw(question, m, n))) attempt(() => drawTarget(inset));
+      watch(trip, trip.rows);
     };
     // The chat has gone and what is shown instead is on the screen, moving by itself: only then may
     // ChatGPT's work begin. (`ready`: the compositor has it. It never comes in a hidden tab.)
     const gone = () =>
       Promise.all([
         wait(LEAVE),
-        trip.moves && Promise.race([trip.moves.ready.catch(() => {}), wait(1000)]),
+        ...[trip.moves, trip.rows].map(
+          (a) => a && Promise.race([a.ready.catch(() => {}), wait(1000)]),
+        ),
       ]);
     // Puts everything back at once: the one end of every trip.
     const clear = () => {
@@ -353,8 +376,9 @@
     };
     return {
       // The chat fades out from `turn` (a mounted turn, or null), moving a little, and what is shown
-      // meanwhile comes in: `{ n, lines, question, max }`, `n` questions away; `lines` (the three dots)
-      // or `question` (see `draw`; null when there is none to draw); `max`: ms the jump can last, also
+      // meanwhile comes in: `{ n, lines, question, inset, max }`, `n` questions away; `lines` (the three dots)
+      // or `question` (see `draw`; null when there is none to draw: `inset` then says how far below
+      // the scroller's top the target lands); `max`: ms the jump can last, also
       // when others take it over.
       // `m` = +1 moves things down (going up the chat), -1 up. Resolves once the chat has gone.
       depart(turn, m, tok, what) {
@@ -413,6 +437,7 @@
           });
           t.off?.cancel();
           if (t.in) t.out = warp.animate(fade, { duration: SHOW, fill: 'forwards' });
+          attempt(() => t.rows?.go(LEAVE));
           // The same question stays two frames longer than the fade: only then does Chrome draw the real
           // text as sharp as it is at rest. The page takes it away; should it be busy again by then, the
           // compositor does.

@@ -4,132 +4,11 @@
 // puts it and the two are compared: their boxes, and their pixels with the chat hidden and without the
 // trip.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import test, { after, before } from 'node:test';
-import { chromium } from 'playwright';
+import test from 'node:test';
+import { LONG, QUESTIONS, NAMES, open } from './helpers/rail-trip-page.mjs';
 
-/* global document, getComputedStyle, requestAnimationFrame, OffscreenCanvas, Image -- run in the page */
+/* global document, getComputedStyle, OffscreenCanvas, Image -- run in the page */
 
-const source = fs.readFileSync(new URL('../extension/rail/trip.js', import.meta.url), 'utf8');
-const LONG =
-  'Why does the planner pick a sequential scan over an index when the predicate matches a large ' +
-  'share of the rows, and what would have to change in the statistics for it to change its mind?';
-const QUESTIONS = {
-  short: 'Hi',
-  long: LONG,
-  paragraphs: `First line,  two spaces\tand a tab\n\n${LONG}\n  - indented`,
-  word: `https://example.com/${'a-very-long-path/'.repeat(12)}`,
-  chinese: '新手第一次做面包,买高筋面粉还是中筋面粉?酵母要先用温水泡开吗?'.repeat(3),
-  japanese: '直前の返信を編集するにはどうすればいいですか。骨、刃、海',
-  arabic: 'ما الفرق بين الفهرس والمسح التسلسلي في PostgreSQL؟ '.repeat(3),
-  hebrew: 'שאלה קצרה (abc) 123',
-  emoji: 'fi ffl AV To 👩‍👩‍👧 ¿Qué? <b>&amp;',
-};
-const NAMES = Object.keys(QUESTIONS);
-
-const bubble = (q) =>
-  `<div class="unit"><div class="message"><div data-user-message-bubble="true" class="bubble"><div class="col"><div class="rel"><div><div><div class="text" dir="auto">${q}</div></div></div></div></div></div></div></div>`;
-const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-// `asked`: the question under test, in turn 9 of 12; the others hold `others`. `css`: over the page's.
-const html = ({ asked, others = 'Some other question', date = false, css = '', dir = 'ltr' }) => {
-  const turn = (i) =>
-    `<div class="wrapper"><div data-turn-key="t${i}"><div>${date && i === 5 ? '<div class="date">Today 1:56 PM</div>' : ''}<div class="turn">${bubble(escape(i === 9 ? asked : others))}<div class="answer">An answer. ${'More of it. '.repeat(300)}</div></div></div></div></div>`;
-  return `<!doctype html><html lang="en" dir="${dir}"><style>
-    :root { --bg:#fff; --fg:#0d0d0d; --bubble:#f4f4f4 } :root[data-theme=dark] { --bg:#212121; --fg:#ececec; --bubble:#323232d9; color-scheme:dark }
-    * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--fg); font:16px/24px system-ui, sans-serif }
-    .app { display:flex } aside { width:260px; flex:none }
-    .thread-scroll-container { flex:1; min-width:0; height:100vh; overflow-y:auto; overflow-anchor:none; padding-top:52px }
-    .column { max-width:768px; margin:0 auto; padding:0 16px 200px } .window { display:flex; flex-direction:column; gap:12px }
-    .turn { display:flex; flex-direction:column; gap:6px } .message { display:flex; flex-direction:column; align-items:flex-end; width:100% }
-    .date { text-align:center; padding:16px }
-    .bubble { min-width:0; max-width:70%; overflow:hidden; overflow-wrap:break-word; padding:10px 16px; border-radius:18px; position:relative; text-align:start; background:var(--bubble) }
-    .col { display:flex; flex-direction:column; align-items:flex-end } .rel { position:relative; width:100%; min-width:0; line-height:1.625 } .text { white-space:pre-wrap; letter-spacing:-.1px }
-    ${css}</style><div class="app"><aside></aside><div class="thread-scroll-container"><div class="column"><div class="content"><div class="window">${Array.from({ length: 12 }, (_, i) => turn(i)).join('')}</div></div></div></div></div>`;
-};
-
-// In the page: the trip over it, and what the tests ask of it.
-const install = () => {
-  const host = document.createElement('div');
-  host.toggleAttribute('data-on', true);
-  document.body.append(host);
-  const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>:host { all: initial; position: fixed; top: 0; right: 0; width: 0; height: 0; z-index: 20; display: block } ${globalThis.ButterRailTrip.CSS}</style><div class="warp"><div class="streak"></div></div><div class="asked" aria-hidden="true"></div>`;
-  const $ = (s) => root.querySelector(s),
-    sc = document.querySelector('.thread-scroll-container');
-  // As rail/model.js places it: between ChatGPT's header (52 px) and its composer.
-  host.style.setProperty('--wt', '52px');
-  host.style.setProperty('--wh', `${sc.clientHeight - 52 - 120}px`);
-  const trip = globalThis.ButterRailTrip({
-    warp: $('.warp'),
-    streak: $('.streak'),
-    asked: $('.asked'),
-    scroller: () => sc,
-  });
-  const turn = (i) => document.querySelector(`[data-turn-key="t${i}"]`),
-    top = (i) =>
-      turn(i).getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop,
-    box = (el) => {
-      const { left, top, right, bottom } = el.getBoundingClientRect();
-      return [left, top, right, bottom].map((v) => Math.round(v * 100) / 100);
-    };
-  const drawn = () => $('.asked').firstElementChild;
-  globalThis.fx = {
-    trip,
-    turn,
-    top,
-    sc,
-    drawn,
-    lines: () => getComputedStyle($('.warp')).visibility,
-    // A trip to turn `i` from the chat at turn 5; `el` given: it is mounted.
-    go({ i = 9, m = -1, n = 4, text, mounted = false, plain = () => true }) {
-      text ??= turn(i).querySelector('.text').textContent.trim();
-      const question = { text, el: mounted ? turn(i) : null, y: top(i), inset: 64, plain };
-      return trip.depart(turn(5), m, 1, { n, question, max: 12_000 });
-    },
-    land(i = 9) {
-      sc.scrollTop = top(i) - 64;
-    },
-    boxes: (i = 9) => [
-      drawn() && box(drawn().firstElementChild),
-      box(turn(i).querySelector('.bubble')),
-    ],
-    motion() {
-      const a = drawn()?.getAnimations()[0];
-      return a && { frames: a.effect.getKeyframes(), ...a.effect.getTiming() };
-    },
-    fades: (el) =>
-      el.getAnimations().map((a) => {
-        const { delay, duration } = a.effect.getTiming();
-        return [a.effect.getKeyframes().map((k) => +k.opacity), delay, duration];
-      }),
-    content: document.querySelector('.content'),
-    frames: (n = 2) =>
-      new Promise((r) => {
-        const step = () => (n-- ? requestAnimationFrame(step) : r());
-        step();
-      }),
-  };
-  sc.scrollTop = top(5) - 64;
-};
-
-let browser;
-// Without coloured smoothing of text: whether Chrome uses it depends on how it splits a page into layers.
-before(async () => (browser = await chromium.launch({ args: ['--disable-lcd-text'] })));
-after(() => browser?.close());
-
-async function open(
-  t,
-  page$ = {},
-  { theme = 'light', width = 1300, height = 800, ...context } = {},
-) {
-  const page = await browser.newPage({ viewport: { width, height }, ...context });
-  t.after(() => page.close());
-  await page.setContent(html({ asked: QUESTIONS.short, ...page$ }));
-  await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
-  await page.evaluate(source);
-  await page.evaluate(install);
-  return page;
-}
 // The most any channel of any pixel differs between two screenshots, of 255, and how many do.
 const difference = (page, a, b) =>
   page.evaluate(
@@ -253,25 +132,25 @@ test('reduced motion: the question fades in at its place', async (t) => {
   assert.equal(top, 0);
 });
 
-test('not drawn: nothing on the page to copy, no text, or no room; only the chat fades', async (t) => {
+test('not drawn: nothing on the page to copy, no text, or no room; the chat fades, and rows stand in where a column is known', async (t) => {
   const picture = 'an <img alt="">';
-  for (const [why, page$, go, context] of [
-    ['no bubble', { css: '' }, { bare: true }],
-    ['no text', {}, { text: '' }],
-    ['a target that holds more than text', {}, { mounted: true, inject: picture }],
-    ['a very short window', {}, {}, { height: 210 }],
+  for (const [why, page$, go, rows, context] of [
+    ['no bubble', { css: '' }, { strip: true }, 0],
+    ['no text', {}, { text: '' }, 1],
+    ['a target that holds more than text', {}, { mounted: true, inject: picture }, 1],
+    ['a very short window', {}, {}, 1, { height: 210 }],
   ]) {
     const page = await open(t, page$, context);
-    const got = await page.evaluate(({ bare, inject, ...go }) => {
+    const got = await page.evaluate(({ strip, inject, ...go }) => {
       const { fx } = globalThis;
-      if (bare)
+      if (strip)
         for (const b of document.querySelectorAll('.bubble'))
           b.removeAttribute('data-user-message-bubble');
       if (inject) fx.turn(9).querySelector('.text').innerHTML = inject;
       fx.go({ text: 'A question', ...go });
-      return [fx.trip.asked, !!fx.drawn(), fx.lines(), fx.fades(fx.content)];
+      return [fx.trip.asked, !!fx.drawn(), fx.rows().length, fx.lines(), fx.fades(fx.content)];
     }, go);
-    assert.deepEqual(got, [false, false, 'hidden', [[[1, 0], 0, 140]]], why);
+    assert.deepEqual(got, [false, false, rows, 'hidden', [[[1, 0], 0, 140]]], why);
   }
 });
 
@@ -292,6 +171,48 @@ test('the first question stops where the chat’s top leaves it, the last where 
     }, i);
     assert.deepEqual(drawn, real, `question ${i}`);
     assert.notEqual(Math.round(real[1]), 64, 'control: not at the usual spot');
+  }
+});
+
+test('rows stand in for the answer from 300 ms on, under the question or where the target lands, and go as it arrives', async (t) => {
+  for (const [page$, go, context] of [
+    [{}, {}],
+    [{ dir: 'rtl' }, {}],
+    [{}, { bare: true }],
+    [{}, {}, { reducedMotion: 'reduce' }],
+  ]) {
+    const page = await open(t, page$, context),
+      why = JSON.stringify([page$, go, context]);
+    const got = await page.evaluate(async (go) => {
+      const { fx } = globalThis;
+      fx.go(go);
+      const [rows] = fx.rows(),
+        light = rows.firstElementChild.getAnimations().length,
+        come = fx.fades(rows);
+      await fx.trip.rest();
+      const at = fx.box(rows),
+        under = go.bare ? 64 - 32 : fx.boxes()[0][3];
+      await new Promise((r) => setTimeout(r, 600));
+      const seen = getComputedStyle(rows).opacity,
+        mirrored = getComputedStyle(rows).transform !== 'none';
+      fx.land();
+      const done = fx.trip.arrive(0, () => fx.top(9) - 64, fx.turn(9)),
+        leave = fx.fades(rows).at(-1);
+      await done;
+      const answer = fx.box(fx.turn(9).querySelector('.turn'));
+      return [
+        ...[come, light, seen, mirrored, leave, fx.rows().length],
+        ...[at[1] - under, at[0] - answer[0], at[2] - answer[2]],
+      ];
+    }, go);
+    assert.deepEqual(
+      got,
+      [
+        ...[[[[0, 1], 300, 200]], context ? 0 : 1, '1', page$.dir === 'rtl', [[1, 0], 0, 140], 0],
+        ...[32, 0, 0],
+      ],
+      why,
+    );
   }
 });
 
@@ -331,8 +252,8 @@ test('a new click replaces the question at once; ending leaves nothing', async (
           inset: 64,
           plain: () => true,
         };
-        fx.trip.redirect(m, i, { n: 3, question, max: 12_000 });
-        return [fx.drawn().textContent, fx.drawn().parentNode.childElementCount];
+        fx.trip.redirect(m, i, { n: 3, question, inset: 64, max: 12_000 });
+        return [fx.drawn().textContent, fx.drawn().parentNode.childElementCount, fx.rows().length];
       };
     await fx.go({});
     const out = [show(2, 1), show(7, -1)];
@@ -342,8 +263,8 @@ test('a new click replaces the question at once; ending leaves nothing', async (
     return out;
   });
   assert.deepEqual(got, [
-    ['Question 2', 1],
-    ['Question 7', 1],
+    ['Question 2', 2, 1],
+    ['Question 7', 2, 1],
     [[[1, 0], 0, 140]],
     false,
     '1',
