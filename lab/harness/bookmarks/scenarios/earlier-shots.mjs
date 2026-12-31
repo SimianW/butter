@@ -9,6 +9,7 @@ import { A, earlier, LATEST, LIST, scene } from '../earlier.mjs';
 
 export default {
   name: 'earlier-shots',
+  long: true, // about 90 s; the next longest takes 50 s
   description: "Earlier history's states shot in both themes, English and Chinese, at 1400, 600 and 390 px; #51's mockup panels",
   scene,
   store: [A, LATEST],
