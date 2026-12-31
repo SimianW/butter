@@ -17,13 +17,18 @@ function workerFixture({ now = Date.now(), initialSettings = {}, local = {} } = 
     installListeners = [];
   const counters = { opens: 0, reads: 0, writes: 0 };
   let storageFailures = 0; // chrome.storage.local.set calls still to fail
+  let databaseFailure = null; // how the next bookmark getAll fails: 'read' or 'abort'
   const database = {
-    transaction() {
+    transaction(stores, mode = 'readonly') {
       const tx = {};
+      // As in Chrome: a readonly transaction refuses every write.
+      const writing = () => {
+        if (mode !== 'readwrite') throw new Error('ReadOnlyError');
+      };
       let completion;
       const touch = () => {
         if (completion) clearImmediate(completion);
-        completion = setImmediate(() => tx.oncomplete?.());
+        completion = setImmediate(() => (tx.error ? tx.onabort?.() : tx.oncomplete?.()));
       };
       tx.objectStore = (name) => {
         const data = name === 'state' ? state : marks;
@@ -31,7 +36,13 @@ function workerFixture({ now = Date.now(), initialSettings = {}, local = {} } = 
           const r = {};
           touch();
           queueMicrotask(() => {
-            r.result = structuredClone(fn());
+            try {
+              r.result = structuredClone(fn());
+            } catch (error) {
+              r.error = error;
+              r.onerror?.();
+              return;
+            }
             r.onsuccess?.();
           });
           return r;
@@ -41,18 +52,25 @@ function workerFixture({ now = Date.now(), initialSettings = {}, local = {} } = 
           getAll: () =>
             req(() => {
               counters.reads++;
+              const failure = databaseFailure;
+              databaseFailure = null;
+              if (failure === 'read') throw new Error('read failed');
+              if (failure === 'abort') tx.error = new Error('transaction aborted');
               return [...data.values()];
             }),
           put(x, key = x.key) {
+            writing();
             counters.writes++;
             data.set(key, structuredClone(x));
             touch();
           },
           delete(key) {
+            writing();
             data.delete(key);
             touch();
           },
           clear() {
+            writing();
             data.clear();
             touch();
           },
@@ -166,6 +184,9 @@ function workerFixture({ now = Date.now(), initialSettings = {}, local = {} } = 
     // Chrome runs an extension command (its key was pressed) in this tab.
     // The next `n` chrome.storage.local writes fail, as when the worker stops mid-request.
     failStorageWrites: (n = 1) => (storageFailures = n),
+    // The next read of the whole store fails ('read'), or succeeds in a transaction that then
+    // aborts ('abort').
+    failStoreRead: (how) => (databaseFailure = how),
   };
 }
 module.exports = { workerFixture };

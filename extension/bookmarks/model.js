@@ -143,9 +143,10 @@
     return out;
   }
   // Resolution (#55): whether each bookmark still points at its text. `view` is what the page
-  // shows now: `paragraphs(msg)` gives a rendered answer's paragraph texts by hashed message id
-  // (undefined when that message isn't rendered), `mounted(question)` whether that question's turn
-  // is in the DOM, and `complete` whether `items` reaches back to the conversation's start.
+  // shows now: `paragraphs(msg)` gives a rendered answer's paragraph texts by hashed message id, as
+  // `matches` takes them (undefined when that message isn't rendered), and is asked once for all of
+  // an answer's bookmarks; `mounted(question)` whether that question's turn is in the DOM, and
+  // `complete` whether `items` reaches back to the conversation's start.
   // A bookmark is live when its message is rendered, its paragraph exists and the paragraph's text
   // still contains the excerpt's first line (its first `line` characters; records without `line`
   // check the first `HEAD`). It is stale when the paragraph or its text no longer
@@ -161,12 +162,24 @@
   // a bookmark that resolves again (the original version switched back) is live again.
   const flat = (s) => s.replace(/\s+/g, ' ').trim();
   const HEAD = 40; // about one rendered line, for records stored without `line`
+  // `paragraphs`: the answer's paragraph texts, an array or a function that gives the one at an index
+  // (undefined past the last).
   function matches(b, paragraphs) {
-    const own = flat(paragraphs[b.para] ?? '');
+    const text = typeof paragraphs === 'function' ? paragraphs : (i) => paragraphs[i];
+    const own = flat(text(b.para) ?? '');
     if (!own) return false;
     const head = [...flat(b.excerpt)].slice(0, b.line ?? HEAD).join('');
-    // A selection that ran on into the next paragraphs: its first line starts in this one.
-    const at = paragraphs.slice(b.para).map(flat).filter(Boolean).join(' ').indexOf(head);
+    if (own.includes(head)) return true;
+    // A selection that ran on into the next paragraphs: its first line starts in this one, so it
+    // ends within `head.length` of this one's end, and nothing further is read.
+    let run = own;
+    for (let i = b.para + 1; run.length < own.length + head.length; i++) {
+      const next = text(i);
+      if (next === undefined) break;
+      const more = flat(next);
+      if (more) run += ` ${more}`;
+    }
+    const at = run.indexOf(head);
     return at >= 0 && at < own.length;
   }
   // Whether the bookmark's selection ran on into later paragraphs, of which its range holds only the
@@ -181,7 +194,12 @@
     const listed = new Set(items.map((x) => x.msg)),
       replaced = view.replaced ?? new Map(),
       questions = new Set(items.filter((x) => x.q).map((x) => x.msg));
-    const shown = (msg) => !!view.paragraphs(msg),
+    const read = new Map(); // message -> its paragraphs, for all its bookmarks
+    const paragraphs = (msg) => {
+      if (!read.has(msg)) read.set(msg, view.paragraphs(msg));
+      return read.get(msg);
+    };
+    const shown = (msg) => !!paragraphs(msg),
       start = oldest(items);
     // Questions listed with an answer. An answer that streamed in this tab isn't listed until a
     // reload, so a listed question without one says nothing about the bookmark.
@@ -194,7 +212,7 @@
         return { question: EARLIER, bookmarks: rows, stale: false };
       }
       const rows = g.bookmarks.map((b) => {
-        const shown = view.paragraphs(b.msg);
+        const shown = paragraphs(b.msg);
         let stale = null;
         if (shown) stale = !matches(b, shown);
         else if (!listed.has(b.msg)) {

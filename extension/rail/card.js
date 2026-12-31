@@ -1,8 +1,9 @@
 // Isolated world. The card's DOM adapter (`ButterRailCard`): the panel a tick or the three dots
 // shows. The rail presentation model (rail/model.js) decides what the card shows (`hover`,
 // `refill`, `cardKey`); this module privately owns the card's elements and patches them from it:
-// the question tooltip, a row per bookmark, its place (`--cy` on the host), the 200 ms grace
-// before a bookmark card left by the pointer goes, and its keys.
+// the question tooltip, a row per bookmark, its place (`--cy` on `.cardpos`: on the host, every tick
+// would inherit it and restyle on each move), the 200 ms grace before a bookmark card left by the
+// pointer goes, and its keys.
 // rail/rail.js builds it once the rail's shadow root exists, with `els`: the host, the rail (only
 // to tell whether focus moved there) and the card's own elements; and `view`, the rail's side:
 // - `jumpTo(id, b, keyboard)`: a row was clicked: jump to bookmark `b` under `id` (a question id
@@ -101,7 +102,7 @@
         fillEarlier(c.earlier);
         let cy = c.cy;
         if (c.clamp != null) cy = Math.max(cy, c.clamp + card.offsetHeight / 2);
-        host.style.setProperty('--cy', `${whole(cy)}px`);
+        cardPos.style.setProperty('--cy', `${whole(cy)}px`);
         card.classList.add('show');
         return;
       }
@@ -111,7 +112,7 @@
       meta.hidden = c.metaHidden;
       text.textContent = c.text;
       if (c.question) fillQuestion(c.question);
-      host.style.setProperty('--cy', `${c.whole ? whole(c.cy) : c.cy}px`);
+      cardPos.style.setProperty('--cy', `${c.whole ? whole(c.cy) : c.cy}px`);
       card.classList.add('show');
     };
 
@@ -182,7 +183,7 @@
         if (r.earlier) fillEarlier(r.earlier);
         else {
           fillQuestion(r.question);
-          host.style.setProperty('--cy', `${whole(r.cy)}px`);
+          cardPos.style.setProperty('--cy', `${whole(r.cy)}px`);
         }
         if (inCard) bmc.querySelectorAll('.go')[r.row]?.focus();
       },

@@ -122,6 +122,48 @@ test('a selection inside the paragraph, and one that ran on into the next paragr
   );
 });
 
+// How much of the page a check reads: paragraphs read by index, as bookmarks/content.js gives them.
+const LONG = Array.from({ length: 200 }, (_, i) => `Point ${i}: ${PARA}`);
+const counted = (answers) => {
+  const asked = [],
+    read = [];
+  const paragraphs = (msg) => {
+    asked.push(msg);
+    return answers[msg] && ((i) => (read.push(i), answers[msg][i]));
+  };
+  return { asked, read, page: { ...view({}), paragraphs } };
+};
+
+test('an answer is asked for once for all its bookmarks, and only their own paragraphs are read', () => {
+  const { asked, read, page } = counted({ [A2]: LONG });
+  const marks = [3, 90, 180].map((para) => mark({ para, excerpt: LONG[para].slice(0, 90) }));
+  assert.deepEqual(flags(B.resolve(marks, items, page)), [
+    { question: 1, stale: false, rows: [false, false, false] },
+  ]);
+  assert.deepEqual(asked, [A2]);
+  assert.deepEqual(read, [3, 90, 180]);
+});
+
+test('a first line that is not in the paragraph is looked for only as far as it could reach', () => {
+  const at = (excerpt, answer) => {
+    const { read, page } = counted({ [A2]: answer });
+    const [g] = B.resolve([mark({ para: 3, excerpt, line: 40 })], items, page);
+    return { stale: g.bookmarks[0].stale, read };
+  };
+  // Changed text: one more paragraph holds the 40 characters a match could still take.
+  assert.deepEqual(at('Words that this answer does not hold any more', LONG), {
+    stale: true,
+    read: [3, 4],
+  });
+  // A first line over three short paragraphs and an empty one is still found.
+  const short = ['', '', '', 'One plan', 'Two', ' ', 'Three rows', 'Four', ...LONG];
+  assert.deepEqual(at('plan Two Three rows', short), { stale: false, read: [3, 4, 5, 6, 7] });
+  // The same words, all in later paragraphs: not this bookmark's text.
+  assert.equal(at('Two Three rows', short).stale, true);
+  // At the answer's end there is nothing further to read.
+  assert.deepEqual(at('plan Two', ['', '', '', 'One plan']), { stale: true, read: [3, 4] });
+});
+
 test('whitespace and CJK text: compared as rendered, whitespace collapsed', () => {
   const han = '书签只保存你标记内容的前三行，存在这台电脑上，不上传任何东西。'.repeat(3);
   const b = mark({ excerpt: han.slice(0, 50), end: han.length });

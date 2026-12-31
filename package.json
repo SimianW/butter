@@ -4,8 +4,8 @@
   "scripts": {
     "check": "npm run format:check && npm run lint && npm test && python3 -m unittest discover -s scripts -p 'test_*.py' && python3 scripts/check-version.py",
     "format": "prettier --write \"extension/**/*.{js,css,html,json}\" \"test/**\"",
-    "format:check": "prettier --check \"extension/**/*.{js,css,html,json}\" \"test/**\"",
-    "lint": "eslint .",
+    "format:check": "prettier --cache --cache-strategy content --check \"extension/**/*.{js,css,html,json}\" \"test/**\"",
+    "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "test": "node --test 'test/**/*.test.{cjs,js,mjs}'",
     "prepare": "husky"
   },

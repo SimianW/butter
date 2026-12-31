@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Changed the question rail to follow the pointer more smoothly in very long chats, with around a
+  thousand questions or more on the rail.
+
 ### Fixed
 
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
@@ -9,6 +14,12 @@
 
 ### Performance
 
+- Reduced the short pause after a click, or as the pointer reaches the question rail, in a chat with
+  several bookmarks in long answers. With 10 bookmarks in long, formula-heavy answers on a test
+  page, the check behind it went from 38 ms to 4 ms.
+- Reduced the page lag from drawing bookmark fills in long answers, as one comes into view or
+  streams. With 20 bookmarks in a 300-line code block on a test page, each draw went from 97 ms to
+  8 ms.
 - Reduced the time Butter spends finding the answers in a long chat, as after each click in a chat
   with bookmarks, to about a third: from 32 to 10 ms each time on a slow computer.
 
