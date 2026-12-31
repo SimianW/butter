@@ -16,9 +16,9 @@
       (w, i) => `<rect y="${i * PITCH}" width="${w}%" height="${HEIGHT}" rx="${HEIGHT / 2}"/>`,
     ).join('')}</svg>`,
   )}") 0 0 / 100% 100% no-repeat`;
-  const CSS = `.rows { position: absolute; height: ${PITCH * (WIDTHS.length - 1) + HEIGHT}px; overflow: hidden; opacity: 0;
+  const CSS = `.standin { position: absolute; height: ${PITCH * (WIDTHS.length - 1) + HEIGHT}px; overflow: hidden; opacity: 0;
       will-change: opacity; -webkit-mask: ${MASK}; mask: ${MASK}; }
-    .rows > i { --row: color-mix(in srgb, currentColor 15%, transparent); position: absolute; top: 0; bottom: 0; left: 0;
+    .standin > i { --row: color-mix(in srgb, currentColor 15%, transparent); position: absolute; top: 0; bottom: 0; left: 0;
       width: 200%; will-change: transform; transform: translateX(-50%);
       background: linear-gradient(100deg, var(--row) 35%, color-mix(in srgb, currentColor 5%, transparent) 50%, var(--row) 65%)
         0 0 / 50% 100%; }`;
@@ -27,7 +27,7 @@
   const ButterRailRows = (layer, { left, top, width, rtl, still }) => {
     const el = document.createElement('div'),
       light = document.createElement('i');
-    el.className = 'rows';
+    el.className = 'standin';
     el.style.cssText = `left:${left}px;top:${top}px;width:${width}px;${rtl ? 'transform:scaleX(-1);' : ''}`;
     el.append(light);
     layer.append(el);

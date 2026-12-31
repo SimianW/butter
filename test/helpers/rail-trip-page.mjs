@@ -72,14 +72,14 @@ const install = () => {
       const { left, top, right, bottom } = el.getBoundingClientRect();
       return [left, top, right, bottom].map((v) => Math.round(v * 100) / 100);
     };
-  const drawn = () => $('.asked > :not(.rows)');
+  const drawn = () => $('.asked > :not(.standin)');
   globalThis.fx = {
     trip,
     turn,
     top,
     sc,
     drawn,
-    rows: () => root.querySelectorAll('.rows'),
+    rows: () => root.querySelectorAll('.standin'),
     box,
     lines: () => getComputedStyle($('.warp')).visibility,
     // A trip to turn `i` from the chat at turn 5; `el` given: it is mounted.
