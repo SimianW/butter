@@ -110,6 +110,7 @@ export async function launchBookmarks({ markup, shots, defer, verbose = !!proces
         if (clear) st.clear();
         for (const r of rows) st.put({ ...r, key: ButterBookmarks.key(r) });
         await new Promise((ok, no) => ((tx.oncomplete = ok), (tx.onerror = () => no(tx.error))));
+        bookmarkTotal = null; // the worker's kept usage: these rows did not come through it
       },
       [rows, clear],
     );

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Changed the question rail to follow the pointer more smoothly in very long chats, with around a
+  thousand questions or more on the rail.
+
 ### Fixed
 
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
@@ -15,6 +20,9 @@
 - Reduced the same pause in a long chat with many bookmarks, most of them in answers that are not on
   the page. With 100 bookmarks over 50 questions on a test page the check went from 38 ms to 7 ms,
   and with 500 over 200 from 191 ms to 7 ms.
+- Reduced the page lag from drawing bookmark fills in long answers, as one comes into view or
+  streams. With 20 bookmarks in a 300-line code block on a test page, each draw went from 97 ms to
+  8 ms.
 
 ## [0.1.0-alpha.25] - 2026-12-21
 

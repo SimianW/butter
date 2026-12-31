@@ -198,6 +198,87 @@ test('a retry after a failed token write keeps a bookmark saved in between', asy
   assert.equal(f.changes.filter((c) => 'butterBookmarksCleared' in c).length, 1);
 });
 
+// The store as a full measure reads it now.
+const measured = (f) => {
+  const rows = [...f.marks.values()];
+  return {
+    count: rows.length,
+    bytes: rows.reduce((sum, r) => sum + utf8(JSON.stringify(r)), 0),
+  };
+};
+// Asks for usage, checks it against a full measure, and returns how many whole reads it took.
+const usageReads = async (f) => {
+  const before = f.counters.reads;
+  assert.deepEqual(await usage(f), measured(f));
+  return f.counters.reads - before;
+};
+
+test('usage reads the store once, then again only after a create, a delete or a clear', async () => {
+  const f = workerFixture();
+  await create(f, mark({ excerpt: 'Ünïcödé' }));
+  assert.equal(await usageReads(f), 1, 'the first usage');
+  assert.equal(await usageReads(f), 0, 'nothing changed');
+  const { bookmark } = await create(f, mark({ account: h('b') }));
+  assert.equal(await usageReads(f), 1, 'after a create');
+  await list(f);
+  assert.equal(await usageReads(f), 0, 'a list changes nothing');
+  await remove(f, bookmark);
+  assert.equal(await usageReads(f), 1, 'after a delete');
+  assert.equal(await usageReads(f), 0);
+  await clearAll(f);
+  assert.equal(await usageReads(f), 1, 'after a clear');
+  assert.equal(await usageReads(f), 0);
+});
+
+test('usage asked together with writes answers in the order asked', async () => {
+  const f = workerFixture();
+  const counts = await Promise.all([
+    usage(f),
+    create(f, mark()),
+    usage(f),
+    create(f, mark({ para: 3 })),
+    usage(f),
+    clearAll(f),
+    usage(f),
+  ]);
+  assert.deepEqual(
+    counts.filter((r) => 'count' in r).map((r) => r.count),
+    [0, 1, 2, 0, 0],
+  );
+});
+
+for (const how of ['read', 'abort'])
+  test(`usage is measured again after a failed measure (${how})`, async () => {
+    const f = workerFixture();
+    await create(f, mark());
+    f.failStoreRead(how);
+    assert.deepEqual(await usage(f), { error: 'bookmark-storage' });
+    assert.equal(await usageReads(f), 1);
+    assert.equal(await usageReads(f), 0);
+  });
+
+test('a clear that fails after emptying the store leaves no old usage', async () => {
+  const f = workerFixture();
+  await create(f, mark());
+  assert.equal(await usageReads(f), 1);
+  f.failStorageWrites(1);
+  const id = crypto.randomUUID();
+  assert.deepEqual(await clearAll(f, id), { error: 'bookmark-storage' });
+  assert.equal(await usageReads(f), 1);
+  await create(f, mark({ excerpt: 'saved between the tries' }));
+  assert.deepEqual(await clearAll(f, id), measured(f), 'the retry answers with the current usage');
+  assert.equal((await usage(f)).count, 1);
+});
+
+test('a restarted worker measures usage again', async () => {
+  const f = workerFixture();
+  await create(f, mark());
+  assert.equal(await usageReads(f), 1);
+  assert.equal(await usageReads(f), 0);
+  f.restart();
+  assert.equal(await usageReads(f), 1);
+});
+
 test('usage and clear are refused from a tab, from another extension and without a valid request', async () => {
   const f = workerFixture();
   await create(f, mark());
