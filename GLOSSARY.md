@@ -226,6 +226,12 @@ text.
 _Avoid_: ghost, clone, placeholder (the three dots' lines)
 _Where_: `rail/trip.js`
 
+**Stand-in rows**:
+The four grey lines, a light sweeping over them, that stand where an answer will be during a trip. They
+come 0.3 s after the click and go as the chat fades in.
+_Avoid_: skeleton, placeholder (the three dots' lines)
+_Where_: `rail/rows.js`
+
 **Journey**:
 A far jump's bookkeeping behind the trip: its deadline and readiness, carried over when a new click
 takes the trip over.

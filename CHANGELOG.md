@@ -6,8 +6,8 @@
 
 - Changed how a far jump from the question rail looks. The question you clicked now comes in at once,
   from above for an earlier one and from below for a later one, and the chat fades in under it when
-  ChatGPT has it ready. Grey placeholder lines no longer stream past, except while the three dots
-  load earlier questions.
+  ChatGPT has it ready. If that takes a while, four grey lines show where the answer will be.
+  Grey placeholder lines no longer stream past, except while the three dots load earlier questions.
 - Changed the question rail to follow the pointer more smoothly in very long chats, with around a
   thousand questions or more on the rail.
 
