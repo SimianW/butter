@@ -95,7 +95,10 @@
     }
     changed();
   };
-  setInterval(() => syncConv(), 700);
+  setInterval(() => {
+    turns.prune(); // a chat closed while hidden: no observer reports it
+    syncConv();
+  }, 700);
 
   // Opening layout mustn't light the whole rail before ChatGPT restores its scroll; a kept copy
   // may restore somewhere in the middle. The model predicts the latest question until the visible
@@ -147,6 +150,7 @@
       jump.observe(el);
       if (!chat) globalThis.ButterBookmarkPage?.mounted(el);
     },
+    closed: () => jump.cancel('closed'), // the opening prediction goes on: it is the next chat's
     ignore: (t) => t === host,
     side: chat ? null : (el) => (side ??= startRail(model)).found(el),
     watch: !chat,

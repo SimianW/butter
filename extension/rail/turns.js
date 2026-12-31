@@ -12,6 +12,7 @@
 // - `scrolled(input)`: the user scrolls by `input` (`wheel`, `touch`, `scrollbar`, `middle` for a
 //   middle-button press, `key`): a jump in progress stops;
 // - `mounted(el)`: a turn mounted in the visible scroller;
+// - `closed()`: the visible scroller left the page and is about to be let go: a jump in it stops;
 // - `ignore(target)`: a scroll key aimed here is not the chat's (the rail's own host);
 // - `side(el)` (optional): a turn mounted in a side chat, whose scroller this tracker leaves alone.
 // A side chat's own tracker takes those turns through `found` and, with `watch` false, doesn't
@@ -31,7 +32,7 @@
   // journey status, and gives it the scroller's box and the mounted turns to reconcile.
   function ButterRailTurns(
     model,
-    { changed, kick, sync, scrolled, mounted: onMount, ignore, side = null, watch = true },
+    { changed, kick, sync, scrolled, mounted: onMount, closed, ignore, side = null, watch = true },
   ) {
     const { HEADER, COMPOSER } = globalThis.ButterRailModel || require('./model.js');
     const { isReaderInput } =
@@ -62,14 +63,33 @@
     // ChatGPT keeps chats opened earlier in the tab as hidden copies, each with its own scroller, and
     // shows a copy again without remounting anything: follow whichever scroller is visible.
     // Layout is clean in a ResizeObserver callback, so reading it there is free.
-    const scrollers = new WeakSet();
+    const scrollers = new WeakSet(); // those with the listeners below
+    const watched = new WeakSet(); // those `ro` observes: one put back in the page is observed again
+    const unwatch = (s) => {
+      ro.unobserve(s);
+      watched.delete(s);
+    };
+    // Lets go of what has left the page: turns, and the scroller once its chat closed, or the whole
+    // detached chat stays in memory until another one shows. A scroller that still has a width waits
+    // for `ro` to report it gone, together with the one that may replace it.
+    const prune = () => {
+      for (const el of mounted.values()) if (!el.isConnected) drop(el);
+      if (!sc || sc.isConnected || model.box?.width) return;
+      closed();
+      unwatch(sc);
+      ioPos.disconnect();
+      ioBand.disconnect();
+      paneWatch.disconnect();
+      onScreen.clear();
+      sc = pane = ioPos = ioBand = null;
+    };
     // A side chat in full view covers the main pane, which ChatGPT then makes inert at full size.
     const paneWatch = new MutationObserver(() => changed());
     const ro = new ResizeObserver((es) => {
       for (const e of es) {
         const s = e.target;
         if (!s.isConnected) {
-          ro.unobserve(s);
+          unwatch(s);
           if (s === sc) {
             model.measure(null); // its chat closed
             changed();
@@ -89,6 +109,7 @@
         });
         changed();
       }
+      prune(); // after the whole batch: another scroller may have taken over in it
     });
 
     const attach = (s) => {
@@ -105,6 +126,7 @@
       // last real position stays.
       ioPos = new IntersectionObserver(
         (es) => {
+          if (s !== sc) return; // reported before it was let go
           for (const e of es)
             if (!e.target.isConnected) drop(e.target);
             else if (e.boundingClientRect.height > 0)
@@ -120,6 +142,7 @@
       // header (its last line or action buttons) and doesn't light too. Not shown while a jump is travelling.
       ioBand = new IntersectionObserver(
         (es) => {
+          if (s !== sc) return;
           for (const e of es)
             if (e.isIntersecting && e.target.isConnected) onScreen.add(e.target);
             else onScreen.delete(e.target);
@@ -145,9 +168,12 @@
       const s = el.closest('.thread-scroll-container');
       if (!s) return;
       if (side && s.closest(SIDE_CHAT)) return side(el);
+      if (!watched.has(s)) {
+        watched.add(s);
+        ro.observe(s);
+      }
       if (!scrollers.has(s)) {
         scrollers.add(s);
-        ro.observe(s);
         // Any user scroll cancels a jump in progress.
         s.addEventListener('wheel', () => scrolled('wheel'), { passive: true });
         s.addEventListener('touchstart', () => scrolled('touch'), { passive: true });
@@ -222,7 +248,7 @@
       // The virtualizer unmounts turns as it mounts others: let go of those gone, read or not. Here,
       // once per batch of mounts rather than on each, and before the return below so a hidden copy
       // shown or a box not yet measured doesn't keep them.
-      for (const old of mounted.values()) if (!old.isConnected) drop(old);
+      prune();
       if (!sc?.isConnected || !model.box?.width) return; // a hidden copy holds another chat's turns
       const runs = [];
       let below = null;
@@ -275,7 +301,7 @@
     };
 
     return {
-      // The visible chat's scroller (null before one is seen).
+      // The visible chat's scroller (null before one is seen, and once it has left the page).
       get scroller() {
         return sc;
       },
@@ -287,6 +313,7 @@
       keys: (s = sc) =>
         s ? [...s.querySelectorAll(TURN)].map((t) => t.getAttribute('data-turn-key')) : [],
       found,
+      prune,
       // Question `id`'s turn element while it is mounted in the visible scroller, else null.
       el: mountedEl,
       // Ids of the mounted turns showing in the lit band.

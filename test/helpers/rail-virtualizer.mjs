@@ -211,6 +211,7 @@ export function setup({
     sync() {},
     scrolled: (cause) => jump?.cancel(cause),
     mounted: (el) => jump?.observe(el),
+    closed: () => jump?.cancel('closed'),
     ignore: () => false,
   });
   // The trip's look is not under test: departing and arriving take their usual time but do not
