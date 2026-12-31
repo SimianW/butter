@@ -191,7 +191,7 @@ test('rows stand in for the answer from 300 ms on, under the question or where t
         come = fx.fades(rows);
       await fx.trip.rest();
       const at = fx.box(rows),
-        under = go.bare ? 64 - 32 : fx.boxes()[0][3];
+        under = go.bare ? 64 - 60 : fx.boxes()[0][3];
       await new Promise((r) => setTimeout(r, 600));
       const seen = getComputedStyle(rows).opacity,
         mirrored = getComputedStyle(rows).transform !== 'none';
@@ -209,7 +209,7 @@ test('rows stand in for the answer from 300 ms on, under the question or where t
       got,
       [
         ...[[[[0, 1], 300, 200]], context ? 0 : 1, '1', page$.dir === 'rtl', [[1, 0], 0, 140], 0],
-        ...[32, 0, 0],
+        ...[60, 0, 0],
       ],
       why,
     );

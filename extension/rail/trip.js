@@ -22,7 +22,7 @@
     LATE = 300, // ms after that by which everything of the trip is gone, however busy the page is
     SPEED = 2.5, // the lines stream at this many viewport heights per second
     STREAK = 420, // height of one repeat of the lines, px
-    GAP = 32; // px from the question to the rows
+    GAP = 60; // px from the question to the rows: the first is where an answer's first line is
   const TURN = '[data-turn-key]',
     BUBBLE = '[data-user-message-bubble]';
   // How far (px) and how long (ms) a question comes in, `n` questions away.
