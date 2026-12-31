@@ -17,6 +17,9 @@
 - Reduced the short pause after a click, or as the pointer reaches the question rail, in a chat with
   several bookmarks in long answers. With 10 bookmarks in long, formula-heavy answers on a test
   page, the check behind it went from 38 ms to 4 ms.
+- Reduced the same pause in a long chat with many bookmarks, most of them in answers that are not on
+  the page. With 100 bookmarks over 50 questions on a test page the check went from 38 ms to 7 ms,
+  and with 500 over 200 from 191 ms to 7 ms.
 - Reduced the page lag from drawing bookmark fills in long answers, as one comes into view or
   streams. With 20 bookmarks in a 300-line code block on a test page, each draw went from 97 ms to
   8 ms.
