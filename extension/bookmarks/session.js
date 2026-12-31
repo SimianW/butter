@@ -18,7 +18,8 @@
 //   `paragraphs()` gives their texts as bookmarks/model.js `matches` takes them (an array, or a
 //   function by index that reads the page as it is called), or undefined once the answer left the
 //   page.
-//   `page.answered(questionId)`: that question's turn is mounted with an answer in it.
+//   `page.answered()`: looks at the page once and gives a function of a question id, to be used
+//   before the page can change: that question's turn is mounted with an answer in it.
 //   `page.locate(turn, rawId, bookmark)`: the rail's landing offset, null when the bookmark is stale;
 //   `page.landed(bookmark)`: the rail's jump to it has stopped (bookmarks/content.js).
 //   `page.marker(turn, rawId, bookmark, seen)`: what the marker draws for it
@@ -63,7 +64,9 @@
       serial = 0,
       sent = '', // what the rail was last sent: question, bookmarks and their stale flags
       sentRevision = null; // and the revision it was sent with
-    const rawOf = new Map(); // hashed message id -> raw id, for every message seen in this tab
+    // Hashed message id -> raw id: each message bookmarked in this tab, and each one listed or on the
+    // page while its conversation held bookmarks.
+    const rawOf = new Map();
     const fresh = new Set(); // keys of bookmarks just made in this tab: their dot grows in
     let onDots = new Set(); // keys of the bookmarks last sent on the earlier-history dots
     const seen = new Map(); // key -> stale, as last resolved in this tab; never stored (#55)
@@ -109,13 +112,17 @@
         publish(conv, { revision: null, groups: new Map() });
         return;
       }
+      const bookmarks = await listOf(owner, conv);
+      if (token !== serial) return;
+      // Most chats hold no bookmarks: then no answer is read and no message id hashed, as finding the
+      // answers visits every element of the page, the hidden chats' too.
+      const any = bookmarks.length > 0;
       // The answers rendered now: a version the list doesn't hold can be on screen.
-      const rendered = page.answers(),
+      const rendered = any ? page.answers() : [],
         ids = rendered.map((a) => a.id);
-      const edits = [...(replacedBy.get(conv) ?? [])];
-      const [bookmarks, hashes, shown, moved] = await Promise.all([
-        listOf(owner, conv),
-        Promise.all(items.map((x) => digest(x.id))),
+      const edits = any ? [...(replacedBy.get(conv) ?? [])] : [];
+      const [hashes, shown, moved] = await Promise.all([
+        Promise.all(any ? items.map((x) => digest(x.id)) : []),
         Promise.all(ids.map(digest)),
         Promise.all(edits.map((pair) => Promise.all(pair.map(digest)))),
       ]);
@@ -127,6 +134,7 @@
       shownList = bookmarks;
       const questions = items.filter((x) => x.q != null);
       const onPage = new Map(shown.map((h, i) => [h, rendered[i]]));
+      let answered; // one look at the page for all bookmarks, taken when the first one needs it
       const groups = B.resolve(
         bookmarks,
         items.map((x, i) => ({ msg: hashes[i], q: x.q != null, at: x.at })),
@@ -135,7 +143,7 @@
           replaced: new Map(moved),
           paragraphs: (msg) => onPage.get(msg)?.paragraphs(),
           // Its turn is mounted with an answer in it: an answer that isn't the bookmarked one replaced it.
-          mounted: (q) => page.answered(questions[q].id),
+          mounted: (q) => (answered ??= page.answered())(questions[q].id),
         },
         seen,
       );
@@ -196,6 +204,9 @@
       // Its question's time orders it in earlier history (#66); unknown for one sent in this tab.
       const asked = questions.find((x) => x.id === ask)?.at;
       const [convHash, msg, askHash] = await Promise.all([digest(conv), digest(id), digest(ask)]);
+      // The chat's first bookmark: `refresh` read no ids before it, and this answer may unmount before
+      // the next one.
+      rawOf.set(msg, id);
       const bookmark = {
         account: owner,
         conv: convHash,
