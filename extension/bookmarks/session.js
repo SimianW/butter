@@ -30,7 +30,8 @@
 //   (bookmarks/marker.js). `revision` is null when the groups were resolved against no items (no
 //   conversation or account, or the rail off).
 // - `outcome(kind, bookmark, undo)`: 'saved', 'already' or 'removed', toward the notification;
-//   `undo()` (none for 'already') takes the save or the remove back.
+//   `undo()` (none for 'already') takes the save or the remove back. 'unsaved' or 'unremoved' when the
+//   store did not do it.
 (() => {
   const B = globalThis.ButterBookmarks || require('./model.js');
 
@@ -226,7 +227,7 @@
       if (Number.isFinite(asked)) bookmark.asked = asked;
       if (spans) bookmark.spans = true;
       const r = await store('butter-bookmark-create', { bookmark });
-      if (!r.bookmark) return;
+      if (!r.bookmark) return outcome('unsaved', bookmark);
       const list = await listOf(owner, conv);
       if (r.created) keep(list, r.bookmark);
       if (inView(owner, conv)) refresh();
@@ -256,14 +257,14 @@
       for (const key of done) if (key) drop(list, key);
       if (inView(owner, conv)) refresh();
       const gone = bookmarks.filter((b) => done.includes(b.key)).at(-1);
+      if (!gone) return outcome('unremoved', bookmarks.at(-1));
       // The list is looked up again at Undo time: a Clear since then dropped the one read here.
-      if (gone)
-        outcome('removed', gone, async () => {
-          const r = await store('butter-bookmark-create', { bookmark: gone });
-          if (!r.bookmark) return;
-          keep(await listOf(owner, conv), r.bookmark);
-          if (inView(owner, conv)) refresh();
-        });
+      outcome('removed', gone, async () => {
+        const r = await store('butter-bookmark-create', { bookmark: gone });
+        if (!r.bookmark) return;
+        keep(await listOf(owner, conv), r.bookmark);
+        if (inView(owner, conv)) refresh();
+      });
     }
 
     // Staleness follows the page between renders: a regenerated answer or a switched version shows

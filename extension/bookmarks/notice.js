@@ -2,7 +2,9 @@
 // remove, both of which go through the bookmark session (bookmarks/session.js: `create` for the
 // Bookmark cell and the shortcut, `remove` for × on a rail card). "Bookmark saved", "Bookmark
 // removed" or "Already bookmarked", the bookmark's first words on one line, and Undo (none when it
-// was already bookmarked). It only presents: Undo runs the action the session handed over, which
+// was already bookmarked). A save or a remove that failed says so. In a tab left open while Butter was
+// updated this script has lost the extension for good: the card says to reload the page, with a button
+// that does. It only presents: Undo runs the action the session handed over, which
 // writes the store. The small card leaves 4 s after it shows; the pointer on it or focus inside it holds
 // it, and it leaves 4 s after both are gone. A new card replaces the current one at once, and a
 // replaced card's Undo does nothing. The card never takes focus and is announced politely.
@@ -17,6 +19,10 @@
       saved: '书签已保存',
       removed: '已移除书签',
       already: '已有此书签',
+      unsaved: '书签没有保存',
+      unremoved: '书签没有移除',
+      updated: 'Butter 已更新，请先刷新此页面。',
+      reload: '刷新',
       d: 'Butter 只保存你标记内容的前三行，存在这台电脑上，不上传任何东西。在导航条的书签卡片上点 × 可删除一个，也可以在 Butter 弹窗里全部清除。',
       link: '隐私政策',
       undo: '撤销',
@@ -26,6 +32,10 @@
       saved: 'Bookmark saved',
       removed: 'Bookmark removed',
       already: 'Already bookmarked',
+      unsaved: 'Bookmark not saved',
+      unremoved: 'Bookmark not removed',
+      updated: 'Butter was updated. Reload this page first.',
+      reload: 'Reload',
       d: 'Butter keeps the first three lines of what you bookmark, on this computer only. Nothing is uploaded. Remove one with the × on its card in the rail, or clear them all in the Butter popup.',
       link: 'Privacy policy',
       undo: 'Undo',
@@ -45,13 +55,14 @@
 .card.note.first { padding: 12px 14px 12px 12px; }
 .row { display: flex; align-items: center; gap: 10px; }
 .ic { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--butter); color: #1b170f; }
-.removed .ic { background: var(--track); color: var(--ink-2); }
+.removed .ic, .failed .ic { background: var(--track); color: var(--ink-2); }
 .ic svg { width: 17px; height: 17px; }
 .saved .ic path, .already .ic path { fill: #1b170f; }
 .tx { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .tx b { font-size: 14px; font-weight: 700; line-height: 1.35; }
 .ex { font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .removed .ex { text-decoration: line-through; }
+.updated .ex { white-space: normal; }
 .note button { padding: 6px 12px; flex: none; }
 .row button { background: var(--track); color: var(--ink); }
 .row button:hover { background: color-mix(in srgb, var(--track) 85%, var(--ink)); }
@@ -76,6 +87,7 @@
       const it = current;
       // A replaced card's buttons do nothing.
       if (!button || !it || button.dataset.card !== String(it.id)) return;
+      if (button.dataset.notice === 'reload') return location.reload();
       busy = true;
       (button.dataset.notice === 'undo' ? undo(it) : acknowledge())
         .catch(() => {})
@@ -149,18 +161,28 @@
       first = kind === 'saved' && !seen(),
       id = ++serial;
     current = { id, kind, bookmark, undo, first };
-    const undoButton = (cls = '') =>
-      `<button type="button"${cls} data-notice="undo" data-card="${id}">${t.undo}</button>`;
-    const head = `<span class="ic">${ICON[kind === 'removed' ? 'off' : 'on']}</span><span class="tx"><b>${t[kind]}</b><span class="ex"></span></span>`;
+    const button = (act, text, cls = '') =>
+      `<button type="button"${cls} data-notice="${act}" data-card="${id}">${text}</button>`;
+    const undoButton = button('undo', t.undo),
+      failed = kind === 'unsaved' || kind === 'unremoved',
+      updated = failed && !chrome.runtime?.id;
+    const does = updated
+      ? button('reload', t.reload)
+      : failed || kind === 'already'
+        ? ''
+        : undoButton;
+    const head = `<span class="ic">${ICON[failed || kind === 'removed' ? 'off' : 'on']}</span><span class="tx"><b>${t[kind]}</b><span class="ex"></span></span>`;
     const el = card.set(
       s.lang,
       first
-        ? `<div class="row">${head}</div><p class="d">${t.d}${card.policy(s.lang, t.link)}</p><div class="btns">${undoButton()}<button type="button" class="yes" data-notice="ok" data-card="${id}">${t.ok}</button></div>`
-        : `<div class="row">${head}${kind === 'already' ? '' : undoButton()}</div>`,
+        ? `<div class="row">${head}</div><p class="d">${t.d}${card.policy(s.lang, t.link)}</p><div class="btns">${undoButton}${button('ok', t.ok, ' class="yes"')}</div>`
+        : `<div class="row">${head}${does}</div>`,
     );
-    el.className = `card note ${kind}${first ? ' first' : ''}`;
+    el.className = `card note ${kind}${first ? ' first' : ''}${failed ? ' failed' : ''}${updated ? ' updated' : ''}`;
     // Page text, never markup: the bookmark's first words on one line.
-    el.querySelector('.ex').textContent = (bookmark.excerpt || '').replace(/\s+/g, ' ').trim();
+    el.querySelector('.ex').textContent = updated
+      ? t.updated
+      : (bookmark.excerpt || '').replace(/\s+/g, ' ').trim();
     hold();
     card.show();
     arm();
@@ -172,5 +194,8 @@
     already: (bookmark) => show('already', bookmark),
     // A bookmark was deleted (× on its rail card). `undo()` stores it again.
     removed: (bookmark, undo) => show('removed', bookmark, undo),
+    // The store did not save, or did not delete, a bookmark.
+    unsaved: (bookmark) => show('unsaved', bookmark),
+    unremoved: (bookmark) => show('unremoved', bookmark),
   };
 })();

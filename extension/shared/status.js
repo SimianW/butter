@@ -2,12 +2,13 @@
 // own language: every world that loads this file (content scripts, popup, service worker) takes
 // the default language from it, so the popup and the page agree.
 (() => {
-  const browserLanguage = () => globalThis.chrome?.i18n?.getUILanguage?.();
+  // Read once: in a tab left open while Butter is updated, a later call throws.
+  const browserLanguage = globalThis.chrome?.i18n?.getUILanguage?.();
   const keys = ['container', 'throttle', 'rail', 'bookmark'];
   const languages = ['zh', 'en'];
   // Every switch is on unless stored false. A stored language wins; with none, Chinese when
   // `uiLanguage` is any Chinese ('zh-CN', 'zh-TW'), else English.
-  const normalize = (value, uiLanguage = browserLanguage()) => ({
+  const normalize = (value, uiLanguage = browserLanguage) => ({
     ...value,
     enabled: value?.enabled !== false,
     opts: {
