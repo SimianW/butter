@@ -288,10 +288,10 @@ test('retarget drops only the unseen records between the mounted turns and the t
   ({ t, records } = scene([4, 5]));
   t.turns.retarget(2, new Set(['q1']));
   assert.deepEqual(records(), [1, 4, 5, 6, 7, 8, 9]);
-  // Target in a gap between mounted turns: only its own record.
-  ({ t, records } = scene([4, 6]));
-  assert.deepEqual(own(t.turns.retarget(5, new Set())), [4, 6]);
-  assert.deepEqual(records(), [0, 1, 2, 3, 4, 6, 7, 8, 9]);
+  // Target in the gap before a far turn that ChatGPT keeps: the gap's, but q3 starts where q2's ends.
+  ({ t, records } = scene([1, 2, 9]));
+  assert.deepEqual(own(t.turns.retarget(5, new Set())), [1, 9]);
+  assert.deepEqual([records(), t.turns.estimate(3)], [[0, 1, 2, 9], at(2) + 100]);
   // No question mounted: only the target's own record.
   ({ t, records } = scene(['x']));
   assert.deepEqual(own(t.turns.retarget(3, new Set())), [Infinity, -1]);
