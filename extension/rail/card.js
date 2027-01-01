@@ -35,7 +35,6 @@
     // the three dots' bookmarks (`wait`, its key), its row shows a spinner where its × was.
     const fillRows = ({ id, card: c, wait }) => {
       const rows = c.single ? null : make('div', 'rows');
-      rows?.style.setProperty('--rows', c.visible);
       const its = c.rows.map((b) => {
         const it = make('div', c.single ? 'it solo' : 'it'),
           g = make('button', 'go'),
@@ -83,11 +82,12 @@
       card.setAttribute('aria-label', f.group);
       fillRows(f);
     };
-    // The centre of a tick's card at `cy`, moved so that its top is on a whole pixel: its text and
-    // dots then draw as crisply as the page's.
-    const whole = (cy) => {
-      const h = parseFloat(getComputedStyle(card).height);
-      return Math.round(cy - h / 2) + h / 2;
+    // Centres the filled card on `cy`, between `top` and `bottom`, with its top on a whole pixel: its text
+    // and dots then draw as crisply as the page's. Reads the layout, so only for a card that changed.
+    const put = ({ cy, top, bottom }) => {
+      const h = parseFloat(getComputedStyle(card).height),
+        y = Math.max(top, Math.min(bottom - h, cy - h / 2));
+      cardPos.style.setProperty('--cy', `${Math.round(y) + h / 2}px`);
     };
     const focused = () => card.contains(host.shadowRoot.activeElement);
 
@@ -100,8 +100,8 @@
     };
     const plain = (c) => ({
       ...(c.earlier ? { meta: '', metaHidden: true, text: model.text.more } : c),
-      ...{ inert: true, instant: c.instant, cy: c.cy },
-      ...{ qb: false, bare: false, question: null, whole: false },
+      ...{ inert: true, instant: c.instant, cy: c.cy, top: c.top, bottom: c.bottom },
+      ...{ qb: false, bare: false, question: null },
     });
     const draw = (c) => {
       card.inert = c.inert;
@@ -112,9 +112,7 @@
       card.classList.toggle('bare', c.bare);
       if (c.earlier) {
         fillEarlier(c.earlier);
-        let cy = c.cy;
-        if (c.clamp != null) cy = Math.max(cy, c.clamp + card.offsetHeight / 2);
-        cardPos.style.setProperty('--cy', `${whole(cy)}px`);
+        put(c);
         card.classList.add('show');
         return;
       }
@@ -124,7 +122,7 @@
       meta.hidden = c.metaHidden;
       text.textContent = c.text;
       if (c.question) fillQuestion(c.question);
-      cardPos.style.setProperty('--cy', `${c.whole ? whole(c.cy) : c.cy}px`);
+      put(c);
       card.classList.add('show');
     };
 
@@ -193,10 +191,8 @@
           return;
         }
         if (r.earlier) fillEarlier(r.earlier);
-        else {
-          fillQuestion(r.question);
-          cardPos.style.setProperty('--cy', `${whole(r.cy)}px`);
-        }
+        else fillQuestion(r.question);
+        put(r);
         if (inCard) bmc.querySelectorAll('.go')[r.row]?.focus();
         view.shown?.();
       },

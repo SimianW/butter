@@ -211,7 +211,7 @@ export function setup({
       const bar = tick.firstChild;
       const match = /^scale\(([^,]+), ([^)]+)\)$/.exec(bar.style.transform ?? 'scale(1, 1)');
       assert.ok(match, `invalid transform: ${bar.style.transform}`);
-      const values = [Number(match[1]), Number(bar.style.opacity ?? 0.28), Number(match[2])];
+      const values = [Number(match[1]), Number(bar.style.opacity ?? 0.4), Number(match[2])];
       assert.ok(values.every(Number.isFinite), `non-finite geometry: ${values}`);
       return values;
     });

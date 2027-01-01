@@ -17,15 +17,13 @@
     zh
       ? {
           label: '对话中的问题',
-          more: '更早的问题还没加载，点击加载',
-          fromLatest: (k) => `最近第 ${k} 个问题`,
+          more: '回到第一个问题，途中加载更早的内容',
           zh: true,
           del: (t) => `删除书签：${t}`,
         }
       : {
           label: 'Questions in this chat',
-          more: 'Earlier questions are not loaded yet. Click to load them.',
-          fromLatest: (k) => (k === 1 ? 'Latest question' : `${k} questions back`),
+          more: 'Go to the first question. Earlier ones load on the way.',
           zh: false,
           del: (t) => `Delete bookmark: ${t}`,
         };
@@ -39,9 +37,11 @@
     COMPOSER = 140; // ChatGPT's fixed header and composer overlap the scroller
   const OVERLAY_SCROLLBAR_GAP = 8; // overlay thumbs have no measured gutter; keep their strip clear
   const SIGMA = 20,
-    SWELL = 1.6; // hover wave: width in px, extra width at the pointer
-  const REST = { s: 1, o: 0.28 },
+    SWELL = 1.6, // hover wave: width in px, extra width at the pointer
+    NEAR = 0.75; // the most opacity it gives the ticks beside the pointer's
+  const REST = { s: 1, o: 0.4 },
     ACTIVE = { s: 1.75, o: 1 };
+  const EDGE = 8; // px a card stays clear of the chat's top and bottom
   // Earlier history that isn't loaded yet: its key in the marks and its index are both EARLIER
   // (-1, the three dots' index; ButterBookmarks.EARLIER).
   const EARLIER = -1;
@@ -125,7 +125,7 @@
         const d = (tickY(j) - pointerY) / SIGMA,
           g = Math.exp((-d * d) / 2);
         s = Math.max(s, REST.s + SWELL * g);
-        o = Math.max(o, REST.o + (1 - REST.o) * g);
+        o = j === indexAt(pointerY) ? 1 : Math.max(o, REST.o + (NEAR - REST.o) * g);
         t = 1 + 0.6 * g;
       }
       return [s, o, t];
@@ -172,11 +172,17 @@
         );
       return { id, card: c, text: c.text, group: c.group, wait };
     };
+    // Where the card of index `i` goes: its centre `cy`, level with its stop, and the `top` and `bottom`
+    // it stays between.
+    const placeOf = (i) => ({
+      cy: i === EARLIER ? geo.top - MORE_H / 2 : tickY(i),
+      top: box.top + EDGE,
+      bottom: box.bottom - EDGE,
+    });
     // The card for index `i` (-2: none), or null when nothing changes: `inert` (it takes no
     // pointer), and either `hide` or how to show it: `instant` (appear in place rather than slide),
     // `qb`/`bare` (its bookmark looks), the fill (`earlier`, or `meta`, `metaHidden`, `text` and a
-    // `question` fill), and its centre `cy`, which the adapter puts on a whole pixel when `whole`,
-    // and for the three dots' card keeps at least half the card's height below `clamp`.
+    // `question` fill), and where it goes (`placeOf`).
     const hover = (i) => {
       const bm = holds(i);
       if (i === shown && bm === shownBm) return null;
@@ -189,25 +195,19 @@
       shownBm = bm;
       if (i === -2) return { inert: true, hide: true };
       const out = { inert: !bm, instant: was === -2, qb: bm, bare: bm && i === EARLIER };
-      // The three dots' card, centred on their row at the rail's top, comes down to stay in the chat.
-      if (bm && i === EARLIER)
-        return Object.assign(out, {
-          earlier: fillEarlier(),
-          cy: geo.top - MORE_H / 2,
-          clamp: box ? box.top + 8 : null,
-          whole: true,
-        });
+      if (bm && i === EARLIER) return Object.assign(out, { earlier: fillEarlier() }, placeOf(i));
       const q = i === -1 ? TXT.more : qs[i].q;
-      return Object.assign(out, {
-        meta:
-          i === -1 ? '' : convs.hasPrev ? TXT.fromLatest(qs.length - i) : `${i + 1} / ${qs.length}`,
-        metaHidden: i === -1,
-        text: q.length > 400 ? q.slice(0, 400) + '…' : q,
-        question: bm ? fillQuestion(i) : null,
-        cy: i === -1 ? geo.top - MORE_H / 2 : tickY(i),
-        whole: bm,
-        clamp: null,
-      });
+      const back = () => B().sentence(B().fromLatest(qs.length - i, TXT.zh));
+      return Object.assign(
+        out,
+        {
+          meta: i === -1 ? '' : convs.hasPrev ? back() : `${i + 1} / ${qs.length}`,
+          metaHidden: i === -1,
+          text: q.length > 400 ? q.slice(0, 400) + '…' : q,
+          question: bm ? fillQuestion(i) : null,
+        },
+        placeOf(i),
+      );
     };
 
     const api = {
@@ -251,7 +251,14 @@
         return qs.length;
       },
       shows(off) {
-        return !off && !!box && box.width >= 560 && qs.length >= 1;
+        const [only, other] = qs; // one question alone has nowhere else to go
+        return (
+          !off &&
+          !!box &&
+          box.width >= 560 &&
+          !!only &&
+          (!!other || convs.hasPrev || marks.has(only.id))
+        );
       },
       hide() {
         geo = null;
@@ -386,9 +393,9 @@
       refill(at) {
         if (!shownBm || shown === -2) return null;
         if (!holds(shown)) return { back: shown };
-        const fill =
-          shown === EARLIER ? { earlier: fillEarlier() } : { question: fillQuestion(shown) };
-        if (fill.question) fill.cy = tickY(shown);
+        const fill = placeOf(shown);
+        if (shown === EARLIER) fill.earlier = fillEarlier();
+        else fill.question = fillQuestion(shown);
         const rows = (fill.earlier ?? fill.question).card.rows.length;
         return Object.assign(fill, { row: Math.min(Math.max(at, 0), rows - 1) });
       },

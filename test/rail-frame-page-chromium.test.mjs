@@ -170,7 +170,8 @@ test(
         if (!root || seen.has(root)) return;
         seen.add(root);
         root.addEventListener('transitionrun', (e) => {
-          if (e.target.className.split(' ')[0] === 'rail') globalThis.fades++;
+          if (e.target.className.split(' ')[0] === 'rail' && e.propertyName === 'opacity')
+            globalThis.fades++;
         });
       }).observe(document, { childList: true, subtree: true });
     });

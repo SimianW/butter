@@ -121,7 +121,7 @@ test('the rail draws the model: host CSS, tick names, the three dots hidden, car
   nav.point('move', 5, 368 + 10 + 1.5 * 14); // tick 1's centre
   nav.frame();
   const bar = nav.ticks()[1].firstChild;
-  assert.deepEqual([bar.style.transform, bar.style.opacity], ['scale(1.375, 1.140)', '0.449']);
+  assert.deepEqual([bar.style.transform, bar.style.opacity], ['scale(1.375, 1.140)', '0.540']);
   const looks = () => {
     const page = nav.inPage.select('.card'),
       seen = nav.host.shadowRoot.querySelector('.card');
@@ -315,14 +315,17 @@ test("the page's Escape before the rail is built does nothing", () => {
   assert.doesNotThrow(() => nav.window.emit('keydown', { key: 'Escape' }, 'capture'));
 });
 
-test('one question: one tick and its dot; the arrows keep focus on it; its card lists the bookmark; a click jumps', () => {
-  const nav = setup({ count: 1 });
+test('one question: a rail once it holds a bookmark, one tick and its dot; the arrows keep focus on it; its card lists the bookmark; a click jumps', () => {
+  const nav = setup({ count: 1, hasPrev: true });
+  nav.send({ type: 'page', conv: conversation, before: 'q0', hasPrev: false, items: [] });
+  nav.flush();
+  assert.equal(nav.pageHost.getAttribute('data-on'), null, 'nowhere else to go');
+  nav.setMarks({ q0: [false] });
+  nav.flush();
   assert.equal(nav.host.getAttribute('data-on'), '', 'the rail shows');
   assert.equal(nav.ticks().length, 1);
   assert.equal(nav.select('.more').hidden, true);
   assert.equal(nav.host.style['--y'], '389px');
-  nav.setMarks({ q0: [false] });
-  nav.flush();
   assert.deepEqual(
     nav.dots().map(({ q, center, d }) => [q, center, d]),
     [[0, 17, 4]],
@@ -350,6 +353,9 @@ test('one question: one tick and its dot; the arrows keep focus on it; its card 
   assert.equal(FakeElement.focused, tick);
   rail.emit('click', { detail: 0, target: tick });
   assert.equal(nav.scroller.scrollTop, nav.turns[0].top - 64, 'the jump to the question');
+  nav.setMarks({});
+  nav.flush();
+  assert.equal(nav.pageHost.getAttribute('data-on'), null, 'gone with its last bookmark');
 });
 
 test("card rows jump: a tick's bookmark lands on it; the dots' bookmark blinks the dots until stopped", () => {

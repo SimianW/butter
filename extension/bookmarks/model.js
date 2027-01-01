@@ -286,10 +286,16 @@
   // order). `at` places the question: `{ n, total }`, `{ back }` (1 = the latest question) while
   // earlier questions aren't loaded and the total is unknown, or `{ earlier: true }` for the
   // bookmarks in that unloaded history, on the rail's earlier-history dots. One bookmark gets the
-  // single card; several get a list that shows `visible` rows and scrolls for the rest. `label` is
-  // what the three dots' name appends for earlier history (#72); `wait` the meta line while earlier
-  // messages load for a click.
-  const VISIBLE = 5;
+  // single card; several get a list. `label` is what the three dots' name appends for earlier
+  // history (#72); `wait` the meta line while earlier messages load for a click.
+  // Question `k` from the end, 1 the latest: its name while the number of questions is unknown.
+  const fromLatest = (k, zh) =>
+    zh
+      ? `最近第 ${k} 个问题`
+      : k === 1
+        ? 'latest question'
+        : `${k - 1} question${k === 2 ? '' : 's'} back`;
+  const sentence = (s) => s[0].toUpperCase() + s.slice(1);
   function card(rows, at, zh = false) {
     const k = rows.length,
       single = k === 1,
@@ -298,16 +304,14 @@
       ? earlier
         ? '更早的问题'
         : at.back != null
-          ? `最近第 ${at.back} 个问题`
+          ? fromLatest(at.back, zh)
           : `第 ${at.n} / ${at.total} 个问题`
       : earlier
         ? single
           ? 'earlier question'
           : 'earlier questions'
         : at.back != null
-          ? at.back === 1
-            ? 'latest question'
-            : `${at.back} questions back`
+          ? fromLatest(at.back, zh)
           : `question ${at.n} of ${at.total}`;
     const meta = zh
       ? single
@@ -315,25 +319,28 @@
         : `${where} · ${k} 个书签`
       : single
         ? `Bookmark · ${where}`
-        : `${where[0].toUpperCase()}${where.slice(1)} · ${k} bookmarks`;
+        : `${sentence(where)} · ${k} bookmarks`;
     const tag = zh ? '回答已变化' : 'answer changed';
-    // One stale bookmark: the meta line says so and a footer explains where a click lands.
+    // One stale bookmark: the meta line says so. The footer explains where a click on a stale one lands,
+    // and for earlier history what a click on the three dots themselves does.
     const stale = single && !earlier && !!rows[0].stale;
-    const warn =
-      earlier && single
+    const warn = earlier
+      ? zh
+        ? '点击三个点回到第一个问题，途中加载更早的内容。'
+        : 'Click the dots to go to the first question. Earlier ones load on the way.'
+      : stale
         ? zh
-          ? '这个问题还没加载。点击会先加载更早的消息。'
-          : "This question isn't loaded yet. Clicking loads earlier messages first."
-        : !stale
-          ? null
-          : zh
-            ? `找不到这一段了。点击会跳到${at.back != null ? '这个问题' : `第 ${at.n} 个问题`}的开头。`
-            : `This paragraph can't be found any more. Clicking opens ${at.back != null ? 'its question' : `question ${at.n}`} instead.`;
+          ? `找不到这一段了。点击会跳到${at.back != null ? '这个问题' : `第 ${at.n} 个问题`}的开头。`
+          : `This paragraph can't be found any more. Clicking opens ${at.back != null ? 'its question' : `question ${at.n}`} instead.`
+        : rows.some((b) => b.stale)
+          ? zh
+            ? '已变化的书签会跳到问题开头。'
+            : 'Changed ones open the question instead.'
+          : null;
     return {
       single,
       meta: stale ? (zh ? `书签 · ${tag}` : `Bookmark · ${tag}`) : meta,
       rows,
-      visible: Math.min(k, VISIBLE),
       label: earlier ? `${meta}${zh ? '：' : ': '}${texts(rows, zh)}` : label(rows, zh),
       stale,
       warn,
@@ -351,7 +358,6 @@
       text: q.length > 400 ? q.slice(0, 400) + '…' : q,
       single: c.single,
       rows,
-      visible: c.visible,
       stale: c.stale,
       warn: c.warn,
       tag: c.tag,
@@ -398,6 +404,8 @@
     dotBeside,
     dotRight,
     dotLook,
+    fromLatest,
+    sentence,
     card,
     questionCard,
     label,

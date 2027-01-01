@@ -227,7 +227,7 @@ test('several bookmarks: stale rows carry the "answer changed" tag, the meta lin
   const c = B.card(rows, { n: 7, total: 12 });
   assert.equal(c.meta, 'Question 7 of 12 · 2 bookmarks');
   assert.equal(c.tag, 'answer changed');
-  assert.equal(c.warn, null);
+  assert.equal(c.warn, 'Changed ones open the question instead.');
   assert.equal(c.stale, false);
   assert.equal(B.card(rows, { n: 7, total: 12 }, true).tag, '回答已变化');
   assert.equal(

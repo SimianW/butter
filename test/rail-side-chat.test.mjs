@@ -111,7 +111,7 @@ test("the side chat closed: its rail goes, the chat's stays", () => {
 
 test("the side chat's full view covers the chat: the chat's rail hides until it is back", () => {
   const nav = setup();
-  nav.sideChat(['s0'], { left: 0, right: 1200 });
+  nav.sideChat(['s0', 's1'], { left: 0, right: 1200 });
   settle(nav);
   for (const covered of [true, false]) {
     nav.pane.inert = covered;

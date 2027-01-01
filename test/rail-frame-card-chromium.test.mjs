@@ -3,6 +3,7 @@
 // reader never sees two cards.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { railEval } from '../lab/harness/driver/rail.mjs';
 import { launchRail, mark, pause, skip } from './helpers/rail-frame-page.mjs';
 
 /* global document, getComputedStyle, requestAnimationFrame -- run in the page or the frame */
@@ -173,5 +174,53 @@ test(
       `rows after the move: median ${waits[7].toFixed(0)} ms, worst ${waits.at(-1).toFixed(0)} ms`,
     );
     assert.ok(waits[7] < 60, `the median was ${waits[7]} ms`);
+  },
+);
+
+test(
+  'a list in a 560 px chat: inside it, five rows of two lines, then it scrolls; × comes up and the text stays',
+  { skip },
+  async () => {
+    const t = await rail.open({ store: Array.from({ length: 7 }, (_, k) => mark(6, k)), dots: 1 });
+    await t.page.evaluate(() => {
+      document.querySelector('.thread-scroll-container').style.width = '560px';
+    });
+    await pause(600);
+    const c = await t.hoverTick(6).then(t.tickCard);
+    assert.equal(c.rect.w, 320);
+    assert.ok(c.rect.x >= 0 && c.rect.x + c.rect.w < 560, `at ${c.rect.x}`);
+    assert.ok(Math.abs(c.rect.y - Math.round(c.rect.y)) < 0.01, `a whole pixel: ${c.rect.y}`);
+    const two = c.rows.filter((x) => x.lines === 2);
+    assert.ok(two.length >= 5 && c.rows.every((x) => x.lines <= 2));
+    assert.ok(Math.abs(c.box.client - 5 * two[0].h) <= 2, `${c.box.client} px high`);
+    assert.ok(c.box.scroll > c.box.client);
+    assert.deepEqual([c.rows[1].xShown, c.rows[1].xAt.w, c.rows[1].xAt.h], [false, 24, 24]);
+    const on = await t.ontoRow(1);
+    assert.equal(on.rows[1].xShown, true);
+    assert.deepEqual([on.rows[1].w, on.rows[1].h], [c.rows[1].w, c.rows[1].h]);
+  },
+);
+
+test(
+  'in forced colours the ticks, the three dots and the bookmark dots show',
+  { skip },
+  async () => {
+    const t = await rail.open({ scene: { first: 4 }, store: [mark(0, 2), mark(6, 2)], dots: 2 });
+    await t.page.emulateMedia({ forcedColors: 'active' });
+    await pause(200);
+    const shown = await railEval(t.page, () => {
+      const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
+        probe = root.querySelector('.card').appendChild(document.createElement('i'));
+      const color = (name) => {
+        probe.style.cssText = `forced-color-adjust:none;color:${name}`;
+        return getComputedStyle(probe).color;
+      };
+      const names = { [color('CanvasText')]: 'CanvasText', [color('Highlight')]: 'Highlight' };
+      probe.remove();
+      return ['.bar', '.more i', '.bdot'].map(
+        (s) => names[getComputedStyle(root.querySelector(s)).backgroundColor],
+      );
+    });
+    assert.deepEqual(shown, ['CanvasText', 'CanvasText', 'Highlight']);
   },
 );

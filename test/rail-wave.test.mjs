@@ -6,16 +6,16 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 
 const Wave = createRequire(import.meta.url)('../extension/rail/wave.js');
-const rest = (j, kept) => kept ?? [1, 0.28, 1];
+const rest = (j, kept) => kept ?? [1, 0.4, 1];
 
 test('ticks follow their questions when the questions move, and new ones start where start() says', () => {
   const w = Wave();
   assert.deepEqual(w.carry(['a', 'b'], rest), [
-    ['scale(1.000, 1.000)', '0.280'],
-    ['scale(1.000, 1.000)', '0.280'],
+    ['scale(1.000, 1.000)', '0.400'],
+    ['scale(1.000, 1.000)', '0.400'],
   ]);
   w.start(0);
-  w.frame(16, (j) => (j === 1 ? [2, 1, 1.5] : [1, 0.28, 1]));
+  w.frame(16, (j) => (j === 1 ? [2, 1, 1.5] : [1, 0.4, 1]));
   const b = w.scale(1);
   assert.ok(b > 1);
   const kept = [];
@@ -54,9 +54,9 @@ test("a tick's line within 0.003 of its target snaps to it once; then frames cha
   const w = Wave();
   w.carry(['a', 'b'], rest);
   w.start(0);
-  const to = (j) => (j === 0 ? [1.002, 0.281, 1.001] : [1, 0.28, 1]);
+  const to = (j) => (j === 0 ? [1.002, 0.401, 1.001] : [1, 0.4, 1]);
   let f = w.frame(16, to);
-  assert.deepEqual(f.bars, [[0, 'scale(1.002, 1.001)', '0.281']], 'only the changed bar');
+  assert.deepEqual(f.bars, [[0, 'scale(1.002, 1.001)', '0.401']], 'only the changed bar');
   assert.equal(f.moving, false);
   assert.equal(w.moving, false);
   f = w.frame(32, to);
