@@ -223,6 +223,7 @@ export default [
       'extension/rail/conversations.js',
       'extension/rail/wave.js',
       'extension/rail/grid.js',
+      'extension/rail/window.js',
       'extension/rail/card-state.js',
       'extension/rail/model.js',
       'extension/rail/turns.js',

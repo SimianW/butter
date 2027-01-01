@@ -156,7 +156,7 @@ _Where_: `rail/owner.js`, `rail/pointer.js`
 What the rail shows, worked out with no DOM, timers or frames: the conversation's questions and each
 tick's identity, the rail's geometry, the hover wave, which ticks are lit, the card and the dots.
 _Avoid_: rail state, view model
-_Where_: `rail/model.js`, `rail/conversations.js`, `rail/wave.js`, `rail/grid.js`, `rail/card-state.js`
+_Where_: `rail/model.js`, `rail/conversations.js`, `rail/wave.js`, `rail/grid.js`, `rail/window.js`, `rail/card-state.js`
 
 **Turn tracker**:
 What the rail knows of ChatGPT's turns on the page: the visible scroller (following a hidden chat
@@ -172,9 +172,17 @@ under the pointer.
 _Avoid_: bar, mark
 _Where_: `rail/model.js`, `rail/view.js`
 
+**Window** (of the rail):
+The part of a long rail's ticks that shows, once more than fit at 6 px apart. It follows the lit ticks, and the
+wheel and the keyboard move it; the page's view says where it goes and the rail frame's shows the same. An end
+that hides ticks fades, and a count there says how many.
+_Avoid_: viewport, scroller (the chat's)
+_Where_: `rail/window.js`, `rail/keys.js`, `rail/pointer.js`
+
 **Hover wave**:
-The ticks around the pointer swelling and easing back, each tick's progress kept with its question
-and stepped frame by frame; frames run only while some tick still moves.
+The ticks around the pointer, or around the stop with the keyboard's ring, swelling and easing back,
+each tick's progress kept with its question and stepped frame by frame; frames run only while some
+tick or the window still moves.
 _Avoid_: animation
 _Where_: `rail/wave.js`, `rail/model.js`
 

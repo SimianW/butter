@@ -17,7 +17,7 @@ export { mark };
 const CSP =
   "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; connect-src 'self'";
 
-/* global document, getSelection, requestAnimationFrame -- run in the page */
+/* global document, getSelection, location, MutationObserver, requestAnimationFrame -- run in the page */
 const composer = () => {
   const el = document.createElement('div');
   el.id = 'composer';
@@ -48,6 +48,57 @@ export const sideChat = () => {
     .join('')}</div>`;
   document.body.append(panel);
 };
+
+// Loads the page of `t` again without the frames: their address is taken away as they come, as a header that blocks
+// them would, so that the page draws the rail.
+export async function withoutFrames(t) {
+  await t.page.addInitScript(() => {
+    new MutationObserver(() => {
+      const root = document.querySelector('chatgpt-butter-nav')?.shadowRoot;
+      for (const f of root?.querySelectorAll('iframe') ?? [])
+        if (f.src !== 'about:blank') f.src = 'about:blank';
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await t.page.reload();
+  await t.wait(() =>
+    document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelector('.tick .bar'),
+  );
+  await t.page.waitForFunction(
+    () => !document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('iframe'),
+  );
+}
+// The chat of `t` gets `count` questions, as ChatGPT's answer to its page would list them: the ones on the page
+// after `before` older ones, newer ones after them.
+export async function longChat(t, count, before = count - 12) {
+  await t.page.evaluate(
+    ([count, before]) => {
+      const more = (n, name) =>
+        Array.from({ length: n }, (_, i) => ({ id: `${name}${i}`, q: `${name} question ${i}` }));
+      const own = [...document.querySelectorAll('[data-turn-key]')].map((el) => ({
+        id: el.getAttribute('data-turn-key'),
+        q: el.querySelector('[data-user-message-bubble]').textContent,
+      }));
+      const items = [...more(before, 'Older'), ...own];
+      items.push(...more(count - items.length, 'Newer'));
+      document.dispatchEvent(
+        new CustomEvent('butter-nav', {
+          detail: JSON.stringify({
+            ...{ type: 'page', conv: location.pathname.split('/').pop(), before: null },
+            ...{ hasPrev: false, items },
+          }),
+        }),
+      );
+    },
+    [count, before],
+  );
+  await t.wait(
+    (count) =>
+      document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.tick').length ===
+      count,
+    count,
+  );
+  await pause(600);
+}
 
 // `launch`: the browser's launcher (lab/harness/runner/chromium.mjs).
 export async function launchRail(defer, args = [], launch = undefined) {

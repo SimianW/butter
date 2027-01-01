@@ -180,7 +180,7 @@ test("a question's last bookmark deleted: its dot fades out over 160 ms; with th
   nav.setMarks({ q1: [false] });
   nav.flush();
   assert.deepEqual(nav.dots(), [
-    { q: 1, right: 16, center: 10 + 1.5 * 14, d: 4, hidden: 'true', stale: false, faint: false },
+    { q: 1, right: 16, center: 10 + 1.5 * 14, d: 4, hidden: 'true', stale: false },
   ]);
   nav.setMarks({});
   nav.frame();

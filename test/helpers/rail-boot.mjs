@@ -250,8 +250,8 @@ export function setup({
   // The rail's bookmark dots: per question index, where its right edge sits left of the ticks'
   // right end, its centre below the rail's top, its diameter, and its look.
   const dots = () =>
-    select('.marks')
-      .children.filter((el) => el.className.startsWith('bdot'))
+    [...select('.rail').children, ...select('.marks').children]
+      .filter((el) => el.className?.startsWith('bdot'))
       .map((el) => {
         const [x, y] = el.style.translate.split(' ').map(parseFloat),
           d = parseFloat(el.style.width);
@@ -262,7 +262,6 @@ export function setup({
           d,
           hidden: el.getAttribute('aria-hidden'),
           stale: el.classList.contains('stale'),
-          faint: el.classList.contains('faint'),
         };
       });
   // ChatGPT opens a side chat beside the chat, `left` to `right` px, with a turn mounted per key.

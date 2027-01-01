@@ -227,6 +227,7 @@
         page.onmessage = ({ data }) =>
           data.type === 'pong' ? pong(data) : (own[data.type] ?? hear)(data);
         connect(page, 'frame');
+        view.keys.told(true); // before it draws, as it goes on from what the reader sees
       };
       const make = (name, file, ports) => {
         const el = document.createElement('iframe'),
@@ -299,7 +300,7 @@
       }
       // For a frame or two after the sheet comes up, Chrome still sends the page what lands on it.
       const box = sheet;
-      for (const type of ['pointermove', 'mousedown', 'click'])
+      for (const type of ['pointermove', 'mousedown', 'click', 'wheel'])
         box.addEventListener(type, (e) => view.pointer.stray(e, box.getBoundingClientRect().left));
       kept.observe(root, { childList: true });
       if (last) place(...last);

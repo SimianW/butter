@@ -26,6 +26,7 @@
         "rail/conversations.js",
         "rail/wave.js",
         "rail/grid.js",
+        "rail/window.js",
         "rail/card-state.js",
         "rail/model.js",
         "shared/leave-gesture.js",

@@ -178,15 +178,11 @@ test('the dot is hollow only when every bookmark under the question is stale', (
   assert.deepEqual(flags(some), [{ question: 1, stale: false, rows: [false, true] }]);
   assert.equal(B.pale(some[0].bookmarks), false);
   // One live bookmark keeps the dot solid.
-  assert.equal(B.dotLook(some[0].bookmarks, 4), 'solid');
+  assert.equal(B.dotLook(some[0].bookmarks), 'solid');
   const all = B.resolve([live, gone], items, view({ [A2NEW]: ['x'] }));
   assert.deepEqual(flags(all), [{ question: 1, stale: true, rows: [true, true] }]);
   assert.equal(B.pale(all[0].bookmarks), true);
-  assert.equal(B.dotLook(all[0].bookmarks, 4), 'hollow');
-  // Under 4 px a 1 px ring can't be drawn: solid at 45 % instead.
-  assert.equal(B.dotLook(all[0].bookmarks, 3), 'faint');
-  assert.equal(B.dotLook(all[0].bookmarks, 2), 'faint');
-  assert.equal(B.dotLook(some[0].bookmarks, 2), 'solid');
+  assert.equal(B.dotLook(all[0].bookmarks), 'hollow');
   assert.equal(B.pale([]), false);
 });
 

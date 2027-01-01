@@ -2,11 +2,14 @@
 // The focus is always in ChatGPT's page, on the page's own view of the rail, whose ticks are there unseen
 // while the rail frame draws: so every key is the page's own and goes where it goes on any page, and no
 // frame ever has to pass one on. The frame's view shows what the page's tells it (`keys`):
-// `{ stop, ring, card }`, by question id or EARLIER, and the pointer's part (rail/pointer.js `look`): the focused
-// stop, whether the browser would draw a focus ring, and the stop whose card is open. Null where there is none.
+// `{ stop, ring, card, spot }`, by question id or EARLIER, and the pointer's part (rail/pointer.js `look`): the focused
+// stop, whether the browser would draw a focus ring, the stop whose card is open, and where the window of a long
+// rail is (rail/window.js). Null where there is none.
 // Where a ring shows, the rail looks as it does under the pointer: the wave is at the stop, on its background.
 // Tab comes to one stop only: the one that had the focus last while the focus is on the rail or its card, else the
 // question being read, which is also the one named current.
+// The page's view says where the window goes: after the question being read, but not while the pointer is on the
+// rail or its card or a ring shows; to a stop that gets the ring; and with the wheel (rail/pointer.js).
 //
 // `view`: the view's elements (`root`, `rail`, `more`, `ticks()`), its `model`, its `card()` and `pointer()`,
 // `kick`, and `post` and `tell`. `framed`: in the frame. test/rail-frame-keys-chromium.test.mjs drives it.
@@ -21,11 +24,10 @@
       id === EARLIER ? EARLIER : id == null ? null : (model.index(id) ?? null);
     const indexOf = (el) => (el === more ? EARLIER : ticks().indexOf(el));
     const common = { idAt, indexOf, stopOf };
+    // The look of the ring's stop; true when the ring came to another one.
     const wear = ({ stop, ring }) => {
-      const changed = model.focusAt(ring ? stop : null);
-      if (rail.classList.contains('focus') === ring && !changed) return;
       rail.classList.toggle('focus', ring);
-      kick();
+      return model.focusAt(ring ? stop : null) && ring;
     };
 
     if (framed) {
@@ -36,6 +38,8 @@
         ringed = keys.ring ? stopAt(stopOf(keys.stop)) : null;
         ringed?.classList.add('ring');
         wear(keys);
+        pointer().place();
+        kick();
       };
       return {
         ...common,
@@ -51,7 +55,8 @@
     }
 
     // ---- In the page.
-    let told = null, // the last `keys`, as JSON; null: nobody hears them
+    let told = '', // the last `keys`, as JSON
+      heard = false, // by a frame
       pressing = false, // the focus moves by a press, which opens no card
       tabbed = null, // the stop Tab comes to
       current = null; // the question being read
@@ -75,20 +80,28 @@
       next.tabIndex = 0;
       tabbed = next;
     };
-    const show = () => {
+    // What the focus is on; the window goes along with a ring.
+    const look = () => {
       const el = focused(),
         keys = {
           stop: rail.contains(el) ? idAt(indexOf(el)) : null,
           ring: !!el && !rail.classList.contains('pressed') && el.matches(':focus-visible'),
-          card: model.shown === -2 ? null : idAt(model.shown),
-          ...pointer().look(),
         };
-      wear(keys);
-      if (told === null) return;
+      if (wear(keys)) model.reveal(stopOf(keys.stop) ?? EARLIER);
+      return keys;
+    };
+    const show = () => {
+      const keys = look();
+      if (!keys.ring && !rail.classList.contains('hot')) model.follow();
+      Object.assign(keys, pointer().look(), {
+        card: model.shown === -2 ? null : idAt(model.shown),
+        spot: model.spot,
+      });
       const now = JSON.stringify(keys);
       if (now === told) return;
       told = now;
-      tell('keys', { keys });
+      kick();
+      if (heard) tell('keys', { keys });
     };
     const update = () => {
       rove();
@@ -110,10 +123,11 @@
     rail.addEventListener('focusin', (e) => {
       if (pressing) return;
       if (outside(e.relatedTarget) && !model.pointing) post('reach');
+      look();
       card().show(indexOf(e.target));
     });
     rail.addEventListener('focusout', (e) => {
-      if (!model.pointing && !card().holds(e.relatedTarget)) card().show(-2);
+      if (!model.pointing && outside(e.relatedTarget)) card().show(-2);
     });
     rail.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.altKey || e.metaKey) return; // the browser's, as Alt+ArrowLeft is Back
@@ -139,7 +153,8 @@
       focusStop: (t) => stopAt(t)?.focus({ preventScroll: true }),
       // Whether a frame shows the keys from now on.
       told(on) {
-        told = on ? '' : null;
+        heard = on;
+        told = '';
         show();
       },
       // The stop `id` was pressed in the frame: it takes the focus as a button does by itself, without

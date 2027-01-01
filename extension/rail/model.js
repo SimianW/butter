@@ -1,7 +1,8 @@
 // Isolated world, no DOM, no timers, no frames: the rail presentation model (`ButterRailModel`).
 // It privately owns what the rail shows: the conversation's questions (rail/conversations.js) and
 // each tick's identity, the rail's geometry, the hover wave's progress per question, which ticks
-// are lit (opening, a jump's target, the lit band, pinned), the card (rail/card-state.js) and the bookmark
+// are lit (opening, a jump's target, the lit band, pinned), which part of a long rail shows
+// (rail/window.js), the card (rail/card-state.js) and the bookmark
 // dots. Each half of the rail holds one. The view's (rail/view.js, its DOM adapter) is fed the page half's facts, the pointer and
 // time; the view patches the DOM from what it returns (the card through rail/card.js, which measures
 // what only layout knows: the card's height), schedules frames while it says something moves, and runs
@@ -27,6 +28,8 @@
           del: (t) => `Delete bookmark: ${t}`,
         };
   const PITCH_MAX = 14,
+    PITCH_MIN = 6, // closer ticks can't be told apart or aimed at: the rail shows a window of them
+    COUNT_H = 14, // the room above and below the window for how many ticks it hides (.count in rail/style.js)
     PAD = 10,
     PAD_X = 6, // the rail's padding above and beside its stops (.rail in rail/style.js)
     MORE_H = 16,
@@ -52,6 +55,7 @@
     convs = (globalThis.ButterRailConversations || require('./conversations.js'))(),
   ) {
     const wave = (globalThis.ButterRailWave || require('./wave.js'))();
+    const win = (globalThis.ButterRailWindow || require('./window.js'))((id) => idxOf.get(id));
     const State = globalThis.ButterRailCardState || require('./card-state.js');
     let TXT = strings(false),
       box = null; // the scroller's measured box: { top, bottom, left, right, gutter, width }
@@ -59,7 +63,8 @@
     // change, as the ticks are.
     let qs = Object.freeze([]),
       idxOf = new Map(),
-      geo = null; // { y: rail top, top: first tick top, pitch } in viewport px; null while off
+      geo = null; // { y: rail top, dots: the three dots' centre, top: the ticks' top, size: their height,
+    // pitch } in viewport px; null while off
     // The pointer over the rail, the stop the keyboard is on (a question's id or EARLIER), and the
     // questions in the lit band, taken once per kick.
     let pointerY = null,
@@ -79,27 +84,25 @@
     let marks = new Map(),
       marksRev = -1;
     const dotIds = new Set();
-    const tickY = (i) => geo.top + (i + 0.5) * geo.pitch;
+    const tickY = (i) => geo.top + win.y(i);
     const inset = (innerWidth) =>
       box ? Math.round(innerWidth - box.right + 4 + (box.gutter ? 0 : OVERLAY_SCROLLBAR_GAP)) : 0;
     // Tick under a viewport y, from the rail's own geometry. -1 = the three dots, -2 = none.
     const indexAt = (y) => {
       if (!geo) return -2;
-      const r = (y - geo.top) / geo.pitch;
-      if (r < 0 && convs.hasPrev && y >= geo.top - MORE_H) return -1;
-      return Math.max(0, Math.min(qs.length - 1, Math.floor(r)));
+      return onDots(y) ? EARLIER : win.index(y - geo.top);
     };
-    // The stop at `x` in the rail and the viewport's `y`, as `indexAt`; null on the rail's padding.
+    const onDots = (y) => convs.hasPrev && y >= geo.dots - MORE_H / 2 && y < geo.dots + MORE_H / 2;
+    // The stop at `x` in the rail and the viewport's `y`, as `indexAt`; null beside the stops.
     const stopAt = (x, y) =>
       geo &&
       x >= PAD_X &&
       x < RAIL_W - PAD_X &&
-      y >= geo.top - (convs.hasPrev ? MORE_H : 0) &&
-      y < geo.top + qs.length * geo.pitch
+      (onDots(y) || (y >= geo.top && y < geo.top + geo.size))
         ? indexAt(y)
         : null;
-    // The y of stop `i`'s centre (EARLIER: the three dots).
-    const stopY = (i) => (i === EARLIER ? geo.top - MORE_H / 2 : tickY(i));
+    // The y of stop `i`'s centre (EARLIER: the three dots) once the window is where it is going.
+    const stopY = (i) => (i === EARLIER ? geo.dots : geo.top + win.end(i));
     const idAt = (i) => (i === EARLIER ? EARLIER : qs[i]?.id);
     // A mark's index, or null while it has no place: the three dots show only while earlier
     // history isn't loaded.
@@ -118,7 +121,7 @@
     const crest = () => {
       if (pointerY !== null) return { y: pointerY, stop: indexAt(pointerY) };
       const stop = focusId === null ? null : markAt(focusId);
-      return stop == null ? null : { y: stopY(stop), stop };
+      return stop == null ? null : { y: stop === EARLIER ? geo.dots : tickY(stop), stop };
     };
     // What each tick goes to with the wave at `at`: `[s, o, t]`.
     const targetOf = (at) => (j) => {
@@ -141,20 +144,17 @@
     const place = () => {
       const out = [];
       if (!geo) return out;
-      const d = B().dotSize(geo.pitch);
+      const half = B().DOT / 2;
       for (const id of dotIds) {
         if (id === EARLIER) {
-          out.push([
-            id,
-            `${-B().dotBeside(DOTS_W)}px ${(geo.top - MORE_H / 2 - geo.y - 2).toFixed(2)}px`,
-          ]);
+          out.push([id, `${-B().dotBeside(DOTS_W)}px ${(geo.dots - geo.y - half).toFixed(2)}px`]);
           continue;
         }
         const j = idxOf.get(id);
         if (j == null || wave.scale(j) == null) continue;
         out.push([
           id,
-          `${(-B().dotRight(wave.scale(j))).toFixed(2)}px ${(tickY(j) - geo.y - d / 2).toFixed(2)}px`,
+          `${(-B().dotRight(wave.scale(j))).toFixed(2)}px ${(tickY(j) - geo.y - half).toFixed(2)}px`,
         ]);
       }
       return out;
@@ -217,7 +217,8 @@
         geo = null;
       },
       // Where the rail sits at device pixel ratio `dpr`: its top `y`, height and `right` inset, and the
-      // CSS of the trip's layers (`trip`). The page half places the pointer sheet by it.
+      // CSS of the trip's layers (`trip`). The page half places the pointer sheet by it: none of it depends on
+      // where the window is.
       seat(innerWidth, dpr = 1) {
         const n = qs.length;
         active = idxOf.get(activeId) ?? -1;
@@ -225,11 +226,22 @@
         const top = box.top + HEADER,
           bottom = box.bottom - COMPOSER,
           moreH = convs.hasPrev ? MORE_H : 0,
-          fit = Math.min(PITCH_MAX, ((bottom - top - 2 * PAD - moreH) * 0.85) / n);
-        const pitch = grid.snap(fit, dpr); // as layout keeps it, so the ticks are where it puts them
-        const height = 2 * PAD + moreH + n * pitch;
+          free = bottom - top - 2 * PAD - moreH,
+          fit = (free * 0.85) / n,
+          long = fit < PITCH_MIN,
+          least = grid.atLeast(PITCH_MIN, dpr);
+        // As layout keeps it, so the ticks are where it puts them.
+        const pitch = long ? least : Math.max(least, grid.snap(Math.min(PITCH_MAX, fit), dpr)),
+          count = long ? COUNT_H : 0,
+          shown = long ? Math.floor(Math.min(free * 0.85, free - 2 * count) / pitch) : n,
+          size = Math.max(1, shown) * pitch;
+        const height = 2 * PAD + moreH + 2 * count + size;
         const y = Math.round(((top + bottom) / 2 - height / 2) * dpr) / dpr; // on a device pixel
-        geo = { y, top: y + PAD + moreH, pitch };
+        geo = { y, dots: y + PAD + MORE_H / 2, top: y + PAD + moreH + count, size, pitch };
+        win.fit(
+          qs.map((x) => x.id),
+          { pitch, size, dpr },
+        );
         const colW = Math.min(760, box.width - 96); // the text column, for the three dots' lines
         return {
           y,
@@ -264,7 +276,13 @@
           nudges: qs.map((_, i) => grid.nudge(tickY(i) - BAR_H / 2, BAR_H, dpr)),
           busy: qs.map((x) => x.id === busyId),
           moreHidden: !convs.hasPrev,
-          css: [['--r', `${right}px`], ['--y', `${y}px`], ['--pitch', `${geo.pitch}px`], ...trip],
+          css: [
+            ['--r', `${right}px`],
+            ['--y', `${y}px`],
+            ['--pitch', `${geo.pitch}px`],
+            ['--size', `${geo.size}px`],
+            ...trip,
+          ],
         };
       },
 
@@ -283,9 +301,30 @@
           wave.stop();
           return null;
         }
-        const { bars, moving } = wave.frame(now, targetOf(crest()));
+        // The bars' targets depend on where the window has come to.
+        let to = null;
+        const { bars, moving } = wave.frame(now, (j) => (to ??= targetOf(crest()))(j), win.glide);
         return { bars, dots: place(), moving };
       },
+
+      // ---- The window of a long rail. `view`: what it shows now, or null when every tick shows. It goes after
+      // the lit ticks (`follow`), to stop `i` (`reveal`), by a wheel event, or to a `spot` another view tells of
+      // (`aim`), easing in the wave's frames; `settle`: it is there. Under the pointer it always is.
+      get view() {
+        return geo && win.long ? { offset: win.offset, above: win.above, below: win.below } : null;
+      },
+      follow() {
+        if (!geo || !win.long) return;
+        const on = api.lit;
+        if (on.length) win.follow(on[0], on.at(-1));
+      },
+      reveal: (i) => void (geo && win.reveal(Math.max(0, i))),
+      wheel: (e) => void win.wheel(e),
+      aim(spot) {
+        win.aim(spot);
+        if (pointerY !== null) win.settle();
+      },
+      settle: () => win.settle(),
       // The opening prediction: the latest question stays lit until rail.js sees the chat settle.
       opening(on) {
         opening = on;
@@ -313,6 +352,7 @@
       // on its way to the card it crosses other ticks, and within the card's height the card stays.
       move(x, y) {
         pointerY = y;
+        win.settle();
         const was = lastX;
         lastX = x;
         return card.rows && x < was;
@@ -349,19 +389,14 @@
             drop.push([id, markAt(id) != null && !!geo]);
           }
         if (!geo) return { labels, more, drop, dots, place: [] };
-        const d = B().dotSize(geo.pitch);
         for (const [id, m] of marks) {
           const i = markAt(id);
           if (i == null) continue;
           const create = !dotIds.has(id);
           dotIds.add(id);
-          // Beside the three dots: always 4 px and solid, as bookmarks in unloaded history count
-          // as live.
-          dots.push(
-            i === EARLIER
-              ? { id, create, fresh: m.fresh, q: i, size: 4, look: null }
-              : { id, create, fresh: m.fresh, q: i, size: d, look: B().dotLook(m.bookmarks, d) },
-          );
+          // Beside the three dots always solid, as bookmarks in unloaded history count as live.
+          const look = i === EARLIER ? null : B().dotLook(m.bookmarks);
+          dots.push({ id, create, fresh: m.fresh, q: i, size: B().DOT, look });
         }
         return { labels, more, drop, dots, place: place() };
       },
@@ -393,7 +428,8 @@
       activeId: () => activeId, // the active question, whether or not it has a tick
       wait: () => wait, // the bookmark key an earlier trip loads pages for
       active: () => active, // the active tick's index, -1 for none (the dev build's bug file)
-      lit: () => qs.flatMap((_, j) => (lit(j) ? [j] : [])), // the lit ticks' indexes (likewise)
+      lit: () => qs.flatMap((_, j) => (lit(j) ? [j] : [])), // the lit ticks' indexes
+      spot: () => win.spot, // where the window is going; null without one
       current: () => qs.findIndex((_, j) => lit(j)), // the lit tick nearest the top of the view; -1 for none
       pointing: () => pointerY !== null, // the pointer is over the rail
       pointed: () => (pointerY === null ? null : indexAt(pointerY)), // and the stop it is on
@@ -404,7 +440,17 @@
     for (const [name, get] of Object.entries(published)) Object.defineProperty(api, name, { get });
     return api;
   }
-  Object.assign(ButterRailModel, { RAIL_W, BAR_H, PAD, MORE_H, HEADER, COMPOSER, REST, EARLIER });
+  Object.assign(ButterRailModel, {
+    RAIL_W,
+    BAR_H,
+    PAD,
+    MORE_H,
+    COUNT_H,
+    HEADER,
+    COMPOSER,
+    REST,
+    EARLIER,
+  });
   globalThis.ButterRailModel = ButterRailModel;
   if (typeof module !== 'undefined') module.exports = ButterRailModel;
 })();

@@ -5,6 +5,8 @@
 (() => {
   // A length of `len` CSS px as layout keeps it at ratio `dpr`: in whole 1/64 device px, rounded down.
   const snap = (len, dpr) => Math.floor(len * dpr * 64 + 1e-6) / 64 / dpr;
+  // The shortest such length that is no less than `len`.
+  const atLeast = (len, dpr) => Math.ceil(len * dpr * 64 - 1e-6) / 64 / dpr;
   // Where a box `h` device px high has its top, as an offset from the nearest device pixel in
   // [-0.5, 0.5), to be drawn round(h) rows thick: the middle of the offsets that draw it so, the
   // farthest from both rounding edges.
@@ -19,7 +21,7 @@
       dy = (Math.round(d) - d) / dpr;
     return Math.abs(dy) < 1e-6 ? 0 : dy;
   };
-  const ButterRailGrid = { snap, nudge };
+  const ButterRailGrid = { snap, atLeast, nudge };
   globalThis.ButterRailGrid = ButterRailGrid;
   if (typeof module !== 'undefined') module.exports = ButterRailGrid;
 })();

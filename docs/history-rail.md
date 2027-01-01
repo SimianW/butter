@@ -9,11 +9,18 @@ not loaded yet.
 
 | Action | What happens |
 |---|---|
+| **Wheel** over the rail | In a long chat, scrolls the ticks (see below). |
 | **Hover** | The ticks around the pointer swell like a wave and a card shows the question. |
 | **Click** | The chat jumps to that question. A nearby one is briefly ringed. |
 | **Three dots** at the top | Click (or press Enter) to go to the first question, loading older batches behind the moving placeholders. The dots disappear when all history is loaded. One trip loads up to 50 batches (100 older turns) or runs for 60 s; if a limit or a stalled request stops it, it lands on the oldest loaded question and the dots let you continue. |
 | **Keyboard** | Tab to the rail, which puts you on the question you are reading, and Tab again to leave it. ↑/↓ go one question, PageUp/PageDown ten, Home/End to the first and last; Home goes to the three dots while they show. Enter jumps. ← goes into a question's bookmarks and → comes back. The ticks swell around the question you are on, as under the pointer. |
 | **Escape** | Puts the card away. |
+
+The ticks move closer together as a chat grows, down to 6 px apart. A chat with more questions than fit
+(about 97 in a window 900 px high) shows a part of them, which follows the question you are reading. The
+ticks fade at an end that hides more, and while you are on the rail a number there says how many, such as
+"+120". The wheel scrolls the ticks, and so do the keys. They never move by themselves under the pointer,
+or while the keyboard is on the rail.
 
 Jumps also work when ChatGPT has unloaded that part of the chat (it keeps only about five turns on
 the page). On a far jump the chat fades out and the question you clicked comes in at once, from above

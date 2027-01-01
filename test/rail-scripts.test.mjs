@@ -11,6 +11,7 @@ test("the rail's scripts follow the manifest, a new rail/ script included", () =
     'rail/conversations.js',
     'rail/wave.js',
     'rail/grid.js',
+    'rail/window.js',
     'rail/card-state.js',
     'rail/model.js',
     'shared/leave-gesture.js',

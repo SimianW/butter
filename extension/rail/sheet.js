@@ -21,6 +21,15 @@ ButterRailHello((port) => {
     send('press')(e);
   });
   addEventListener('mouseup', send('release'));
+  addEventListener(
+    'wheel',
+    ({ timeStamp, clientX: x, clientY: y, deltaY, deltaMode, ctrlKey }) =>
+      port.postMessage({
+        ...{ type: 'wheel', x, y, at: performance.timeOrigin + timeStamp },
+        ...{ deltaY, deltaMode, ctrlKey },
+      }),
+    { passive: true },
+  );
   addEventListener('click', send('click'));
   for (const type of ['dragover', 'drop']) addEventListener(type, (e) => e.preventDefault());
   const hear = {

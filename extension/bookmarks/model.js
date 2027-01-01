@@ -267,10 +267,9 @@
   // `line` (the bottom of ChatGPT's fixed header). `tops` are the paragraphs' tops in document
   // order; returns its index, or -1 when none is.
   const topParagraph = (tops, line) => tops.findIndex((top) => top >= line);
-  // The rail's bookmark dot (#71), one beside each tick whose question holds bookmarks. Its
-  // diameter: 4 px while ticks are 6 px apart or more, else the pitch minus 2 px, never under 2,
-  // so dots on neighbouring rows don't touch.
-  const dotSize = (pitch) => (pitch >= 6 ? 4 : Math.max(2, pitch - 2));
+  // The diameter in px of the rail's bookmark dot (#71), one beside each tick whose question holds
+  // bookmarks. Ticks are at least 6 px apart (rail/model.js), so dots on neighbouring rows don't touch.
+  const DOT = 4;
   // Px from a mark's right end to the dot's right edge, for a mark `width` px long: the dot sits
   // 4 px left of it. Earlier history's dot (#72) sits beside the rail's three dots this way.
   const TICK = 12,
@@ -279,9 +278,8 @@
   // Beside a tick: the tick is 12 px times its scale (12 at rest, 21 for the question being read,
   // up to 31 under the pointer).
   const dotRight = (scale) => dotBeside(TICK * scale);
-  // 'solid', or when every bookmark under the question is stale 'hollow' (a 1 px inner ring), or
-  // 'faint' (solid at 45 %) when the dot is too small for a ring.
-  const dotLook = (rows, size) => (!pale(rows) ? 'solid' : size >= 4 ? 'hollow' : 'faint');
+  // 'solid', or 'hollow' (a 1 px inner ring) when every bookmark under the question is stale.
+  const dotLook = (rows) => (pale(rows) ? 'hollow' : 'solid');
   // What the rail's hover card shows for one question's bookmarks (`rows`, already in answer
   // order). `at` places the question: `{ n, total }`, `{ back }` (1 = the latest question) while
   // earlier questions aren't loaded and the total is unknown, or `{ earlier: true }` for the
@@ -400,7 +398,7 @@
     pale,
     anchor,
     topParagraph,
-    dotSize,
+    DOT,
     dotBeside,
     dotRight,
     dotLook,

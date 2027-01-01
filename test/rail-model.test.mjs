@@ -268,14 +268,14 @@ test('a bookmark dot keeps 4 px from its tick through every wave frame and stays
   );
 });
 
-test('close ticks shrink the dot; an all-stale dot too small for a ring is faint', () => {
-  const r = rail({ count: 120 });
-  const pitch = r.m.tickY(1) - r.m.tickY(0);
-  assert.ok(pitch < 6, `pitch ${pitch}`);
-  const [live, stale] = r.marks({ q2: [false], q5: [true] }).dots;
-  assert.ok(Math.abs(live.size - Math.max(2, pitch - 2)) < 1e-9);
-  assert.equal(live.look, 'solid');
-  assert.equal(stale.look, 'faint', 'solid at 45 % instead of a ring');
+test('however many questions there are, a dot is 4 px, with room for its ring, and clear of the next row’s', () => {
+  for (const count of [6, 97, 120, 1000]) {
+    const r = rail({ count });
+    assert.ok(r.m.tickY(1) - r.m.tickY(0) >= 6, `${count} questions`);
+    const [live, stale] = r.marks({ q2: [false], q5: [true] }).dots;
+    assert.deepEqual([live.size, live.look], [4, 'solid']);
+    assert.deepEqual([stale.size, stale.look], [4, 'hollow']);
+  }
 });
 
 test("earlier history's dot: 4 px, solid, 4 px left of the three dots on their row; still under the pointer", () => {

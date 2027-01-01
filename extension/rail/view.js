@@ -23,8 +23,9 @@
 // - `go {id}`, `earlier`, `bookmark {id, key, keyboard}`: a jump, numbered `n`: its look shows at
 //   once, before the page answers, and holds until a `jump` fact acknowledges `n`;
 // - `remove {id, key}`; `reach`: the pointer or focus came to the rail or its card;
-// - from the frame: `over {n, x, y, at, out}`: where the pointer is on the sheet; `press {id, at}`: it pressed that
-//   stop (null: beside them), which takes the focus in the page; `clicked`: a stop was clicked there;
+// - from the frame: `over {n, x, y, at, out, spot}`: where the pointer is on the sheet, and a long rail's window
+//   (rail/window.js); `press {id, at}`: it pressed that stop (null: beside them), which takes the focus in the
+//   page; `clicked`: a stop was clicked there;
 // - `drawn {ticks}`: how many ticks it drew; `boxes {n, ticks}`.
 // test/rail.test.mjs drives it with the page half; test/rail-frame-*-chromium.test.mjs in Chromium.
 (() => {
@@ -41,11 +42,14 @@
     const parts = document.createElement('div');
     parts.innerHTML =
       `<style>${ButterRailStyle}</style><nav class="rail" aria-label="${model.text.label}"><div class="pill"></div>` +
-      `<button class="more" tabindex="-1" aria-label="${model.text.more}"><i></i><i></i><i></i></button><div class="ticks"></div><div class="marks"></div></nav>` +
+      `<button class="more" tabindex="-1" aria-label="${model.text.more}"><i></i><i></i><i></i></button>` +
+      `<div class="count" id="above" aria-hidden="true"></div><div class="window"><div class="ticks"></div><div class="marks"></div></div>` +
+      `<div class="count" id="below" aria-hidden="true"></div></nav>` +
       `<div class="cardpos instant"><div class="card" role="tooltip"><div class="meta"></div><div class="text"></div><div class="bmc"></div></div></div>`;
     root.append(...parts.childNodes);
     const $ = (s) => root.querySelector(s);
     const [rail, more, tickBox, markBox] = ['.rail', '.more', '.ticks', '.marks'].map($);
+    const [windowBox, above, below] = ['.window', '#above', '#below'].map($);
     let ticks = [],
       bars = [],
       on = false, // the rail shows
@@ -149,7 +153,8 @@
     // focus, hidden from the accessibility tree; the tick's or the three dots' name says what they
     // hold, and their card lists them. The model decides which dots there are, their look and place.
     const dotEls = new Map(); // question id or EARLIER -> its dot
-    const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)'),
+      reduced = () => motion.matches;
     const placeDots = (place) => {
       for (const [id, translate] of place) dotEls.get(id).style.translate = translate;
     };
@@ -174,7 +179,7 @@
           el = document.createElement('i');
           el.className = fresh ? 'bdot new' : 'bdot';
           el.setAttribute('aria-hidden', 'true');
-          markBox.append(el);
+          (id === EARLIER ? rail : markBox).append(el);
           dotEls.set(id, el);
         }
         el.setAttribute('data-q', q);
@@ -184,6 +189,24 @@
         el.classList.toggle('faint', look === 'faint');
       }
       placeDots(d.place);
+    };
+
+    // The window of a long rail: where its ticks are, and how many it hides at each end.
+    let seen = ''; // as drawn
+    const drawWindow = () => {
+      const view = model.view,
+        now = JSON.stringify(view);
+      if (now === seen) return;
+      seen = now;
+      rail.classList.toggle('long', !!view);
+      tickBox.style.top = view ? `${-view.offset}px` : '';
+      for (const [el, end] of [
+        [above, 'above'],
+        [below, 'below'],
+      ]) {
+        el.textContent = view?.[end] ? `+${view[end]}` : '';
+        windowBox.classList.toggle(end, !!view?.[end]);
+      }
     };
 
     // Hover wave: each bar eases toward its target width/opacity; runs only while the model says
@@ -196,10 +219,13 @@
         bars[j].style.opacity = opacity;
       }
       placeDots(f.dots);
+      drawWindow();
       if (f.moving) requestAnimationFrame(step);
     };
     const kick = () => {
-      if (draws && model.kick(performance.now())) requestAnimationFrame(step);
+      if (!draws || reduced()) model.settle();
+      drawWindow();
+      if (draws && !model.moving && model.kick(performance.now())) requestAnimationFrame(step);
     };
 
     const makeTick = () => {

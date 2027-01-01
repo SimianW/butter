@@ -2,7 +2,9 @@
 // the page. A constant; rail/view.js and rail/frames.js put it in the `<style>` they build. Loads after
 // rail/model.js (the rail's sizes).
 (() => {
-  const { RAIL_W, BAR_H, PAD, MORE_H, REST } = globalThis.ButterRailModel || require('./model.js');
+  const { RAIL_W, BAR_H, PAD, MORE_H, COUNT_H, REST } =
+    globalThis.ButterRailModel || require('./model.js');
+  const { FADE } = globalThis.ButterRailWindow || require('./window.js');
   const CSS = `
     :host { all: initial; position: fixed; top: 0; right: 0; width: 0; height: 0; z-index: 20; display: block;
       color: #0d0d0d; font: 13px/1.45 ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -42,9 +44,22 @@
     .rail.pressed button:focus-visible { outline: none; }
     .rail.pressed .more:not(:hover, .over):focus-visible i { opacity: .35; }
     .marks { position: absolute; inset: 0; pointer-events: none; }
+    /* A long rail shows a window of its ticks (rail/window.js), 4 px larger than they are for a stop's ring. The
+       mask also hides the bookmark dots outside it, which are placed from the rail's corner: nothing here may
+       be positioned but the strip of ticks. */
+    .count { display: none; }
+    .long .count { display: block; position: relative; height: ${COUNT_H}px; font-size: 11px; line-height: ${COUNT_H}px;
+      text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0;
+      transition: opacity .2s; }
+    .long:is(.hot, .focus) .count { opacity: 1; }
+    .long .window { --fade: calc(4px + min(${FADE}px, var(--size) / 4)); --above: #000; --below: #000;
+      height: var(--size); margin: -4px -6px; padding: 4px 6px; overflow: clip;
+      mask: linear-gradient(var(--above) 4px, #000 var(--fade) calc(100% - var(--fade)), var(--below) calc(100% - 4px)); }
+    .window.above { --above: transparent; }
+    .window.below { --below: transparent; }
+    .long .ticks { position: relative; }
     .bdot { position: absolute; top: 0; right: 6px; border-radius: 50%; background: var(--dot); pointer-events: none; }
     .bdot.stale { background: transparent; box-shadow: inset 0 0 0 1px var(--dot); }
-    .bdot.faint { opacity: .45; }
     .bdot.gone { opacity: 0; transition: opacity .16s; }
     .bdot.new { animation: dot-in .18s cubic-bezier(.2, .8, .2, 1), dot-halo .6s .18s; }
     @keyframes dot-in { from { scale: 0; } }
@@ -91,7 +106,7 @@
     @keyframes spin { to { transform: rotate(1turn); } }
     .text { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
       white-space: pre-wrap; overflow-wrap: anywhere; }
-    @media (prefers-reduced-motion: reduce) { :host([data-fades]) .rail, .pill, .cardpos, .card { transition: none; } .wspin, .tick.busy .bar, .more.busy i, .bdot.new { animation: none; }
+    @media (prefers-reduced-motion: reduce) { :host([data-fades]) .rail, .pill, .count, .cardpos, .card { transition: none; } .wspin, .tick.busy .bar, .more.busy i, .bdot.new { animation: none; }
       .bdot.gone { transition: none; } }
     @media (forced-colors: active) { :host, :host([data-dark]) { --dot: Highlight; }
       .bar, .more i, .bdot, .dot { forced-color-adjust: none; } .bar, .more i { background: CanvasText; } }`;

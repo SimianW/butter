@@ -5,9 +5,9 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { railEval, railFocus } from '../lab/harness/driver/rail.mjs';
-import { launchRail, mark, pause, skip } from './helpers/rail-frame-page.mjs';
+import { launchRail, mark, pause, skip, withoutFrames } from './helpers/rail-frame-page.mjs';
 
-/* global document, getComputedStyle, MutationObserver -- run in the page or the frame */
+/* global document, getComputedStyle -- run in the page or the frame */
 
 const deferred = [];
 let rail;
@@ -43,27 +43,11 @@ const look = (page) =>
 const atRest = { w: 12, o: 0.4 };
 const swelled = (s) => s.ticks.findIndex((x) => x.w === 31);
 
-// The chat of `options`, the keyboard in its composer. `framed` false: the frames' address is taken away as
-// they come, so that the page draws the rail.
+// The chat of `options`, the focus before the rail. `framed` false: the page draws the rail.
 async function open({ framed = true, ...options } = {}) {
   const t = await rail.open(options),
     { page } = t;
-  if (!framed) {
-    await page.addInitScript(() => {
-      new MutationObserver(() => {
-        const root = document.querySelector('chatgpt-butter-nav')?.shadowRoot;
-        for (const f of root?.querySelectorAll('iframe') ?? [])
-          if (f.src !== 'about:blank') f.src = 'about:blank';
-      }).observe(document, { childList: true, subtree: true });
-    });
-    await page.reload();
-    await t.wait(() =>
-      document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelector('.tick .bar'),
-    );
-    await page.waitForFunction(
-      () => !document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('iframe'),
-    );
-  }
+  if (!framed) await withoutFrames(t);
   await page.evaluate(() => {
     for (const id of ['before', 'next']) {
       const b = Object.assign(document.createElement('button'), { id });
