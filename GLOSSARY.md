@@ -79,6 +79,16 @@ Butter's main switch off: every feature stops, though the fetch wrapper stays in
 _Avoid_: disabled
 _Where_: `popup/popup.js`
 
+**Partly working**:
+The popup's master state (`partial`) in a connected chat where a switched-on feature has failed. Smoother
+streaming never counts, as it is best effort. Only the working state drips.
+_Where_: `shared/status.js` (`masterState`, `brokenGroups`), `popup/popup.js`
+
+**Shortcuts strip**:
+The popup's line with Butter's keys as Chrome has them, above the footer; hidden while a row is faulted or
+where it does not fit.
+_Where_: `popup/popup.js`
+
 **Storage row**:
 A popup row whose second line says what a store holds, then its Clear: Bookmarks ("12 saved, about
 7 KB"), on the main page.

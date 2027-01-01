@@ -2,8 +2,30 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added a question rail that stays usable in very long chats. Its lines no longer merge into a grey
+  strip: it shows the part around the question you are reading, the wheel scrolls it, and a number
+  at each end says how many more there are.
+- Added more keys on the question rail. Tab stops on it once, PageUp and PageDown go ten questions,
+  Home and End go to the ends, and Escape puts the card away. The lines swell around the question you
+  are on, as under the pointer.
+- Added Butter's keyboard shortcuts to the popup, with a link to change them.
+
 ### Changed
 
+- Changed bookmark cards on the question rail to be wider, with up to two lines for each bookmark. A
+  list now says where a click on a changed bookmark takes you.
+- Changed the question rail's lines to be darker at rest, and the small grey text on its cards too. The
+  rail also takes the colours of Windows high contrast.
+- Changed the three dots on the question rail to say that they go to the first question.
+- Changed the question rail to stay away while a chat has a single question, unless that question has a
+  bookmark or earlier questions are not loaded.
+- Changed the popup's main card to say "Partly working in this chat" when a feature has failed, and a
+  failed feature to say what you can do, with a link to report it.
+- Changed the popup's main card to turn Butter on or off wherever you click it.
+- Changed Clear in the popup to say that it clears the bookmarks of every chat, and to start on Cancel.
+- Changed Butter to start in Chinese when your browser is in Chinese. A language you chose stays.
 - Changed how a far jump from the question rail looks. The question you clicked now comes in at once,
   from above for an earlier one and from below for a later one, and the chat fades in under it when
   ChatGPT has it ready. If that takes a while, four grey lines show where the answer will be.
@@ -13,6 +35,12 @@
 
 ### Fixed
 
+- Fixed the question before the latest being called "2 questions back" on the question rail. It is one
+  back.
+- Fixed saved bookmarks looking lost while the question rail is off: the popup now says that they are
+  hidden.
+- Fixed switches that are off, and the ring around the focused control, being hard to see in the popup.
+- Fixed the popup showing Butter as on for a moment while it is paused.
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
   rail, and the side chat's questions no longer show up among the chat's.
 - Fixed a jump from the question rail going back to where it started when the chat was still coasting
