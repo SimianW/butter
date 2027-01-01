@@ -280,12 +280,6 @@
   const dotRight = (scale) => dotBeside(TICK * scale);
   // 'solid', or 'hollow' (a 1 px inner ring) when every bookmark under the question is stale.
   const dotLook = (rows) => (pale(rows) ? 'hollow' : 'solid');
-  // What the rail's hover card shows for one question's bookmarks (`rows`, already in answer
-  // order). `at` places the question: `{ n, total }`, `{ back }` (1 = the latest question) while
-  // earlier questions aren't loaded and the total is unknown, or `{ earlier: true }` for the
-  // bookmarks in that unloaded history, on the rail's earlier-history dots. One bookmark gets the
-  // single card; several get a list. `label` is what the three dots' name appends for earlier
-  // history (#72); `wait` the meta line while earlier messages load for a click.
   // Question `k` from the end, 1 the latest: its name while the number of questions is unknown.
   const fromLatest = (k, zh) =>
     zh
@@ -294,6 +288,12 @@
         ? 'latest question'
         : `${k - 1} question${k === 2 ? '' : 's'} back`;
   const sentence = (s) => s[0].toUpperCase() + s.slice(1);
+  // What the rail's hover card shows for one question's bookmarks (`rows`, already in answer
+  // order). `at` places the question: `{ n, total }`, `{ back }` (1 = the latest question) while
+  // earlier questions aren't loaded and the total is unknown, or `{ earlier: true }` for the
+  // bookmarks in that unloaded history, on the rail's earlier-history dots. One bookmark gets the
+  // single card; several get a list. `label` is what the three dots' name appends for earlier
+  // history (#72); `wait` the meta line while earlier messages load for a click.
   function card(rows, at, zh = false) {
     const k = rows.length,
       single = k === 1,

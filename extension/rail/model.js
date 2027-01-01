@@ -2,9 +2,9 @@
 // It privately owns what the rail shows: the conversation's questions (rail/conversations.js) and
 // each tick's identity, the rail's geometry, the hover wave's progress per question, which ticks
 // are lit (opening, a jump's target, the lit band, pinned), which part of a long rail shows
-// (rail/window.js), the card (rail/card-state.js) and the bookmark
-// dots. Each half of the rail holds one. The view's (rail/view.js, its DOM adapter) is fed the page half's facts, the pointer and
-// time; the view patches the DOM from what it returns (the card through rail/card.js, which measures
+// (rail/window.js), the card (rail/card-state.js) and the bookmark dots. Each half of the rail holds
+// one. The view's (rail/view.js, its DOM adapter) is fed the page half's facts, the pointer and time;
+// the view patches the DOM from what it returns (the card through rail/card.js, which measures
 // what only layout knows: the card's height), schedules frames while it says something moves, and runs
 // focus. The page half's (rail/rail.js) has the conversations and the scroller's box; the jump
 // (rail/jump.js) reads the questions and marks from it and publishes its status (flying, pinned, the
