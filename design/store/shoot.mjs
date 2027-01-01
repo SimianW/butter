@@ -35,6 +35,12 @@ function stubChrome({ manifest }) {
       session: { get: none, set: none },
       onChanged: { addListener() {} },
     },
+    commands: {
+      getAll: async () => [
+        { name: 'bookmark', shortcut: 'Alt+Shift+M' },
+        { name: 'new-chat', shortcut: 'Alt+Shift+O' },
+      ],
+    },
     // A ChatGPT chat whose content script answers: "Working in this chat".
     tabs: { query: async () => [{ id: 1 }], sendMessage: async () => ({ states: {} }) },
   };

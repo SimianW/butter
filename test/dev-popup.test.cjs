@@ -105,6 +105,7 @@ function openPopup(p, { dev = true } = {}) {
     classList: { toggle() {} },
     addEventListener: (type, fn) => type === 'click' && clicks.push(fn),
     append() {},
+    querySelector: () => null,
   };
   const context = vm.createContext({
     ButterStatus: require('../extension/shared/status.js'),
@@ -114,6 +115,7 @@ function openPopup(p, { dev = true } = {}) {
     document: {
       getElementById: () => root,
       documentElement: { classList: { toggle() {} } },
+      fonts: { addEventListener() {} },
       createElement: () => ({
         set innerHTML(value) {
           html = value;

@@ -1,6 +1,8 @@
 // The popup at startup and in use (popup/popup.js over test/helpers/popup-fixture.cjs): rows and
-// copy in both languages, the header and footer, consent, clicks before settings load, fault text
-// in place of a row's description, and the paused state. Unit seam over a fake DOM.
+// copy in both languages, the language with none stored, the header and footer, nothing shown or
+// saved before settings load, the master card's line, fault text in place of a row's description,
+// the paused state and the shortcuts strip. Unit seam over a fake DOM; what needs a real one
+// (focus, labels, fit) is in test/popup-chromium.test.mjs.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { popup, rows, descriptions, tick } = require('./helpers/popup-fixture.cjs');
@@ -11,7 +13,7 @@ test('a stale startup session read cannot bring back a failure that was already 
   f.finish({ butter: {} }, { butterFailures: { rail: { rail: true } } });
   await tick();
   assert.deepEqual(f.read('failures'), {});
-  assert.doesNotMatch(f.html(), /class="row bad"|Unavailable for now/);
+  assert.doesNotMatch(f.html(), /class="row bad"|Not working right now/);
 });
 
 test('rows are labels wrapping their switches, features first and streaming last, in both languages', async () => {
@@ -28,13 +30,13 @@ test('rows are labels wrapping their switches, features first and streaming last
     {
       key: 'bookmarks',
       name: 'Bookmarks',
-      description: 'Select text, mark the spot to jump back',
+      description: 'Select text to save a spot in an answer',
       on: true,
     },
     {
       key: 'streaming',
       name: 'Smoother streaming',
-      description: 'Less lag in long answers. Best effort.',
+      description: 'Less lag while long answers stream',
       on: true,
     },
   ]);
@@ -62,7 +64,7 @@ test('rows are labels wrapping their switches, features first and streaming last
     {
       key: 'streaming',
       name: '回答生成时更顺',
-      description: '长回答输出时少卡一些，尽力而为',
+      description: '长回答输出时少卡一些',
       on: true,
     },
   ]);
@@ -140,9 +142,80 @@ test('switch and language clicks before the startup settings read are ignored, s
   assert.equal(butter.lang, 'en');
 });
 
-const faultEn =
-  'Unavailable for now. ChatGPT may have changed its page; Butter resumes on its own.';
-const faultZh = '暂时不可用。ChatGPT 可能更新了页面，恢复后 Butter 会自动继续。';
+test('nothing shows before the settings are read, so a paused Butter never shows as on', async () => {
+  const f = popup();
+  f.changed({ butterFailures: { newValue: {} } }, 'session');
+  await tick();
+  assert.equal(f.html(), undefined);
+  f.finish({ butter: { enabled: false } }, {});
+  await tick();
+  assert.match(f.html(), /Paused\. ChatGPT runs as is\./);
+});
+
+test('with no language stored the popup follows Chrome, and opening it stores nothing', async () => {
+  const shown = async (uiLanguage, butter) => {
+    const f = popup({}, { uiLanguage });
+    f.finish({ butter }, {});
+    await tick();
+    assert.deepEqual(f.saved, []);
+    return rows(f.html())[0].name;
+  };
+  assert.equal(await shown('zh-CN', undefined), '问题导航条');
+  assert.equal(await shown('zh-TW', { enabled: true }), '问题导航条');
+  assert.equal(await shown('de', undefined), 'Question rail');
+  assert.equal(await shown('zh-CN', { lang: 'en' }), 'Question rail');
+  assert.equal(await shown('en-US', { lang: 'zh' }), '问题导航条');
+});
+
+const keys = [
+  { name: '_execute_action', shortcut: 'Alt+B' },
+  { name: 'bookmark', shortcut: 'Alt+Shift+M' },
+  { name: 'new-chat', shortcut: '⌥⇧O' },
+];
+const strip = (html) =>
+  html
+    .match(/<div class="keys"( hidden)?>(.*?)<\/div>/)?.[2]
+    .replace(/<[^>]+>/g, '|')
+    .split('|')
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+test("the shortcuts strip shows Chrome's keys as Chrome writes them, and Change opens its page", async () => {
+  const f = popup({}, { commands: keys });
+  f.finish({ butter: {} }, {});
+  await tick();
+  assert.deepEqual(strip(f.html()), ['Bookmark', 'Alt+Shift+M', 'New chat', '⌥⇧O', 'Change']);
+  f.changeKeys();
+  assert.deepEqual(f.opened, ['chrome://extensions/shortcuts']);
+  assert.deepEqual(f.saved, []);
+  f.changed({ butter: { newValue: { lang: 'zh' } } }, 'local');
+  assert.deepEqual(strip(f.html()), ['加书签', 'Alt+Shift+M', '新聊天', '⌥⇧O', '修改']);
+});
+
+test('a command with no key is left out of the strip, and no keys at all leave no strip', async () => {
+  const shown = async (commands) => {
+    const f = popup({}, { commands });
+    f.finish({ butter: {} }, {});
+    await tick();
+    return strip(f.html());
+  };
+  const [, bookmark, newChat] = keys;
+  const unset = { ...newChat, shortcut: '' };
+  assert.deepEqual(await shown([bookmark, unset]), ['Bookmark', 'Alt+Shift+M', 'Change']);
+  assert.equal(await shown([{ ...bookmark, shortcut: '' }, unset]), undefined);
+});
+
+test('the strip gives its place to a fault and comes back after it', async () => {
+  const f = popup({}, { commands: keys });
+  f.finish({ butter: {} }, { butterFailures: { rail: { rail: true } } });
+  await tick();
+  assert.match(f.html(), /<div class="keys" hidden>/);
+  f.changed({ butterFailures: { newValue: {} } }, 'session');
+  assert.match(f.html(), /<div class="keys">/);
+});
+
+const faultEn = 'Not working right now. Reload the chat, or report it.';
+const faultZh = '暂时不可用。请刷新对话，或反馈问题。';
 const faulted = (html) =>
   [...html.matchAll(/<label class="row bad"[^>]*>(?:(?!<\/label>).)*?data-switch="(\w+)"/g)].map(
     ([, key]) => key,
@@ -154,9 +227,12 @@ test('a recorded failure replaces its row description with the fault text, in pl
   await tick();
   assert.deepEqual(faulted(f.html()), ['rail']);
   assert.equal(descriptions(f.html()).rail, faultEn);
-  assert.equal(descriptions(f.html()).streaming, 'Less lag in long answers. Best effort.');
-  // The description is a live region, so the fault text is announced when it appears.
-  assert.match(f.html(), /<div class="d" role="status">Unavailable for now\./);
+  assert.equal(descriptions(f.html()).streaming, 'Less lag while long answers stream');
+  // The description is a live region, so the fault text is announced when it appears, and it
+  // describes its switch.
+  assert.match(f.html(), /<span id="d-rail" role="status">Not working right now\./);
+  assert.match(f.html(), /<button [^>]*aria-describedby="d-rail" data-switch="rail"/);
+  assert.match(f.html(), /href="https:\/\/github\.com\/SimianW\/butter\/issues">report it<\/a>/);
   assert.doesNotMatch(f.html(), /class="(?:warn|chip|warning-slot)"|<b>/);
   f.changed({ butter: { newValue: { lang: 'zh' } } }, 'local');
   assert.equal(descriptions(f.html()).rail, faultZh);
@@ -166,7 +242,7 @@ test('a recorded failure replaces its row description with the fault text, in pl
   assert.equal(descriptions(f.html()).rail, 'Click a question on the right to jump');
 });
 
-test('with two or more broken groups, each faulted row shows the short one-line fault text', async () => {
+test('with two broken groups each row shows the same fault text', async () => {
   const f = popup();
   f.finish(
     { butter: {} },
@@ -174,14 +250,9 @@ test('with two or more broken groups, each faulted row shows the short one-line 
   );
   await tick();
   assert.deepEqual(faulted(f.html()), ['rail', 'bookmarks']);
-  assert.equal(descriptions(f.html()).rail, 'Unavailable; resumes on its own.');
-  assert.equal(descriptions(f.html()).bookmarks, 'Unavailable; resumes on its own.');
-  assert.equal(descriptions(f.html()).streaming, 'Less lag in long answers. Best effort.');
-  assert.match(f.html(), /<div class="d" role="status">Unavailable; resumes/);
-  f.changed({ butter: { newValue: { lang: 'zh' } } }, 'local');
-  assert.equal(descriptions(f.html()).rail, '暂时不可用，Butter 会自动恢复。');
-  assert.equal(descriptions(f.html()).bookmarks, '暂时不可用，Butter 会自动恢复。');
-  // Back to one broken group: its row shows the full text again.
+  assert.equal(descriptions(f.html()).rail, faultEn);
+  assert.equal(descriptions(f.html()).bookmarks, faultEn);
+  assert.equal(descriptions(f.html()).streaming, 'Less lag while long answers stream');
   f.changed({ butter: { newValue: { lang: 'zh', opts: { bookmark: false } } } }, 'local');
   assert.deepEqual(faulted(f.html()), ['rail']);
   assert.equal(descriptions(f.html()).rail, faultZh);
@@ -220,7 +291,7 @@ test('the Smoother streaming row never shows the fault text; the other rows keep
   f.finish({ butter: {} }, { butterFailures: { streaming: { throttle: true } } });
   await tick();
   assert.deepEqual(faulted(f.html()), []);
-  assert.equal(descriptions(f.html()).streaming, 'Less lag in long answers. Best effort.');
+  assert.equal(descriptions(f.html()).streaming, 'Less lag while long answers stream');
   f.changed(
     { butterFailures: { newValue: { streaming: { container: true }, rail: { rail: true } } } },
     'session',
@@ -228,5 +299,5 @@ test('the Smoother streaming row never shows the fault text; the other rows keep
   assert.deepEqual(faulted(f.html()), ['rail']);
   assert.equal(descriptions(f.html()).rail, faultEn, 'one fault on show: the full text');
   f.changed({ butter: { newValue: { lang: 'zh' } } }, 'local');
-  assert.equal(descriptions(f.html()).streaming, '长回答输出时少卡一些，尽力而为');
+  assert.equal(descriptions(f.html()).streaming, '长回答输出时少卡一些');
 });

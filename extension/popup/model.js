@@ -10,25 +10,39 @@
     lang === 'zh'
       ? `已保存 ${count} 个，约 ${formatSize(bytes)}`
       : `${count} saved, about ${formatSize(bytes)}`;
+  // The same bookmarks while the question rail is off, which hides them.
+  const formatHidden = (count, lang = 'en') =>
+    lang === 'zh' ? `${count} 个，导航条关闭时隐藏` : `${count} hidden while rail is off`;
   // The bookmarks row's Clear question, for `n` bookmarks.
   const confirmQuestion = (n, lang = 'en') =>
     lang === 'zh' ? `清除 ${n} 个书签？` : `Clear ${n} bookmark${n === 1 ? '' : 's'}?`;
   // What a storage row shows, in priority order: the question while it asks; "Cleared" for 2 s
-  // after a clear; "Unavailable" when usage can't be read or the clear failed; the saved line
-  // and Clear; what it needs (`needs` names the switch this row's feature needs while that switch
-  // is off: "Needs the question rail"); else the description.
-  const storageLine = ({ clear = 'idle', available = true, count = 0, needs = '' }) =>
+  // after a clear; what it waits for (`waits`: the feature this row's feature needs is broken);
+  // "Unavailable" when usage can't be read or the clear failed; the saved line and Clear; what it
+  // needs; else the description. `needs` names the switch this row's feature needs while that
+  // switch is off: what is saved is then hidden, and with nothing saved the row names the switch.
+  const storageLine = ({
+    clear = 'idle',
+    available = true,
+    count = 0,
+    needs = '',
+    waits = false,
+  }) =>
     clear === 'confirm' || clear === 'clearing'
       ? 'confirm'
       : clear === 'done'
         ? 'cleared'
-        : !available || clear === 'error'
-          ? 'unavailable'
-          : count > 0
-            ? 'saved'
-            : needs
-              ? 'needs'
-              : 'description';
+        : waits
+          ? 'waits'
+          : !available || clear === 'error'
+            ? 'unavailable'
+            : count > 0
+              ? needs
+                ? 'hidden'
+                : 'saved'
+              : needs
+                ? 'needs'
+                : 'description';
   // The manifest's version_name as written, for example 0.1.0-alpha.15.
   const versionLabel = (version) => version;
   // One machine per storage row.
@@ -54,6 +68,7 @@
   }
   globalThis.ButterPopup = {
     formatBookmarks,
+    formatHidden,
     confirmQuestion,
     storageLine,
     versionLabel,
