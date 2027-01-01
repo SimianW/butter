@@ -99,6 +99,11 @@ test('keys: ArrowLeft into a card, arrows over the stops and the rows, ArrowRigh
   assert.deepEqual(r.m.railKey('ArrowDown', EARLIER, 0, 4), { stop: 1 });
   assert.deepEqual(r.m.railKey('ArrowUp', 0, 1, 4), { stop: 0 });
   assert.deepEqual(r.m.railKey('ArrowDown', 2, 3, 4), { stop: 3 }, 'stays on the last');
+  assert.deepEqual(r.m.railKey('PageDown', 2, 3, 40), { stop: 13 });
+  assert.deepEqual(r.m.railKey('PageDown', 30, 31, 40), { stop: 39 }, 'no further than the last');
+  assert.deepEqual(r.m.railKey('PageUp', 2, 3, 40), { stop: 0 });
+  assert.deepEqual(r.m.railKey('End', 2, 3, 40), { stop: 39 });
+  assert.deepEqual(r.m.railKey('Home', 2, 3, 40), { stop: 0 }, 'the three dots');
   assert.equal(r.m.railKey('ArrowLeft', 1, 2, 4), null, 'q1 holds none');
   assert.equal(r.m.railKey('Enter', 1, 2, 4), null);
   r.m.hold(true);
@@ -235,4 +240,20 @@ test('one question: its card says 1 / 1 and lists the bookmark, keys stay on the
   assert.deepEqual(r.m.railKey('ArrowDown', 0, 0, 1), { stop: 0 });
   assert.deepEqual(r.m.railKey('ArrowUp', 0, 0, 1), { stop: 0 });
   assert.deepEqual(r.m.railKey('ArrowLeft', 0, 0, 1), { card: 0 });
+});
+
+test('older questions come in above: the card and what holds it away stay with their question', () => {
+  const r = rail({ count: 3, hasPrev: true });
+  r.m.hover(1);
+  r.m.page({ conv, before: 'q0', hasPrev: true, items: questions(4, -4) });
+  r.render();
+  assert.equal(r.m.shown, 5);
+  r.m.hover(-2);
+  r.point(5);
+  r.m.hover(-2);
+  r.m.hold(true);
+  r.m.page({ conv, before: 'q-4', hasPrev: false, items: questions(2, -6) });
+  r.render();
+  assert.equal(r.m.hover(7), null, 'still held away');
+  assert.equal(r.m.hover(5).text, 'Question -1');
 });

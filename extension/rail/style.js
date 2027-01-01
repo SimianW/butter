@@ -20,7 +20,7 @@
     .pill { position: absolute; inset: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow);
       opacity: 0; transform: scaleX(.4); transform-origin: right center;
       transition: opacity .2s, transform .35s cubic-bezier(.2, .9, .25, 1.15); }
-    .rail.hot .pill { opacity: .94; transform: none; }
+    :is(.rail.hot, .rail.focus) .pill { opacity: .94; transform: none; }
     button { all: unset; position: relative; display: flex; align-items: center; justify-content: flex-end;
       width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .more { box-sizing: border-box; height: ${MORE_H}px; gap: 3px; padding-right: 2px; }
@@ -36,7 +36,9 @@
     @keyframes dots { from { opacity: 1; } to { opacity: .2; } }
     .bar { position: relative; width: 12px; height: ${BAR_H}px; border-radius: 2px; background: currentColor;
       opacity: ${REST.o}; transform-origin: right center; }
-    button.ring, button:focus-visible { outline: 2px solid #10a37f; outline-offset: -1px; border-radius: 4px; }
+    button.ring, button:focus-visible { outline: 2px solid #10a37f; outline-offset: 0; border-radius: 4px; }
+    /* Its ring is clear of the bar's right end, which stays where it is. */
+    .tick.ring, .tick:focus-visible { margin-right: -3px; padding-right: 3px; }
     .rail.pressed button:focus-visible { outline: none; }
     .rail.pressed .more:not(:hover, .over):focus-visible i { opacity: .35; }
     .marks { position: absolute; inset: 0; pointer-events: none; }

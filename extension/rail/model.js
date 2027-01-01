@@ -1,9 +1,8 @@
 // Isolated world, no DOM, no timers, no frames: the rail presentation model (`ButterRailModel`).
 // It privately owns what the rail shows: the conversation's questions (rail/conversations.js) and
 // each tick's identity, the rail's geometry, the hover wave's progress per question, which ticks
-// are lit (opening, a jump's target, the lit band, pinned), the card (which tick or the three
-// dots it shows, its contents and place, held or not) and the bookmark dots. Each half of the rail
-// holds one. The view's (rail/view.js, its DOM adapter) is fed the page half's facts, the pointer and
+// are lit (opening, a jump's target, the lit band, pinned), the card (rail/card-state.js) and the bookmark
+// dots. Each half of the rail holds one. The view's (rail/view.js, its DOM adapter) is fed the page half's facts, the pointer and
 // time; the view patches the DOM from what it returns (the card through rail/card.js, which measures
 // what only layout knows: the card's height), schedules frames while it says something moves, and runs
 // focus. The page half's (rail/rail.js) has the conversations and the scroller's box; the jump
@@ -41,11 +40,9 @@
     NEAR = 0.75; // the most opacity it gives the ticks beside the pointer's
   const REST = { s: 1, o: 0.4 },
     ACTIVE = { s: 1.75, o: 1 };
-  const EDGE = 8; // px a card stays clear of the chat's top and bottom
   // Earlier history that isn't loaded yet: its key in the marks and its index are both EARLIER
   // (-1, the three dots' index; ButterBookmarks.EARLIER).
   const EARLIER = -1;
-  const HELD = -2; // no stop's index: the card is held away on all of them
   // The three dots' span from the ticks' right end: their 2 px padding, three 3 px dots and two
   // 3 px gaps (see .more in rail/style.js).
   const DOTS_W = 17;
@@ -55,6 +52,7 @@
     convs = (globalThis.ButterRailConversations || require('./conversations.js'))(),
   ) {
     const wave = (globalThis.ButterRailWave || require('./wave.js'))();
+    const State = globalThis.ButterRailCardState || require('./card-state.js');
     let TXT = strings(false),
       box = null; // the scroller's measured box: { top, bottom, left, right, gutter, width }
     // The questions and their index as of the last render: re-derived one frame after the items
@@ -62,9 +60,11 @@
     let qs = Object.freeze([]),
       idxOf = new Map(),
       geo = null; // { y: rail top, top: first tick top, pitch } in viewport px; null while off
-    // The pointer over the rail, and the questions in the lit band, taken once per kick.
+    // The pointer over the rail, the stop the keyboard is on (a question's id or EARLIER), and the
+    // questions in the lit band, taken once per kick.
     let pointerY = null,
       lastX = 0,
+      focusId = null,
       litIds = new Set();
     // What lights a tick besides the band: the opening prediction and the jump.
     let opening = false,
@@ -74,11 +74,6 @@
       pinned = false,
       busyId = null,
       wait = null; // the bookmark key an earlier trip loads pages for
-    // The card: the tick (or EARLIER) it shows, -2 none; whether it lists bookmarks; the stop
-    // a click put it away on (its index; null: none; HELD: every stop) until the pointer comes back.
-    let shown = -2,
-      shownBm = false,
-      held = null;
     // Bookmarks: question id or EARLIER -> { count, fresh, bookmarks, stale, land, landed, remove },
     // the items revision they were worked out from, and the ids with a dot drawn.
     let marks = new Map(),
@@ -103,6 +98,8 @@
       y < geo.top + qs.length * geo.pitch
         ? indexAt(y)
         : null;
+    // The y of stop `i`'s centre (EARLIER: the three dots).
+    const stopY = (i) => (i === EARLIER ? geo.top - MORE_H / 2 : tickY(i));
     const idAt = (i) => (i === EARLIER ? EARLIER : qs[i]?.id);
     // A mark's index, or null while it has no place: the three dots show only while earlier
     // history isn't loaded.
@@ -116,16 +113,24 @@
         : flying
           ? j === active
           : litIds.has(qs[j].id) || (pinned && j === active);
-    const targetOf = (j) => {
+    // Where the wave is: the y of its crest and the stop there, the pointer's before the keyboard's; null for
+    // none.
+    const crest = () => {
+      if (pointerY !== null) return { y: pointerY, stop: indexAt(pointerY) };
+      const stop = focusId === null ? null : markAt(focusId);
+      return stop == null ? null : { y: stopY(stop), stop };
+    };
+    // What each tick goes to with the wave at `at`: `[s, o, t]`.
+    const targetOf = (at) => (j) => {
       const on = lit(j);
       let s = on ? ACTIVE.s : REST.s,
         o = on ? ACTIVE.o : REST.o,
         t = 1;
-      if (pointerY !== null) {
-        const d = (tickY(j) - pointerY) / SIGMA,
+      if (at) {
+        const d = (tickY(j) - at.y) / SIGMA,
           g = Math.exp((-d * d) / 2);
         s = Math.max(s, REST.s + SWELL * g);
-        o = j === indexAt(pointerY) ? 1 : Math.max(o, REST.o + (NEAR - REST.o) * g);
+        o = j === at.stop ? 1 : Math.max(o, REST.o + (NEAR - REST.o) * g);
         t = 1 + 0.6 * g;
       }
       return [s, o, t];
@@ -154,62 +159,6 @@
       }
       return out;
     };
-    // The three dots' card: their meta line ("Earlier questions · k bookmarks", or "Loading
-    // earlier questions…" while messages load for one of them), then the bookmarks.
-    const fillEarlier = () => {
-      const c = B().card(marks.get(EARLIER).bookmarks, { earlier: true }, TXT.zh),
-        title = wait ? c.wait : c.meta;
-      return { id: EARLIER, card: c, meta: title, group: title, wait };
-    };
-    // A tick's card when its question holds bookmarks: the question's text, then its bookmarks.
-    const fillQuestion = (i) => {
-      const id = qs[i].id,
-        c = B().questionCard(
-          qs[i].q,
-          marks.get(id).bookmarks,
-          convs.hasPrev ? { back: qs.length - i } : { n: i + 1, total: qs.length },
-          TXT.zh,
-        );
-      return { id, card: c, text: c.text, group: c.group, wait };
-    };
-    // Where the card of index `i` goes: its centre `cy`, level with its stop, and the `top` and `bottom`
-    // it stays between.
-    const placeOf = (i) => ({
-      cy: i === EARLIER ? geo.top - MORE_H / 2 : tickY(i),
-      top: box.top + EDGE,
-      bottom: box.bottom - EDGE,
-    });
-    // The card for index `i` (-2: none), or null when nothing changes: `inert` (it takes no
-    // pointer), and either `hide` or how to show it: `instant` (appear in place rather than slide),
-    // `qb`/`bare` (its bookmark looks), the fill (`earlier`, or `meta`, `metaHidden`, `text` and a
-    // `question` fill), and where it goes (`placeOf`).
-    const hover = (i) => {
-      const bm = holds(i);
-      if (i === shown && bm === shownBm) return null;
-      if (held !== null && i !== -2) {
-        if (held === HELD || i === held) return null;
-        held = null; // the reader has gone on to another stop
-      }
-      const was = shown;
-      shown = i;
-      shownBm = bm;
-      if (i === -2) return { inert: true, hide: true };
-      const out = { inert: !bm, instant: was === -2, qb: bm, bare: bm && i === EARLIER };
-      if (bm && i === EARLIER) return Object.assign(out, { earlier: fillEarlier() }, placeOf(i));
-      const q = i === -1 ? TXT.more : qs[i].q;
-      const back = () => B().sentence(B().fromLatest(qs.length - i, TXT.zh));
-      return Object.assign(
-        out,
-        {
-          meta: i === -1 ? '' : convs.hasPrev ? back() : `${i + 1} / ${qs.length}`,
-          metaHidden: i === -1,
-          text: q.length > 400 ? q.slice(0, 400) + '…' : q,
-          question: bm ? fillQuestion(i) : null,
-        },
-        placeOf(i),
-      );
-    };
-
     const api = {
       lang(zh) {
         TXT = strings(zh);
@@ -235,6 +184,8 @@
       indexAt,
       stopAt,
       tickY,
+      stopY,
+      holds,
 
       // ---- Measured facts.
       measure(b) {
@@ -246,8 +197,10 @@
       // ---- Render, in the adapter's order: `questions()`, then whether it `shows(off)`; then
       // `hide()`, or `layout(innerWidth, devicePixelRatio)` once the DOM is built.
       questions() {
+        const first = qs[0]?.id;
         qs = Object.freeze(convs.items.filter((x) => x.q != null));
         idxOf = new Map(qs.map((x, i) => [x.id, i]));
+        card.moved(idxOf.get(first) ?? 0);
         return qs.length;
       },
       shows(off) {
@@ -315,17 +268,14 @@
         };
       },
 
-      // ---- The wave. `band(ids)`: the questions in the lit band now; `kick(ids, now)`: so, and true
-      // when a frame must be scheduled (none is, and the rail shows). `frame(now)`: one frame's bar styles
+      // ---- The wave. `band(ids)`: the questions in the lit band now; `kick(now)`: true when a frame
+      // must be scheduled (none is, and the rail shows). `frame(now)`: one frame's bar styles
       // (`[j, transform, opacity]`, changed bars only) and dot places, and whether to schedule the
       // next; null once the rail went off.
       band(ids) {
         litIds = new Set(ids);
       },
-      kick(ids, now) {
-        api.band(ids);
-        return !!geo && wave.start(now);
-      },
+      kick: (now) => !!geo && wave.start(now),
       frame(now) {
         // The rail went off after this frame was queued: the questions may have changed but not the
         // bars, and the ticks have no geometry. The next kick starts the wave again.
@@ -333,7 +283,7 @@
           wave.stop();
           return null;
         }
-        const { bars, moving } = wave.frame(now, targetOf);
+        const { bars, moving } = wave.frame(now, targetOf(crest()));
         return { bars, dots: place(), moving };
       },
       // The opening prediction: the latest question stays lit until rail.js sees the chat settle.
@@ -365,65 +315,21 @@
         pointerY = y;
         const was = lastX;
         lastX = x;
-        return shownBm && x < was;
+        return card.rows && x < was;
       },
       // The pointer left the rail (or a setting took it away). True when a bookmark card stays
       // while the pointer crosses the gap onto it.
       leave() {
-        const stay = shownBm;
         pointerY = null;
-        return stay;
+        return card.rows;
       },
-      // A click put the card away (true) until the pointer goes on to another stop or comes back to the
-      // rail; with the pointer off the rail, on every stop. Or the pointer or the keyboard came back (false).
-      hold(on) {
-        held = !on ? null : pointerY === null ? HELD : indexAt(pointerY);
+      // The keyboard is on stop `id` (a question's id or EARLIER), its ring showing; null: on none. True when
+      // that is news.
+      focusAt(id) {
+        if (id === focusId) return false;
+        focusId = id;
+        return true;
       },
-      hover,
-      // Forgets which card shows, so that the next hover fills it afresh; the index it showed.
-      unshow() {
-        const i = shown;
-        shown = -2;
-        return i;
-      },
-      // The card open on the three dots or a tick follows its bookmarks (a deletion, or one leaving
-      // the three dots as its answer loads), keeping keyboard focus on the same row (`at`, -1 when
-      // none). Null, `{ back: i }` (the card no longer holds any: hide it and focus index `i` back
-      // if focus was in it), or the new fill with the `row` to focus.
-      refill(at) {
-        if (!shownBm || shown === -2) return null;
-        if (!holds(shown)) return { back: shown };
-        const fill = placeOf(shown);
-        if (shown === EARLIER) fill.earlier = fillEarlier();
-        else fill.question = fillQuestion(shown);
-        const rows = (fill.earlier ?? fill.question).card.rows.length;
-        return Object.assign(fill, { row: Math.min(Math.max(at, 0), rows - 1) });
-      },
-      // Keys on the rail's stops (`at` of `count`, the three dots first while shown) for index `t`.
-      // ArrowLeft on one that holds bookmarks enters its card (`{ card: t }`); arrows walk the stops.
-      railKey(key, t, at, count) {
-        const d = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
-        if (key === 'ArrowLeft' && holds(t)) {
-          held = null;
-          return { card: t };
-        }
-        if (!d) return null;
-        held = null;
-        return { stop: Math.max(0, Math.min(count - 1, at + d)) };
-      },
-      // Keys in a bookmark card, on row `at` of `count`: arrows between rows, Delete removes one,
-      // ArrowRight or Escape go back to the tick or the three dots (`back`); while earlier messages
-      // load for it, Escape also puts the three dots' card away (`hide`); the loading goes on.
-      cardKey(key, at, count) {
-        if (!shownBm) return null;
-        const d = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
-        if (key === 'Escape' || key === 'ArrowRight')
-          return { back: shown, hide: key === 'Escape' && shown === EARLIER && !!wait };
-        if (at >= 0 && d) return { row: Math.max(0, Math.min(count - 1, at + d)) };
-        if (at >= 0 && (key === 'Delete' || key === 'Backspace')) return { remove: at };
-        return null;
-      },
-
       // ---- Bookmarks. `setMarks(revision, groups)` from the bookmark session; `decorate()` the
       // ticks' and the three dots' names and the dots to drop (`[id, fade]`), create or update
       // (`{ id, create, fresh, q, size, look }`, look null beside the three dots) and place.
@@ -468,6 +374,8 @@
       // Whether the marks are those of the items as they are now (an earlier trip waits for it).
       synced: () => marksRev >= convs.rev,
     };
+    const card = State(api);
+    Object.assign(api, card.intents);
     // What the model publishes, read only.
     const published = {
       text: () => TXT, // the strings in the page's language
@@ -486,10 +394,12 @@
       wait: () => wait, // the bookmark key an earlier trip loads pages for
       active: () => active, // the active tick's index, -1 for none (the dev build's bug file)
       lit: () => qs.flatMap((_, j) => (lit(j) ? [j] : [])), // the lit ticks' indexes (likewise)
+      current: () => qs.findIndex((_, j) => lit(j)), // the lit tick nearest the top of the view; -1 for none
       pointing: () => pointerY !== null, // the pointer is over the rail
-      shown: () => shown, // the card's index (-2: none) and whether it lists bookmarks
-      shownBm: () => shownBm,
-      held: () => held !== null, // a click put the card away (`hold`)
+      pointed: () => (pointerY === null ? null : indexAt(pointerY)), // and the stop it is on
+      shown: () => card.shown, // the card's stop (-2: none) and whether it lists bookmarks
+      shownBm: () => card.rows,
+      held: () => card.held, // a click or Escape put the card away (`hold`)
     };
     for (const [name, get] of Object.entries(published)) Object.defineProperty(api, name, { get });
     return api;

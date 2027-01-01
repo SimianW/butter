@@ -66,7 +66,10 @@
         ...(rows ? [rows] : its),
         ...(c.warn ? [make('div', 'warn', c.warn)] : []),
       );
+      tabs(false);
     };
+    // Tab goes through the card's buttons only once the focus is in it, by ArrowLeft: the whole rail is one stop.
+    const tabs = (on) => bmc.querySelectorAll('.go, .x').forEach((b) => (b.tabIndex = on ? 0 : -1));
     // A tick's card when its question holds bookmarks (#70): the question's text, then its bookmarks.
     const fillQuestion = (f) => {
       text.textContent = f.text;
@@ -148,7 +151,9 @@
       overCard = false;
       if (!model.pointing) leaveSoon();
     });
+    card.addEventListener('focusin', () => tabs(true));
     card.addEventListener('focusout', (e) => {
+      if (!card.contains(e.relatedTarget)) tabs(false);
       if (!card.contains(e.relatedTarget) && !rail.contains(e.relatedTarget) && !model.pointing)
         leaveSoon();
     });
@@ -166,8 +171,17 @@
       else e.target.closest('.it')?.querySelector('.x')?.click();
     });
 
-    return {
+    // Fills the card that shows anew.
+    const again = () => {
+      const i = model.unshow();
+      if (i !== -2) show(i);
+    };
+
+    const api = {
       show,
+      again,
+      // The card's stop has moved.
+      follow: () => (model.shownBm ? api.refill() : again()),
       // The keyboard enters the card of index `i`: its first row takes focus.
       enter(i) {
         show(i);
@@ -206,15 +220,16 @@
       // while a bookmark card stays: the grace starts.
       stay: () => clearTimeout(leaveTimer),
       leave: leaveSoon,
-      // The page's keydown (capture): Escape puts the dots' card away, also while the pointer holds
-      // it; any loading goes on.
+      // The page's keydown (capture): Escape puts the card away, also while the pointer holds it, and
+      // goes on to the page; so does any loading.
       escape(e) {
-        if (e.key !== 'Escape' || !model.shownBm || model.shown !== EARLIER) return;
+        if (e.key !== 'Escape' || model.shown === -2) return;
         if (focused()) return; // the card's own keys handle it
         show(-2);
         model.hold(true);
       },
     };
+    return api;
   }
   globalThis.ButterRailCard = ButterRailCard;
   if (typeof module !== 'undefined') module.exports = ButterRailCard;

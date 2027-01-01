@@ -4,13 +4,16 @@
 // frame ever has to pass one on. The frame's view shows what the page's tells it (`keys`):
 // `{ stop, ring, card }`, by question id or EARLIER, and the pointer's part (rail/pointer.js `look`): the focused
 // stop, whether the browser would draw a focus ring, and the stop whose card is open. Null where there is none.
+// Where a ring shows, the rail looks as it does under the pointer: the wave is at the stop, on its background.
+// Tab comes to one stop only: the one that had the focus last while the focus is on the rail or its card, else the
+// question being read, which is also the one named current.
 //
 // `view`: the view's elements (`root`, `rail`, `more`, `ticks()`), its `model`, its `card()` and `pointer()`,
-// and `post` and `tell`. `framed`: in the frame. test/rail-frame-keys-chromium.test.mjs drives it.
+// `kick`, and `post` and `tell`. `framed`: in the frame. test/rail-frame-keys-chromium.test.mjs drives it.
 (() => {
   const { EARLIER } = globalThis.ButterRailModel;
   function ButterRailKeys(view, framed) {
-    const { root, rail, more, ticks, model, card, pointer, post, tell } = view;
+    const { root, rail, more, ticks, model, card, pointer, post, tell, kick } = view;
     // A stop is the index of a tick, or EARLIER for the three dots; it goes by its question's id.
     const stopAt = (t) => (t === EARLIER ? more : ticks()[t]);
     const idAt = (t) => (t === EARLIER ? EARLIER : (model.qs[t]?.id ?? null));
@@ -18,6 +21,12 @@
       id === EARLIER ? EARLIER : id == null ? null : (model.index(id) ?? null);
     const indexOf = (el) => (el === more ? EARLIER : ticks().indexOf(el));
     const common = { idAt, indexOf, stopOf };
+    const wear = ({ stop, ring }) => {
+      const changed = model.focusAt(ring ? stop : null);
+      if (rail.classList.contains('focus') === ring && !changed) return;
+      rail.classList.toggle('focus', ring);
+      kick();
+    };
 
     if (framed) {
       let keys = { stop: null, ring: false }, // as last heard
@@ -26,10 +35,12 @@
         ringed?.classList.remove('ring');
         ringed = keys.ring ? stopAt(stopOf(keys.stop)) : null;
         ringed?.classList.add('ring');
+        wear(keys);
       };
       return {
         ...common,
         show,
+        update: show,
         focusStop() {}, // the page's to do
         hear({ keys: now }) {
           keys = now;
@@ -41,11 +52,30 @@
 
     // ---- In the page.
     let told = null, // the last `keys`, as JSON; null: nobody hears them
-      pressing = false; // the focus moves by a press, which opens no card
+      pressing = false, // the focus moves by a press, which opens no card
+      tabbed = null, // the stop Tab comes to
+      current = null; // the question being read
     const outside = (el) => !el || !(rail.contains(el) || card().holds(el));
     const focused = () => (outside(root.activeElement) ? null : root.activeElement);
+    const stops = () => [...(more.hidden ? [] : [more]), ...ticks()];
+    const rove = () => {
+      const at = focused(),
+        now = ticks()[model.current] ?? null,
+        all = stops();
+      if (now !== current) {
+        current?.removeAttribute('aria-current');
+        now?.setAttribute('aria-current', 'true');
+        current = now;
+      }
+      const next = [rail.contains(at) ? at : null, at && tabbed, now, tabbed, all.at(-1)].find(
+        (el) => el && all.includes(el),
+      );
+      if (!next || next === tabbed) return;
+      if (tabbed) tabbed.tabIndex = -1;
+      next.tabIndex = 0;
+      tabbed = next;
+    };
     const show = () => {
-      if (told === null) return;
       const el = focused(),
         keys = {
           stop: rail.contains(el) ? idAt(indexOf(el)) : null,
@@ -53,22 +83,27 @@
           card: model.shown === -2 ? null : idAt(model.shown),
           ...pointer().look(),
         };
+      wear(keys);
+      if (told === null) return;
       const now = JSON.stringify(keys);
       if (now === told) return;
       told = now;
       tell('keys', { keys });
     };
-    const soon = () => told === null || queueMicrotask(show);
-    const stops = () => [...(more.hidden ? [] : [more]), ...ticks()];
-    // Arrows walk the earlier-history dots and the ticks. ArrowLeft on one that holds bookmarks enters
-    // its card (#70, #72).
+    const update = () => {
+      rove();
+      show();
+    };
+    const soon = () => queueMicrotask(update);
+    // Arrows, PageUp, PageDown, Home and End walk the earlier-history dots and the ticks. ArrowLeft on one
+    // that holds bookmarks enters its card (#70, #72).
     const railKey = (key, target) => {
       const all = stops(),
         at = all.indexOf(target);
       if (at < 0) return false;
       const k = model.railKey(key, indexOf(target), at, all.length);
       if (!k) return false;
-      if (k.card == null) all[k.stop].focus();
+      if (k.card == null) all[k.stop].focus({ preventScroll: true });
       else card().enter(k.card);
       return true;
     };
@@ -81,10 +116,12 @@
       if (!model.pointing && !card().holds(e.relatedTarget)) card().show(-2);
     });
     rail.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey) return; // the browser's, as Alt+ArrowLeft is Back
       if (railKey(e.key, e.target)) e.preventDefault();
     });
     const anyKey = (e) => {
       rail.classList.remove('pressed');
+      if (e.key === 'Tab') model.hold(false); // the keyboard comes to the rail anew
       card().escape(e);
       if (focused()) soon(); // the ring
     };
@@ -95,10 +132,11 @@
     return {
       ...common,
       show,
+      update,
       hear() {},
       // Whether the focus is on a stop.
       onStop: () => stops().includes(root.activeElement),
-      focusStop: (t) => stopAt(t)?.focus(),
+      focusStop: (t) => stopAt(t)?.focus({ preventScroll: true }),
       // Whether a frame shows the keys from now on.
       told(on) {
         told = on ? '' : null;

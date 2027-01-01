@@ -156,7 +156,7 @@ _Where_: `rail/owner.js`, `rail/pointer.js`
 What the rail shows, worked out with no DOM, timers or frames: the conversation's questions and each
 tick's identity, the rail's geometry, the hover wave, which ticks are lit, the card and the dots.
 _Avoid_: rail state, view model
-_Where_: `rail/model.js`, `rail/conversations.js`, `rail/wave.js`, `rail/grid.js`
+_Where_: `rail/model.js`, `rail/conversations.js`, `rail/wave.js`, `rail/grid.js`, `rail/card-state.js`
 
 **Turn tracker**:
 What the rail knows of ChatGPT's turns on the page: the visible scroller (following a hidden chat
@@ -194,7 +194,12 @@ _Where_: `rail/model.js`, `rail/view.js`
 The panel a tick or the three dots shows on hover or focus: the question's meta line and text, plus
 a row per bookmark when it holds any.
 _Avoid_: tooltip, popover
-_Where_: `rail/model.js`, `rail/card.js`
+_Where_: `rail/card-state.js`, `rail/card.js`
+
+**Stop**:
+What the pointer or the keyboard can be on in the rail: a tick or the three dots. The whole rail is one Tab
+stop, which comes to the current question: the lit one nearest the top of the view.
+_Where_: `rail/keys.js`, `rail/card-state.js`
 
 **Lit band**:
 The reading region between the header and the composer; the questions showing in it get lit

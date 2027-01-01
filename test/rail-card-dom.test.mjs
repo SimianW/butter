@@ -326,7 +326,7 @@ test('card keys: arrows between rows, Delete and Backspace click ×, ArrowRight 
   assert.ok(prevented);
 });
 
-test("the page's Escape puts the three dots' card away and holds it, unless focus is in the card", () => {
+test("the page's Escape puts any card away and holds it, unless focus is in the card", () => {
   const c = setup({ count: 3, hasPrev: true, marks: { '-1': [false], q1: [false] } });
   c.card.show(EARLIER);
   c.rows()[0].focus();
@@ -342,7 +342,24 @@ test("the page's Escape puts the three dots' card away and holds it, unless focu
   c.m.hold(false);
   c.card.show(1);
   c.card.escape({ key: 'Escape' });
-  assert.ok(c.shows(), "a tick's card stays");
+  assert.equal(c.shows(), false, "a tick's with bookmarks");
+  c.m.hold(false);
+  c.card.show(2);
+  c.card.escape({ key: 'Escape' });
+  assert.equal(c.shows(), false, 'a plain one');
+});
+
+test('the card’s buttons are Tab stops only while the focus is in it', () => {
+  const c = setup({ marks: { q1: [false, false] } });
+  const tabs = () => c.els.bmc.querySelectorAll('.go, .x').map((b) => b.tabIndex);
+  c.card.show(1);
+  assert.deepEqual(tabs(), [-1, -1, -1, -1]);
+  c.els.card.emit('focusin');
+  assert.deepEqual(tabs(), [0, 0, 0, 0]);
+  c.els.card.emit('focusout', { relatedTarget: c.rows()[1] });
+  assert.deepEqual(tabs(), [0, 0, 0, 0], 'from row to row');
+  c.els.card.emit('focusout', { relatedTarget: null });
+  assert.deepEqual(tabs(), [-1, -1, -1, -1]);
 });
 
 test('holds and spans: what the rail asks of the card', () => {
@@ -379,10 +396,10 @@ test("refill re-centres a tick's card on its new height, its top on a whole pixe
   assert.equal(c.cy(), whole(cy, 30.2));
 });
 
-test("the page's Escape leaves the three dots' hint (no bookmarks) shown", () => {
+test("the page's Escape puts the three dots' hint (no bookmarks) away", () => {
   const c = setup({ count: 3, hasPrev: true });
   c.card.show(EARLIER);
   assert.ok(c.shows());
   c.card.escape({ key: 'Escape' });
-  assert.ok(c.shows());
+  assert.equal(c.shows(), false);
 });

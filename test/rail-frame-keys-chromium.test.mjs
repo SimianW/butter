@@ -107,7 +107,7 @@ test(
   },
 );
 
-test('Tab after a click on the first or last tick leaves the rail', { skip }, async () => {
+test('Tab after a click on a tick leaves the rail', { skip }, async () => {
   const t = await open();
   await t.page.evaluate(() =>
     document.body.append(Object.assign(document.createElement('button'), { id: 'next' })),
@@ -120,7 +120,7 @@ test('Tab after a click on the first or last tick leaves the rail', { skip }, as
   assert.equal((await t.state()).active, 'composer');
   await t.click(5);
   await t.press('Tab');
-  assert.match(await t.label(), Q(7));
+  assert.equal((await t.state()).active, 'next', 'from any other tick too: the rail is one stop');
 });
 
 test(
@@ -250,7 +250,6 @@ test(
   async () => {
     for (const [keys, label, cls] of [
       [['Escape', 'ArrowDown'], 8, 'tick'],
-      [['Escape', 'Tab'], 8, 'tick'],
       [['F2', 'ArrowDown'], 8, 'tick'],
       [['Escape', 'ArrowDown', 'Enter'], 8, 'tick'],
       [['Escape', 'ArrowLeft'], null, 'go'],

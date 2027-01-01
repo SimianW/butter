@@ -88,9 +88,9 @@ export class FakeElement {
     this.emit(event.type, event);
     return true;
   }
-  prepend(child) {
-    child.parentElement = this;
-    this.children.unshift(child);
+  prepend(...children) {
+    for (const child of children) child.parentElement = this;
+    this.children.unshift(...children);
   }
   append(...children) {
     for (const child of children) {

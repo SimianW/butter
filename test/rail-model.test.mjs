@@ -431,3 +431,44 @@ test('at a fractional device pixel ratio every resting bar is drawn as thick as 
     ['scale(1.000, 1.000)', '0.400'],
   ]);
 });
+
+test('the keyboard’s stop has the wave as the pointer would; with both, the pointer has it', () => {
+  const r = rail({ count: 9, hasPrev: true });
+  const under = (i) => (r.point(i), r.settle(), r.bars());
+  const three = under(3),
+    dots = under(EARLIER);
+  r.m.leave();
+  assert.equal(r.m.focusAt('q3'), true);
+  r.kick();
+  r.settle();
+  assert.deepEqual(r.bars(), three);
+  assert.equal(three[3][1], 1);
+  assert.ok(Math.max(...three.filter((_, j) => j !== 3).map(([, o]) => o)) < 0.75);
+  const six = under(6);
+  assert.deepEqual(six[6], [2.6, 1, 1.6], 'the pointer’s place wins');
+  assert.ok(six[3][1] < 0.75);
+  r.m.leave();
+  r.m.focusAt(EARLIER);
+  r.kick();
+  r.settle();
+  assert.deepEqual(r.bars(), dots);
+  r.m.focusAt('q3');
+  r.m.page({ conv, before: 'q0', hasPrev: true, items: questions(2, -2) });
+  r.render();
+  r.settle();
+  assert.equal(r.bars()[5][1], 1, 'it stays on its question');
+  r.m.focusAt(null);
+  r.kick();
+  r.settle();
+  assert.deepEqual(r.bars()[5], REST);
+});
+
+test('the current question is the lit one nearest the top of the view', () => {
+  const r = rail({ count: 6 });
+  assert.equal(r.m.current, -1);
+  r.kick(['q3', 'q2', 'q4']);
+  assert.equal(r.m.current, 2);
+  r.m.setActive('q5');
+  r.m.journey({ flying: true });
+  assert.equal(r.m.current, 5, 'a jump’s target, before it lands');
+});

@@ -41,7 +41,7 @@
     const parts = document.createElement('div');
     parts.innerHTML =
       `<style>${ButterRailStyle}</style><nav class="rail" aria-label="${model.text.label}"><div class="pill"></div>` +
-      `<button class="more" aria-label="${model.text.more}"><i></i><i></i><i></i></button><div class="ticks"></div><div class="marks"></div></nav>` +
+      `<button class="more" tabindex="-1" aria-label="${model.text.more}"><i></i><i></i><i></i></button><div class="ticks"></div><div class="marks"></div></nav>` +
       `<div class="cardpos instant"><div class="card" role="tooltip"><div class="meta"></div><div class="text"></div><div class="bmc"></div></div></div>`;
     root.append(...parts.childNodes);
     const $ = (s) => root.querySelector(s);
@@ -51,8 +51,8 @@
       on = false, // the rail shows
       chat = null, // which conversation the questions are of
       seat = null, // { box, vw, dpr, right }: where the chat is, and the frame's own right edge
-      lit = [],
       stood = null, // the chat whose rail has shown
+      first = null, // the id of the first tick's question
       top = 0; // the rail's top
 
     // ---- Intents that jump. The clicked tick blinks at once; the page's answer replaces that look.
@@ -199,7 +199,27 @@
       if (f.moving) requestAnimationFrame(step);
     };
     const kick = () => {
-      if (draws && model.kick(lit, performance.now())) requestAnimationFrame(step);
+      if (draws && model.kick(performance.now())) requestAnimationFrame(step);
+    };
+
+    const makeTick = () => {
+      const b = document.createElement('button');
+      b.className = 'tick';
+      b.tabIndex = -1; // rail/keys.js
+      b.append(document.createElement('span'));
+      b.firstChild.className = 'bar';
+      return b;
+    };
+    // `n` ticks. Older questions get theirs at the top, so that the others stay their questions', with the focus.
+    const makeTicks = (n) => {
+      const older = Array.from({ length: ticks.length && (model.index(first) ?? 0) }, makeTick);
+      first = model.qs[0]?.id;
+      tickBox.prepend(...older);
+      ticks.unshift(...older);
+      while (ticks.length > n) ticks.pop().remove();
+      while (ticks.length < n) tickBox.append(ticks[ticks.push(makeTick()) - 1]);
+      bars = ticks.map((b) => b.firstChild);
+      return older.length;
     };
 
     const render = () => {
@@ -213,16 +233,7 @@
         card.show(-2);
         return;
       }
-      while (ticks.length < n) {
-        const b = document.createElement('button');
-        b.className = 'tick';
-        b.append(document.createElement('span'));
-        b.firstChild.className = 'bar';
-        tickBox.append(b);
-        ticks.push(b);
-      }
-      while (ticks.length > n) ticks.pop().remove();
-      bars = ticks.map((b) => b.firstChild);
+      const older = makeTicks(n);
       model.measure(seat.box);
       const l = model.layout(seat.vw, seat.dpr);
       ticks.forEach((b, i) => {
@@ -244,6 +255,7 @@
       stood = chat;
       // The card goes with its tick, or with the three dots once the last earlier page hides them.
       if (model.shown >= n || (model.shown === EARLIER && l.moreHidden)) card.show(-2);
+      else if (older) card.follow();
       kick();
     };
 
@@ -267,7 +279,7 @@
         }
         if ('seat' in s) seat = s.seat;
         if ('on' in s) on = s.on;
-        if ('lit' in s) lit = s.lit;
+        if ('lit' in s) model.band(s.lit);
         if ('opening' in s) model.opening(s.opening);
         if ('marks' in s) model.setMarks(null, new Map(s.marks));
         if ('off' in s && s.off) {
@@ -280,15 +292,14 @@
         else if ('marks' in s || 'zh' in s) drawMarks();
         if ('zh' in s) {
           rail.setAttribute('aria-label', model.text.label);
-          const i = model.unshow();
-          if (i !== -2) card.show(i);
+          card.again();
         } else if ('marks' in s) card.refill();
         if ('lit' in s || 'opening' in s) kick();
         if ('jump' in s) {
           jump = s.jump;
           answered();
         }
-        keys.show();
+        keys.update();
         const n = on ? ticks.length : 0;
         if (n === drawn) return;
         drawn = n;

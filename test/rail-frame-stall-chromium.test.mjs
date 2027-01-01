@@ -18,7 +18,7 @@ after(async () => {
 });
 
 const Q = (n) => new RegExp(`^Fixture question ${n} `);
-const CODES = { Enter: 13, Tab: 9, ArrowLeft: 37, ArrowDown: 40, Delete: 46 };
+const CODES = { Enter: 13, Home: 36, ArrowLeft: 37, ArrowDown: 40, Delete: 46 };
 const open = async () => {
   const t = await rail.open();
   return { ...t, ticks: (await t.rail()).ticks };
@@ -70,7 +70,7 @@ test(
       for (const [keys, sent, typed, label] of [
         [['Enter'], 0, 'draft', 6],
         [['ArrowDown', 'Enter'], 0, 'draft', 7],
-        [['Tab', 'Enter'], 0, 'draft', 7],
+        [['Home', 'Enter'], 0, 'draft', 1],
         [['a', 'b', 'c'], 0, 'draftabc', null],
         [['a', 'ArrowLeft', 'b'], 0, 'draftba', null],
         [['a', 'Enter'], 1, 'drafta', null],

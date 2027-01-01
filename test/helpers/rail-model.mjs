@@ -41,7 +41,8 @@ export function rail({
     advance: (ms) => (now += ms),
     kick(ids = lit) {
       lit = ids;
-      if (m.kick(ids, now)) due = true;
+      m.band(ids);
+      if (m.kick(now)) due = true;
     },
     frame(t = now + 16) {
       now = Math.max(now, t);

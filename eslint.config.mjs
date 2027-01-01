@@ -117,10 +117,11 @@ export default [
     },
   },
   {
-    // The rail model, the turn tracker, the jump, the rail's style and its card fall back to their
+    // The rail model, its card's state, the turn tracker, the jump, the rail's style and its card fall back to their
     // dependencies under node.
     files: [
       'extension/rail/model.js',
+      'extension/rail/card-state.js',
       'extension/rail/turns.js',
       'extension/rail/jump.js',
       'extension/rail/style.js',
@@ -222,6 +223,7 @@ export default [
       'extension/rail/conversations.js',
       'extension/rail/wave.js',
       'extension/rail/grid.js',
+      'extension/rail/card-state.js',
       'extension/rail/model.js',
       'extension/rail/turns.js',
       'extension/rail/rows.js',

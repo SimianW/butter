@@ -192,6 +192,8 @@ export function setup({
     select: (selector) => (drain(), pageHost.shadowRoot.querySelector(selector)),
     ticks: () => inPage.select('.ticks').children,
   };
+  // In the template the stops are in the rail; the fake DOM finds each part by itself.
+  if (pageHost) inPage.select('.rail').append(inPage.select('.more'), inPage.select('.ticks'));
   // The pointer over the rail at (x, y) in the page (`enter`, `move`, `leave`, `click`): on the page's own
   // rail, which has it but during a jump.
   const point = (type, x = 5, y = 0) =>
