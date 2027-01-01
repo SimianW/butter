@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { skip } from './helpers/rail-frame-page.mjs';
 
 /* global chrome, document, localStorage -- run in the page */
 
@@ -36,6 +37,7 @@ async function launch(env = {}) {
   return { context, popup: new URL('/popup/popup.html', worker.url()).href };
 }
 before(async () => {
+  if (skip) return;
   ({ context: browser, popup: url } = await launch());
   page = await browser.newPage();
   await page.addInitScript(() => {
@@ -73,7 +75,7 @@ async function open({ butter = {}, failures = {}, count = 0, commands = COMMANDS
 const stored = () => page.evaluate(async () => (await chrome.storage.local.get('butter')).butter);
 const checked = (key) => page.locator(`#sw-${key}`).getAttribute('aria-checked');
 
-test('one click on the master card or its switch toggles Butter once', async () => {
+test('one click on the master card or its switch toggles Butter once', { skip }, async () => {
   await open();
   const clicks = [
     ['.master .k', 'false'],
@@ -90,29 +92,33 @@ test('one click on the master card or its switch toggles Butter once', async () 
   }
 });
 
-test("the fault's link opens GitHub issues and leaves its row's switch alone", async () => {
-  await open({ failures: { rail: { rail: true } } });
-  assert.match(await page.locator('.master').getAttribute('class'), /\bpartial\b/);
-  // Count the link's own click without leaving for GitHub.
-  await page.evaluate(() =>
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('a')) return;
-      e.preventDefault();
-      document.body.dataset.link = e.target.closest('a').href;
-    }),
-  );
-  await page.click('.row.bad .d a');
-  assert.equal(
-    await page.evaluate(() => document.body.dataset.link),
-    'https://github.com/SimianW/butter/issues',
-  );
-  assert.equal(await checked('rail'), 'true');
-  assert.equal((await stored()).opts, undefined, 'nothing was saved');
-  await page.click('.row.bad .n');
-  assert.equal(await checked('rail'), 'false', 'the rest of the row still toggles');
-});
+test(
+  "the fault's link opens GitHub issues and leaves its row's switch alone",
+  { skip },
+  async () => {
+    await open({ failures: { rail: { rail: true } } });
+    assert.match(await page.locator('.master').getAttribute('class'), /\bpartial\b/);
+    // Count the link's own click without leaving for GitHub.
+    await page.evaluate(() =>
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('a')) return;
+        e.preventDefault();
+        document.body.dataset.link = e.target.closest('a').href;
+      }),
+    );
+    await page.click('.row.bad .d a');
+    assert.equal(
+      await page.evaluate(() => document.body.dataset.link),
+      'https://github.com/SimianW/butter/issues',
+    );
+    assert.equal(await checked('rail'), 'true');
+    assert.equal((await stored()).opts, undefined, 'nothing was saved');
+    await page.click('.row.bad .n');
+    assert.equal(await checked('rail'), 'false', 'the rest of the row still toggles');
+  },
+);
 
-test("Clear's question starts on Cancel, so Enter twice clears nothing", async () => {
+test("Clear's question starts on Cancel, so Enter twice clears nothing", { skip }, async () => {
   await open({ count: 23 });
   await page.focus('[data-clear="ask"]');
   await page.keyboard.press('Enter');
@@ -122,43 +128,53 @@ test("Clear's question starts on Cancel, so Enter twice clears nothing", async (
   assert.equal(await page.evaluate(() => document.activeElement.dataset.clear), 'ask');
 });
 
-test('the shortcuts strip shows where it fits and hides where its keys are too long', async () => {
-  for (const lang of ['en', 'zh']) {
-    await open({ butter: { lang } });
-    await page.waitForSelector('.keys', { state: 'visible' });
-  }
-  const long = COMMANDS.map((c) => ({ ...c, shortcut: 'Strg+Umschalttaste+Bild auf' }));
-  await open({ commands: long });
-  assert.equal(await page.locator('.keys').isVisible(), false);
-});
-
-test('every state keeps the popup at its fixed height, with nothing cut off', async () => {
-  const fault = (...groups) => Object.fromEntries(groups.map((g) => [g, { [g]: true }]));
-  const states = {
-    working: {},
-    saved: { count: 23 },
-    paused: { butter: { enabled: false }, count: 23 },
-    'one fault': { failures: fault('rail'), count: 23 },
-    'two faults': { failures: fault('rail', 'bookmarks'), count: 23 },
-    'needs the rail': { butter: { opts: { rail: false } } },
-    'hidden by the rail': { butter: { opts: { rail: false } }, count: 23 },
-  };
-  for (const lang of ['en', 'zh'])
-    for (const [name, state] of Object.entries(states)) {
-      await open({ ...state, butter: { ...state.butter, lang } });
-      const fit = await page.evaluate(() => ({
-        height: document.querySelector('#popup > div').scrollHeight,
-        cut: [...document.querySelectorAll('.card, .row, .t, .ft')]
-          .filter((e) => e.scrollWidth > e.clientWidth + 1)
-          .map((e) => e.className),
-      }));
-      assert.deepEqual(fit, { height: 410, cut: [] }, `${name}, ${lang}`);
+test(
+  'the shortcuts strip shows where it fits and hides where its keys are too long',
+  { skip },
+  async () => {
+    for (const lang of ['en', 'zh']) {
+      await open({ butter: { lang } });
+      await page.waitForSelector('.keys', { state: 'visible' });
     }
-});
+    const long = COMMANDS.map((c) => ({ ...c, shortcut: 'Strg+Umschalttaste+Bild auf' }));
+    await open({ commands: long });
+    assert.equal(await page.locator('.keys').isVisible(), false);
+  },
+);
+
+test(
+  'every state keeps the popup at its fixed height, with nothing cut off',
+  { skip },
+  async () => {
+    const fault = (...groups) => Object.fromEntries(groups.map((g) => [g, { [g]: true }]));
+    const states = {
+      working: {},
+      saved: { count: 23 },
+      paused: { butter: { enabled: false }, count: 23 },
+      'one fault': { failures: fault('rail'), count: 23 },
+      'two faults': { failures: fault('rail', 'bookmarks'), count: 23 },
+      'needs the rail': { butter: { opts: { rail: false } } },
+      'hidden by the rail': { butter: { opts: { rail: false } }, count: 23 },
+    };
+    for (const lang of ['en', 'zh'])
+      for (const [name, state] of Object.entries(states)) {
+        await open({ ...state, butter: { ...state.butter, lang } });
+        const fit = await page.evaluate(() => ({
+          height: document.querySelector('#popup > div').scrollHeight,
+          cut: [...document.querySelectorAll('.card, .row, .t, .ft')]
+            .filter((e) => e.scrollWidth > e.clientWidth + 1)
+            .map((e) => e.className),
+        }));
+        assert.deepEqual(fit, { height: 410, cut: [] }, `${name}, ${lang}`);
+      }
+  },
+);
 
 test(
   'with no language stored, the popup and the ChatGPT page both follow a Chinese Chrome',
-  { skip: process.platform !== 'linux' && "LANGUAGE sets Chrome's language on Linux only" },
+  {
+    skip: skip || (process.platform !== 'linux' && "LANGUAGE sets Chrome's language on Linux only"),
+  },
   async () => {
     const { context, popup } = await launch({ LANGUAGE: 'zh_CN' });
     try {
