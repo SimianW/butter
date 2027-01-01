@@ -78,10 +78,10 @@ export default {
     check('a tick that holds bookmarks: its card shows the meta line, the question and the rows in answer order',
       many.shown && many.merged && many.meta === '7 / 12' && many.text === Q7 && JSON.stringify(many.rows.map((r) => r.text)) === JSON.stringify(ORDER),
       { meta: many.meta, text: many.text, rows: many.rows.map((r) => r.text) });
-    check('the card is 280 px wide, a group named "Question 7 of 12 · 4 bookmarks", and takes the pointer',
-      Math.abs(many.rect.w - 280) < 0.5 && many.role === 'group' && many.name === 'Question 7 of 12 · 4 bookmarks' && !many.inert && many.pe === 'auto',
+    check('the card is 320 px wide, a group named "Question 7 of 12 · 4 bookmarks", and takes the pointer',
+      Math.abs(many.rect.w - 320) < 0.5 && many.role === 'group' && many.name === 'Question 7 of 12 · 4 bookmarks' && !many.inert && many.pe === 'auto',
       { w: many.rect.w, role: many.role, name: many.name, inert: many.inert, pe: many.pe });
-    check('the question is clamped to two lines; the rows are one line each', many.textLines <= 2 && many.rows.every((r) => r.lines === 1),
+    check('the question is clamped to two lines; the rows take at most two', many.textLines <= 2 && many.rows.every((r) => r.lines <= 2),
       { textLines: many.textLines, lines: many.rows.map((r) => r.lines) });
     check('each row starts with a 5 px dot, #d39e10 in light theme, hollow for the stale row; no flag',
       many.flags === 0 && many.rows.every((r) => r.dot?.w === 5) &&
@@ -89,8 +89,8 @@ export default {
         many.rows[2].dot.bg === 'rgba(0, 0, 0, 0)' && many.rows[2].dot.ring.includes(LIGHT_DOT) && many.rows[2].dot.ring.includes('inset'),
       { dots: many.rows.map((r) => r.dot), flags: many.flags });
     check('the stale row is grey and ends with "answer changed"; the others have no tag',
-      many.rows[2].stale && many.rows[2].tag === 'answer changed' && many.rows[2].color === 'rgb(143, 143, 143)' &&
-        many.rows.filter((r) => !r.stale).every((r) => r.tag === null && r.color !== 'rgb(143, 143, 143)'),
+      many.rows[2].stale && many.rows[2].tag === 'answer changed' && many.rows[2].color === 'rgb(107, 107, 107)' &&
+        many.rows.filter((r) => !r.stale).every((r) => r.tag === null && r.color !== 'rgb(107, 107, 107)'),
       { rows: many.rows.map((r) => [r.tag, r.color]) });
     check('moving onto the card keeps it open; the hovered row has the hover background and an ×, the others no ×',
       onCard.shown && onCard.merged && onCard.rows[1].bg !== 'rgba(0, 0, 0, 0)' && onCard.rows[1].xShown &&
@@ -102,7 +102,7 @@ export default {
       { meta: one.meta, name: one.name, rows: one.rows.map((r) => [r.text, r.lines]), warn: one.warn });
     check("one stale bookmark: grey text, a hollow dot, no tag, and the footer about the paragraph that can't be found",
       stale.shown && stale.merged && stale.meta === '10 / 12' && stale.rows.length === 1 && stale.rows[0].stale && stale.rows[0].tag === null &&
-        stale.rows[0].color === 'rgb(143, 143, 143)' && stale.rows[0].dot.bg === 'rgba(0, 0, 0, 0)' &&
+        stale.rows[0].color === 'rgb(107, 107, 107)' && stale.rows[0].dot.bg === 'rgba(0, 0, 0, 0)' &&
         stale.warn === "This paragraph can't be found any more. Clicking opens question 10 instead.",
       { rows: stale.rows.map((r) => [r.tag, r.color, r.dot]), warn: stale.warn });
     check("a tick without bookmarks: today's card, unchanged and inert",

@@ -210,7 +210,7 @@ async function run(variant, zoom) {
       return sum;
     });
     const resting = geo.each.flatMap((b, i) =>
-      [i - 1, i, i + 1].every((k) => !geo.each[k] || geo.each[k].opacity === '0.28') ? [sums[i]] : [],
+      [i - 1, i, i + 1].every((k) => !geo.each[k] || geo.each[k].opacity === '0.4') ? [sums[i]] : [],
     );
     const offs = geo.each.map((b) => Math.abs(b.off));
 

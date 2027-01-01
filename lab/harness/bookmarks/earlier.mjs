@@ -7,7 +7,7 @@ import { cardEval, railEval, railFocus, railWait } from '../driver/rail.mjs';
 
 export const FIRST = 7;
 export const scene = { first: FIRST, pageDelay: 300 };
-export const HINT = 'Earlier questions are not loaded yet. Click to load them.';
+export const HINT = 'Go to the first question. Earlier ones load on the way.';
 // A whole-paragraph bookmark on block `para` of question `turn`'s answer, stored under message `msgId`.
 export const seed = (turn, para, time, msgId = answer(turn)) => row(turn, para, { time, msg: msgId });
 // Question 11's bookmark, among the loaded questions; question 3's, in earlier history; four in
@@ -96,10 +96,10 @@ export function earlier({ page, open, serve, seedStore }) {
     const i = turn - (TURNS - s.ticks.length);
     return i >= 0 && s.dots.find((m) => Math.abs(m.y - s.ticks[i]) <= 0.6);
   };
-  // Records marks growing in and fading out, in the rail's own layer.
+  // Records marks growing in and fading out.
   const record = () =>
     railEval(page, () => {
-      const box = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.marks');
+      const box = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.rail');
       globalThis.fxMarks = { gone: 0, grown: 0 };
       new MutationObserver((ms) => {
         for (const m of ms) {
@@ -152,10 +152,12 @@ export function earlier({ page, open, serve, seedStore }) {
     await page.waitForTimeout(250);
     return state();
   };
-  const tab = async (cls) => {
+  // To the three dots by keyboard: Tab to the rail, its one stop, then Home.
+  const toDots = async () => {
     await page.evaluate(() => document.activeElement?.blur());
-    for (let k = 0; k < 10 && !(await state()).active?.cls.startsWith(cls); k++) await page.keyboard.press('Tab');
+    for (let k = 0; k < 10 && !/^(tick|more)/.test((await state()).active?.cls ?? ''); k++) await page.keyboard.press('Tab');
+    await page.keyboard.press('Home');
     return (await state()).active;
   };
-  return { state, under, record, recorded, fromTop, landed, openEarlier, hoverDots, tab };
+  return { state, under, record, recorded, fromTop, landed, openEarlier, hoverDots, toDots };
 }

@@ -82,7 +82,7 @@ export default {
     check('edited: one stale bookmark of three keeps the dot solid', solid(seg.turn), { seg });
     check('nothing about staleness is stored', (await stored()).length === 4 && (await stored()).every((b) => !('stale' in b)));
 
-    const muted = { light: 'rgb(143, 143, 143)', dark: 'rgb(163, 163, 163)' };
+    const muted = { light: 'rgb(107, 107, 107)', dark: 'rgb(180, 180, 180)' };
     await hoverTick(LONE);
     let st = await staleState();
     check('the stale single row: the card is named "Bookmark · answer changed", grey text, a hollow dot and the footer',

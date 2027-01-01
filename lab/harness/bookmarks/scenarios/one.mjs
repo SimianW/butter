@@ -1,12 +1,12 @@
-// A one-question chat: the rail shows one tick, lit, and hovering it shows the card "1 / 1". The
-// Bookmark cell saves there: the dot shows beside that tick and the tick's card lists the bookmark
+// A one-question chat has no rail, as there is nowhere else to go. The Bookmark cell saves there: the
+// rail comes, one lit tick with the dot beside it, and the tick's card lists the bookmark under "1 / 1"
 // with its ×, in light and dark; scrolling reads no bookmarks again, and saving again says "Already
 // bookmarked". Once the chat has a second question the dot stays beside question 1. Shots, named
-// by the panels of the one-question rail's mockup: after-plain, after-plain-hover, after-bookmark,
-// after-bookmark-hover and after-bookmark-hover-dark.
+// by the panels of the one-question rail's mockup: after-plain, after-bookmark, after-bookmark-hover
+// and after-bookmark-hover-dark.
 export default {
   name: 'one',
-  description: 'A one-question chat: one tick with its card; the Bookmark cell saves, its dot and card show there; a second question keeps the dot',
+  description: 'A one-question chat: no rail; the Bookmark cell saves, and the rail comes with its dot and card; a second question keeps the dot',
   scene: { turns: 1 },
   async run(qa) {
     const { open, serve, page, stored, check, requests, waitNote, noteCard, dotCount, rail, dotBeside, bookmark, hoverTick, tickCard, shots } = qa;
@@ -18,17 +18,9 @@ export default {
     const shoot = (name) => page.screenshot({ path: `${shots}/${name}.png` });
     await open();
     await rest();
-    const plain = await rail();
-    check('one question: the rail shows one tick, lit at 21 px, with no dot',
-      plain.visible && plain.ticks.length === 1 && Math.abs(plain.ticks[0].w - 21) <= 0.5 && plain.dots.length === 0,
-      { visible: plain.visible, ticks: plain.ticks.map((t) => t.w), dots: plain.dots.length });
+    const shown = await page.locator('chatgpt-butter-nav[data-on]').count();
+    check('one question: no rail shows', shown === 0, { shown });
     await shoot('after-plain');
-    await hoverTick(0);
-    const tip = await tickCard();
-    check('one question: hovering the tick shows its card, "1 / 1" and the question',
-      tip.shown && !tip.merged && tip.meta === '1 / 1' && !!tip.text && tip.rows.length === 0,
-      { shown: tip.shown, meta: tip.meta, text: tip.text, rows: tip.rows.length });
-    await shoot('after-plain-hover');
 
     const PARA = 3;
     const first = await bookmark(0, PARA);
@@ -38,8 +30,8 @@ export default {
     await dotCount(1).catch(() => {});
     await rest();
     const marked = await rail();
-    check('one question: the Bookmark cell saves a bookmark and its dot shows beside the tick',
-      first.kept?.shown && made.length === 1 && made[0].turn === 0 && made[0].para === PARA && marked.dots.length === 1 && !!dotBeside(marked, 0),
+    check('one question: the Bookmark cell saves a bookmark, and the rail comes with one lit tick and its dot',
+      first.kept?.shown && marked.visible && marked.ticks.length === 1 && Math.abs(marked.ticks[0].w - 21) <= 0.5 && made.length === 1 && made[0].turn === 0 && made[0].para === PARA && marked.dots.length === 1 && !!dotBeside(marked, 0),
       { button: first.kept, stored: made.length, dots: marked.dots.length });
     // The "Bookmark saved" notice leaves after 4 s (bookmarks/notice.js); the shots show the rail alone.
     await page.waitForTimeout(4500);

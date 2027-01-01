@@ -47,7 +47,7 @@ export default {
       s.card.shown && s.card.bm && !s.card.inert && s.card.pe === 'auto' && s.card.role === 'group' && s.card.label === 'Bookmark · earlier question' &&
         s.card.meta === 'Bookmark · earlier question' && s.card.text === null && s.card.flags === 0 && s.card.rows.length === 1 &&
         s.card.rows[0].text === A.excerpt && s.card.rows[0].dot && s.card.rows[0].lines <= 3 && s.card.rows[0].del === `Delete bookmark: ${A.excerpt}` &&
-        s.card.warn === "This question isn't loaded yet. Clicking loads earlier messages first.", { card: s.card });
+        s.card.warn === "Click the dots to go to the first question. Earlier ones load on the way.", { card: s.card });
     await record();
     s = await hoverDots(0);
     check('earlier: moving onto the card keeps it open', s.card.shown && s.card.bm, { shown: s.card.shown });

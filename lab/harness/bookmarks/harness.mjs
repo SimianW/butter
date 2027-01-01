@@ -147,12 +147,16 @@ export async function launchBookmarks({ markup, shots, defer, verbose = !!proces
     async function open(theme = 'light') {
       page$.theme = theme;
       await current.goto(`https://chatgpt.com/c/${CONV}`);
-      await current.waitForSelector('chatgpt-butter-nav[data-on]', { state: 'attached', timeout: 10000 });
-      await railWait(
-        current,
-        (n) => document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelectorAll('.tick').length === n,
-        page$.turns - page$.first,
-      );
+      const loaded = page$.turns - page$.first;
+      // A chat with a single question has no rail, unless that question holds a bookmark.
+      if (loaded > 1 || (await stored()).length) {
+        await current.waitForSelector('chatgpt-butter-nav[data-on]', { state: 'attached', timeout: 10000 });
+        await railWait(
+          current,
+          (n) => document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelectorAll('.tick').length === n,
+          loaded,
+        );
+      }
       await current.waitForTimeout(400);
     }
     // The real popup page (popup/popup.html) in a tab of its own, as the toolbar button opens it,

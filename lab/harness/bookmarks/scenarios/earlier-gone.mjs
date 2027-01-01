@@ -24,7 +24,7 @@ export default {
     for (let k = 0; k < 120; k++) {
       await page.waitForTimeout(250);
       q = await page.evaluate((id) => {
-        const el = document.querySelector(`[data-turn-key="${id}"]`);
+        const el = document.querySelector(`[data-turn-key="${id}"] [data-user-message-bubble]`);
         return el && el.getBoundingClientRect().top - document.querySelector('.thread-scroll-container').getBoundingClientRect().top;
       }, question(2));
       if (pages() >= 4 && q != null && Math.abs(q - 64) <= 3) break;
