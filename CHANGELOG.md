@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0-alpha.26] - 2027-01-01
+
 ### Added
 
 - Added a question rail that stays usable in very long chats. Its lines no longer merge into a grey

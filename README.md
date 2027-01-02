@@ -28,7 +28,7 @@ Butter adds these to ChatGPT:
 Supports Chrome, Edge, Brave and Arc (Chromium 111+). Safari and Firefox are not supported.
 [Install and settings →](docs/install.md)
 
-Current version: **0.1.0-alpha.25** ([changelog](CHANGELOG.md)).
+Current version: **0.1.0-alpha.26** ([changelog](CHANGELOG.md)).
 
 ## Features
 
