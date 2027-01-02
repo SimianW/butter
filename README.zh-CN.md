@@ -28,7 +28,7 @@ Butter 为 ChatGPT 加上这些功能：
 支持 Chrome、Edge、Brave 和 Arc（Chromium 111 及以上），暂不支持 Safari 和 Firefox。
 [安装与设置（英文）→](docs/install.md)
 
-当前版本：**0.1.0-alpha.25**（[更新日志](CHANGELOG.md)）。
+当前版本：**0.1.0-alpha.26**（[更新日志](CHANGELOG.md)）。
 
 ## 功能
 
