@@ -96,6 +96,7 @@ function noticeTab(shared, store, { rail = null, html = {}, prefersDark = false 
   const timers = [],
     messages = [], // every store request the tab sent
     published = []; // what the session sent the rail
+  let reloads = 0;
   let host, clicked;
   const card = element('section');
   const shadow = {
@@ -116,10 +117,12 @@ function noticeTab(shared, store, { rail = null, html = {}, prefersDark = false 
     chrome: {
       storage: shared.storage,
       runtime: {
+        id: 'butter',
         getURL: (p) => 'chrome-extension://test/' + p,
         sendMessage: (m) => (messages.push(m), store.message(m)),
       },
     },
+    location: { reload: () => reloads++ },
     document: {
       readyState: 'complete',
       fonts: { add() {} },
@@ -202,6 +205,14 @@ function noticeTab(shared, store, { rail = null, html = {}, prefersDark = false 
       changes.forEach((fn) => fn());
     },
     styleReads: () => style.reads,
+    // Butter is updated while the tab stays open: as in Chrome, this script's calls to it throw from now on.
+    orphan() {
+      const gone = () => {
+        throw new Error('Extension context invalidated.');
+      };
+      ctx.chrome.runtime = { id: undefined, getURL: gone, sendMessage: gone };
+    },
+    reloads: () => reloads,
     shown: () => !!host && host.hidden === false && host.inert === false,
     // What the card shows now.
     view: () => ({

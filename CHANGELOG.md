@@ -47,6 +47,9 @@
   from a trackpad scroll, or a finger brushed the trackpad, just after the click.
 - Fixed a far jump from the question rail stopping short of its question, or taking several tries,
   while text in another answer is selected.
+- Fixed the bookmark button doing nothing, without a word, in a ChatGPT tab that was open while Butter
+  was updated. It now says that the bookmark was not saved, with a button that reloads the page. Any
+  other save or removal that fails says so too.
 
 ### Performance
 

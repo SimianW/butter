@@ -1,0 +1,59 @@
+// A ChatGPT tab left open while Butter is updated, in the real extension: its old content script still
+// draws the bookmark button but can no longer store anything. A click says so and offers to reload the
+// page, after which the button saves.
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { launchRail, pause, skip } from './helpers/rail-frame-page.mjs';
+
+/* global chrome, document -- run in the page, in the extension's worker and in chrome://extensions */
+
+test(
+  'a save in a tab from before an update says to reload, and saves after it',
+  { skip },
+  async () => {
+    const { open } = await launchRail(after);
+    const t = await open();
+    const card = () =>
+      t.page.evaluate(() => {
+        const el = document
+          .querySelector('chatgpt-butter-bookmark-notice')
+          ?.shadowRoot.querySelector('.card');
+        if (!el?.checkVisibility()) return null;
+        const reload = el.querySelector('[data-notice="reload"]')?.getBoundingClientRect();
+        return {
+          title: el.querySelector('b').textContent,
+          hint: el.querySelector('.ex').textContent,
+          reload: reload && { x: reload.x + reload.width / 2, y: reload.y + reload.height / 2 },
+        };
+      });
+    const save = async () => {
+      await t.scrollTo(4);
+      await (await t.bookmark(4, 3)).click();
+      await pause(600);
+      return card();
+    };
+
+    // An unpacked extension comes back from a reload only in developer mode.
+    const extensions = await t.page.context().newPage();
+    await extensions.goto('chrome://extensions');
+    await extensions.evaluate(() =>
+      chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }),
+    );
+    await extensions.close();
+    const back = t.page.context().waitForEvent('serviceworker');
+    await t.worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
+    await back;
+
+    const failed = await save();
+    assert.equal(failed?.title, 'Bookmark not saved');
+    assert.equal(failed.hint, 'Butter was updated. Reload this page first.');
+    await Promise.all([
+      t.page.waitForEvent('load'),
+      t.page.mouse.click(failed.reload.x, failed.reload.y),
+    ]);
+    await t.wait(() =>
+      document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelector('.tick'),
+    );
+    assert.equal((await save())?.title, 'Bookmark saved');
+  },
+);

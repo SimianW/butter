@@ -132,6 +132,50 @@ test('a remove shows "Bookmark removed", and its Undo brings back the same bookm
   }
 });
 
+test('Butter updated while the tab stayed open: a save and a remove say to reload, with a button', async () => {
+  for (const [lang, unsaved, unremoved, hint] of [
+    [
+      ...['en', 'Bookmark not saved', 'Bookmark not removed'],
+      'Butter was updated. Reload this page first.',
+    ],
+    ['zh', '书签没有保存', '书签没有移除', 'Butter 已更新，请先刷新此页面。'],
+  ]) {
+    const store = workerFixture(),
+      fresh = noticeTab(acknowledged({ lang }), store);
+    await settle();
+    fresh.orphan(); // before this tab showed any card
+    await fresh.save(mark());
+    assert.ok(fresh.shown());
+    assert.match(fresh.view().html, new RegExp(`<b>${unsaved}</b>`));
+    assert.equal(fresh.view().excerpt, hint);
+    assert.ok(!fresh.view().undo);
+    await fresh.click('reload');
+    assert.equal(fresh.reloads(), 1);
+
+    const tab = noticeTab(acknowledged({ lang }), store);
+    await settle();
+    const b = await tab.save(mark());
+    tab.orphan();
+    await tab.remove(b);
+    assert.match(tab.view().html, new RegExp(`<b>${unremoved}</b>`));
+    assert.equal(await stored(store), 1, 'control: nothing was removed');
+  }
+});
+
+test('a save or a remove the store could not do says so', async () => {
+  const store = workerFixture(),
+    tab = noticeTab(acknowledged(), store);
+  await settle();
+  const b = await tab.save(mark());
+  store.message = async () => ({ error: 'bookmark-storage' });
+  await tab.remove(b);
+  assert.match(tab.view().html, /<b>Bookmark not removed<\/b>/);
+  assert.equal(tab.view().excerpt, EXCERPT);
+  await tab.save({ ...mark(), para: 1 }).catch(() => {}); // the store's list can't be read either
+  assert.match(tab.view().html, /<b>Bookmark not saved<\/b>/);
+  assert.ok(!tab.view().undo && !tab.view().html.includes('reload'));
+});
+
 test('Undo of a save deletes the bookmark just saved, and the next save expands again', async () => {
   const shared = sharedStorage({ lang: 'en' }),
     store = workerFixture();

@@ -52,7 +52,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--butter-deep); o
       const style = document.createElement('style');
       // Chromium does not register @font-face rules inside a shadow stylesheet. Register the
       // bundled face in the document font set, under a private name, for shadow-only use.
-      if (!font) {
+      // A tab left open while Butter was updated has no extension to ask: its card keeps the system font.
+      if (!font && chrome.runtime?.id) {
         font = new FontFace(
           'ButterConsentNunito',
           `url("${chrome.runtime.getURL('popup/fonts/nunito-latin.woff2')}")`,
