@@ -42,14 +42,15 @@
         return moving;
       },
       // One frame at time `now` toward `target(j)` (`[s, o, t]`): the changed bars' styles
-      // (`[j, transform, opacity]`) and whether another frame is due.
-      frame(now, target) {
+      // (`[j, transform, opacity]`) and whether another frame is due. `glide(k)`: what else goes the share `k`
+      // of its way in this frame, before the bars; true while it has not arrived.
+      frame(now, target, glide = () => false) {
         // A frame's timestamp is when Chrome began it, which can be earlier than the time start()
         // stored while the page was busy. A negative interval made k hugely negative and threw the
         // bars far past their targets: one tick swelled over the whole screen for a few frames.
         const k = 1 - Math.exp(-Math.max(0, Math.min(64, now - last)) / 60);
         last = Math.max(last, now);
-        let still = true;
+        let still = !glide(k);
         const bars = [];
         for (let j = 0; j < cs.length; j++) {
           const [s, o, t] = target(j);

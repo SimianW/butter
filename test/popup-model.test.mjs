@@ -27,6 +27,10 @@ test('the bookmarks saved line in both languages', () => {
   assert.equal(model.formatBookmarks({ count: 12, bytes: 4_200 }, 'zh'), '已保存 12 个，约 4 KB');
   assert.equal(model.formatBookmarks({ count: 900, bytes: 310_000 }), '900 saved, about 0.3 MB');
 });
+test('bookmarks hidden by the rail being off read hidden, in both languages', () => {
+  assert.equal(model.formatHidden(23), '23 hidden while rail is off');
+  assert.equal(model.formatHidden(23, 'zh'), '23 个，导航条关闭时隐藏');
+});
 test('the confirm question names the count, singular for one, in both languages', () => {
   const q = model.confirmQuestion;
   assert.equal(q(12), 'Clear 12 bookmarks?');
@@ -39,11 +43,18 @@ test('a storage row’s second line, in priority order', () => {
   assert.equal(line({ ...base, clear: 'done', available: false }), 'cleared');
   assert.equal(line({ ...base, available: false }), 'unavailable');
   assert.equal(line({ ...base, clear: 'error' }), 'unavailable');
-  assert.equal(line(base), 'saved');
   // `needs` names the switch this row's feature needs while that switch is off.
+  assert.equal(line(base), 'hidden');
+  assert.equal(line({ ...base, needs: '' }), 'saved');
   assert.equal(line({ ...base, count: 0 }), 'needs');
   assert.equal(line({ ...base, count: 0, needs: '' }), 'description');
   assert.equal(line({ ...base, count: 0, needs: undefined }), 'description');
+  // `waits`: the feature it needs is on but broken. Only the question and "Cleared" rank above it.
+  const waiting = { ...base, needs: '', waits: true };
+  assert.equal(line(waiting), 'waits');
+  assert.equal(line({ ...waiting, available: false }), 'waits');
+  assert.equal(line({ ...waiting, clear: 'done' }), 'cleared');
+  assert.equal(line({ ...waiting, clear: 'confirm' }), 'confirm');
   // While it asks, the row is the question instead.
   assert.equal(line({ ...base, clear: 'confirm' }), 'confirm');
   assert.equal(line({ ...base, clear: 'clearing' }), 'confirm');

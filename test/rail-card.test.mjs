@@ -22,16 +22,16 @@ test('the card: a question tooltip, a question with bookmarks, the three dots wi
       text: 'Question 1',
       question: null,
       cy: undefined,
-      whole: false,
-      clamp: null,
+      top: 8,
+      bottom: 892,
     },
+    'kept 8 px clear of the chat’s top and bottom',
   );
   assert.equal(tip.cy, r.m.tickY(1));
   assert.equal(r.m.hover(1), null, 'the same card: nothing to do');
   const bm = r.m.hover(3);
   assert.equal(bm.instant, false, 'it slides from tick to tick');
   assert.equal(bm.inert, false, 'a bookmark card takes the pointer');
-  assert.equal(bm.whole, true);
   assert.equal(bm.question.id, 'q3');
   assert.equal(bm.question.group, 'Question 4 of 5 · 2 bookmarks');
   assert.deepEqual(
@@ -42,9 +42,10 @@ test('the card: a question tooltip, a question with bookmarks, the three dots wi
   // While earlier history is unloaded, ticks count back from the latest.
   const e = rail({ count: 3, hasPrev: true });
   assert.equal(e.m.hover(2).meta, 'Latest question');
-  assert.equal(e.m.hover(0).meta, '3 questions back');
+  assert.equal(e.m.hover(1).meta, '1 question back');
+  assert.equal(e.m.hover(0).meta, '2 questions back');
   const hint = e.m.hover(-1);
-  assert.equal(hint.text, 'Earlier questions are not loaded yet. Click to load them.');
+  assert.equal(hint.text, 'Go to the first question. Earlier ones load on the way.');
   assert.equal(hint.metaHidden, true);
   assert.equal(hint.cy, top(e.m) - 8, "centred on the three dots' row");
   e.marks({ '-1': [false, false] });
@@ -53,8 +54,10 @@ test('the card: a question tooltip, a question with bookmarks, the three dots wi
   assert.equal(dots.bare, true);
   assert.equal(dots.earlier.meta, 'Earlier questions · 2 bookmarks');
   assert.equal(dots.earlier.group, dots.earlier.meta);
-  assert.equal(dots.clamp, 8, 'kept below the scroller top');
-  assert.equal(dots.whole, true);
+  assert.equal(
+    dots.earlier.card.warn,
+    'Click the dots to go to the first question. Earlier ones load on the way.',
+  );
   e.m.journey({ wait: 'x' });
   e.m.hover(-2);
   assert.equal(e.m.hover(-1).earlier.meta, 'Loading earlier questions…');
@@ -96,6 +99,11 @@ test('keys: ArrowLeft into a card, arrows over the stops and the rows, ArrowRigh
   assert.deepEqual(r.m.railKey('ArrowDown', EARLIER, 0, 4), { stop: 1 });
   assert.deepEqual(r.m.railKey('ArrowUp', 0, 1, 4), { stop: 0 });
   assert.deepEqual(r.m.railKey('ArrowDown', 2, 3, 4), { stop: 3 }, 'stays on the last');
+  assert.deepEqual(r.m.railKey('PageDown', 2, 3, 40), { stop: 13 });
+  assert.deepEqual(r.m.railKey('PageDown', 30, 31, 40), { stop: 39 }, 'no further than the last');
+  assert.deepEqual(r.m.railKey('PageUp', 2, 3, 40), { stop: 0 });
+  assert.deepEqual(r.m.railKey('End', 2, 3, 40), { stop: 39 });
+  assert.deepEqual(r.m.railKey('Home', 2, 3, 40), { stop: 0 }, 'the three dots');
   assert.equal(r.m.railKey('ArrowLeft', 1, 2, 4), null, 'q1 holds none');
   assert.equal(r.m.railKey('Enter', 1, 2, 4), null);
   r.m.hold(true);
@@ -212,16 +220,8 @@ test('unshow forgets the card shown, so the next hover fills it afresh', () => {
   assert.equal(r.m.hover(1).text, 'Question 1');
 });
 
-test('one question: its card says 1 / 1, its bookmark card lists the bookmark, keys stay on the one tick', () => {
-  const r = rail({ count: 1 });
-  const tip = r.point(0);
-  assert.deepEqual(
-    [tip.meta, tip.text, tip.cy, tip.inert, tip.question],
-    ['1 / 1', 'Question 0', r.m.tickY(0), true, null],
-  );
-  r.m.leave();
-  r.m.hover(-2);
-  r.marks({ q0: [false] });
+test('one question: its card says 1 / 1 and lists the bookmark, keys stay on the one tick', () => {
+  const r = rail({ count: 1, marks: { q0: [false] } });
   const bm = r.point(0);
   assert.equal(bm.meta, '1 / 1');
   assert.equal(bm.inert, false, 'it takes the pointer, for its row and ×');
@@ -240,4 +240,20 @@ test('one question: its card says 1 / 1, its bookmark card lists the bookmark, k
   assert.deepEqual(r.m.railKey('ArrowDown', 0, 0, 1), { stop: 0 });
   assert.deepEqual(r.m.railKey('ArrowUp', 0, 0, 1), { stop: 0 });
   assert.deepEqual(r.m.railKey('ArrowLeft', 0, 0, 1), { card: 0 });
+});
+
+test('older questions come in above: the card and what holds it away stay with their question', () => {
+  const r = rail({ count: 3, hasPrev: true });
+  r.m.hover(1);
+  r.m.page({ conv, before: 'q0', hasPrev: true, items: questions(4, -4) });
+  r.render();
+  assert.equal(r.m.shown, 5);
+  r.m.hover(-2);
+  r.point(5);
+  r.m.hover(-2);
+  r.m.hold(true);
+  r.m.page({ conv, before: 'q-4', hasPrev: false, items: questions(2, -6) });
+  r.render();
+  assert.equal(r.m.hover(7), null, 'still held away');
+  assert.equal(r.m.hover(5).text, 'Question -1');
 });

@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 export const RailModel = require('../../extension/rail/model.js');
 export const conv = '12345678-1234-1234-1234-123456789abc';
 export const EARLIER = -1;
-export const REST = [1, 0.28, 1];
+export const REST = [1, 0.4, 1];
 export const box = (height = 900, gutter = 0) => ({
   top: 0,
   bottom: height,
@@ -19,8 +19,15 @@ export const box = (height = 900, gutter = 0) => ({
 });
 
 // A rail over `count` questions q0…, rendered and settled, as rail.js would leave it, at device
-// pixel ratio `dpr`.
-export function rail({ count = 5, hasPrev = false, height = 900, gutter = 0, dpr = 1 } = {}) {
+// pixel ratio `dpr`. `marks`: the bookmarks it holds from the start (`groups`).
+export function rail({
+  count = 5,
+  hasPrev = false,
+  height = 900,
+  gutter = 0,
+  dpr = 1,
+  marks,
+} = {}) {
   const m = RailModel();
   let now = 10_000,
     due = false,
@@ -34,7 +41,8 @@ export function rail({ count = 5, hasPrev = false, height = 900, gutter = 0, dpr
     advance: (ms) => (now += ms),
     kick(ids = lit) {
       lit = ids;
-      if (m.kick(ids, now)) due = true;
+      m.band(ids);
+      if (m.kick(now)) due = true;
     },
     frame(t = now + 16) {
       now = Math.max(now, t);
@@ -91,6 +99,7 @@ export function rail({ count = 5, hasPrev = false, height = 900, gutter = 0, dpr
   m.open(conv);
   m.page({ conv, before: null, hasPrev, items: questions(count) });
   m.measure(box(height, gutter));
+  if (marks) m.setMarks(m.rev, groups(marks));
   r.render();
   r.settle();
   return r;

@@ -25,7 +25,8 @@ function setup({ count = 5, hasPrev = false, marks = {}, height = 41 } = {}) {
   const r = rail({ count, hasPrev });
   r.marks(marks);
   let now = 0,
-    nextId = 1;
+    nextId = 1,
+    reads = 0; // how often the card read its layout
   const timers = new Map();
   const els = {
     host: new El(),
@@ -62,7 +63,7 @@ function setup({ count = 5, hasPrev = false, marks = {}, height = 41 } = {}) {
   const ctx = vm.createContext({
     document: { createElement: (tag) => new El(tag) },
     ButterRailModel: RailModel,
-    getComputedStyle: (el) => ({ height: `${el.offsetHeight}px` }),
+    getComputedStyle: (el) => (reads++, { height: `${el.offsetHeight}px` }),
     setTimeout(callback, ms) {
       const id = nextId++;
       timers.set(id, { callback, at: now + ms });
@@ -90,6 +91,7 @@ function setup({ count = 5, hasPrev = false, marks = {}, height = 41 } = {}) {
     its: () => els.bmc.querySelectorAll('.it'),
     shows: () => els.card.classList.contains('show'),
     cy: () => els.cardPos.style['--cy'],
+    reads: () => reads,
     advance(ms) {
       now += ms;
       for (const [id, t] of [...timers])
@@ -123,12 +125,11 @@ test('a tick holding one bookmark: one solo row, the question text, a group name
   assert.equal(row.querySelector('.x').innerHTML.startsWith('<svg'), true);
 });
 
-test('a list: a rows box of `visible` rows; a stale row is grey and says so; rows jump, × removes', () => {
+test('a list: a box of rows; a stale row is grey and says so; rows jump, × removes', () => {
   const c = setup({ marks: { q3: [false, true] } });
   c.card.show(3);
   const [box] = c.els.bmc.children;
   assert.equal(box.className, 'rows');
-  assert.equal(box.style['--rows'], 2);
   const [fresh, stale] = c.its();
   assert.equal(fresh.classList.contains('stale'), false);
   assert.ok(stale.classList.contains('stale'));
@@ -151,7 +152,7 @@ test('a list: a rows box of `visible` rows; a stale row is grey and says so; row
   assert.equal(s.els.bmc.children.at(-1).className, 'warn');
 });
 
-test("a plain tooltip: inert, slides from the last card, the model's meta and text, on a raw centre", () => {
+test("a plain tooltip: inert, slides from the last card, the model's meta and text, its top on a whole pixel", () => {
   const c = setup({ marks: { q3: [false] } });
   c.card.show(3);
   assert.equal(c.els.cardPos.classList.contains('instant'), true, 'appears in place');
@@ -163,14 +164,36 @@ test("a plain tooltip: inert, slides from the last card, the model's meta and te
   assert.equal(c.els.card.getAttribute('aria-label'), null);
   assert.deepEqual([c.els.meta.textContent, c.els.meta.hidden], ['2 / 5', false]);
   assert.equal(c.els.text.textContent, 'Question 1');
-  assert.equal(c.cy(), `${c.m.tickY(1)}px`);
+  assert.equal(c.cy(), whole(c.m.tickY(1)));
   c.card.show(-2);
   assert.equal(c.shows(), false);
   assert.equal(c.els.card.inert, true);
 });
 
-test("the three dots' card: its meta line, kept below the scroller's top; a loading row spins", () => {
-  const c = setup({ count: 3, hasPrev: true, marks: { '-1': [false, false] }, height: 1001 });
+test('a card higher than the room beside its stop stays 8 px clear of the chat’s top and bottom', () => {
+  const c = setup({ count: 60, marks: { q0: [false], q59: [false] }, height: 401 });
+  assert.ok(c.m.tickY(0) < 8 + 401 / 2 && c.m.tickY(59) > 892 - 501 / 2);
+  c.card.show(0);
+  assert.equal(c.cy(), `${8 + 401 / 2}px`);
+  c.els.card.offsetHeight = 501;
+  c.card.show(59);
+  assert.equal(c.cy(), `${892 - 501 / 2}px`);
+  c.els.card.offsetHeight = 1001; // higher than the chat: its top shows
+  c.card.show(0);
+  assert.equal(c.cy(), `${8 + 1001 / 2}px`);
+});
+
+test('the layout is read once for a card, and not again while the pointer stays on its stop', () => {
+  const c = setup({ marks: { q1: [false] } });
+  for (const i of [0, 1, 2]) {
+    const before = c.reads();
+    for (let k = 0; k < 20; k++) c.card.show(i);
+    assert.equal(c.reads() - before, 1, `stop ${i}`);
+  }
+});
+
+test("the three dots' card: its meta line, its rows and footer; a loading row spins", () => {
+  const c = setup({ count: 3, hasPrev: true, marks: { '-1': [false, false] } });
   c.els.meta.hidden = true; // as the three dots' hint leaves it
   c.card.show(EARLIER);
   assert.ok(c.els.card.classList.contains('bare'));
@@ -179,8 +202,8 @@ test("the three dots' card: its meta line, kept below the scroller's top; a load
     ['Earlier questions · 2 bookmarks', false],
   );
   assert.equal(c.els.card.getAttribute('aria-label'), 'Earlier questions · 2 bookmarks');
-  assert.ok(top(c.m) - 8 < 8 + 1001 / 2, 'the clamp applies');
-  assert.equal(c.cy(), whole(8 + 1001 / 2, 1001), 'half the card below the scroller top + 8');
+  assert.equal(c.cy(), whole(top(c.m) - 8), 'on the dots’ row');
+  assert.equal(c.els.bmc.children.at(-1).className, 'warn', 'what the dots do');
   assert.equal(c.els.bmc.querySelectorAll('.wspin').length, 0);
   c.m.journey({ wait: '-1-1' });
   c.card.refill();
@@ -303,7 +326,7 @@ test('card keys: arrows between rows, Delete and Backspace click ×, ArrowRight 
   assert.ok(prevented);
 });
 
-test("the page's Escape puts the three dots' card away and holds it, unless focus is in the card", () => {
+test("the page's Escape puts any card away and holds it, unless focus is in the card", () => {
   const c = setup({ count: 3, hasPrev: true, marks: { '-1': [false], q1: [false] } });
   c.card.show(EARLIER);
   c.rows()[0].focus();
@@ -319,7 +342,24 @@ test("the page's Escape puts the three dots' card away and holds it, unless focu
   c.m.hold(false);
   c.card.show(1);
   c.card.escape({ key: 'Escape' });
-  assert.ok(c.shows(), "a tick's card stays");
+  assert.equal(c.shows(), false, "a tick's with bookmarks");
+  c.m.hold(false);
+  c.card.show(2);
+  c.card.escape({ key: 'Escape' });
+  assert.equal(c.shows(), false, 'a plain one');
+});
+
+test('the card’s buttons are Tab stops only while the focus is in it', () => {
+  const c = setup({ marks: { q1: [false, false] } });
+  const tabs = () => c.els.bmc.querySelectorAll('.go, .x').map((b) => b.tabIndex);
+  c.card.show(1);
+  assert.deepEqual(tabs(), [-1, -1, -1, -1]);
+  c.els.card.emit('focusin');
+  assert.deepEqual(tabs(), [0, 0, 0, 0]);
+  c.els.card.emit('focusout', { relatedTarget: c.rows()[1] });
+  assert.deepEqual(tabs(), [0, 0, 0, 0], 'from row to row');
+  c.els.card.emit('focusout', { relatedTarget: null });
+  assert.deepEqual(tabs(), [-1, -1, -1, -1]);
 });
 
 test('holds and spans: what the rail asks of the card', () => {
@@ -356,10 +396,10 @@ test("refill re-centres a tick's card on its new height, its top on a whole pixe
   assert.equal(c.cy(), whole(cy, 30.2));
 });
 
-test("the page's Escape leaves the three dots' hint (no bookmarks) shown", () => {
+test("the page's Escape puts the three dots' hint (no bookmarks) away", () => {
   const c = setup({ count: 3, hasPrev: true });
   c.card.show(EARLIER);
   assert.ok(c.shows());
   c.card.escape({ key: 'Escape' });
-  assert.ok(c.shows());
+  assert.equal(c.shows(), false);
 });

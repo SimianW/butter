@@ -27,11 +27,13 @@ Click Butter's toolbar icon to open the popup. **Enable Butter** pauses or resum
 Switches control **Question rail**, **Bookmarks** and **Smoother streaming**.
 Smoother streaming is best effort: when a ChatGPT update stops one of its speed-ups from matching,
 the speed-up just stops, and its row shows no warning. Changes apply to all open ChatGPT tabs
-immediately. Status shows whether Butter is working in this chat, paused, or waiting for a chat.
+immediately. Status shows whether Butter is working in this chat, partly working, paused, or waiting for a chat.
 A feature warning appears only after a failure is observed; an unused feature has no warning.
+The popup also lists Butter's keyboard shortcuts; **Change** opens Chrome's page for setting them.
 
-Choose **English** or **中文** at the top; the question rail uses the same language. Switch and
-language settings stay in your browser.
+Choose **English** or **中文** at the bottom; the question rail uses the same language. Until you
+choose, Butter is in Chinese when your browser is, and in English otherwise. Switch and language
+settings stay in your browser.
 
 Earlier versions could save long-chat layouts and had a Smoother scrolling switch (a preview while
 dragging the scrollbar); both are gone, and updating deletes the saved layouts and the settings of

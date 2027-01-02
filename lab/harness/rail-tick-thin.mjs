@@ -28,8 +28,8 @@ const scales = (process.env.SCALES || '1,0.9,1.1,1.25,1.5,1.75').split(',').map(
 const methods = (process.env.METHODS || 'device,zoom').split(',');
 const tolerance = 0.1;
 // A full-strength row: its brightest pixel is more than half the full-coverage value of a
-// resting bar, the brightest pixel of any resting bar in that capture (66 of 255 here: #ececec
-// at opacity .28 on black). A half-covered antialiased edge row reaches at most half of it.
+// resting bar, the brightest pixel of any resting bar in that capture (94 of 255 here: #ececec
+// at opacity .4 on black). A half-covered antialiased edge row reaches at most half of it.
 const full = 0.5;
 const conversation = '00000000-0000-0000-0000-000000000001';
 const html = `<!doctype html><html class="dark"><style>
@@ -42,7 +42,7 @@ html,body{margin:0;background:#000;color:#ececec;color-scheme:dark}
     `<article data-turn-key="q${i}"><div data-talvt-turn-state="complete"><div data-user-message-bubble>Artificial question ${i + 1}</div><div data-message-author-role="assistant"><div data-markdown-text-style="assistant-message"><p>Artificial answer.</p></div></div></div></article>`,
 ).join('')}</div></div></html>`;
 const forced =
-  '.bar{transform:scale(1,1)!important;opacity:.28!important;animation:none!important}';
+  '.bar{transform:scale(1,1)!important;opacity:.4!important;animation:none!important}';
 const probes = {
   native: '',
   equal: forced,
@@ -304,7 +304,7 @@ for (const method of methods) {
             bars.length === 4 &&
             bars
               .slice(1)
-              .every((b) => b.style.opacity === '0.28' && b.style.transform === 'scale(1, 1)')
+              .every((b) => b.style.opacity === '0.4' && b.style.transform === 'scale(1, 1)')
           );
         });
         // chrome.tabs.setZoom is Chrome's real per-tab browser zoom, not CSS zoom or
@@ -347,7 +347,7 @@ for (const method of methods) {
           await fs.writeFile(path.join(out, name), png);
           const rest =
             probe === 'native'
-              ? measured.filter((_, i) => info.bars[i].opacity === '0.28')
+              ? measured.filter((_, i) => info.bars[i].opacity === '0.4')
               : measured;
           if (rest.length < 3) throw Error('Fixture did not establish three resting ticks');
           const max = Math.max(...rest.map((b) => b.sum));

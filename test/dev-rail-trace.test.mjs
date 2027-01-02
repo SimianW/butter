@@ -110,7 +110,7 @@ async function clickSecondQuestion({
   };
 }
 
-const CLOCK_READS = 167; // of them two around the frames' first ping, to tell their clock from the page's
+const CLOCK_READS = 164; // of them two around the frames' first ping, to tell their clock from the page's
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const meta = { bug: 1, round: 1, version: '0.1.0', trigger: 'shortcut' };
 

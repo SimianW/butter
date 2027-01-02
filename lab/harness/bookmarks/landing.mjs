@@ -63,7 +63,7 @@ export function landingDriver({ open, page, dotCount, rail, PARAS }) {
   };
   // Runs `go`, waits until the chat has stood still for 600 ms, and returns where it ended:
   // `line`, how far below the scroller's top the first line of `b`'s text is (null when it isn't in
-  // the page); `question`, the same for its question's turn; `moved`, how far the chat travelled;
+  // the page); `question`, the same for its question's bubble; `moved`, how far the chat travelled;
   // whether the question's bubble flashed on the way, and how often a margin dot did (`dots`).
   const land = async (b, go) => {
     await page.evaluate((sc) => {
@@ -99,7 +99,7 @@ export function landingDriver({ open, page, dotCount, rail, PARAS }) {
           }
         line = Math.round(r.getClientRects()[0].top - top);
       }
-      return { line, question: turn && Math.round(turn.getBoundingClientRect().top - top), moved: Math.round(window.__land.top - window.__land.from), flash: window.__land.flash, dots: window.__land.dots.size };
+      return { line, question: turn && Math.round(turn.querySelector('[data-user-message-bubble]').getBoundingClientRect().top - top), moved: Math.round(window.__land.top - window.__land.from), flash: window.__land.flash, dots: window.__land.dots.size };
     }, [sc, answer(b.turn), b, PARAS]);
   };
   const toStart = async () => {

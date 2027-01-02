@@ -1,4 +1,4 @@
-// Earlier history by keyboard alone (#72): focusing the three dots shows their card, ArrowDown goes
+// Earlier history by keyboard alone (#72): Home goes to the three dots and shows their card, ArrowDown goes
 // straight to the first tick and ArrowUp back, ArrowLeft enters the card, ArrowRight returns, Enter
 // on a row loads and lands with focus on its question's tick. Under reduced motion the moved dot
 // shows without growing and the one beside the three dots goes without fading; Escape while loading
@@ -13,11 +13,11 @@ export default {
   store: [eseed(3, 2, 1), eseed(6, 0, 2), LATEST],
   async run(qa) {
     const { page, check, QUESTION, PARAGRAPH, pages } = qa;
-    const { state, under, record, recorded, landed, openEarlier, tab } = earlier(qa);
+    const { state, under, record, recorded, landed, openEarlier, toDots } = earlier(qa);
     let s, l, rec;
     // (e) Keyboard alone: the three dots, their card's rows; Enter loads and lands.
     s = await openEarlier('light', 2);
-    let f = await tab('more');
+    let f = await toDots();
     await page.waitForTimeout(250);
     s = await state();
     check('earlier: focusing the three dots shows their card', f?.cls.startsWith('more') && s.card.shown && s.card.meta === 'Earlier questions · 2 bookmarks', { f, card: s.card.meta });
@@ -49,7 +49,7 @@ export default {
     // while its messages load puts the card away; the loading goes on.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await record();
-    await tab('more');
+    await toDots();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(150);

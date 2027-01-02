@@ -1,6 +1,6 @@
 // The status model (shared/status.js): option defaults and groups, switches over engagement, which
-// failures persist and which clear, master status, the bookmark group, and the install and update
-// migration. Unit seam, pure functions.
+// failures persist and which clear, the language, master status, the broken groups, the bookmark
+// group, and the install and update migration. Unit seam, pure functions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import status from '../extension/shared/status.js';
@@ -82,7 +82,41 @@ test('groups preserve old option values, default a missing key on, and toggle al
     future: false,
   });
 });
-test('master status depends on connection and pause only; never waits for feature evidence', () => {
+test('with no stored language Butter is in Chinese when Chrome is; a stored choice wins', () => {
+  for (const ui of ['zh', 'zh-CN', 'zh-TW', 'ZH-HK'])
+    for (const value of [undefined, {}, { lang: 'fr' }])
+      assert.equal(status.normalize(value, ui).lang, 'zh', `${ui}, ${JSON.stringify(value)}`);
+  for (const ui of ['en-US', 'ja', 'zha', '', undefined])
+    assert.equal(status.normalize({}, ui).lang, 'en', `${ui}`);
+  assert.equal(status.normalize({ lang: 'en' }, 'zh-CN').lang, 'en');
+  assert.equal(status.normalize({ lang: 'zh' }, 'en-US').lang, 'zh');
+});
+test('a recorded failure of a switched-on group makes a connected chat partly working', () => {
+  const rail = { rail: { rail: true } },
+    bookmarks = { bookmarks: { bookmark: true } };
+  assert.equal(status.masterState({}, true, rail), 'partial');
+  assert.equal(status.masterState({}, true, bookmarks), 'partial');
+  assert.equal(status.masterState({}, true, {}), 'ok');
+  assert.equal(status.masterState({}, false, rail), 'away');
+  assert.equal(status.masterState({ enabled: false }, true, rail), 'paused');
+  assert.equal(status.masterState({ opts: { rail: false } }, true, rail), 'ok', 'switched off');
+  // Smoother streaming is best effort: no row reports it, so the master card does not either.
+  assert.equal(status.masterState({}, true, { streaming: { throttle: true } }), 'ok');
+});
+test('the broken groups are the switched-on ones with a failure, in the popup order', () => {
+  const all = {
+    streaming: { throttle: true },
+    bookmarks: { bookmark: true },
+    rail: { rail: true },
+  };
+  assert.deepEqual(status.brokenGroups({}, all), ['rail', 'bookmarks']);
+  assert.deepEqual(status.brokenGroups({ opts: { bookmark: false } }, all), ['rail']);
+  // Bookmarks need the rail's switch on before they can work or fail.
+  assert.deepEqual(status.brokenGroups({ opts: { rail: false } }, all), []);
+  assert.deepEqual(status.brokenGroups({ enabled: false }, all), []);
+  assert.deepEqual(status.brokenGroups({}), []);
+});
+test('with no failures, master status depends on connection and pause only', () => {
   assert.equal(status.masterState({}, true), 'ok');
   assert.equal(status.masterState({}, false), 'away');
   assert.equal(status.masterState({ enabled: false }, true), 'paused');

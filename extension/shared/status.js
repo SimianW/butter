@@ -1,15 +1,24 @@
-// Shared, pure settings normalization and probe classification. No browser APIs here.
+// Shared settings normalization and probe classification. Pure but for one browser read, Chrome's
+// own language: every world that loads this file (content scripts, popup, service worker) takes
+// the default language from it, so the popup and the page agree.
 (() => {
+  const browserLanguage = () => globalThis.chrome?.i18n?.getUILanguage?.();
   const keys = ['container', 'throttle', 'rail', 'bookmark'];
-  // Every switch is on unless stored false.
-  const normalize = (value) => ({
+  const languages = ['zh', 'en'];
+  // Every switch is on unless stored false. A stored language wins; with none, Chinese when
+  // `uiLanguage` is any Chinese ('zh-CN', 'zh-TW'), else English.
+  const normalize = (value, uiLanguage = browserLanguage()) => ({
     ...value,
     enabled: value?.enabled !== false,
     opts: {
       ...value?.opts,
       ...Object.fromEntries(keys.map((k) => [k, value?.opts?.[k] !== false])),
     },
-    lang: value?.lang === 'zh' ? 'zh' : 'en',
+    lang: languages.includes(value?.lang)
+      ? value.lang
+      : /^zh\b/i.test(uiLanguage ?? '')
+        ? 'zh'
+        : 'en',
   });
   const classify = (facts = {}, value) => {
     const settings = normalize(value);
@@ -87,8 +96,25 @@
     }
     return next;
   };
-  const masterState = (value, connected) =>
-    !normalize(value).enabled ? 'paused' : connected ? 'ok' : 'away';
+  // Smoother streaming's speed-ups are best effort: one that stops matching ChatGPT's page is lost,
+  // not reported.
+  const bestEffort = 'streaming';
+  // The groups to report as broken: switched on, with a recorded failure. Bookmarks with the rail
+  // off are not broken: they cannot report ok to clear a failure.
+  const brokenGroups = (value, failures) => {
+    const s = normalize(value);
+    const active = (group) =>
+      group === 'bookmarks' ? bookmarksOn(s) : s.enabled && groupOn(s, group);
+    return Object.keys(groups).filter((g) => g !== bestEffort && failures?.[g] && active(g));
+  };
+  const masterState = (value, connected, failures) =>
+    !normalize(value).enabled
+      ? 'paused'
+      : !connected
+        ? 'away'
+        : brokenGroups(value, failures).length
+          ? 'partial'
+          : 'ok';
   globalThis.ButterStatus = {
     keys,
     groups,
@@ -100,6 +126,7 @@
     migrate,
     retiredKeys,
     updateFailures,
+    brokenGroups,
     masterState,
   };
   if (typeof module !== 'undefined') module.exports = globalThis.ButterStatus;

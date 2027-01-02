@@ -1,28 +1,31 @@
 // The real popup (popup/popup.js) in a vm, with startup storage reads the test resolves by hand
-// and the worker's answers by message type: test/popup-startup.test.cjs and popup-storage.test.cjs.
+// the worker's answers by message type, Chrome's command keys and its UI language:
+// test/popup-startup.test.cjs and popup-storage.test.cjs.
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
-const status = require('../../extension/shared/status.js');
+const extension = path.join(__dirname, '../../extension');
 const tick = () => new Promise(setImmediate);
 
 // Loads the real popup with startup storage reads the test resolves by hand.
 // `answers[type]` is the worker's answer to a runtime message of that type (a function of the
-// message, or a value); `timers` holds the popup's timeouts for the test to run.
-function popup(answers = {}) {
+// message, or a value); `timers` holds the popup's timeouts for the test to run. `commands` is what
+// chrome.commands.getAll() gives, `uiLanguage` the language Chrome is in.
+function popup(answers = {}, { commands = [], uiLanguage = 'en-US' } = {}) {
   let changed, resolveLocal, resolveSession, click, html;
   const saved = [],
     sent = [],
+    opened = [],
     timers = [];
   const usage = {
     'butter-bookmark-usage': { count: 0, bytes: 0 },
     ...answers,
   };
   const context = vm.createContext({
-    ButterStatus: status,
-    ButterPopup: require('../../extension/popup/model.js'),
     structuredClone,
     chrome: {
+      i18n: { getUILanguage: () => uiLanguage },
+      commands: { getAll: async () => commands },
       storage: {
         local: {
           get: () => new Promise((resolve) => (resolveLocal = resolve)),
@@ -39,15 +42,16 @@ function popup(answers = {}) {
           return typeof a === 'function' ? a(m) : a;
         },
       },
-      tabs: { query: async () => [] },
+      tabs: { query: async () => [], create: async ({ url }) => opened.push(url) },
     },
     document: {
       getElementById: () => ({
         classList: { toggle() {} },
         addEventListener: (type, fn) => (click = fn),
         append() {},
-        querySelector: () => ({ focus() {} }),
+        querySelector: () => null,
       }),
+      fonts: { addEventListener() {} },
       documentElement: { classList: { toggle() {} } },
       createElement: () => ({
         set innerHTML(value) {
@@ -64,8 +68,8 @@ function popup(answers = {}) {
     clearTimeout() {},
     addEventListener() {},
   });
-  const source = path.join(__dirname, '../../extension/popup/popup.js');
-  vm.runInContext(fs.readFileSync(source, 'utf8'), context);
+  for (const file of ['shared/status.js', 'popup/model.js', 'popup/popup.js'])
+    vm.runInContext(fs.readFileSync(path.join(extension, file), 'utf8'), context);
   return {
     changed: (...args) => changed(...args),
     finish: (local, session) => {
@@ -75,6 +79,7 @@ function popup(answers = {}) {
     html: () => html,
     saved,
     sent,
+    opened,
     timers,
     toggle: (key) => click({ target: { closest: () => ({ dataset: { switch: key } }) } }),
     // A footer language button ('en' or 'zh').
@@ -82,6 +87,8 @@ function popup(answers = {}) {
     // A Clear, red Clear or Cancel button of a storage row ('bookmarks').
     clear: (store, step) =>
       click({ target: { closest: () => ({ dataset: { clear: step, store } }) } }),
+    // The shortcuts strip's Change.
+    changeKeys: () => click({ target: { closest: () => ({ dataset: { shortcuts: '' } }) } }),
     read: (expression) => JSON.parse(vm.runInContext(`JSON.stringify(${expression})`, context)),
   };
 }

@@ -6,7 +6,6 @@ import cardList from './scenarios/card-list.mjs';
 import bookmarksSwitch from './scenarios/bookmarks-switch.mjs';
 import card from './scenarios/card.mjs';
 import dotCloseups from './scenarios/dot-closeups.mjs';
-import dotDense from './scenarios/dot-dense.mjs';
 import dotEarlier from './scenarios/dot-earlier.mjs';
 import dot from './scenarios/dot.mjs';
 import earlierDots from './scenarios/earlier-dots.mjs';
@@ -52,7 +51,6 @@ export const scenarios = [
   card,
   dot,
   dotCloseups,
-  dotDense,
   dotEarlier,
   one,
   earlier,

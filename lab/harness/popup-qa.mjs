@@ -69,13 +69,13 @@ try {
     // English states for the #35 redesign panels.
     ['19-en-rail-fault', { lang: 'en', broken: true }],
     ['21-en-clear-confirm', { lang: 'en', clear: 'confirm', saved: true }],
-    // The worst case: every group has failed, each on one line, with Bookmarks' Clear after its
+    // The worst case: every group has failed, with Bookmarks' Clear after its
     // fault; Smoother streaming's row shows none (best effort).
     ['23-en-all-faults', { lang: 'en', saved: true, broken: ['streaming', 'rail', 'bookmarks'] }],
     ['24-zh-all-faults', { lang: 'zh', saved: true, broken: ['streaming', 'rail', 'bookmarks'] }],
     // Bookmarks on with the rail off says what it needs.
     ...both('29-LANG-needs-rail', { opts: { rail: false } }),
-    // The store build's tallest state: one fault on a storage row (its two-line text).
+    // One fault on a storage row.
     ...both('35-LANG-one-fault', { saved: true, broken: ['bookmarks'] }),
   ];
   if (process.env.BUTTER_CASES) cases = cases.filter(([name]) => process.env.BUTTER_CASES.split(',').includes(name.slice(0, 2)));
@@ -123,13 +123,6 @@ try {
     // The store popup has no dev script, so its slot renders nothing.
     assert.equal(await page.locator('.devtag, .card.dev').count(), 0, `${name}-${color} shows the dev card`);
     assert.ok(!/待验证|Not yet checked/.test(await page.locator('body').innerText()));
-    // With two or more faults, every faulted row's short text fits on one line.
-    if (await page.locator('.row.bad').count() > 1) for (const [text, lines] of await page.locator('.row.bad .d').evaluateAll(list => list.map(e => {
-      // The fault text's own lines: a faulted storage row's Clear may wrap after it.
-      const r = document.createRange(); r.selectNodeContents(e.matches('[role="status"]') ? e : e.querySelector('[role="status"]'));
-      return [r.toString(), new Set([...r.getClientRects()].map(x => Math.round(x.top))).size];
-    })))
-      assert.equal(lines, 1, `${name}-${color}: "${text}" wraps to ${lines} lines`);
     const metrics = () => ['.hd', '.master', '.card', '.row', '.ft'].map(selector => {
       const e = document.querySelector(selector), r = e?.getBoundingClientRect();
       return { selector, top: r?.top, height: r?.height, font: e && getComputedStyle(e).font, lineHeight: e && getComputedStyle(e).lineHeight };
@@ -241,9 +234,8 @@ try {
   });
   // Each broken group explains itself in its own row; nothing is aggregated elsewhere.
   await page.waitForFunction(() => document.querySelectorAll('.row.bad').length === 2);
-  // Two faults: each row carries the short one-line text.
-  const fault = 'Unavailable; resumes on its own.';
-  assert.deepEqual(await page.locator('.row.bad').evaluateAll(list => list.map(e => [e.querySelector('[data-switch]').dataset.switch, e.querySelector('.d').textContent, e.querySelector('.d').getAttribute('role')])),
+  const fault = 'Not working right now. Reload the chat, or report it.';
+  assert.deepEqual(await page.locator('.row.bad').evaluateAll(list => list.map(e => [e.querySelector('[data-switch]').dataset.switch, e.querySelector('.d').textContent, e.querySelector('.d > span').getAttribute('role')])),
     [['rail', fault, 'status'], ['bookmarks', fault, 'status']]);
   await page.evaluate(async () => {
     const next = await chrome.runtime.sendMessage({ type: 'butter-status-record', states: { rail: 'ok', bookmark: 'ok' } });
@@ -259,7 +251,7 @@ try {
   await fs.writeFile(`${shots}/geometry.json`, JSON.stringify(comparisons, null, 2));
   await fs.writeFile(`${shots}/heights.json`, JSON.stringify({ heights, redesignRefs, fresh, devRefs: dev?.refs ?? [], devRows: dev?.rows ?? {} }, null, 2));
   await fs.writeFile(`${shots}/screenshots.json`, JSON.stringify({ popupUrl, files, errors, remoteRequests: [] }, null, 2));
-  console.log(`PASS: ${files.length} full 360px state screenshots (${cases.length} store states × light/dark${dev ? `, ${dev.states} dev states` : ''}), every one ${POPUP_HEIGHT} px with nothing overflowing but the dev one-fault state, which scrolls inside it (${heights['d7-en-one-fault-light'] ?? '-'} px), melt frames, Bookmarks switch, pause without layout shift, in-row faults, a fresh install with the rail and Bookmarks on and no card, ${redesignRefs.length} redesign-mockup panels compared (historical, report-only)${dev ? `, ${dev.refs.length} dev-mockup panels compared (historical, report-only), dev card actions` : ''}, real worker usage/clear, keyboard, focus, reduced motion; no errors or network requests.`);
+  console.log(`PASS: ${files.length} full 360px state screenshots (${cases.length} store states × light/dark${dev ? `, ${dev.states} dev states` : ''}), every one ${POPUP_HEIGHT} px with nothing overflowing but the English dev fault states, which scroll inside it (${heights['d7-en-one-fault-light'] ?? '-'} px), melt frames, Bookmarks switch, pause without layout shift, in-row faults, a fresh install with the rail and Bookmarks on and no card, ${redesignRefs.length} redesign-mockup panels compared (historical, report-only)${dev ? `, ${dev.refs.length} dev-mockup panels compared (historical, report-only), dev card actions` : ''}, real worker usage/clear, keyboard, focus, reduced motion; no errors or network requests.`);
 } finally {
   await browser.close(); await fs.rm(profile, { recursive: true, force: true });
   for (const dir of cleanup) await fs.rm(dir, { recursive: true, force: true });
@@ -324,16 +316,16 @@ async function devPopup() {
       ['d2-en-saved', { saved: true }, 'light', 'dev-saved-after'],
       ['d3-en-away', { away: true }, 'light', 'dev-away-after'],
       ['d1-en-recording', {}, 'dark', 'dev-dark-after'],
-      ['d4-en-tallest', { broken: allFaults }, 'light', 'dev-worst-after'],
+      ['d4-en-tallest', { broken: allFaults, scrolls: true }, 'light', 'dev-worst-after'],
       ['d5-zh-recording', { lang: 'zh' }, 'light'],
       ['d6-zh-tallest', { lang: 'zh', broken: allFaults }, 'light'],
       // The rest in the other theme too: every dev state stays under the cap in both.
       ['d2-en-saved', { saved: true }, 'dark'], ['d3-en-away', { away: true }, 'dark'],
-      ['d4-en-tallest', { broken: allFaults }, 'dark'],
+      ['d4-en-tallest', { broken: allFaults, scrolls: true }, 'dark'],
       ['d5-zh-recording', { lang: 'zh' }, 'dark'],
       ['d6-zh-tallest', { lang: 'zh', broken: allFaults }, 'dark'],
-      // One fault: its two-line text makes the content taller than the popup, so
-      // it scrolls inside the popup.
+      // A fault's two-line English text makes the content taller than the popup, so it scrolls
+      // inside the popup (d4 too).
       ['d7-en-one-fault', { broken: ['rail'], scrolls: true }, 'light'],
     ];
     const panels = [], rows = {};
@@ -392,7 +384,7 @@ async function devPopup() {
       if (panel) panels.push([panel, state]);
     }
     // The store popup's main page plus the dev card's 46 px fill the fixed height exactly in the
-    // normal dev states (checkFixedHeight above); a fault's two-line text scrolls (d7).
+    // normal dev states (checkFixedHeight above); a fault's two-line text scrolls (d4, d7).
     console.log('Dev states:');
     for (const [name, , color] of devCases) console.log(`  ${`${name}-${color}`.padEnd(24)} ${heights[`${name}-${color}`]} px  row "${rows[`${name}-${color}`].text}"`);
     const refs = process.env.BUTTER_DEV_MOCKUP ? await compareMockup(process.env.BUTTER_DEV_MOCKUP, panels, 'Dev mockup (#32), dev-*-after panels (historical, report-only)') : [];

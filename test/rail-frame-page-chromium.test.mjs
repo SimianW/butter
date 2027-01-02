@@ -16,26 +16,29 @@ after(async () => {
   for (const f of deferred.reverse()) await f()?.catch?.(() => {});
 });
 
-test('Tab walks into the rail, through its ticks, and out to the page', { skip }, async () => {
-  const t = await rail.open();
-  const { page } = t;
-  await page.evaluate(() => {
-    const b = Object.assign(document.createElement('button'), { id: 'next' });
-    document.body.append(b);
-  });
-  await page.click('#composer');
-  const seen = [];
-  for (let k = 0; k < 14 && seen.at(-1) !== 'next'; k++) {
-    await page.keyboard.press('Tab');
+test(
+  'Tab walks into the rail, on the question being read, and out to the page',
+  { skip },
+  async () => {
+    const t = await rail.open();
+    const { page } = t;
+    await page.evaluate(() => {
+      const b = Object.assign(document.createElement('button'), { id: 'next' });
+      document.body.append(b);
+    });
+    await page.click('#composer');
+    const seen = [];
+    for (let k = 0; k < 14 && seen.at(-1) !== 'next'; k++) {
+      await page.keyboard.press('Tab');
+      await pause(60);
+      seen.push((await t.focused())?.label ?? (await t.state()).active);
+    }
+    assert.deepEqual(seen, [t.QUESTION(0), 'next']);
+    await page.keyboard.press('Shift+Tab');
     await pause(60);
-    seen.push((await t.focused())?.label ?? (await t.state()).active);
-  }
-  const ticks = Array.from({ length: 12 }, (_, i) => t.QUESTION(i));
-  assert.deepEqual(seen, [...ticks, 'next']);
-  await page.keyboard.press('Shift+Tab');
-  await pause(60);
-  assert.equal((await t.focused())?.label, ticks[11]);
-});
+    assert.equal((await t.focused())?.label, t.QUESTION(0));
+  },
+);
 
 test(
   'a press on the rail reaches the page’s own listeners, as an open menu needs',
@@ -170,7 +173,8 @@ test(
         if (!root || seen.has(root)) return;
         seen.add(root);
         root.addEventListener('transitionrun', (e) => {
-          if (e.target.className.split(' ')[0] === 'rail') globalThis.fades++;
+          if (e.target.className.split(' ')[0] === 'rail' && e.propertyName === 'opacity')
+            globalThis.fades++;
         });
       }).observe(document, { childList: true, subtree: true });
     });

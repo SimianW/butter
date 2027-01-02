@@ -33,7 +33,7 @@ test('the bookmarks row shows what is saved, then Clear, in both languages', asy
   // The saved line is a live region; Clear is a real button outside it.
   assert.match(
     f.html(),
-    /<div class="d"><span role="status">12 saved, about 4 KB<\/span> <button type="button" class="lk" data-clear="ask" data-store="bookmarks">Clear<\/button><\/div>/,
+    /<div class="d"><span id="d-bookmarks" role="status">12 saved, about 4 KB<\/span> <button type="button" class="lk" data-clear="ask" data-store="bookmarks">Clear<\/button><\/div>/,
   );
   f.changed({ butter: { newValue: { ...inUse, lang: 'zh' } } }, 'local');
   await tick();
@@ -42,19 +42,32 @@ test('the bookmarks row shows what is saved, then Clear, in both languages', asy
 
 test('with nothing saved the row shows its description and no Clear', async () => {
   const g = await started(inUse, {});
-  assert.equal(descriptions(g.html()).bookmarks, 'Select text, mark the spot to jump back');
+  assert.equal(descriptions(g.html()).bookmarks, 'Select text to save a spot in an answer');
   assert.doesNotMatch(g.html(), /class="lk"/);
 });
 
-test('bookmarks saved show their count and Clear with Bookmarks, the rail or Butter off', async () => {
-  for (const butter of [
-    { opts: { bookmark: false } },
-    { opts: { rail: false } },
-    { enabled: false },
-  ]) {
+test('bookmarks saved show their count and Clear with Bookmarks or Butter off', async () => {
+  for (const butter of [{ opts: { bookmark: false } }, { enabled: false }]) {
     const f = await started(butter);
     assert.equal(descriptions(f.html()).bookmarks, '12 saved, about 4 KB [Clear]');
   }
+});
+
+test('with the rail off and Bookmarks on, the saved ones read hidden, not lost, with Clear', async () => {
+  const f = await started({ opts: { rail: false } });
+  assert.equal(descriptions(f.html()).bookmarks, '12 hidden while rail is off [Clear]');
+  f.changed({ butter: { newValue: { lang: 'zh', opts: { rail: false } } } }, 'local');
+  assert.equal(descriptions(f.html()).bookmarks, '12 个，导航条关闭时隐藏 [清除]');
+});
+
+test('while the rail is broken, Bookmarks that are on wait for it', async () => {
+  const f = await started();
+  f.changed({ butterFailures: { newValue: { rail: { rail: true } } } }, 'session');
+  assert.equal(descriptions(f.html()).bookmarks, 'Waiting for the question rail');
+  f.changed({ butter: { newValue: { lang: 'zh' } } }, 'local');
+  assert.equal(descriptions(f.html()).bookmarks, '等待问题导航条恢复');
+  f.changed({ butter: { newValue: { opts: { bookmark: false } } } }, 'local');
+  assert.equal(descriptions(f.html()).bookmarks, '12 saved, about 4 KB [Clear]');
 });
 
 test('with the rail off and Bookmarks on and nothing saved, the row says it needs the rail', async () => {
@@ -63,7 +76,7 @@ test('with the rail off and Bookmarks on and nothing saved, the row says it need
   f.changed({ butter: { newValue: { lang: 'zh', opts: { rail: false } } } }, 'local');
   assert.equal(descriptions(f.html()).bookmarks, '需要先打开问题导航条');
   f.changed({ butter: { newValue: { opts: {} } } }, 'local');
-  assert.equal(descriptions(f.html()).bookmarks, 'Select text, mark the spot to jump back');
+  assert.equal(descriptions(f.html()).bookmarks, 'Select text to save a spot in an answer');
 });
 
 test('usage that cannot be read says Unavailable', async () => {
@@ -90,7 +103,7 @@ test('Clear on bookmarks asks first with the count; Cancel puts the row back; th
   f.clear('bookmarks', 'ask');
   assert.deepEqual(ask(f.html(), 'bookmarks'), [
     'Clear 12 bookmarks?',
-    "This can't be undone.",
+    'From every chat. No undo.',
     'Clear',
     'Cancel',
   ]);
@@ -106,7 +119,7 @@ test('Clear on bookmarks asks first with the count; Cancel puts the row back; th
   assert.equal(clears[0].version, 1);
   assert.match(clears[0].requestId, /^[a-f0-9-]{36}$/);
   assert.equal(descriptions(f.html()).bookmarks, 'Cleared');
-  assert.match(f.html(), /<span role="status">Cleared<\/span>/);
+  assert.match(f.html(), /<span id="d-bookmarks" role="status">Cleared<\/span>/);
   assert.equal(f.timers.at(-1).ms, 2000);
 });
 
@@ -143,13 +156,13 @@ test('the bookmarks cleared token from another page refreshes the count', async 
   count = 0;
   f.changed({ butterBookmarksCleared: { newValue: 'token' } }, 'local');
   await tick();
-  assert.equal(descriptions(f.html()).bookmarks, 'Select text, mark the spot to jump back');
+  assert.equal(descriptions(f.html()).bookmarks, 'Select text to save a spot in an answer');
 });
 
 // Switching off the switch the row needs while its question is open (#171 review L2): with
-// bookmarks saved, the row with the rail off still shows what it holds and Clear (its saved line
-// ranks above "Needs the question rail"), so its question stays open and its Clear still clears.
-test('switching the question rail off while Bookmarks asks keeps the question: its saved line ranks first', async () => {
+// bookmarks saved, the row with the rail off still shows what it holds and Clear ("12 hidden while
+// rail is off"), so its question stays open and its Clear still clears.
+test('switching the question rail off while Bookmarks asks keeps the question', async () => {
   let held = saved['butter-bookmark-usage'];
   const f = await started(inUse, {
     ...saved,

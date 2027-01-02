@@ -32,9 +32,14 @@ test('the rail inset keeps overlay scrollbars clear and follows a gutter that co
   assert.equal(RailModel().inset(1200), 0, 'before a box');
 });
 
-test('the rail shows from one question in a wide enough chat; the three dots show for unloaded history', () => {
+test('the rail shows from two questions in a wide enough chat, or for one with a bookmark or unloaded history', () => {
+  assert.equal(rail({ count: 2 }).m.shows(false), true);
   const r = rail({ count: 1 });
-  assert.equal(r.m.shows(false), true, 'one question: a rail of one tick');
+  assert.equal(r.m.shows(false), false, 'one question: nowhere else to go');
+  r.marks({ q0: [false] });
+  assert.equal(r.m.shows(false), true, 'but a bookmark to go to');
+  r.marks({});
+  assert.equal(r.m.shows(false), false);
   assert.equal(rail({ count: 0 }).m.shows(false), false, 'no question: no rail');
   const e = rail({ count: 1, hasPrev: true });
   assert.equal(e.m.shows(false), true, 'one question and the three dots');
@@ -45,7 +50,7 @@ test('the rail shows from one question in a wide enough chat; the three dots sho
 });
 
 test('one question: one tick lit at the active scale, no three dots, the rail centred and 34 px high', () => {
-  const r = rail({ count: 1 });
+  const r = rail({ count: 1, marks: { q0: [false] } });
   const l = r.m.layout(1200),
     css = Object.fromEntries(l.css);
   assert.equal(l.bars.length, 1);
@@ -79,13 +84,13 @@ test('one question: one tick lit at the active scale, no three dots, the rail ce
 });
 
 test("one question's bookmark: its dot 4 px left of the single tick, on its row", () => {
-  const r = rail({ count: 1 });
+  const r = rail({ count: 1, marks: { q0: [false] } });
   r.kick(['q0']);
   r.settle();
-  const d = r.marks({ q0: [false] });
+  const d = r.decorate();
   assert.deepEqual(
-    d.dots.map((x) => [x.id, x.create, x.q, x.size, x.look]),
-    [['q0', true, 0, 4, 'solid']],
+    d.dots.map((x) => [x.id, x.q, x.size, x.look]),
+    [['q0', 0, 4, 'solid']],
   );
   assert.deepEqual(d.labels, ['Question 0 · Bookmark: B0']);
   // Right edge: the 21 px lit tick and the 4 px gap; centre: 10 px padding and half a pitch.
@@ -133,7 +138,7 @@ test('a chat opening shows its prediction at once: the latest tick lit without e
   r.m.page({ conv, before: null, hasPrev: false, items: questions(6) });
   const l = r.render();
   assert.deepEqual(l.bars.at(-1), ['scale(1.750, 1.000)', '1.000']);
-  assert.deepEqual(l.bars[0], ['scale(1.000, 1.000)', '0.280']);
+  assert.deepEqual(l.bars[0], ['scale(1.000, 1.000)', '0.400']);
 });
 
 test('the rail turned off between frames: the pending frame stops the wave, and it starts again on Back', () => {
@@ -192,7 +197,7 @@ test('the wave converges without overshoot, stays finite over long frames, and g
   const target = r.bars().map((_, i) => {
     const d = ((i - 30) * pitch) / 20,
       g = Math.exp((-d * d) / 2);
-    return [1 + 1.6 * g, 0.28 + 0.72 * g, 1 + 0.6 * g];
+    return [1 + 1.6 * g, i === 30 ? 1 : 0.4 + 0.35 * g, 1 + 0.6 * g];
   });
   let previous = r.bars();
   for (let i = 0; i < 100 && r.due(); i++) {
@@ -263,14 +268,14 @@ test('a bookmark dot keeps 4 px from its tick through every wave frame and stays
   );
 });
 
-test('close ticks shrink the dot; an all-stale dot too small for a ring is faint', () => {
-  const r = rail({ count: 120 });
-  const pitch = r.m.tickY(1) - r.m.tickY(0);
-  assert.ok(pitch < 6, `pitch ${pitch}`);
-  const [live, stale] = r.marks({ q2: [false], q5: [true] }).dots;
-  assert.ok(Math.abs(live.size - Math.max(2, pitch - 2)) < 1e-9);
-  assert.equal(live.look, 'solid');
-  assert.equal(stale.look, 'faint', 'solid at 45 % instead of a ring');
+test('however many questions there are, a dot is 4 px, with room for its ring, and clear of the next row’s', () => {
+  for (const count of [6, 97, 120, 1000]) {
+    const r = rail({ count });
+    assert.ok(r.m.tickY(1) - r.m.tickY(0) >= 6, `${count} questions`);
+    const [live, stale] = r.marks({ q2: [false], q5: [true] }).dots;
+    assert.deepEqual([live.size, live.look], [4, 'solid']);
+    assert.deepEqual([stale.size, stale.look], [4, 'hollow']);
+  }
 });
 
 test("earlier history's dot: 4 px, solid, 4 px left of the three dots on their row; still under the pointer", () => {
@@ -296,14 +301,14 @@ test("earlier history's dot: 4 px, solid, 4 px left of the three dots on their r
 
 test('names: a tick says what its question holds; the three dots append the earlier label', () => {
   const r = rail({ count: 3, hasPrev: true });
-  const hint = 'Earlier questions are not loaded yet. Click to load them.';
+  const hint = 'Go to the first question. Earlier ones load on the way.';
   let d = r.marks({ '-1': [false, false], q1: [false] });
   assert.equal(d.more, `${hint} · Earlier questions · 2 bookmarks: B0; B1`);
   assert.deepEqual(d.labels, ['Question 0', 'Question 1 · Bookmark: B0', 'Question 2']);
   d = r.marks({});
   assert.equal(d.more, hint);
   r.m.lang(true);
-  assert.equal(r.decorate().more, '更早的问题还没加载，点击加载');
+  assert.equal(r.decorate().more, '回到第一个问题，途中加载更早的内容');
 });
 
 test("a question's last bookmark deleted: its dot fades out; with the rail off it goes at once", () => {
@@ -419,10 +424,51 @@ test('at a fractional device pixel ratio every resting bar is drawn as thick as 
   const l = r.render();
   assert.deepEqual(l.nudges, [0, 0, 0, 0, 0]);
   assert.deepEqual(l.bars, [
-    ['scale(1.000, 1.000)', '0.280'],
-    ['scale(1.000, 1.000)', '0.280'],
+    ['scale(1.000, 1.000)', '0.400'],
+    ['scale(1.000, 1.000)', '0.400'],
     ['scale(1.750, 1.000)', '1.000'],
-    ['scale(1.000, 1.000)', '0.280'],
-    ['scale(1.000, 1.000)', '0.280'],
+    ['scale(1.000, 1.000)', '0.400'],
+    ['scale(1.000, 1.000)', '0.400'],
   ]);
+});
+
+test('the keyboard’s stop has the wave as the pointer would; with both, the pointer has it', () => {
+  const r = rail({ count: 9, hasPrev: true });
+  const under = (i) => (r.point(i), r.settle(), r.bars());
+  const three = under(3),
+    dots = under(EARLIER);
+  r.m.leave();
+  assert.equal(r.m.focusAt('q3'), true);
+  r.kick();
+  r.settle();
+  assert.deepEqual(r.bars(), three);
+  assert.equal(three[3][1], 1);
+  assert.ok(Math.max(...three.filter((_, j) => j !== 3).map(([, o]) => o)) < 0.75);
+  const six = under(6);
+  assert.deepEqual(six[6], [2.6, 1, 1.6], 'the pointer’s place wins');
+  assert.ok(six[3][1] < 0.75);
+  r.m.leave();
+  r.m.focusAt(EARLIER);
+  r.kick();
+  r.settle();
+  assert.deepEqual(r.bars(), dots);
+  r.m.focusAt('q3');
+  r.m.page({ conv, before: 'q0', hasPrev: true, items: questions(2, -2) });
+  r.render();
+  r.settle();
+  assert.equal(r.bars()[5][1], 1, 'it stays on its question');
+  r.m.focusAt(null);
+  r.kick();
+  r.settle();
+  assert.deepEqual(r.bars()[5], REST);
+});
+
+test('the current question is the lit one nearest the top of the view', () => {
+  const r = rail({ count: 6 });
+  assert.equal(r.m.current, -1);
+  r.kick(['q3', 'q2', 'q4']);
+  assert.equal(r.m.current, 2);
+  r.m.setActive('q5');
+  r.m.journey({ flying: true });
+  assert.equal(r.m.current, 5, 'a jump’s target, before it lands');
 });

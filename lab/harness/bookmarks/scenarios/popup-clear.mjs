@@ -30,8 +30,8 @@ export default {
       };
     });
     const switchOn = await p.evaluate(async () => (await chrome.storage.local.get('butter')).butter.opts?.bookmark === true);
-    check('Clear asks first, naming the count, with focus on the red Clear; the switch stays on',
-      asked.n === 'Clear 3 bookmarks?' && asked.d === "This can't be undone." && asked.focus === 'confirm' && switchOn,
+    check('Clear asks first, naming the count, with focus on Cancel; the switch stays on',
+      asked.n === 'Clear 3 bookmarks?' && asked.d === 'From every chat. No undo.' && asked.focus === 'cancel' && switchOn,
       { asked, switchOn });
     await p.locator('[data-store="bookmarks"][data-clear="cancel"]').click();
     const cancelled = await p.evaluate(() => ({ asking: !!document.querySelector('.row.ask'), focus: document.activeElement?.className }));
@@ -44,7 +44,7 @@ export default {
     const at = Date.now();
     const left = await stored();
     check('the red Clear empties the store for every account', left.length === 0, { left: left.length });
-    await p.waitForFunction(() => document.querySelector('label[for="sw-bookmarks"] .d')?.textContent === 'Select text, mark the spot to jump back', null, { timeout: 4000 });
+    await p.waitForFunction(() => document.querySelector('label[for="sw-bookmarks"] .d')?.textContent === 'Select text to save a spot in an answer', null, { timeout: 4000 });
     const shown = Date.now() - at;
     check('"Cleared" shows for about 2 s, then the description', shown >= 1700 && shown <= 3200, { shown });
 

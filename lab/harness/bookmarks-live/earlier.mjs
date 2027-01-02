@@ -65,7 +65,7 @@ export function liveEarlier({ page, record }) {
         correctAccessibleName: card.getAttribute('aria-label') === expected,
         rows: root.querySelectorAll('.bmc .go, .bmc .one').length,
         staleRows: root.querySelectorAll('.bmc .it.stale, .bmc.stale, .bmc .why').length,
-        singleExplanation: root.querySelector('.bmc .warn')?.textContent === "This question isn't loaded yet. Clicking loads earlier messages first.",
+        singleExplanation: root.querySelector('.bmc .warn')?.textContent === "Click the dots to go to the first question. Earlier ones load on the way.",
       };
     }, count);
     await record.check(

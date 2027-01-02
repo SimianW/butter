@@ -76,13 +76,19 @@ test(
   { skip },
   async () => {
     const t = await open();
-    // Escape hands the pointer back at once, under the press.
-    const across = async (from, to, stall = 0) => {
+    // The jump ends at once, under the press, and the pointer is handed back: by Escape, which also puts a card
+    // away, or as the reader touches the chat.
+    const escape = () => t.page.keyboard.press('Escape'),
+      touch = () =>
+        t.page.evaluate(() =>
+          document.querySelector('.thread-scroll-container').dispatchEvent(new Event('touchstart')),
+        );
+    const across = async (from, to, { stall = 0, end = escape } = {}) => {
       const free = stall ? t.view.evaluate(spin, stall) : null;
       if (free) await pause(40);
       t.down(from);
       await pause(50);
-      await t.page.keyboard.press('Escape');
+      await end();
       await pause(120);
       assert.equal(await t.owner(), 'page');
       if (to !== from) t.mouse('mouseMoved', to.x, to.y, { button: 'left', buttons: 1 });
@@ -93,7 +99,7 @@ test(
     for (const stall of [0, 400]) {
       const before = await t.clicks();
       await t.jumping(9, 3);
-      await across(t.ticks[3], t.ticks[3], stall);
+      await across(t.ticks[3], t.ticks[3], { stall });
       assert.deepEqual([await t.at(3), await t.clicks()], [true, before + 2], `stall ${stall}`);
     }
     await t.jumping(9, 3);
@@ -102,13 +108,16 @@ test(
 
     const row = await overRow(t, false);
     await across(row, row);
-    assert.ok(Math.abs((await t.block(6, 2)).fromTop - 64) < 8, 'the row’s bookmark');
+    const landed = async () => Math.abs((await t.block(6, 2)).fromTop - 64) < 8;
+    assert.equal(await landed(), false, 'Escape took the card away from under the press');
+    await across(await overRow(t, false), row, { end: touch });
+    assert.ok(await landed(), 'the row’s bookmark');
     assert.deepEqual(await gone(t), []);
 
     const x = await overRow(t, true);
-    await across(x, { x: x.x, y: x.y + 40 });
+    await across(x, { x: x.x, y: x.y + 50 }, { end: touch });
     assert.deepEqual(await gone(t), [], 'let go on another row');
-    await across(await overRow(t, true), x);
+    await across(await overRow(t, true), x, { end: touch });
     assert.deepEqual(await gone(t), [1], 'the pressed row, and no other');
   },
 );

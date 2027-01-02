@@ -79,6 +79,16 @@ Butter's main switch off: every feature stops, though the fetch wrapper stays in
 _Avoid_: disabled
 _Where_: `popup/popup.js`
 
+**Partly working**:
+The popup's master state (`partial`) in a connected chat where a switched-on feature has failed. Smoother
+streaming never counts, as it is best effort. Only the working state drips.
+_Where_: `shared/status.js` (`masterState`, `brokenGroups`), `popup/popup.js`
+
+**Shortcuts strip**:
+The popup's line with Butter's keys as Chrome has them, above the footer; hidden while a row is faulted or
+where it does not fit.
+_Where_: `popup/popup.js`
+
 **Storage row**:
 A popup row whose second line says what a store holds, then its Clear: Bookmarks ("12 saved, about
 7 KB"), on the main page.
@@ -156,7 +166,7 @@ _Where_: `rail/owner.js`, `rail/pointer.js`
 What the rail shows, worked out with no DOM, timers or frames: the conversation's questions and each
 tick's identity, the rail's geometry, the hover wave, which ticks are lit, the card and the dots.
 _Avoid_: rail state, view model
-_Where_: `rail/model.js`, `rail/conversations.js`, `rail/wave.js`, `rail/grid.js`
+_Where_: `rail/model.js`, `rail/conversations.js`, `rail/wave.js`, `rail/grid.js`, `rail/window.js`, `rail/card-state.js`
 
 **Turn tracker**:
 What the rail knows of ChatGPT's turns on the page: the visible scroller (following a hidden chat
@@ -172,9 +182,17 @@ under the pointer.
 _Avoid_: bar, mark
 _Where_: `rail/model.js`, `rail/view.js`
 
+**Window** (of the rail):
+The part of a long rail's ticks that shows, once more than fit at 6 px apart. It follows the lit ticks, and the
+wheel and the keyboard move it; the page's view says where it goes and the rail frame's shows the same. An end
+that hides ticks fades, and a count there says how many.
+_Avoid_: viewport, scroller (the chat's)
+_Where_: `rail/window.js`, `rail/keys.js`, `rail/pointer.js`
+
 **Hover wave**:
-The ticks around the pointer swelling and easing back, each tick's progress kept with its question
-and stepped frame by frame; frames run only while some tick still moves.
+The ticks around the pointer, or around the stop with the keyboard's ring, swelling and easing back,
+each tick's progress kept with its question and stepped frame by frame; frames run only while some
+tick or the window still moves.
 _Avoid_: animation
 _Where_: `rail/wave.js`, `rail/model.js`
 
@@ -194,7 +212,12 @@ _Where_: `rail/model.js`, `rail/view.js`
 The panel a tick or the three dots shows on hover or focus: the question's meta line and text, plus
 a row per bookmark when it holds any.
 _Avoid_: tooltip, popover
-_Where_: `rail/model.js`, `rail/card.js`
+_Where_: `rail/card-state.js`, `rail/card.js`
+
+**Stop**:
+What the pointer or the keyboard can be on in the rail: a tick or the three dots. The whole rail is one Tab
+stop, which comes to the current question: the lit one nearest the top of the view.
+_Where_: `rail/keys.js`, `rail/card-state.js`
 
 **Lit band**:
 The reading region between the header and the composer; the questions showing in it get lit

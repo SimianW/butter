@@ -1,6 +1,6 @@
 // The card with bookmark rows is the page's own, as in a rail without frames, with the real extension in Chromium
 // (test/helpers/rail-frame-page.mjs): the same gestures with no jump, during one and across its end, by mouse and
-// by key. What each leaves is what the build before the frames left (MAIN, main at 457912b); EXTENSION=<dir>
+// by key. What each leaves is what the build before the frames left (MAIN, main at 457912b, at the card's present size); EXTENSION=<dir>
 // runs them on another build, RECORD=1 prints the table.
 import assert from 'node:assert/strict';
 import { after, describe, test } from 'node:test';
@@ -30,7 +30,7 @@ const read = (at) => {
     `over ${no(its.find((it) => it.matches(':hover')))}`,
     `x of ${
       its
-        .filter((it) => getComputedStyle(it.querySelector('.x')).display !== 'none')
+        .filter((it) => getComputedStyle(it.querySelector('.x')).opacity === '1')
         .map(no)
         .join('') || '-'
     }`,

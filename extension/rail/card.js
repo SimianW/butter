@@ -35,7 +35,6 @@
     // the three dots' bookmarks (`wait`, its key), its row shows a spinner where its × was.
     const fillRows = ({ id, card: c, wait }) => {
       const rows = c.single ? null : make('div', 'rows');
-      rows?.style.setProperty('--rows', c.visible);
       const its = c.rows.map((b) => {
         const it = make('div', c.single ? 'it solo' : 'it'),
           g = make('button', 'go'),
@@ -67,7 +66,10 @@
         ...(rows ? [rows] : its),
         ...(c.warn ? [make('div', 'warn', c.warn)] : []),
       );
+      tabs(false);
     };
+    // Tab goes through the card's buttons only once the focus is in it, by ArrowLeft: the whole rail is one stop.
+    const tabs = (on) => bmc.querySelectorAll('.go, .x').forEach((b) => (b.tabIndex = on ? 0 : -1));
     // A tick's card when its question holds bookmarks (#70): the question's text, then its bookmarks.
     const fillQuestion = (f) => {
       text.textContent = f.text;
@@ -83,11 +85,12 @@
       card.setAttribute('aria-label', f.group);
       fillRows(f);
     };
-    // The centre of a tick's card at `cy`, moved so that its top is on a whole pixel: its text and
-    // dots then draw as crisply as the page's.
-    const whole = (cy) => {
-      const h = parseFloat(getComputedStyle(card).height);
-      return Math.round(cy - h / 2) + h / 2;
+    // Centres the filled card on `cy`, between `top` and `bottom`, with its top on a whole pixel: its text
+    // and dots then draw as crisply as the page's. Reads the layout, so only for a card that changed.
+    const put = ({ cy, top, bottom }) => {
+      const h = parseFloat(getComputedStyle(card).height),
+        y = Math.max(top, Math.min(bottom - h, cy - h / 2));
+      cardPos.style.setProperty('--cy', `${Math.round(y) + h / 2}px`);
     };
     const focused = () => card.contains(host.shadowRoot.activeElement);
 
@@ -100,8 +103,8 @@
     };
     const plain = (c) => ({
       ...(c.earlier ? { meta: '', metaHidden: true, text: model.text.more } : c),
-      ...{ inert: true, instant: c.instant, cy: c.cy },
-      ...{ qb: false, bare: false, question: null, whole: false },
+      ...{ inert: true, instant: c.instant, cy: c.cy, top: c.top, bottom: c.bottom },
+      ...{ qb: false, bare: false, question: null },
     });
     const draw = (c) => {
       card.inert = c.inert;
@@ -112,9 +115,7 @@
       card.classList.toggle('bare', c.bare);
       if (c.earlier) {
         fillEarlier(c.earlier);
-        let cy = c.cy;
-        if (c.clamp != null) cy = Math.max(cy, c.clamp + card.offsetHeight / 2);
-        cardPos.style.setProperty('--cy', `${whole(cy)}px`);
+        put(c);
         card.classList.add('show');
         return;
       }
@@ -124,7 +125,7 @@
       meta.hidden = c.metaHidden;
       text.textContent = c.text;
       if (c.question) fillQuestion(c.question);
-      cardPos.style.setProperty('--cy', `${c.whole ? whole(c.cy) : c.cy}px`);
+      put(c);
       card.classList.add('show');
     };
 
@@ -150,7 +151,9 @@
       overCard = false;
       if (!model.pointing) leaveSoon();
     });
+    card.addEventListener('focusin', () => tabs(true));
     card.addEventListener('focusout', (e) => {
+      if (!card.contains(e.relatedTarget)) tabs(false);
       if (!card.contains(e.relatedTarget) && !rail.contains(e.relatedTarget) && !model.pointing)
         leaveSoon();
     });
@@ -168,8 +171,17 @@
       else e.target.closest('.it')?.querySelector('.x')?.click();
     });
 
-    return {
+    // Fills the card that shows anew.
+    const again = () => {
+      const i = model.unshow();
+      if (i !== -2) show(i);
+    };
+
+    const api = {
       show,
+      again,
+      // The card's stop has moved.
+      follow: () => (model.shownBm ? api.refill() : again()),
       // The keyboard enters the card of index `i`: its first row takes focus.
       enter(i) {
         show(i);
@@ -193,10 +205,8 @@
           return;
         }
         if (r.earlier) fillEarlier(r.earlier);
-        else {
-          fillQuestion(r.question);
-          cardPos.style.setProperty('--cy', `${whole(r.cy)}px`);
-        }
+        else fillQuestion(r.question);
+        put(r);
         if (inCard) bmc.querySelectorAll('.go')[r.row]?.focus();
         view.shown?.();
       },
@@ -210,15 +220,16 @@
       // while a bookmark card stays: the grace starts.
       stay: () => clearTimeout(leaveTimer),
       leave: leaveSoon,
-      // The page's keydown (capture): Escape puts the dots' card away, also while the pointer holds
-      // it; any loading goes on.
+      // The page's keydown (capture): Escape puts the card away, also while the pointer holds it, and
+      // goes on to the page; so does any loading.
       escape(e) {
-        if (e.key !== 'Escape' || !model.shownBm || model.shown !== EARLIER) return;
+        if (e.key !== 'Escape' || model.shown === -2) return;
         if (focused()) return; // the card's own keys handle it
         show(-2);
         model.hold(true);
       },
     };
+    return api;
   }
   globalThis.ButterRailCard = ButterRailCard;
   if (typeof module !== 'undefined') module.exports = ButterRailCard;

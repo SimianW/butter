@@ -1,5 +1,5 @@
 // Earlier history's card for several bookmarks (#72): oldest first, each row starting with the dot,
-// 280 px; a row's click turns its × into a spinner and lands after two pages, the loaded bookmarks
+// 320 px; a row's click turns its × into a spinner and lands after two pages, the loaded bookmarks
 // moving to their ticks while the rest stay on the three dots; × deletes one; Escape while loading
 // puts the card away but the loading goes on and lands.
 import { earlier, HINT, LATEST, LIST, scene } from '../earlier.mjs';
@@ -17,9 +17,9 @@ export default {
     // (c) The list, a row's click, and what is left on the three dots afterwards.
     s = await openEarlier('light', 2);
     s = await hoverDots();
-    check('earlier: several: "Earlier questions · 4 bookmarks", oldest first, each row starting with the dot, 280 px',
-      s.card.shown && s.card.meta === 'Earlier questions · 4 bookmarks' && s.card.flags === 0 && s.card.rows.every((r) => r.dot && r.lines === 1) &&
-        Math.abs(s.card.w - 280) < 0.5 && JSON.stringify(s.card.rows.map((r) => r.text)) === JSON.stringify(LIST.map((b) => b.excerpt)) &&
+    check('earlier: several: "Earlier questions · 4 bookmarks", oldest first, each row starting with the dot, 320 px',
+      s.card.shown && s.card.meta === 'Earlier questions · 4 bookmarks' && s.card.flags === 0 && s.card.rows.every((r) => r.dot && r.lines <= 2) &&
+        Math.abs(s.card.w - 320) < 0.5 && JSON.stringify(s.card.rows.map((r) => r.text)) === JSON.stringify(LIST.map((b) => b.excerpt)) &&
         s.moreLabel === `${HINT} · Earlier questions · 4 bookmarks: ${LIST.map((b) => b.excerpt).join('; ')}`, { card: s.card, label: s.moreLabel });
     await page.mouse.move(s.card.rows[0].x, s.card.rows[0].y, { steps: 10 });
     await page.mouse.move(s.card.rows[3].x, s.card.rows[3].y, { steps: 4 });

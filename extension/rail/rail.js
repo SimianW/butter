@@ -325,6 +325,7 @@
         if (conv !== model.conv) return;
         model.setMarks(revision, groups);
         marksSent++;
+        if (shown() !== shows) changed(); // one question's rail is there for its bookmarks
         link.publish();
       },
     };
@@ -337,6 +338,7 @@
     frames?.jump(model.flying);
   };
 
+  const shown = () => !turns.covered && model.shows(railOff());
   let renderQueued = false,
     rendered = null; // the items revision of the last render
   const changed = () => {
@@ -354,7 +356,7 @@
     // clears what bookmarks/content.js last sent, so coming Back sends its marks again.
     if (!chat)
       globalThis.ButterBookmarkPage?.sync(model.conv, model.items, !model.hasPrev, model.rev);
-    shows = !turns.covered && model.shows(railOff());
+    shows = shown();
     if (!shows) {
       if (trip?.active) cancelJump('off'); // its layers go with the rail: the chat must show
       host?.removeAttribute('data-on');

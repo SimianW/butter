@@ -192,6 +192,8 @@ export function setup({
     select: (selector) => (drain(), pageHost.shadowRoot.querySelector(selector)),
     ticks: () => inPage.select('.ticks').children,
   };
+  // In the template the stops are in the rail; the fake DOM finds each part by itself.
+  if (pageHost) inPage.select('.rail').append(inPage.select('.more'), inPage.select('.ticks'));
   // The pointer over the rail at (x, y) in the page (`enter`, `move`, `leave`, `click`): on the page's own
   // rail, which has it but during a jump.
   const point = (type, x = 5, y = 0) =>
@@ -211,7 +213,7 @@ export function setup({
       const bar = tick.firstChild;
       const match = /^scale\(([^,]+), ([^)]+)\)$/.exec(bar.style.transform ?? 'scale(1, 1)');
       assert.ok(match, `invalid transform: ${bar.style.transform}`);
-      const values = [Number(match[1]), Number(bar.style.opacity ?? 0.28), Number(match[2])];
+      const values = [Number(match[1]), Number(bar.style.opacity ?? 0.4), Number(match[2])];
       assert.ok(values.every(Number.isFinite), `non-finite geometry: ${values}`);
       return values;
     });
@@ -248,8 +250,8 @@ export function setup({
   // The rail's bookmark dots: per question index, where its right edge sits left of the ticks'
   // right end, its centre below the rail's top, its diameter, and its look.
   const dots = () =>
-    select('.marks')
-      .children.filter((el) => el.className.startsWith('bdot'))
+    [...select('.rail').children, ...select('.marks').children]
+      .filter((el) => el.className?.startsWith('bdot'))
       .map((el) => {
         const [x, y] = el.style.translate.split(' ').map(parseFloat),
           d = parseFloat(el.style.width);
@@ -260,7 +262,6 @@ export function setup({
           d,
           hidden: el.getAttribute('aria-hidden'),
           stale: el.classList.contains('stale'),
-          faint: el.classList.contains('faint'),
         };
       });
   // ChatGPT opens a side chat beside the chat, `left` to `right` px, with a turn mounted per key.

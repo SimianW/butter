@@ -70,21 +70,15 @@ test('several bookmarks: "Question n of t · k bookmarks", rows in answer order'
   );
 });
 
-test('the list shows five rows and scrolls for the rest; every row stays listed', () => {
-  for (const [k, visible] of [
-    [2, 2],
-    [5, 5],
-    [6, 5],
-  ]) {
-    const c = B.card(six.slice(0, k), { n: 1, total: 1 });
-    assert.equal(c.rows.length, k);
-    assert.equal(c.visible, visible);
-  }
+test('every bookmark is listed, however many', () => {
+  for (const k of [2, 5, 6])
+    assert.equal(B.card(six.slice(0, k), { n: 1, total: 1 }).rows.length, k);
 });
 
 test('while earlier questions are not loaded, the meta line counts back from the latest', () => {
   assert.equal(B.card(six.slice(0, 1), { back: 1 }).meta, 'Bookmark · latest question');
-  assert.equal(B.card(six.slice(0, 2), { back: 3 }).meta, '3 questions back · 2 bookmarks');
+  assert.equal(B.card(six.slice(0, 1), { back: 2 }).meta, 'Bookmark · 1 question back');
+  assert.equal(B.card(six.slice(0, 2), { back: 3 }).meta, '2 questions back · 2 bookmarks');
 });
 
 test('Chinese meta lines and names', () => {
@@ -98,11 +92,12 @@ test('Chinese meta lines and names', () => {
 });
 
 // Earlier history (#51 addendum): bookmarks whose question isn't loaded yet, on the dots.
-test('one earlier bookmark: "Bookmark · earlier question", its excerpt and a footer on what a click does', () => {
+const DOTS = 'Click the dots to go to the first question. Earlier ones load on the way.';
+test('one earlier bookmark: "Bookmark · earlier question", its excerpt and a footer on what the dots do', () => {
   const c = B.card(six.slice(0, 1), { earlier: true });
   assert.equal(c.single, true);
   assert.equal(c.meta, 'Bookmark · earlier question');
-  assert.equal(c.warn, "This question isn't loaded yet. Clicking loads earlier messages first.");
+  assert.equal(c.warn, DOTS);
   assert.equal(c.stale, false);
   assert.equal(c.wait, 'Loading earlier questions…');
   assert.equal(
@@ -111,19 +106,19 @@ test('one earlier bookmark: "Bookmark · earlier question", its excerpt and a fo
   );
 });
 
-test('several earlier bookmarks: "Earlier questions · k bookmarks", no footer', () => {
+test('several earlier bookmarks: "Earlier questions · k bookmarks", the same footer', () => {
   const c = B.card(six.slice(0, 4), { earlier: true });
   assert.equal(c.single, false);
   assert.equal(c.meta, 'Earlier questions · 4 bookmarks');
-  assert.equal(c.warn, null);
-  assert.equal(c.visible, 4);
+  assert.equal(c.warn, DOTS);
+  assert.equal(c.rows.length, 4);
   assert.ok(c.label.startsWith('Earlier questions · 4 bookmarks: If estimated rows'));
 });
 
 test('earlier bookmarks in Chinese', () => {
   const one = B.card(six.slice(0, 1), { earlier: true }, true);
   assert.equal(one.meta, '书签 · 更早的问题');
-  assert.equal(one.warn, '这个问题还没加载。点击会先加载更早的消息。');
+  assert.equal(one.warn, '点击三个点回到第一个问题，途中加载更早的内容。');
   assert.equal(one.wait, '正在加载更早的问题…');
   assert.equal(
     one.label,
@@ -136,7 +131,7 @@ test('earlier bookmarks in Chinese', () => {
 
 // The three dots (#72) keep their name and append the earlier-history label when they hold
 // bookmarks.
-const HINT = 'Earlier questions are not loaded yet. Click to load them.';
+const HINT = 'Go to the first question. Earlier ones load on the way.';
 test("the three dots' name: their hint, then the earlier bookmarks' meta line and text", () => {
   assert.equal(B.moreLabel(HINT), HINT);
   assert.equal(B.moreLabel(HINT, []), HINT);
@@ -151,7 +146,7 @@ test("the three dots' name: their hint, then the earlier bookmarks' meta line an
 });
 
 test("the three dots' name in Chinese", () => {
-  const hint = '更早的问题还没加载，点击加载';
+  const hint = '回到第一个问题，途中加载更早的内容';
   assert.equal(B.moreLabel(hint, [], true), hint);
   assert.equal(
     B.moreLabel(hint, six.slice(0, 1), true),
@@ -184,7 +179,6 @@ test('a tick whose question holds several bookmarks: the question, then its rows
       'A partial index on the rare statuses stays small',
     ],
   );
-  assert.equal(c.visible, 5);
   assert.equal(c.warn, null);
   assert.equal(c.group, 'Question 7 of 12 · 6 bookmarks');
 });
@@ -218,7 +212,7 @@ test("one stale bookmark: the card ends with the footer about the paragraph that
   );
 });
 
-test('several with a stale one: the stale row keeps its place and the card has no footer', () => {
+test('several with a stale one: the stale row keeps its place; the footer says where changed ones go', () => {
   const rows = [mark(0, 'live one'), mark(3, 'changed one', { stale: true }), mark(5, 'live two')];
   const c = B.questionCard(Q7, rows, { n: 7, total: 12 });
   assert.deepEqual(
@@ -230,7 +224,7 @@ test('several with a stale one: the stale row keeps its place and the card has n
     ],
   );
   assert.equal(c.tag, 'answer changed');
-  assert.equal(c.warn, null);
+  assert.equal(c.warn, 'Changed ones open the question instead.');
   assert.equal(c.group, 'Question 7 of 12 · 3 bookmarks');
 });
 
@@ -261,6 +255,7 @@ test('Chinese: the merged card and the tick name', () => {
   const c = B.questionCard('为什么索引没用上？', rows, { n: 7, total: 12 }, true);
   assert.equal(c.group, '第 7 / 12 个问题 · 2 个书签');
   assert.equal(c.tag, '回答已变化');
+  assert.equal(c.warn, '已变化的书签会跳到问题开头。');
   const one = B.questionCard('为什么索引没用上？', [rows[1]], { n: 10, total: 12 }, true);
   assert.equal(one.group, '书签 · 回答已变化');
   assert.equal(one.warn, '找不到这一段了。点击会跳到第 10 个问题的开头。');

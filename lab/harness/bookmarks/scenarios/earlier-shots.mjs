@@ -19,8 +19,8 @@ export default {
     const { state, under, landed, openEarlier, hoverDots } = earlier(qa);
     let s, l;
     const strings = {
-      en: { one: 'Bookmark · earlier question', foot: "This question isn't loaded yet. Clicking loads earlier messages first.", many: 'Earlier questions · 4 bookmarks', wait: 'Loading earlier questions…' },
-      zh: { one: '书签 · 更早的问题', foot: '这个问题还没加载。点击会先加载更早的消息。', many: '更早的问题 · 4 个书签', wait: '正在加载更早的问题…' },
+      en: { one: 'Bookmark · earlier question', foot: "Click the dots to go to the first question. Earlier ones load on the way.", many: 'Earlier questions · 4 bookmarks', wait: 'Loading earlier questions…' },
+      zh: { one: '书签 · 更早的问题', foot: '点击三个点回到第一个问题，途中加载更早的内容。', many: '更早的问题 · 4 个书签', wait: '正在加载更早的问题…' },
     };
     const shoot = async (name) => {
       const vw = page.viewportSize().width,
