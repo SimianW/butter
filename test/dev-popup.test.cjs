@@ -164,8 +164,8 @@ test('without a dev renderer the slot renders nothing: no DEV tag, no dev card',
   await settle();
   const html = popup.html();
   assert.match(html, /<div class="word">Butter<\/div><a class="ver"/);
-  // The features card closes the popup's body, and the footer follows.
-  assert.match(html, /<\/label><\/div>\s*<div class="ft">/);
+  // The shortcuts strip closes the popup's body, and the footer follows.
+  assert.match(html, /data-shortcuts[^>]*>Set<\/button><\/div>\s*<div class="ft">/);
   assert.doesNotMatch(html, /devtag|card dev|DEV|Round 2/);
 });
 

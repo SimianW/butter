@@ -31,9 +31,6 @@
   --track: #e3dac3;
   --knob-shadow: rgb(0 0 0 / 0.22);
   --highlight: rgb(255 255 255 / 0.7);
-  /* The popup's one height: the normal popup (364 px) plus the dev build's 46 px card. A new row
-     must raise it. */
-  --popup-height: 410px;
   --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .09 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 :root.dark {
@@ -60,25 +57,16 @@
 * {
   box-sizing: border-box;
 }
-/* Chromium owns the square popup frame and caps its height at 600 px. A state that ever outgrows
-   --popup-height scrolls rather than clips. */
+/* Chromium owns the square popup frame, sizes it to the page and caps its height at 600 px. A state
+   that ever outgrows the cap scrolls rather than clips. */
 html {
   overflow-y: auto;
   scrollbar-width: none;
 }
-/* Every state is --popup-height tall, the blank one before settings load included: the cards follow
-   the header, and the free space falls above the footer, so the footer stays put across faults.
-   Nothing shrinks: a taller state (the dev build with a fault) runs past the box and scrolls. */
-.popup {
-  min-height: var(--popup-height);
-}
-.popup > div {
-  display: flex;
-  flex-direction: column;
-  height: var(--popup-height);
-}
-.popup > div > * {
-  flex-shrink: 0;
+/* Until the settings load the popup is blank, at its usual height, so it does not
+   open small and grow. */
+.popup:empty {
+  min-height: 400px;
 }
 html,
 body {
@@ -370,26 +358,26 @@ button {
   opacity: 0.6;
 }
 
-/* Butter's keys, in the free space above the footer. */
+/* Butter's keys, above the footer. Long key names, as in some languages, take a second line. */
 .keys {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  height: 36px;
+  gap: 6px 10px;
+  min-height: 36px;
   margin: 0 14px 0 18px;
   font-size: 12px;
   font-weight: 600;
   color: var(--ink-2);
   white-space: nowrap;
 }
-.keys[hidden] {
-  display: none;
-}
-.keys > * {
-  flex: none;
-}
 .keys .lk {
   margin: 0 0 0 auto;
+}
+.keys i {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--ink-3);
 }
 .keys kbd {
   padding: 1px 4px;
@@ -400,9 +388,8 @@ button {
   font-size: 11px;
 }
 
-/* Footer: links and the language switch, quiet, pinned to the popup's bottom. */
+/* Footer: links and the language switch, quiet. */
 .ft {
-  margin-top: auto;
   display: flex;
   align-items: center;
   gap: 14px;

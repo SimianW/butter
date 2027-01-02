@@ -43,7 +43,7 @@ test('the bookmarks row shows what is saved, then Clear, in both languages', asy
 test('with nothing saved the row shows its description and no Clear', async () => {
   const g = await started(inUse, {});
   assert.equal(descriptions(g.html()).bookmarks, 'Select text to save a spot in an answer');
-  assert.doesNotMatch(g.html(), /class="lk"/);
+  assert.doesNotMatch(g.html(), /data-clear/);
 });
 
 test('bookmarks saved show their count and Clear with Bookmarks or Butter off', async () => {

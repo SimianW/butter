@@ -29,7 +29,8 @@ test(
     const save = async () => {
       await t.scrollTo(4);
       await (await t.bookmark(4, 3)).click();
-      await pause(600);
+      for (let i = 0; i < 50 && !(await card()); i++) await pause(100);
+      await pause(300); // the card has stopped moving, so its button is where it says
       return card();
     };
 

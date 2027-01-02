@@ -85,8 +85,8 @@ streaming never counts, as it is best effort. Only the working state drips.
 _Where_: `shared/status.js` (`masterState`, `brokenGroups`), `popup/popup.js`
 
 **Shortcuts strip**:
-The popup's line with Butter's keys as Chrome has them, above the footer; hidden while a row is faulted or
-where it does not fit.
+The popup's line with Butter's keys as Chrome has them, above the footer. A command without a key
+says so.
 _Where_: `popup/popup.js`
 
 **Storage row**:

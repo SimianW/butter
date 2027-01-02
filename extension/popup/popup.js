@@ -37,6 +37,9 @@ const T = {
     keys: { bookmark: '加书签', 'new-chat': '新聊天' },
     change: '修改',
     changeKeys: '修改快捷键',
+    noKey: '未设置',
+    set: '设置',
+    setKeys: '设置快捷键',
     language: '语言',
     log: '更新日志',
     privacy: '隐私政策',
@@ -66,6 +69,9 @@ const T = {
     keys: { bookmark: 'Bookmark', 'new-chat': 'New chat' },
     change: 'Change',
     changeKeys: 'Change shortcuts',
+    noKey: 'not set',
+    set: 'Set',
+    setKeys: 'Set shortcuts',
     language: 'Language',
     log: 'Changelog',
     privacy: 'Privacy policy',
@@ -129,8 +135,6 @@ const theme = () => {
 };
 scheme.addEventListener('change', theme);
 theme();
-// The fallback font is wider, so whether the shortcuts strip fits is only known with Nunito.
-document.fonts.addEventListener('loadingdone', () => render());
 const repo = 'https://github.com/SimianW/butter';
 const switchButton = (key, on, name) =>
   `<button class="tg ${on ? 'on' : ''}" id="sw-${key}" role="switch" aria-checked="${on}" aria-label="${name}" aria-describedby="d-${key}" data-switch="${key}"></button>`;
@@ -201,23 +205,17 @@ function patch(old, next) {
   after.forEach((n, i) => (before[i] ? patch(before[i], n) : old.append(n.cloneNode(true))));
   before.slice(after.length).forEach((n) => n.remove());
 }
-// Butter's keys and the way to Chrome's page that sets them. Only commands with a key set; none,
-// no strip. `hidden` keeps its place in the markup, so patch() leaves the footer's nodes alone.
-function keysStrip(t, hidden) {
-  const keys = Object.entries(t.keys)
-    .filter(([command]) => shortcuts[command])
-    .map(([command, name]) => `<span>${name} <kbd>${shortcuts[command]}</kbd></span>`);
-  return keys.length
-    ? `<div class="keys"${hidden ? ' hidden' : ''}>${keys.join('')}<button type="button" class="lk" data-shortcuts aria-label="${t.changeKeys}">${t.change}</button></div>`
-    : '';
-}
-// The strip gives way when the popup's fixed height (the dev build's card) or its width (long key
-// names in some languages) has no room for it.
-function fitKeysStrip() {
-  const strip = root.querySelector('.keys');
-  if (!strip || strip.hidden) return;
-  const page = strip.parentElement;
-  strip.hidden = strip.scrollWidth > strip.clientWidth || page.scrollHeight > page.clientHeight;
+// Butter's keys and the way to Chrome's page that sets them. Chrome can leave a command without a key,
+// such as when another extension has it, so the strip shows then too and says so.
+function keysStrip(t) {
+  const keys = Object.entries(t.keys).map(
+    ([command, name]) =>
+      `<span>${name} ${shortcuts[command] ? `<kbd>${shortcuts[command]}</kbd>` : `<i>${t.noKey}</i>`}</span>`,
+  );
+  const [text, label] = Object.keys(t.keys).some((command) => shortcuts[command])
+    ? [t.change, t.changeKeys]
+    : [t.set, t.setKeys];
+  return `<div class="keys">${keys.join('')}<button type="button" class="lk" data-shortcuts aria-label="${label}">${text}</button></div>`;
 }
 function render() {
   if (!loaded) return;
@@ -257,13 +255,12 @@ function render() {
   const dev = globalThis.ButterDevPopup?.render(prefs.lang) || {};
   const html = `<div class="hd">${pat}<div class="word">Butter</div>${dev.tag || ''}<a class="ver" target="_blank" rel="noopener" href="${repo}/blob/main/CHANGELOG.md" title="${t.log}">${ButterPopup.versionLabel(chrome.runtime.getManifest().version_name)}</a></div>
     <label class="master ${state}" for="sw-master"><div class="t"><div class="k">${t.on}</div><div class="s" id="d-master" role="status">${t.st[state]}</div></div>${switchButton('master', prefs.enabled, t.on)}${drip}</label>
-    <div class="card${paused ? ' paused' : ''}">${groupKeys.map(row).join('')}</div>${keysStrip(t, broken.length > 0)}${dev.card || ''}
+    <div class="card${paused ? ' paused' : ''}">${groupKeys.map(row).join('')}</div>${keysStrip(t)}${dev.card || ''}
     <div class="ft"><a target="_blank" rel="noopener" href="${repo}">GitHub</a>${privacy}<div class="lang" role="group" aria-label="${t.language}"><button data-lang="zh" aria-pressed="${prefs.lang === 'zh'}" class="${prefs.lang === 'zh' ? 'on' : ''}">中文</button><button data-lang="en" aria-pressed="${prefs.lang === 'en'}" class="${prefs.lang === 'en' ? 'on' : ''}">EN</button></div></div>`;
   const template = document.createElement('template');
   template.innerHTML = `<div>${html}</div>`;
   if (root.firstElementChild) patch(root.firstElementChild, template.content.firstElementChild);
   else root.append(template.content);
-  fitKeysStrip();
 }
 const storeRequest = (request) =>
   ButterPopup.storeRequest((message) => chrome.runtime.sendMessage(message), request);
