@@ -1,9 +1,8 @@
-// Isolated world. The rail's look (`ButterRailStyle`): the CSS text of the rail's shadow root, with
-// the trip's fragment (`ButterRailTrip.CSS`) in it. A constant; rail/rail.js puts it in the
-// `<style>` it builds. Loads after rail/model.js (the rail's sizes) and rail/trip.js.
+// The rail's look (`ButterRailStyle`): the CSS text of the rail's shadow root, in the rail frame and in
+// the page. A constant; rail/view.js and rail/frames.js put it in the `<style>` they build. Loads after
+// rail/model.js (the rail's sizes).
 (() => {
   const { RAIL_W, BAR_H, PAD, MORE_H, REST } = globalThis.ButterRailModel || require('./model.js');
-  const ButterRailTrip = globalThis.ButterRailTrip || require('./trip.js');
   const CSS = `
     :host { all: initial; position: fixed; top: 0; right: 0; width: 0; height: 0; z-index: 20; display: block;
       color: #0d0d0d; font: 13px/1.45 ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -14,8 +13,8 @@
       --shadow: 0 10px 30px rgb(0 0 0 / .5), 0 1px 3px rgb(0 0 0 / .3);
       --hoverbg: rgb(255 255 255 / .08); --dot: #e3c766; }
     .rail { position: absolute; top: 0; right: 0; width: ${RAIL_W}px; box-sizing: border-box; padding: ${PAD}px 6px;
-      transform: translate(calc(-1 * var(--r)), var(--y)); opacity: 0; pointer-events: none; will-change: transform;
-      transition: opacity .3s; }
+      transform: translate(calc(-1 * var(--r)), var(--y)); opacity: 0; pointer-events: none; will-change: transform; }
+    :host([data-fades]) .rail { transition: opacity .3s; }
     :host([data-on]) .rail { opacity: 1; pointer-events: auto; }
     .pill { position: absolute; inset: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow);
       opacity: 0; transform: scaleX(.4); transform-origin: right center;
@@ -25,7 +24,7 @@
       width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .more { box-sizing: border-box; height: ${MORE_H}px; gap: 3px; padding-right: 2px; }
     .more i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .35; transition: opacity .2s; }
-    .more:hover i, .more:focus-visible i { opacity: 1; }
+    .more:hover i, .more.over i, .more.ring i, .more:focus-visible i { opacity: 1; }
     .more.busy i { animation: dots .7s ease-in-out infinite alternate; }
     .more.busy i:nth-child(2) { animation-delay: .15s; }
     .more.busy i:nth-child(3) { animation-delay: .3s; }
@@ -36,7 +35,9 @@
     @keyframes dots { from { opacity: 1; } to { opacity: .2; } }
     .bar { position: relative; width: 12px; height: ${BAR_H}px; border-radius: 2px; background: currentColor;
       opacity: ${REST.o}; transform-origin: right center; }
-    button:focus-visible { outline: 2px solid #10a37f; outline-offset: -1px; border-radius: 4px; }
+    button.ring, button:focus-visible { outline: 2px solid #10a37f; outline-offset: -1px; border-radius: 4px; }
+    .rail.pressed button:focus-visible { outline: none; }
+    .rail.pressed .more:not(:hover, .over):focus-visible i { opacity: .35; }
     .marks { position: absolute; inset: 0; pointer-events: none; }
     .bdot { position: absolute; top: 0; right: 6px; border-radius: 50%; background: var(--dot); pointer-events: none; }
     .bdot.stale { background: transparent; box-shadow: inset 0 0 0 1px var(--dot); }
@@ -89,8 +90,7 @@
     @keyframes spin { to { transform: rotate(1turn); } }
     .text { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
       white-space: pre-wrap; overflow-wrap: anywhere; }
-    ${ButterRailTrip.CSS}
-    @media (prefers-reduced-motion: reduce) { .rail, .pill, .cardpos, .card { transition: none; } .wspin, .tick.busy .bar, .more.busy i, .bdot.new { animation: none; }
+    @media (prefers-reduced-motion: reduce) { :host([data-fades]) .rail, .pill, .cardpos, .card { transition: none; } .wspin, .tick.busy .bar, .more.busy i, .bdot.new { animation: none; }
       .bdot.gone { transition: none; } }`;
   globalThis.ButterRailStyle = CSS;
   if (typeof module !== 'undefined') module.exports = CSS;

@@ -6,6 +6,7 @@
 // its rows, so the card can be compared with the mockup's panels (BUTTER_BOOKMARKS_DOT_MOCKUP).
 import { row as stored } from '../fixture.mjs';
 import { panels } from '../mockup.mjs';
+import { railEval } from '../../driver/rail.mjs';
 
 const Q7 = 'Why does Postgres ignore my index on orders.status?',
   TARGET =
@@ -48,7 +49,7 @@ export default {
     const { page, check, open, stored, block, dotCount, tickCard, toTop, hoverTick, ontoRow, questionTop, focused } = qa;
     const marked = () => dotCount(3);
     const tickName = (turn) =>
-      page.evaluate((turn) => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.tick')[turn].getAttribute('aria-label'), turn);
+      railEval(page, (turn) => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.tick')[turn].getAttribute('aria-label'), turn);
     const mockup = panels(qa),
       shoot = (panel) => mockup.card(panel);
     const LIGHT_DOT = 'rgb(211, 158, 16)',
@@ -161,7 +162,8 @@ export default {
     for (let k = 0; k < 30; k++) {
       f = await focused();
       if (f?.cls.startsWith('tick') && f.label.startsWith(Q7)) break;
-      await page.keyboard.press('ArrowDown');
+      // Tab may come in at any tick: with a frame the page has not had the click in the card.
+      await page.keyboard.press(parseInt(f?.label?.match(/question (\d+)/)?.[1] ?? 0, 10) > 7 ? 'ArrowUp' : 'ArrowDown');
     }
     await page.waitForTimeout(250);
     c = await tickCard();

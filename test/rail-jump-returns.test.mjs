@@ -61,14 +61,14 @@ async function clickSecondQuestion({ warm, renderAfterMs = Infinity }) {
     },
   });
   assert.equal(nav.turns[1].isConnected, false, 'the clicked question starts unmounted');
-  nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[1] });
+  nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[1] });
   let releasedAfterMs = null;
   for (let i = 0; i < 800; i++) {
     if (i * 16 >= renderAfterMs) rendered = true;
     nav.runTimers();
     nav.frame();
     await new Promise((resolve) => setImmediate(resolve));
-    if (releasedAfterMs == null && nav.select('.warp').style.visibility === 'hidden')
+    if (releasedAfterMs == null && !nav.ticks()[1].classList.contains('busy'))
       releasedAfterMs = (i + 1) * 16;
   }
   const target = nav.turns[1];

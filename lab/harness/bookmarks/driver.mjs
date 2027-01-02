@@ -8,6 +8,7 @@ import path from 'node:path';
 import { butterDriver } from '../driver/butter.mjs';
 import { headed, repo } from '../runner/chromium.mjs';
 import { answer, question, PARAS } from './fixture.mjs';
+import { afterClip, cardEval, railEval, railFocus, railShown, railWait } from '../driver/rail.mjs';
 
 // Presses `chord` as real X input (xtest-keys.py). The X pointer stays on the tab strip (screen y
 // 20, above the page): over the page, its own moves would compete with the harness's hover.
@@ -18,8 +19,9 @@ export const xkeys = (chord) =>
 export function driver({ page, worker, shots }) {
   // The rail: its ticks (each bar's box and its tick's name) and the bookmark dots beside them (#71),
   // also the one beside the earlier-history dots (#72).
-  const rail = () =>
-    page.evaluate(() => {
+  const rail = async () => ({ ...(await railNow()), visible: await railShown(page) });
+  const railNow = () =>
+    railEval(page, () => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot;
       const center = (el) => {
         const r = el.getBoundingClientRect();
@@ -42,7 +44,6 @@ export function driver({ page, worker, shots }) {
             tabIndex: el.tabIndex,
           };
         }),
-        visible: getComputedStyle(document.querySelector('chatgpt-butter-nav')).display !== 'none',
       };
     });
   // Question `turn`'s dot: on its tick's row, its right edge 4 px left of the tick's left end.
@@ -52,20 +53,20 @@ export function driver({ page, worker, shots }) {
   };
   // Waits for `n` bookmark dots on the rail (fading ones not counted).
   const dotCount = (n, timeout = 5000) =>
-    page.waitForFunction((n) => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot:not(.gone)').length === n, n, { timeout });
+    railWait(page, (n) => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot:not(.gone)').length === n, n, { timeout });
   // The card open on the rail, as the tick's card shows a question's bookmarks (#70): its name, role,
   // meta line and question, rows (`why` and `tag`: the row's "answer changed"), footer, the row box
   // and the focused element.
-  const tickCard = () =>
-    page.evaluate(() => {
+  const tickCard = async () => ({ ...(await cardNow()), active: await focused() });
+  const cardNow = () =>
+    cardEval(page, () => {
       const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
         c = root.querySelector('.card'),
         s = getComputedStyle(c),
         r = c.getBoundingClientRect(),
         text = c.querySelector(':scope > .text'),
         meta = c.querySelector(':scope > .meta'),
-        box = root.querySelector('.bmc .rows'),
-        a = root.activeElement;
+        box = root.querySelector('.bmc .rows');
       const rect = (el) => {
         const q = el.getBoundingClientRect();
         return { x: q.left + q.width / 2, y: q.top + q.height / 2, w: q.width, h: q.height };
@@ -106,7 +107,6 @@ export function driver({ page, worker, shots }) {
         warn: root.querySelector('.bmc .warn')?.textContent ?? null,
         box: box && { client: box.clientHeight, scroll: box.scrollHeight },
         rect: { x: r.left, y: r.top, w: r.width, h: r.height },
-        active: a ? { cls: a.className, label: a.getAttribute('aria-label'), text: a.textContent } : null,
       };
     });
   // The tick's card as a stale bookmark shows it: `stale` when its single row is, `one` that row's
@@ -141,21 +141,19 @@ export function driver({ page, worker, shots }) {
   };
   // The rail's element that has focus: its class, name and text.
   const focused = () =>
-    page.evaluate(() => {
-      const a = document.querySelector('chatgpt-butter-nav')?.shadowRoot.activeElement;
-      return a ? { cls: a.className, label: a.getAttribute('aria-label'), text: a.textContent } : null;
-    });
+    railFocus(page, (a) => ({ cls: a.className, label: a.getAttribute('aria-label'), text: a.textContent }));
   // Every bookmark dot in the rail's layer, fading ones too.
-  const allDots = () => page.evaluate(() => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot').length);
+  const allDots = () => railEval(page, () => document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot').length);
   // The tick's card and the rail beside it, shot as `<shots>/<name>.png`.
   const shootCard = async (name) => {
     const c = await tickCard(),
       r = await rail();
     const y = Math.max(0, Math.min(c.rect.y, r.ticks[0].y) - 30);
     await page.screenshot({ path: `${shots}/${name}.png`, clip: { x: 1400 - 420, y, width: 420, height: Math.max(c.rect.y + c.rect.h, r.ticks.at(-1).y) - y + 30 } });
+    await afterClip(page);
   };
   const railBox = () =>
-    page.evaluate(() => {
+    railEval(page, () => {
       const r = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.rail').getBoundingClientRect();
       return { x: r.left, y: r.top, w: r.width, h: r.height };
     });
@@ -172,7 +170,7 @@ export function driver({ page, worker, shots }) {
   const lit = (r) => r.ticks.map((t, i) => [i, Math.round(t.w * 10) / 10]).filter(([, w]) => w !== 12);
   const questionTop = (turn) =>
     page.evaluate(
-      (id) => document.querySelector(`[data-turn-key="${id}"]`).getBoundingClientRect().top - document.querySelector('.thread-scroll-container').getBoundingClientRect().top,
+      (id) => document.querySelector(`[data-turn-key="${id}"] [data-user-message-bubble]`).getBoundingClientRect().top - document.querySelector('.thread-scroll-container').getBoundingClientRect().top,
       question(turn),
     );
   // The selection pill (#77), its cells and label, and text selection: the shared Butter driver.
@@ -185,7 +183,16 @@ export function driver({ page, worker, shots }) {
     return c ? { ...c, shown: true, x: c.left, y: c.top, w: c.width, h: c.height, pill: p } : null;
   };
   // The bookmark notification (#77): its form, text, buttons and box.
-  const noteCard = () =>
+  const noteCard = async () => {
+    const card = await noteNow();
+    if (!('railInset' in card)) return card;
+    const right = await railEval(page, () => {
+      const el = document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelector('.rail');
+      return { right: el ? el.getBoundingClientRect().right : null };
+    });
+    return { ...card, railInset: right.right === null ? 0 : card.railInset - right.right };
+  };
+  const noteNow = () =>
     page.evaluate(() => {
       const host = document.querySelector('chatgpt-butter-bookmark-notice');
       if (!host) return { shown: false };
@@ -216,7 +223,7 @@ export function driver({ page, worker, shots }) {
         color: getComputedStyle(card).color,
         transform: getComputedStyle(card).transform,
         focused: document.activeElement === host,
-        railInset: globalThis.innerWidth - (document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelector('.rail')?.getBoundingClientRect().right ?? innerWidth),
+        railInset: globalThis.innerWidth, // less the rail's right edge (noteCard)
       };
     });
   const waitNote = (title, timeout = 5000) =>

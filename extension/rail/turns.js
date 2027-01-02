@@ -11,6 +11,7 @@
 //   the URL poll);
 // - `scrolled(input)`: the user scrolls by `input` (`wheel`, `touch`, `scrollbar`, `middle` for a
 //   middle-button press, `key`): a jump in progress stops;
+// - `coasted()`: the chat still moves by a scroll from before the jump (a trackpad's momentum);
 // - `mounted(el)`: a turn mounted in the visible scroller;
 // - `ignore(target)`: a scroll key aimed here is not the chat's (the rail's own host);
 // - `side(el)` (optional): a turn mounted in a side chat, whose scroller this tracker leaves alone.
@@ -25,13 +26,28 @@
     MAIN_PANE = '[data-app-shell-main-pane="true"]';
   const EDGE = 40; // a turn showing only this much at the top or bottom isn't lit
   const FLUSH = 64; // px: ChatGPT spaces turns 12 px apart, and the shortest turn is ~170 px tall
+  // A jump goes on through wheel events that don't say the reader wants to scroll now: a trackpad's
+  // momentum from before the click, which comes with no pause of PAUSE ms and never turns round,
+  // and a brush of less than SLIGHT px.
+  const PAUSE = 150,
+    SLIGHT = 8;
   // Scrolling by keyboard too, unless the key goes to a text field, a button or the rail.
   const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' ']);
   // `model`: the rail presentation model (rail/model.js); this reads its questions, box and
   // journey status, and gives it the scroller's box and the mounted turns to reconcile.
   function ButterRailTurns(
     model,
-    { changed, kick, sync, scrolled, mounted: onMount, ignore, side = null, watch = true },
+    {
+      changed,
+      kick,
+      sync,
+      scrolled,
+      coasted = () => {},
+      mounted: onMount,
+      ignore,
+      side = null,
+      watch = true,
+    },
   ) {
     const { HEADER, COMPOSER } = globalThis.ButterRailModel || require('./model.js');
     const { isReaderInput } =
@@ -139,6 +155,19 @@
       }
     };
 
+    let left = -Infinity, // when the last jump left
+      scroll = {}; // the wheel's current scroll: since when, its last event, its way and its length
+    const wheeled = ({ timeStamp: at, deltaY }) => {
+      const way = Math.sign(deltaY);
+      if (!(at - scroll.last <= PAUSE) || (way && scroll.way && way !== scroll.way))
+        scroll = { from: at, way: 0, px: 0 };
+      scroll.last = at;
+      scroll.way ||= way;
+      scroll.px += Math.abs(deltaY);
+      if (scroll.from < left && (model.flying || model.pinned)) coasted();
+      else if (!(model.flying && scroll.px < SLIGHT)) scrolled('wheel');
+    };
+
     let reconcileQueued = false;
     const found = (el) => {
       sync();
@@ -149,7 +178,7 @@
         scrollers.add(s);
         ro.observe(s);
         // Any user scroll cancels a jump in progress.
-        s.addEventListener('wheel', () => scrolled('wheel'), { passive: true });
+        s.addEventListener('wheel', wheeled, { passive: true });
         s.addEventListener('touchstart', () => scrolled('touch'), { passive: true });
         s.addEventListener(
           'pointerdown',
@@ -193,6 +222,8 @@
       'keydown',
       (e) => {
         const t = e.target;
+        // Escape ends a far jump wherever the focus is; loading for a bookmark goes on (rail/card.js).
+        if (e.key === 'Escape' && model.busy && !model.wait) return scrolled('key');
         if (
           !SCROLL_KEYS.has(e.key) ||
           e.altKey ||
@@ -296,6 +327,10 @@
           if (el.isConnected) ids.push(el.getAttribute('data-turn-key'));
           else onScreen.delete(el);
         return ids;
+      },
+      // A jump starts now: a scroll already under way isn't the reader's wish to stop it.
+      leaving() {
+        left = performance.now();
       },
       // Forgets where every turn was: earlier messages went in above them, or another chat opened.
       forget() {

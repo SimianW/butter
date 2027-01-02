@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Butter</title>
+    <style>
+      /* Transparent, exactly over the rail; see rail/sheet.js. color-scheme: see rail/frame.html. */
+      html {
+        color-scheme: light;
+        background: transparent;
+        overflow: hidden;
+      }
+      body {
+        margin: 0;
+      }
+      /* The ticks and the three dots fill the rail but for its padding (rail/model.js PAD,
+         rail/style.js .rail). */
+      #ticks {
+        position: fixed;
+        inset: 10px 6px;
+        cursor: pointer;
+      }
+    </style>
+    <script src="hello.js"></script>
+    <script src="input.js"></script>
+  </head>
+  <body>
+    <div id="ticks"></div>
+    <script src="sheet.js"></script>
+  </body>
+</html>

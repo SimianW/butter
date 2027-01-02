@@ -23,7 +23,13 @@ export const TOPS = [84, 1883, 3418, 5725],
   BOTTOM = SCROLL_HEIGHT - CLIENT,
   MARGIN = 1500;
 // The rail scripts a jump needs, in the manifest's order.
-const SCRIPTS = ['shared/leave-gesture.js', 'rail/turns.js', 'rail/readiness.js', 'rail/jump.js'];
+const SCRIPTS = [
+  'shared/leave-gesture.js',
+  'rail/turns.js',
+  'rail/readiness.js',
+  'rail/landing.js',
+  'rail/jump.js',
+];
 // With `endPin`, questions 0-2 grow this long after each mount, as on the real page (a turn's
 // measured height replaces its estimate: the transcript shrinks and grows back within 0.3 s to 3 s
 // of the mount, its total height unchanged).
@@ -106,6 +112,9 @@ export function setup({
     },
     get busy() {
       return st.busy;
+    },
+    get activeId() {
+      return st.active;
     },
     index(id) {
       const i = this.qs.findIndex((x) => x.id === id);
@@ -210,11 +219,12 @@ export function setup({
     kick() {},
     sync() {},
     scrolled: (cause) => jump?.cancel(cause),
+    coasted: () => jump?.hold(),
     mounted: (el) => jump?.observe(el),
     ignore: () => false,
   });
   // The trip's look is not under test: departing and arriving take their usual time but do not
-  // scroll (the real depart scrolls half a viewport toward the target). `tok`: the trip in flight
+  // scroll (the real depart scrolls a few px toward the target). `tok`: the trip in flight
   // (null once it ended and the chat shows).
   const trip = {
     tok: null,
@@ -228,12 +238,15 @@ export function setup({
     },
     depart(turn, m, tok) {
       this.tok = tok;
-      return new Promise((r) => ctx.setTimeout(r, 260));
+      return new Promise((r) => ctx.setTimeout(r, 140));
     },
     redirect(m, tok) {
       this.tok = tok;
-      return new Promise((r) => ctx.setTimeout(r, 260));
+      return new Promise((r) => ctx.setTimeout(r, 140));
     },
+    asked: false,
+    rest: () => Promise.resolve(),
+    meet() {},
     arrive() {
       this.tok = null;
       return new Promise((r) => ctx.setTimeout(r, 250));

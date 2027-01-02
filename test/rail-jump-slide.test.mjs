@@ -1,5 +1,5 @@
-// Issue #160: a far jump's slide-in snapped its last part instead of sliding. The trip's arrive
-// slides the chat the last `lead` px onto the target with the browser's smooth scrolling; the pin's
+// Issue #160: a far jump's slide-in snapped its last part instead of sliding. The trip's arrive,
+// when no question is drawn, slides the chat the last `lead` px onto the target with the browser's smooth scrolling; the pin's
 // ResizeObserver, seeing a turn below the target grow mid-slide, wrote scrollTop to the landing spot,
 // which stops a smooth scroll in Chrome and lands the rest of the way in one frame. The jump
 // (extension/rail/jump.js) runs over the chat in test/helpers/rail-jump-setup.mjs with a trip whose
@@ -8,10 +8,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setup } from './helpers/rail-jump-setup.mjs';
 
-// q2 is 1436 px away in a chat of 700 px turns: a trip, going down. It waits `lead` = 360 px short
+// q2 is 1436 px away in a chat of 700 px turns: a trip, going down. It waits `lead` = 24 px short
 // of its landing spot (1436) while hidden, then slides in.
 const LAND = 1500 - 64,
-  LEAD = 360;
+  LEAD = 24;
 
 // The trip's arrive as the browser runs it. With a lead and away from `top()`, a smooth scroll from
 // where the chat waits to `top()`, which `slide.at(f)` moves to fraction f of the way while it runs; any other

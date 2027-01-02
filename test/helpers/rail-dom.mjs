@@ -28,6 +28,7 @@ export class FakeElement {
       },
     };
     this.isConnected = true;
+    this.offsetWidth = this.offsetHeight = 0; // no layout here
     this.textContent = '';
     this.nodeType = 1;
   }
@@ -46,8 +47,14 @@ export class FakeElement {
     (this.animations ??= []).push(a);
     return a;
   }
+  getBoundingClientRect() {
+    return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  }
   focus() {
     FakeElement.focused = this;
+  }
+  blur() {
+    if (FakeElement.focused === this) FakeElement.focused = null;
   }
   addEventListener(type, callback, options) {
     const listeners = this.listeners.get(type) ?? [];
@@ -65,7 +72,8 @@ export class FakeElement {
       if (phase && listener.capture !== (phase === 'capture')) continue;
       if (!(this.listeners.get(type) ?? []).includes(listener)) continue;
       if (listener.once) this.removeEventListener(type, listener.callback);
-      listener.callback({ target: this, ...event });
+      const target = event.target ?? this;
+      listener.callback({ type, target, composedPath: () => [target], ...event });
     }
   }
   // An event dispatched to a page element, seen from window: capture listeners, then the page's
@@ -95,13 +103,31 @@ export class FakeElement {
     this.children = [];
     children.forEach((child) => this.append(child));
   }
+  // Of the rail's static template: found by selector, below.
+  get childNodes() {
+    return [];
+  }
   get firstChild() {
     return this.children[0];
   }
   get firstElementChild() {
     return this.children[0] ?? null;
   }
+  // A copy without its content, which is looked up by selector as the rail's template is.
+  cloneNode() {
+    const { offsetWidth, offsetHeight } = this,
+      parts = new Map();
+    return Object.assign(new FakeElement(this.tagName), {
+      offsetWidth,
+      offsetHeight,
+      querySelector(selector) {
+        if (!parts.has(selector)) parts.set(selector, new FakeElement());
+        return parts.get(selector);
+      },
+    });
+  }
   matches(selector) {
+    if (selector === ':focus-visible') return FakeElement.focused === this;
     return selector === '[data-turn-key]' && this.hasAttribute('data-turn-key');
   }
   remove() {
@@ -190,6 +216,18 @@ export class FakeElement {
     // Only the rail's static template needs lookup; dynamic buttons use append/firstChild.
     const elements = new Map();
     this.shadowRoot = {
+      children: [], // what a script appends: the page's frames
+      addEventListener() {},
+      // No layout and no dynamic lookup here: nothing under a point.
+      elementFromPoint: () => null,
+      querySelectorAll: () => [],
+      get activeElement() {
+        const at = FakeElement.focused;
+        return at && [...elements.values()].some((el) => el.contains(at)) ? at : null;
+      },
+      append(...children) {
+        FakeElement.prototype.append.call(this, ...children);
+      },
       querySelector(selector) {
         if (!elements.has(selector)) elements.set(selector, new FakeElement());
         return elements.get(selector);

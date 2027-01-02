@@ -24,10 +24,10 @@ const recheck = (page) =>
       if (root !== document) looks.answers++;
       return own.answersIn(root);
     };
-    document
-      .querySelector('chatgpt-butter-nav')
-      .dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true }));
+    const rail = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.rail');
+    rail.dispatchEvent(new PointerEvent('pointerenter'));
     await new Promise((r) => setTimeout(r, 300));
+    rail.dispatchEvent(new PointerEvent('pointerleave'));
     Object.assign(R, own);
     return looks;
   });

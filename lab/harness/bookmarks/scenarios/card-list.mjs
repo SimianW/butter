@@ -4,6 +4,7 @@
 // jump and delete with the arrows stopping on the ticks only, a reload keeping the deletions, and
 // light and dark shots of both cards (`card-single-*`, `card-list-*`).
 import { row } from '../fixture.mjs';
+import { railEval, railWait } from '../../driver/rail.mjs';
 
 const TURN = 6;
 // Question 3: one bookmark. Question 7: six (blocks are p, h3, p, p, p, p, li, li), two of them in
@@ -162,10 +163,10 @@ export default {
     c = await ontoRow(0);
     await page.mouse.move(c.rows[0].xAt.x, c.rows[0].xAt.y, { steps: 3 });
     await page.mouse.click(c.rows[0].xAt.x, c.rows[0].xAt.y);
-    const fading = await page.waitForFunction(
+    const fading = await railWait(page, 
       () => [...document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot')].some((m) => m.classList.contains('gone') && +getComputedStyle(m).opacity < 1),
       null, { timeout: 1000 }).then(() => true, () => false);
-    const fade = await page.evaluate(() => {
+    const fade = await railEval(page, () => {
       const d = document.querySelector('chatgpt-butter-nav').shadowRoot.querySelector('.bdot.gone');
       return d && getComputedStyle(d).transition;
     });

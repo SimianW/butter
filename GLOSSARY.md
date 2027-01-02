@@ -107,9 +107,50 @@ _Where_: `stream/throttle-main.js`
 ## History rail
 
 **Rail**:
-The column of ticks at the chat's right edge, one per question, drawn in Butter's own shadow root.
+The column of ticks at the chat's right edge, one per question, drawn in the rail frame.
 _Avoid_: minimap, scrollbar
-_Where_: `rail/rail.js`, `docs/history-rail.md`
+_Where_: `rail/rail.js`, `rail/view.js`, `docs/history-rail.md`
+
+**Page half**:
+The part of the rail that has to be in ChatGPT's page: the conversations, the turn tracker, the jump
+and the trip, and handing the bookmarks over. It tells the view the facts that changed.
+_Avoid_: content side, host (the element)
+_Where_: `rail/rail.js`, `rail/link.js`
+
+**View**:
+Everything the reader sees and touches of the rail (ticks, wave, three dots, dots, card, focus),
+with a rail presentation model of its own. It runs in the rail frame, which draws, and in the page
+as the keyboard rail; each tells the page half what the reader asked for (its intents).
+_Avoid_: frame half, UI
+_Where_: `rail/view.js`
+
+**Rail frame**:
+The transparent frame of the extension over the chat's right edge in which the view draws the ticks, the
+wave and the plain card, in the extension's own process, so that they keep moving while ChatGPT blocks the
+page. It never takes the pointer or the focus; the pointer sheet and the keyboard rail do that for it.
+_Avoid_: iframe alone, overlay
+_Where_: `rail/frame.html`, `rail/frames.js`
+
+**Pointer sheet**:
+An empty frame exactly over the rail that takes the pointer for the rail frame during a jump. All around it
+the pointer is the chat's.
+_Avoid_: hit area, second frame
+_Where_: `rail/sheet.js`
+
+**Keyboard rail**:
+The view in ChatGPT's page: its ticks hold the focus, take the keys and, but for a jump, the pointer, and
+carry the names screen readers read. They are unseen while the rail frame draws, which shows their focus;
+before that, and without frames, they are the rail the reader sees. The card that lists bookmarks is always
+this one's, seen.
+_Avoid_: fallback, shadow copy
+_Where_: `rail/view.js`, `rail/keys.js`
+
+**Pointer owner**:
+Who has the pointer over the rail: the pointer sheet during a jump, from its click until the page is calm after
+the landing and no press is held, while the focus is on a rail stop; the keyboard rail at all other times. A
+click counts once, also when its press goes to one and its release to the other.
+_Avoid_: key guard, lock
+_Where_: `rail/owner.js`, `rail/pointer.js`
 
 **Rail presentation model**:
 What the rail shows, worked out with no DOM, timers or frames: the conversation's questions and each
@@ -129,7 +170,7 @@ _Where_: `rail/turns.js`
 One question's line on the rail; it lengthens for the question being read and swells in a wave
 under the pointer.
 _Avoid_: bar, mark
-_Where_: `rail/model.js`, `rail/rail.js`
+_Where_: `rail/model.js`, `rail/view.js`
 
 **Hover wave**:
 The ticks around the pointer swelling and easing back, each tick's progress kept with its question
@@ -147,7 +188,7 @@ _Where_: `rail/grid.js`, `rail/model.js`
 The rail's control above the first tick that stands for earlier history; clicking it loads earlier
 pages.
 _Avoid_: ellipsis, load-more
-_Where_: `rail/model.js`, `rail/rail.js`
+_Where_: `rail/model.js`, `rail/view.js`
 
 **Card**:
 The panel a tick or the three dots shows on hover or focus: the question's meta line and text, plus
@@ -171,10 +212,37 @@ A jump to a nearby mounted question: a plain smooth scroll.
 _Where_: `rail/jump.js`
 
 **Trip**:
-How a far jump looks: the chat speeds off, placeholder lines stream past on the compositor while
-ChatGPT renders the target, and the chat slides in and stops on it.
+How a far jump looks: the chat fades out, the clicked question comes in at once (the drawn question),
+and the chat fades in under it when ChatGPT has rendered the target. For the three dots, placeholder
+lines stream past until their pages have loaded.
 _Avoid_: animation, flight
 _Where_: `rail/trip.js`, `rail/jump.js`
+
+**Drawn question**:
+The clicked question as Butter draws it during a trip, in the look of a real question bubble on the
+page and where the real one will be; if that was a wrong guess (near the chat's end), it moves over the
+real one before the chat fades in. It goes when the real one is there, or as soon as what it copies changes. None is drawn for a question with a file or an image, nor for a jump to a bookmark's
+text.
+_Avoid_: ghost, clone, placeholder (the three dots' lines)
+_Where_: `rail/trip.js`, `rail/look.js`
+
+**Landing**:
+Where a jump stops: the question's bubble, or a bookmark's text, 64 px below the chat's top, or as near as
+the chat goes. A date ChatGPT shows above the bubble doesn't count; a picture or a file does.
+_Avoid_: arrival (that is the chat fading in)
+_Where_: `rail/landing.js`
+
+**Coasting**:
+The chat still moving by a scroll from before the click (a trackpad's momentum). It does not stop a jump, as
+the reader's own new scroll does.
+_Avoid_: inertia, kinetic scroll
+_Where_: `rail/turns.js`
+
+**Stand-in rows**:
+The four grey lines, a light sweeping over them, that stand where an answer will be during a trip. They
+come 0.3 s after the click and go as the chat fades in.
+_Avoid_: skeleton, placeholder (the three dots' lines)
+_Where_: `rail/rows.js`
 
 **Journey**:
 A far jump's bookkeeping behind the trip: its deadline and readiness, carried over when a new click
@@ -253,7 +321,7 @@ _Where_: `bookmarks/model.js`
 The mark beside a tick (or the three dots) that holds bookmarks: one per question however many it
 holds, hollow when all are stale.
 _Avoid_: badge, indicator, margin dot (the one in the answer)
-_Where_: `rail/model.js`, `rail/rail.js`
+_Where_: `rail/model.js`, `rail/view.js`
 
 **Bookmarks switch**:
 The Bookmarks row on the popup's main page (the `bookmark` key, group `bookmarks`), on unless

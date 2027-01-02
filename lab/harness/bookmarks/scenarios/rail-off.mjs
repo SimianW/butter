@@ -2,6 +2,7 @@
 // and the dots hide; from a fresh load neither the cell nor a dot shows
 // and the page reads no bookmarks; back on, question 7's dot returns.
 import { row } from '../fixture.mjs';
+import { railEval, railOn } from '../../driver/rail.mjs';
 
 const TURN = 6,
   PARA = 3;
@@ -36,12 +37,11 @@ export default {
       const reads = (await requests())['butter-bookmark-list'] || 0;
       await open('light').catch(() => {});
       await page.waitForTimeout(600);
-      const off = await page.evaluate(() => {
-        const nav = document.querySelector('chatgpt-butter-nav');
-        return {
-          marks: nav ? [...nav.shadowRoot.querySelectorAll('.bdot')].filter((m) => m.getBoundingClientRect().width && getComputedStyle(nav).display !== 'none' && nav.hasAttribute('data-on')).length : 0,
-        };
-      });
+      const off = {
+        marks: (await railOn(page))
+          ? await railEval(page, () => [...document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot')].filter((m) => m.getBoundingClientRect().width).length)
+          : 0,
+      };
       await scrollTo(TURN);
       await selectBlock(TURN, PARA);
       await page.waitForTimeout(400);

@@ -88,7 +88,7 @@ async function clickSecondQuestion({
       }
     },
   });
-  nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[1] });
+  nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[1] });
   for (let i = 0; i < 800; i++) {
     if (wheelAfterMs != null && i * 16 === wheelAfterMs) nav.scroller.emit('wheel');
     if (wheelWhen?.(events, steps)) {
@@ -110,7 +110,7 @@ async function clickSecondQuestion({
   };
 }
 
-const CLOCK_READS = 162;
+const CLOCK_READS = 167; // of them two around the frames' first ping, to tell their clock from the page's
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const meta = { bug: 1, round: 1, version: '0.1.0', trigger: 'shortcut' };
 
@@ -253,7 +253,7 @@ async function glideToThirdQuestion(wheelAt) {
       tracer.trace(step, fields);
     },
   });
-  nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[2] });
+  nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[2] });
   let wheeled = false;
   for (let i = 0; i < 400; i++) {
     if (!wheeled && steps.has(wheelAt)) {
@@ -319,6 +319,7 @@ test("the snapshot's rail part: the model's state and each bar's style and box",
       width: 12,
     });
   });
+  await tracer.measure(); // the view's answer, from its frame
   const part = JSON.parse(JSON.stringify(tracer.snapshot())); // as it crosses to the recorder
   assert.deepEqual(part.ids, ['q0', 'q1', 'q2']);
   assert.deepEqual(part.state, {

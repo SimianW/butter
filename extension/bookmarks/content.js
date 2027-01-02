@@ -74,12 +74,6 @@
   // Staleness follows the page between renders: a regenerated answer or a switched version shows
   // after a click on the page, and the rail is checked again as the pointer or focus reaches it.
   document.addEventListener('click', () => session.recheck(), { capture: true, passive: true });
-  const toRail = (e) => {
-    if (e.target?.localName === 'chatgpt-butter-nav' && e.relatedTarget !== e.target)
-      session.check();
-  };
-  document.addEventListener('pointerover', toRail, { capture: true, passive: true });
-  document.addEventListener('focusin', toRail, { capture: true });
   // Called by the rail whenever it renders a conversation's questions.
   // `complete`: `items` reach back to the conversation's start (no earlier page left to load).
   // `revision`: the rail's revision of `items`, published back with their marks.
@@ -88,6 +82,8 @@
       session.view(conv, items, complete, revision);
       ButterBookmarkMarker.redraw();
     },
+    // Called by the rail when the pointer or focus reaches it or its card.
+    reached: () => session.check(),
     // Called by the rail as ChatGPT mounts a turn in the visible chat.
     mounted: (turn) => ButterBookmarkMarker.mounted(turn),
   };

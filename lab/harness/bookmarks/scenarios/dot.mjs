@@ -7,6 +7,7 @@
 // lit, as in the mockup.
 import { goneRow, row } from '../fixture.mjs';
 import { panels } from '../mockup.mjs';
+import { railEval, railOn } from '../../driver/rail.mjs';
 
 // A live bookmark on block `para` of question `turn`'s answer, and a stale one (its paragraph no
 // longer holds its text).
@@ -47,7 +48,7 @@ export default {
       dotBeside(at.dark, 9)?.ring === `${DARK_DOT} 0px 0px 0px 1px inset`, { dots: at.dark.dots.map((d) => [d.color, d.ring]) });
 
     // (b) Through every frame of the hover wave each dot keeps 4 px from its tick, inside the rail.
-    const frames = page.evaluate(
+    const frames = railEval(page, 
       () =>
         new Promise((ok) => {
           const root = document.querySelector('chatgpt-butter-nav').shadowRoot,
@@ -85,12 +86,9 @@ export default {
       await settings(butter);
       await open('light').catch(() => {});
       await page.waitForTimeout(600);
-      const shown = await page.evaluate(() => {
-        const nav = document.querySelector('chatgpt-butter-nav');
-        return nav && getComputedStyle(nav).display !== 'none' && nav.hasAttribute('data-on')
-          ? [...nav.shadowRoot.querySelectorAll('.bdot')].filter((d) => d.getBoundingClientRect().width).length
-          : 0;
-      });
+      const shown = (await railOn(page))
+        ? await railEval(page, () => [...document.querySelector('chatgpt-butter-nav').shadowRoot.querySelectorAll('.bdot')].filter((d) => d.getBoundingClientRect().width).length)
+        : 0;
       check(`${name}: no dots`, shown === 0, { shown });
     }
     await settings({});

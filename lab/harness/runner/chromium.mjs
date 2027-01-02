@@ -1,6 +1,7 @@
 // Chromium with the unpacked Butter extension, for fixture harnesses: a throwaway profile, the
 // extension's service worker, and every page error collected (and printed with its stack and page).
 // Headed when an X display is set (so xtest-keys.py can type real shortcuts), headless otherwise.
+// EXTENSION=<dir> loads another unpacked build instead of this checkout's (main's, to compare).
 import { chromium } from 'playwright';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -9,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 export const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const headed = !!process.env.DISPLAY;
+const extension = process.env.EXTENSION || `${repo}/extension`;
 
 // `defer(fn)` registers a cleanup (the runner's); the context and profile go with it.
 // `args` are added to Chromium's; `options` to launchPersistentContext's.
@@ -19,7 +21,7 @@ export async function launchButter({ defer, name = 'butter-qa', viewport = { wid
     headless: !headed,
     channel: 'chromium',
     viewport,
-    args: [`--disable-extensions-except=${repo}/extension`, `--load-extension=${repo}/extension`, ...args],
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, ...args],
     ...options,
   });
   defer(() => context.close());
@@ -32,7 +34,7 @@ export async function launchButter({ defer, name = 'butter-qa', viewport = { wid
   );
   const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
   await installed(worker);
-  return { context, worker, errors };
+  return { context, worker, errors, profile };
 }
 
 // A fresh profile is a new install (#158): on its install event the worker reads the settings and

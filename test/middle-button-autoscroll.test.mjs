@@ -7,7 +7,7 @@ import { setup } from './helpers/rail-boot.mjs';
 for (const input of ['wheel', 'middle']) {
   test(`${input} scrolling after a rail jump keeps downward progress through resize notifications`, async () => {
     const nav = setup({ nested: true });
-    nav.select('.rail').emit('click', { detail: 0, target: nav.ticks()[2] });
+    nav.inPage.select('.rail').emit('click', { detail: 0, target: nav.inPage.ticks()[2] });
     nav.scroller.emit('scrollend');
     for (let i = 0; i < 100; i++) {
       nav.frame();

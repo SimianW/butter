@@ -328,7 +328,8 @@ marker(
       };
       document
         .querySelector('chatgpt-butter-nav')
-        .dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true }));
+        .shadowRoot.querySelector('.rail')
+        .dispatchEvent(new PointerEvent('pointerenter'));
       await new Promise((r) => setTimeout(r, 300));
       delete document.createTreeWalker;
       return read;

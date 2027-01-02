@@ -4,6 +4,10 @@
 
 ### Changed
 
+- Changed how a far jump from the question rail looks. The question you clicked now comes in at once,
+  from above for an earlier one and from below for a later one, and the chat fades in under it when
+  ChatGPT has it ready. If that takes a while, four grey lines show where the answer will be.
+  Grey placeholder lines no longer stream past, except while the three dots load earlier questions.
 - Changed the question rail to follow the pointer more smoothly in very long chats, with around a
   thousand questions or more on the rail.
 
@@ -11,9 +15,14 @@
 
 - Fixed the question rail leaving the chat for the side chat when you open one. Each now has its own
   rail, and the side chat's questions no longer show up among the chat's.
+- Fixed a jump from the question rail going back to where it started when the chat was still coasting
+  from a trackpad scroll, or a finger brushed the trackpad, just after the click.
 
 ### Performance
 
+- Kept the question rail and its card moving with the pointer during a jump, however busy ChatGPT is:
+  with a test page blocked for 1.5 s, the rail drew no frame before and now follows the pointer
+  throughout. A card that lists bookmarks still opens once ChatGPT lets the page.
 - Reduced the short pause after a click, or as the pointer reaches the question rail, in a chat with
   several bookmarks in long answers. With 10 bookmarks in long, formula-heavy answers on a test
   page, the check behind it went from 38 ms to 4 ms.

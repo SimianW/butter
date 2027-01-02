@@ -63,7 +63,7 @@ export function installProbe() {
       targetHeight: el?.getBoundingClientRect().height ?? null,
       rail: part?.state ?? null,
       ticks: part?.ticks?.bars.map(b => ({ index: b.index, top: b.tickTop, height: b.tickHeight, width: b.width, opacity: b.opacity })) ?? [],
-      placeholder: !!warp && getComputedStyle(warp).visibility !== 'hidden' && Number(getComputedStyle(warp).opacity) > 0,
+      placeholder: !!root?.querySelector('.asked')?.firstElementChild || (!!warp && getComputedStyle(warp).visibility !== 'hidden' && Number(getComputedStyle(warp).opacity) > 0),
     };
   };
   document.addEventListener('butter-dev-rail', e => {

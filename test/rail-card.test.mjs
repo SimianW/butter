@@ -60,7 +60,7 @@ test('the card: a question tooltip, a question with bookmarks, the three dots wi
   assert.equal(e.m.hover(-1).earlier.meta, 'Loading earlier questions…');
 });
 
-test('a click holds the card away until the pointer or keyboard comes back; a bookmark card stays on leave', () => {
+test('a click holds the card away until the pointer or keyboard comes back, or goes on to another stop; a bookmark card stays on leave', () => {
   const r = rail({ count: 4 });
   r.marks({ q1: [false] });
   r.m.hover(2);
@@ -70,6 +70,15 @@ test('a click holds the card away until the pointer or keyboard comes back; a bo
   r.m.hold(false);
   assert.equal(r.m.hover(2).text, 'Question 2');
   r.m.move(0, r.m.tickY(2));
+  r.m.hover(-2);
+  r.m.hold(true); // a click on tick 2, the pointer still there
+  assert.equal(r.m.hover(2), null, 'held on the clicked stop');
+  assert.equal(r.m.held, true);
+  r.m.move(0, r.m.tickY(3));
+  assert.equal(r.m.hover(3).text, 'Question 3', 'the pointer went on');
+  assert.equal(r.m.held, false);
+  r.m.move(0, r.m.tickY(2));
+  assert.equal(r.m.hover(2).text, 'Question 2', 'and came back');
   assert.equal(r.m.leave(), false, 'a plain card goes with the pointer');
   r.m.move(30, r.m.tickY(1));
   r.m.hover(1);

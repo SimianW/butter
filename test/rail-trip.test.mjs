@@ -1,42 +1,46 @@
 // The trip (extension/rail/trip.js) driven directly, with a recorder for `animate()`: each call's
 // element, keyframes and options, whether it was cancelled, and a `finish()` that settles its
-// `finished` promise. The chat: a scroller 900 px tall holding content > wrapper > window > turn.
+// `finished` promise. The chat: a scroller 900 px tall holding content > wrapper > window > turn. It
+// has no question bubble, so none is drawn here: the chat's fades, the three dots' lines, and whose
+// trip it is. The drawn question: test/rail-trip-chromium.test.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source = fs.readFileSync(new URL('../extension/rail/trip.js', import.meta.url), 'utf8');
+const source = ['rows', 'look', 'trip']
+  .map((name) => fs.readFileSync(new URL(`../extension/rail/${name}.js`, import.meta.url), 'utf8'))
+  .join('\n');
+const LINES = { n: 1, lines: true, max: 12_000 }, // the three dots
+  PLAIN = { n: 1, question: null, max: 12_000 }; // a question that can't be drawn
 
 function setup({ reduce = false } = {}) {
   const animations = [],
     timers = [],
     scrolls = [];
-  const element = (name, parent = null) => {
-    const el = {
-      name,
-      parentElement: parent,
-      isConnected: true,
-      style: {},
-      animate(keyframes, options) {
-        let finish;
-        const a = {
-          el: name,
-          keyframes,
-          options,
-          cancelled: false,
-          finished: new Promise((r) => (finish = r)),
-          cancel() {
-            a.cancelled = true;
-          },
-        };
-        a.finish = finish;
-        animations.push(a);
-        return a;
-      },
-    };
-    return el;
-  };
+  const element = (name, parent = null) => ({
+    name,
+    parentElement: parent,
+    isConnected: true,
+    style: {},
+    replaceChildren() {},
+    animate(keyframes, options) {
+      let finish;
+      const a = {
+        el: name,
+        keyframes,
+        options,
+        cancelled: false,
+        finished: new Promise((r) => (finish = r)),
+        cancel() {
+          a.cancelled = true;
+        },
+      };
+      a.finish = finish;
+      animations.push(a);
+      return a;
+    },
+  });
   const scroller = element('scroller');
   const listeners = [];
   Object.assign(scroller, {
@@ -57,6 +61,8 @@ function setup({ reduce = false } = {}) {
     turn = element('turn', win);
   const ctx = vm.createContext({
     matchMedia: (query) => ({ matches: reduce && query === '(prefers-reduced-motion: reduce)' }),
+    getComputedStyle: (el) => ({ opacity: el.opacity ?? '1' }),
+    requestAnimationFrame: (callback) => setImmediate(callback),
     setTimeout(callback, ms) {
       timers.push({ callback, ms });
     },
@@ -64,7 +70,12 @@ function setup({ reduce = false } = {}) {
   vm.runInContext(source, ctx, { filename: 'rail/trip.js' });
   const warp = element('warp'),
     streak = element('streak');
-  const trip = ctx.ButterRailTrip({ warp, streak, scroller: () => scroller });
+  const trip = ctx.ButterRailTrip({
+    warp,
+    streak,
+    asked: element('asked'),
+    scroller: () => scroller,
+  });
   const of = (name) => animations.filter((a) => a.el === name);
   return {
     trip,
@@ -81,38 +92,62 @@ function setup({ reduce = false } = {}) {
   };
 }
 const plain = (x) => JSON.parse(JSON.stringify(x));
-const settle = () => new Promise((r) => setImmediate(r));
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+};
+const OUT = [{ opacity: 1 }, { opacity: 0 }],
+  IN = [{ opacity: 0 }, { opacity: 1 }];
 
-test('depart fades the content out, fades the placeholder in and streams it, speeding the chat off', () => {
+test('depart fades the chat out in 140 ms and moves it a little toward the target, with no lines', () => {
   const t = setup();
-  t.trip.depart(t.turn, -1, 1);
+  t.trip.depart(t.turn, -1, 1, PLAIN);
   assert.equal(t.trip.active, true);
   const [off] = t.of('content');
-  assert.deepEqual(plain(off.keyframes), [{ opacity: 1 }, { opacity: 0 }]);
-  assert.deepEqual(plain(off.options), { duration: 260, easing: 'ease-in', fill: 'forwards' });
-  assert.equal(t.warp.style.visibility, 'visible');
-  assert.deepEqual(plain(t.of('warp')[0].keyframes), [{ opacity: 0 }, { opacity: 1 }]);
-  assert.deepEqual(plain(t.scrolls), [{ top: 2450, behavior: 'smooth' }]); // half a screen down
-  const [loop] = t.of('streak');
-  assert.deepEqual(plain(loop.keyframes), [
-    { transform: 'none' },
-    { transform: 'translateY(-420px)' },
-  ]);
-  assert.equal(loop.options.iterations, Infinity);
-  assert.ok(Math.abs(loop.options.duration - 420 / 2.25) < 1e-9, 'SPEED: 2.5 screens a second');
+  assert.deepEqual(plain(off.keyframes), OUT);
+  assert.deepEqual(plain(off.options), {
+    duration: 140,
+    easing: 'cubic-bezier(.2,.7,.4,1)',
+    fill: 'forwards',
+  });
+  assert.deepEqual(plain(t.scrolls), [{ top: 2014, behavior: 'smooth' }]); // the chat moves up
   assert.deepEqual(
-    t.timers.map((x) => x.ms),
-    [260],
+    t.timers.map((x) => x.ms).filter((ms) => ms < 1000),
+    [140],
   );
+  assert.equal(t.of('warp').length + t.of('streak').length, 0);
+  assert.equal(t.trip.asked, false);
+});
+
+test('the farther the question, the more the leaving chat moves, up to 20 questions', () => {
+  const moved = (n) => {
+    const t = setup();
+    t.trip.depart(t.turn, 1, 1, { ...PLAIN, n });
+    return 2000 - t.scrolls[0].top;
+  };
+  assert.deepEqual(
+    [1, 3, 10, 20, 200].map((n) => Math.round(moved(n))),
+    [14, 29, 46, 56, 56],
+  );
+});
+
+test('the three dots: lines fade in and stream while their pages load', () => {
+  const t = setup();
+  t.trip.depart(t.turn, 1, 1, LINES);
+  assert.equal(t.warp.style.visibility, 'visible');
+  assert.deepEqual(plain(t.of('warp')[0].keyframes), IN);
+  const [loop] = t.of('streak');
+  assert.equal(plain(loop.keyframes)[1].transform, 'translateY(420px)');
+  assert.equal(loop.options.iterations, Infinity);
+  assert.ok(Math.abs(loop.options.duration - 420 / 2.25) < 1e-9, '2.5 screens a second');
 });
 
 test('a turn whose content box is not inside the scroller, or is the scroller, is not faded', () => {
   const t = setup();
-  t.trip.depart(null, 1, 1);
+  t.trip.depart(null, 1, 1, PLAIN);
   t.trip.end();
   const loose = setup();
   loose.content.parentElement = null; // the content box is outside the scroller
-  loose.trip.depart(loose.turn, 1, 1);
+  loose.trip.depart(loose.turn, 1, 1, PLAIN);
   loose.trip.end();
   for (const x of [t, loose]) assert.equal(x.of('content').length, 0);
   // A turn two wrappers below the scroller: its third ancestor is the scroller itself.
@@ -121,141 +156,170 @@ test('a turn whose content box is not inside the scroller, or is the scroller, i
     'turn',
     shallow.element('window', shallow.element('wrapper', shallow.scroller)),
   );
-  shallow.trip.depart(turn, 1, 1);
+  shallow.trip.depart(turn, 1, 1, PLAIN);
   shallow.trip.end();
   assert.equal(shallow.of('scroller').length, 0, 'the scroller is never faded');
 });
 
-test('arrival restores the content and hides the placeholder only when no new trip started', async () => {
+test('arrive fades the chat in, 200 ms, and scrolls the last `lead` px unless already there', async () => {
   const t = setup();
-  t.trip.depart(t.turn, 1, 1);
-  t.trip.end();
-  assert.equal(t.trip.active, false);
+  t.trip.depart(t.turn, -1, 1, PLAIN);
+  t.scrolls.length = 0;
+  const done = t.trip.arrive(-24, () => 3000);
   const [off, back] = t.of('content');
   assert.equal(off.cancelled, true);
-  assert.deepEqual(plain(back.keyframes), [{ opacity: 0 }, { opacity: 1 }]);
-  assert.equal(back.options.duration, 250);
-  const [fadeIn, out] = t.of('warp');
-  assert.equal(fadeIn.cancelled, true);
-  assert.deepEqual(plain(out.keyframes), [{ opacity: 1 }, { opacity: 0 }]);
-  assert.equal(t.warp.style.visibility, 'visible', 'until the placeholder has faded out');
-  out.finish();
-  await settle();
-  assert.equal(t.warp.style.visibility, 'hidden');
-  assert.equal(t.of('streak')[0].cancelled, true);
-  assert.equal(out.cancelled, true);
-
-  // A new trip departs while the last one's placeholder still fades out: it stays shown.
-  const u = setup();
-  u.trip.depart(u.turn, 1, 1);
-  u.trip.end();
-  u.trip.depart(u.turn, 1, 2);
-  u.of('warp')[1].finish();
-  await settle();
-  assert.equal(u.warp.style.visibility, 'visible');
-  assert.equal(u.of('streak')[0].cancelled, true, "the first trip's lines stop");
-  assert.equal(u.of('streak')[1].cancelled, false, "the second trip's lines go on");
-  assert.equal(u.trip.active, true);
-});
-
-test('departing again ends the trip in progress first', () => {
-  const t = setup();
-  t.trip.depart(t.turn, 1, 1);
-  t.trip.depart(t.turn, 1, 2);
-  assert.equal(t.of('content')[0].cancelled, true);
-  assert.equal(t.of('warp')[0].cancelled, true);
-  t.trip.end(1);
-  assert.equal(t.trip.active, true, 'the new trip is jump 2');
-});
-
-test('arrive scrolls the last `lead` px with the content fading in, unless already there', async () => {
-  const t = setup();
-  t.trip.depart(t.turn, -1, 1);
-  t.scrolls.length = 0;
-  const done = t.trip.arrive(300, () => 3000);
-  assert.equal(t.of('content')[1].options.duration, 320);
+  assert.deepEqual(plain(back.keyframes), IN);
+  assert.deepEqual(plain(back.options), { duration: 200, easing: 'ease-out' });
   assert.deepEqual(plain(t.scrolls), [{ top: 3000, behavior: 'smooth' }]);
   const end = t.listeners.find((x) => x.type === 'scrollend');
   assert.equal(end.options.once, true);
   end.callback();
   await done;
   assert.equal(t.timers.at(-1).ms, 1500, 'scrollend or 1.5 s');
+  assert.equal(t.trip.active, true, 'still fading in');
+  back.finish();
+  await settle();
+  assert.equal(t.trip.active, false);
 
   const there = setup();
-  there.trip.depart(there.turn, -1, 1);
+  there.trip.depart(there.turn, -1, 1, PLAIN);
   there.scrolls.length = 0;
-  there.trip.arrive(300, () => there.scroller.scrollTop + 0.5);
+  const at = there.trip.arrive(-24, () => there.scroller.scrollTop + 0.5);
   assert.equal(there.scrolls.length, 0);
-  assert.equal(there.timers.at(-1).ms, 250);
-  assert.equal(await there.trip.arrive(300, () => 0), undefined, 'no trip: resolves at once');
+  there.of('content')[1].finish();
+  await at;
+  assert.equal(await there.trip.arrive(-24, () => 0), undefined, 'no trip: resolves at once');
 });
 
-test('redirect restarts the streak only on a direction change', () => {
+test('the lines fade out as the chat fades in, and are gone after it, even on a busy page', async () => {
   const t = setup();
-  t.trip.depart(t.turn, -1, 1);
-  t.trip.redirect(-1, 2);
-  assert.equal(t.of('streak').length, 1);
-  assert.equal(t.of('streak')[0].cancelled, false);
-  t.trip.redirect(1, 3);
+  t.trip.depart(t.turn, 1, 1, LINES);
+  t.trip.arrive(24, () => 1500);
+  const [fadeIn, out] = t.of('warp');
+  assert.deepEqual(plain(out.keyframes), OUT);
+  t.timers.find((x) => x.ms === 500).callback(); // the fade's end was never heard of
+  await settle();
+  assert.equal(t.trip.active, false);
+  assert.equal(t.warp.style.visibility, 'hidden');
+  assert.deepEqual(
+    [fadeIn, out, t.of('streak')[0]].map((a) => a.cancelled),
+    [true, true, true],
+  );
+});
+
+test('end puts everything back at once, before and during the arrival', () => {
+  for (const arriving of [false, true]) {
+    const t = setup();
+    t.trip.depart(t.turn, 1, 1, LINES);
+    if (arriving) t.trip.arrive(24, () => 1500);
+    t.trip.end();
+    assert.equal(t.trip.active, false);
+    assert.ok(t.animations.every((a) => a.cancelled));
+    assert.equal(t.warp.style.visibility, 'hidden');
+  }
+});
+
+test('a click while a trip arrives departs anew, the chat fading out from where it is', () => {
+  const t = setup();
+  t.trip.depart(t.turn, 1, 1, PLAIN);
+  t.trip.arrive(0, () => 2000);
+  assert.equal(t.trip.take(2), false, 'one arriving is not taken over');
+  t.content.opacity = '0.4';
+  t.trip.depart(t.turn, 1, 2, PLAIN);
+  assert.deepEqual(plain(t.of('content').at(-1).keyframes), [{ opacity: 0.4 }, { opacity: 0 }]);
+  assert.ok(
+    t
+      .of('content')
+      .slice(0, -1)
+      .every((a) => a.cancelled),
+  );
+});
+
+test('redirect keeps the chat hidden; the lines come, turn around and go with what it shows', () => {
+  const t = setup();
+  t.trip.depart(t.turn, -1, 1, PLAIN);
+  t.trip.redirect(1, 2, LINES);
+  assert.equal(t.warp.style.visibility, 'visible');
+  t.trip.redirect(1, 3, LINES);
+  assert.equal(t.of('streak').length, 1, 'the same way: they stream on');
+  t.trip.redirect(-1, 4, LINES);
   const [first, second] = t.of('streak');
   assert.equal(first.cancelled, true);
-  assert.equal(plain(second.keyframes)[1].transform, 'translateY(420px)');
-  t.trip.redirect(1, 4);
-  assert.equal(t.of('streak').length, 2);
+  assert.equal(plain(second.keyframes)[1].transform, 'translateY(-420px)');
+  t.trip.redirect(1, 5, PLAIN);
+  assert.equal(second.cancelled, true);
+  assert.equal(t.warp.style.visibility, 'hidden');
   assert.deepEqual(
-    t.timers.map((x) => x.ms),
-    [260, 260, 260, 260],
+    t.timers.map((x) => x.ms).filter((ms) => ms < 1000),
+    [140, 140, 140, 140, 140],
   );
   assert.equal(t.of('content').length, 1, 'the chat stays hidden');
-  t.trip.end(1);
-  t.trip.end(3);
-  assert.equal(t.trip.active, true, 'the trip is jump 4 now');
-  t.trip.end(4);
-  assert.equal(t.trip.active, false, 'jump 4 ends it');
+  assert.equal(t.of('content')[0].cancelled, false);
 });
 
-test('end(tok) ignores other tokens; take(tok) hands the trip over', () => {
+test('end(tok) ignores other tokens and a trip that is arriving; take(tok) hands the trip over', () => {
   const t = setup();
   assert.equal(t.trip.take(5), false, 'no trip to take');
   t.trip.end(); // nothing to end
   assert.equal(t.animations.length, 0);
-  t.trip.depart(t.turn, 1, 1);
+  t.trip.depart(t.turn, 1, 1, PLAIN);
   t.trip.end(2);
   assert.equal(t.trip.active, true);
-  assert.equal(t.of('content').length, 1, 'nothing restored');
   assert.equal(t.trip.take(2), true);
   t.trip.end(1);
   assert.equal(t.trip.active, true, 'jump 1 no longer owns it');
   t.trip.end(2);
   assert.equal(t.trip.active, false);
-  t.trip.depart(t.turn, 1, 3);
-  t.trip.end();
-  assert.equal(t.trip.active, false, 'no token: any trip');
+  t.trip.depart(t.turn, 1, 3, PLAIN);
+  t.trip.arrive(0, () => 2000);
+  t.trip.end(3);
+  assert.equal(t.trip.active, true, 'it ends by itself');
 });
 
-test('reduced motion skips the scroll and the streak', async () => {
+test('reduced motion: nothing scrolls or streams; the chat and the lines still fade', () => {
   const t = setup({ reduce: true });
-  t.trip.depart(t.turn, -1, 1);
+  t.trip.depart(t.turn, -1, 1, LINES);
   assert.equal(t.scrolls.length, 0);
   assert.equal(t.of('streak').length, 0);
-  assert.equal(t.of('content').length, 1, 'the content still fades');
+  assert.equal(t.of('content').length, 1);
   assert.equal(t.warp.style.visibility, 'visible');
-  t.trip.redirect(1, 2);
+  t.trip.redirect(1, 2, LINES);
   assert.equal(t.of('streak').length, 0);
   t.trip.arrive(0, () => 3000); // reduced motion lands with no lead
   assert.equal(t.scrolls.length, 0);
-  t.of('warp')[1].finish();
-  await settle();
-  assert.equal(t.warp.style.visibility, 'hidden');
 });
 
-test('a scroller 0 px tall still streams the placeholder with a finite duration', () => {
+test('a scroller 0 px tall still streams the lines with a finite duration', () => {
   const t = setup();
   t.scroller.clientHeight = 0; // the chat collapsed before the trip departed or turned around
-  t.trip.depart(t.turn, -1, 1);
-  t.trip.redirect(1, 2);
+  t.trip.depart(t.turn, -1, 1, LINES);
+  t.trip.redirect(1, 2, LINES);
   const loops = t.of('streak');
   assert.equal(loops.length, 2);
   for (const loop of loops)
     assert.ok(Number.isFinite(loop.options.duration), 'Element.animate throws on Infinity');
+});
+
+test('a trip that nobody ends ends itself, a second after its jump could last', async () => {
+  const t = setup();
+  t.trip.depart(t.turn, 1, 1, LINES);
+  t.trip.redirect(1, 2, LINES); // a takeover has the first one's time
+  t.timers.find((x) => x.ms === 13_000).callback();
+  await settle();
+  assert.equal(t.trip.active, false);
+  assert.ok(t.animations.every((a) => a.cancelled));
+});
+
+test('an arrival that fails halfway still ends', async () => {
+  const t = setup();
+  t.trip.depart(t.turn, 1, 1, PLAIN);
+  t.content.animate = () => {
+    throw new Error('refused');
+  };
+  assert.throws(() => t.trip.arrive(0, () => 2000));
+  t.trip.end(1); // the jump gives up: it leaves an arriving trip to itself
+  t.timers.find((x) => x.ms === 500).callback();
+  await settle();
+  assert.equal(t.trip.active, false);
+  assert.equal(t.of('content')[0].cancelled, true, 'the chat shows');
 });

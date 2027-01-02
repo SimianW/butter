@@ -4,13 +4,16 @@
 // the question tooltip, a row per bookmark, its place (`--cy` on `.cardpos`: on the host, every tick
 // would inherit it and restyle on each move), the 200 ms grace before a bookmark card left by the
 // pointer goes, and its keys.
-// rail/rail.js builds it once the rail's shadow root exists, with `els`: the host, the rail (only
+// rail/view.js builds it once the rail's shadow root exists, with `els`: the host, the rail (only
 // to tell whether focus moved there) and the card's own elements; and `view`, the rail's side:
 // - `jumpTo(id, b, keyboard)`: a row was clicked: jump to bookmark `b` under `id` (a question id
 //   or EARLIER);
-// - `remove(id, b)`: a row's × was clicked;
+// - `remove(id, b, keyboard)`: a row's × was clicked;
 // - `focusStop(t)`: focus the rail's stop for index `t` (a tick, or the three dots for EARLIER);
-// - `cool()`: the pointer is gone for good: the rail drops its hover look.
+// - `cool()`: the pointer is gone for good: the rail drops its hover look;
+// - `shown()` (optional): the card shows another stop, or none, or was refilled;
+// - `plain`: in the rail frame, where a stop with bookmarks shows its question's text only: the card with rows
+//   is the page's (rail/pointer.js).
 // test/rail-card-dom.test.mjs drives it directly; test/rail-card.test.mjs tests the model's card.
 (() => {
   const { EARLIER } = globalThis.ButterRailModel || require('./model.js');
@@ -54,7 +57,7 @@
           const x = make('button', 'x');
           x.innerHTML = X;
           x.setAttribute('aria-label', model.text.del(b.excerpt));
-          x.addEventListener('click', () => view.remove(id, b));
+          x.addEventListener('click', (ev) => view.remove(id, b, ev.detail === 0));
           it.append(g, x);
         }
         return it;
@@ -92,6 +95,15 @@
     const show = (i) => {
       const c = model.hover(i);
       if (!c) return;
+      draw(view.plain && c.qb ? plain(c) : c);
+      view.shown?.();
+    };
+    const plain = (c) => ({
+      ...(c.earlier ? { meta: '', metaHidden: true, text: model.text.more } : c),
+      ...{ inert: true, instant: c.instant, cy: c.cy },
+      ...{ qb: false, bare: false, question: null, whole: false },
+    });
+    const draw = (c) => {
       card.inert = c.inert;
       if (c.hide) return void card.classList.remove('show');
       // Slide between ticks; appear in place.
@@ -168,7 +180,7 @@
       // The card open on the three dots or a tick follows its bookmarks, keeping keyboard focus on
       // the same row.
       refill() {
-        if (!model.shownBm || model.shown === -2) return; // no bookmark card
+        if (view.plain || !model.shownBm || model.shown === -2) return; // no bookmark card
         const a = host.shadowRoot.activeElement,
           inCard = card.contains(a),
           r = model.refill(
@@ -186,6 +198,7 @@
           cardPos.style.setProperty('--cy', `${whole(r.cy)}px`);
         }
         if (inCard) bmc.querySelectorAll('.go')[r.row]?.focus();
+        view.shown?.();
       },
       // Whether `el` is in the card; whether the card spans the viewport's `y` (a layout read).
       holds: (el) => card.contains(el),

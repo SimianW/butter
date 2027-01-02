@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { railEval, railWait } from './driver/rail.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = path.resolve(
@@ -148,7 +149,7 @@ async function capture(page, requested, dpr) {
 }
 
 async function state(page) {
-  return page.evaluate(() => {
+  return railEval(page, () => {
     const host = document.querySelector('chatgpt-butter-nav'),
       shadow = host.shadowRoot;
     const rect = (el) => {
@@ -296,7 +297,7 @@ for (const method of methods) {
             ),
           conversation,
         );
-        await page.waitForFunction(() => {
+        await railWait(page, () => {
           const root = document.querySelector('chatgpt-butter-nav')?.shadowRoot;
           const bars = [...(root?.querySelectorAll('.bar') || [])];
           return (
@@ -322,7 +323,7 @@ for (const method of methods) {
         await page.waitForTimeout(450); // finish rail's opacity transition
         for (const [probe, css] of Object.entries(probes)) {
           if (probe === 'phase' && scale !== 0.9) continue;
-          await page.evaluate((css) => {
+          await railEval(page, (css) => {
             const root = document.querySelector('chatgpt-butter-nav').shadowRoot;
             root.querySelector('#fixture-probe')?.remove();
             const style = document.createElement('style');
