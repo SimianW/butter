@@ -28,6 +28,8 @@ each bookmark you make; what is written is listed under "What Butter saves". Not
   below).
 - **Key presses, clicks and scrolling on ChatGPT.** Butter reacts to its shortcuts, and stops a
   jump of the question rail when you scroll. None of this is saved or sent.
+- **Whether the tab in front is ChatGPT,** while Butter's popup is open, so that it can ask you to reload
+  a tab that needs it. Chrome shows Butter the addresses of ChatGPT tabs only.
 
 Butter never reads passwords, sign-in tokens, cookies or payment details, and it does not run on any
 other website.

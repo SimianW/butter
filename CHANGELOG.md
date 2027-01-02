@@ -26,6 +26,8 @@
   failed feature to say what you can do, with a link to report it.
 - Changed the popup's main card to turn Butter on or off wherever you click it.
 - Changed the popup to be only as tall as what it shows, with no empty space above its footer.
+- Changed the popup to say "Reload this page" on a ChatGPT tab that was open before Butter was installed
+  or updated. It used to ask you to open a ChatGPT chat.
 - Changed Clear in the popup to say that it clears the bookmarks of every chat, and to start on Cancel.
 - Changed Butter to start in Chinese when your browser is in Chinese. A language you chose stays.
 - Changed how a far jump from the question rail looks. The question you clicked now comes in at once,

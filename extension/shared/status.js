@@ -108,11 +108,14 @@
       group === 'bookmarks' ? bookmarksOn(s) : s.enabled && groupOn(s, group);
     return Object.keys(groups).filter((g) => g !== bestEffort && failures?.[g] && active(g));
   };
-  const masterState = (value, connected, failures) =>
+  // `cutOff`: a ChatGPT tab that does not answer, loaded before Butter was installed or updated.
+  const masterState = (value, connected, failures, cutOff) =>
     !normalize(value).enabled
       ? 'paused'
       : !connected
-        ? 'away'
+        ? cutOff
+          ? 'reload'
+          : 'away'
         : brokenGroups(value, failures).length
           ? 'partial'
           : 'ok';

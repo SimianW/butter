@@ -17,6 +17,7 @@ const T = {
       ok: '已在当前对话生效',
       partial: '部分功能在当前对话生效',
       away: '打开一个 ChatGPT 对话即可生效',
+      reload: '请刷新此页面',
       paused: '已暂停，ChatGPT 按原样运行',
     },
     fault: (report) => `暂时不可用。请刷新对话，或${report('反馈问题')}。`,
@@ -51,6 +52,7 @@ const T = {
       ok: 'Working in this chat',
       partial: 'Partly working in this chat',
       away: 'Open a ChatGPT chat to start',
+      reload: 'Reload this page',
       paused: 'Paused. ChatGPT runs as is.',
     },
     fault: (report) => `Not working right now. Reload the chat, or ${report('report it')}.`,
@@ -118,6 +120,7 @@ const storeOf = (group) => Object.keys(stores).find((k) => stores[k].group === g
 let prefs = ButterStatus.normalize(),
   failures = {},
   connected = false,
+  cutOff = false,
   // Chrome's key for each of Butter's commands, as the platform writes it; '' when none is set.
   shortcuts = {},
   // Bumped by every live settings change, so a slower startup read cannot overwrite it.
@@ -222,7 +225,7 @@ function render() {
   for (const st of Object.values(stores))
     if (st.clear === 'confirm' && showsNeeds(st)) st.clear = 'idle';
   const t = T[prefs.lang],
-    state = ButterStatus.masterState(prefs, connected, failures),
+    state = ButterStatus.masterState(prefs, connected, failures, cutOff),
     paused = state === 'paused',
     broken = brokenNow();
   document.documentElement.lang = prefs.lang === 'zh' ? 'zh-CN' : 'en';
@@ -357,15 +360,19 @@ let polling = false;
 async function poll() {
   if (polling) return;
   polling = true;
+  let tab;
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    // A content-script response is the authority: tab URLs need extra permissions to read.
+    [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const response = await chrome.tabs.sendMessage(tab.id, { type: 'butter-status' });
     connected = !!response?.states;
     if (response?.failures) failures = response.failures;
   } catch {
     connected = false;
   } finally {
+    // Chrome shows Butter the address of ChatGPT's tabs only (host_permissions). A page still loading
+    // may yet answer.
+    cutOff =
+      !connected && tab?.status === 'complete' && !!tab.url?.startsWith('https://chatgpt.com/');
     polling = false;
     render();
   }
