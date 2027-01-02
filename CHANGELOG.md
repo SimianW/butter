@@ -45,6 +45,8 @@
   rail, and the side chat's questions no longer show up among the chat's.
 - Fixed a jump from the question rail going back to where it started when the chat was still coasting
   from a trackpad scroll, or a finger brushed the trackpad, just after the click.
+- Fixed a far jump from the question rail stopping short of its question, or taking several tries,
+  while text in another answer is selected.
 
 ### Performance
 

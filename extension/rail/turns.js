@@ -269,16 +269,14 @@
     };
 
     // Records where the mounted turns are now, adds them to `seen`, and returns their range in `qs`
-    // ([Infinity, -1] if none). The turn after them starts where the last one ends, which keeps an
-    // estimate below a tall turn from landing inside it again. The last one ends where its wrapper
-    // does: ChatGPT's virtualizer gives each turn's wrapper the height it reserved, and a turn whose
-    // blocks have not rendered since it mounted is shorter than that.
+    // ([Infinity, -1] if none). A turn that is not mounted starts where the mounted one before it ends,
+    // which keeps an estimate below a tall turn from landing inside it again. That one ends where its
+    // wrapper does: ChatGPT's virtualizer gives each turn's wrapper the height it reserved, and a turn
+    // whose blocks have not rendered since it mounted is shorter than that.
     const measure = (seen) => {
       const qs = model.qs;
       const top = sc.getBoundingClientRect().top - sc.scrollTop;
-      let a = Infinity,
-        b = -1,
-        bottom = 0;
+      const ends = new Map(); // a mounted question's index -> where its turn ends
       for (const [id, el] of mounted) {
         if (!el.isConnected) {
           drop(el);
@@ -289,20 +287,16 @@
         pos.set(id, r.top - top);
         seen.add(id);
         const j = model.index(id);
-        if (j != null) {
-          a = Math.min(a, j);
-          if (j > b) {
-            b = j;
-            const wrapper = el.parentElement;
-            bottom = (wrapper?.style.height ? wrapper.getBoundingClientRect() : r).bottom - top;
-          }
+        if (j == null) continue;
+        const wrapper = el.parentElement;
+        ends.set(j, (wrapper?.style.height ? wrapper.getBoundingClientRect() : r).bottom - top);
+      }
+      for (const [j, end] of ends)
+        if (j + 1 < qs.length && !ends.has(j + 1)) {
+          pos.set(qs[j + 1].id, end);
+          seen.add(qs[j + 1].id);
         }
-      }
-      if (b >= 0 && b + 1 < qs.length) {
-        pos.set(qs[b + 1].id, bottom);
-        seen.add(qs[b + 1].id);
-      }
-      return [a, b];
+      return [Math.min(Infinity, ...ends.keys()), Math.max(-1, ...ends.keys())];
     };
 
     return {
@@ -369,14 +363,21 @@
       // Question `i` didn't mount where the records put it: ChatGPT has re-measured turns or
       // inserted earlier messages since they were taken. Measures again (as `measure`), then drops
       // the older records between the turns mounted now and the target, so the next estimate starts
-      // from these and moves toward the target. Positions in `seen` (read during this jump) stay:
-      // after an overshoot they bound the target from the other side.
+      // from these and moves toward the target. ChatGPT keeps a far turn mounted while text in it is
+      // selected, so the target can have mounted turns on both sides. Positions in `seen` (read during
+      // this jump) stay: after an overshoot they bound the target from the other side.
       retarget(i, seen) {
-        const [a, b] = measure(seen);
-        const [from, to] =
-          b < 0 || (i >= a && i <= b) ? [i, i + 1] : i < a ? [0, a] : [b + 2, model.qs.length];
-        for (let j = from; j < to; j++) if (!seen.has(model.qs[j].id)) pos.delete(model.qs[j].id);
-        return [a, b];
+        const range = measure(seen),
+          { qs } = model,
+          stale = (j) => j >= 0 && j < qs.length && !mountedEl(qs[j].id);
+        let from = i,
+          to = i + 1;
+        if (range[1] >= 0) {
+          while (stale(from - 1)) from--;
+          while (stale(to)) to++;
+        }
+        for (const { id } of qs.slice(from, to)) if (!seen.has(id)) pos.delete(id);
+        return range;
       },
       // Calls `fn(el)` for each turn mounted in the visible scroller.
       each(fn) {
