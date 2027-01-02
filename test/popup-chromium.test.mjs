@@ -1,8 +1,7 @@
 // The popup in headless Chromium with the real extension loaded: what a fake DOM cannot show. One
 // click anywhere on the master card toggles once, the fault's link does not toggle its row, Clear's
-// question starts on Cancel, the shortcuts strip fits or hides, every state keeps the popup's
-// height, and the page's language agrees with the popup's. The active tab's answer and the usage
-// are faked.
+// question starts on Cancel, no state leaves free space or cuts anything off, and the page's language
+// agrees with the popup's. The active tab's answer and the usage are faked.
 // Needs Playwright's Chromium: `npx playwright install chromium` (see docs/development.md).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +28,7 @@ async function launch(env = {}) {
   profiles.push(profile);
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
-    viewport: { width: 360, height: 410 },
+    viewport: { width: 360, height: 400 },
     env: { ...process.env, ...env },
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
   });
@@ -129,26 +128,16 @@ test("Clear's question starts on Cancel, so Enter twice clears nothing", { skip 
 });
 
 test(
-  'the shortcuts strip shows where it fits and hides where its keys are too long',
-  { skip },
-  async () => {
-    for (const lang of ['en', 'zh']) {
-      await open({ butter: { lang } });
-      await page.waitForSelector('.keys', { state: 'visible' });
-    }
-    const long = COMMANDS.map((c) => ({ ...c, shortcut: 'Strg+Umschalttaste+Bild auf' }));
-    await open({ commands: long });
-    assert.equal(await page.locator('.keys').isVisible(), false);
-  },
-);
-
-test(
-  'every state keeps the popup at its fixed height, with nothing cut off',
+  'the popup ends right under what it shows, with no free space and nothing cut off',
   { skip },
   async () => {
     const fault = (...groups) => Object.fromEntries(groups.map((g) => [g, { [g]: true }]));
     const states = {
       working: {},
+      'no shortcuts set': { commands: [] },
+      'long shortcuts': {
+        commands: COMMANDS.map((c) => ({ ...c, shortcut: 'Strg+Umschalttaste+Bild auf' })),
+      },
       saved: { count: 23 },
       paused: { butter: { enabled: false }, count: 23 },
       'one fault': { failures: fault('rail'), count: 23 },
@@ -159,13 +148,20 @@ test(
     for (const lang of ['en', 'zh'])
       for (const [name, state] of Object.entries(states)) {
         await open({ ...state, butter: { ...state.butter, lang } });
-        const fit = await page.evaluate(() => ({
-          height: document.querySelector('#popup > div').scrollHeight,
-          cut: [...document.querySelectorAll('.card, .row, .t, .ft')]
-            .filter((e) => e.scrollWidth > e.clientWidth + 1)
-            .map((e) => e.className),
-        }));
-        assert.deepEqual(fit, { height: 410, cut: [] }, `${name}, ${lang}`);
+        const { above, below, cut } = await page.evaluate(() => {
+          const box = (e) => e.getBoundingClientRect();
+          const footer = document.querySelector('.ft');
+          return {
+            above: box(footer).top - box(footer.previousElementSibling).bottom,
+            below: document.querySelector('#popup').scrollHeight - box(footer).bottom,
+            cut: [...document.querySelectorAll('.card, .row, .t, .keys, .ft')]
+              .filter((e) => e.scrollWidth > e.clientWidth + 1)
+              .map((e) => e.className),
+          };
+        });
+        assert.ok(above >= 0 && above <= 12, `${name}, ${lang}: ${above} px above the footer`);
+        assert.ok(Math.abs(below) < 1, `${name}, ${lang}: ${below} px below the footer`);
+        assert.deepEqual(cut, [], `${name}, ${lang}`);
       }
   },
 );

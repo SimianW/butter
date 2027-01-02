@@ -35,7 +35,7 @@ margin dot has the colours of the rail's bookmark dot.
 | `--card`         | `#fffdf6`               | `#26211b`                | features card, paused master card, the notice's card                                   |
 | `--ink`          | `#1b170f`               | `#ece3cf`                | titles, footer links, the clear question                                                |
 | `--ink-2`        | `#5c5240`               | `#b3a78e`                | descriptions, icons, Clear, the shortcuts strip, the notice's body and Undo             |
-| `--ink-3`        | `#776c58`               | `#948870`                | muted text: version label, paused rows, paused status; switch off outline and knob      |
+| `--ink-3`        | `#776c58`               | `#948870`                | muted text: version label, paused rows, paused status, a shortcut not set; switch off outline and knob      |
 | `--line`         | `rgb(27 23 15 / .16)`   | `rgb(236 227 207 / .14)` | card borders, the dev build's dashed tag and card, small buttons, segmented control, the notice's card border |
 | `--hair`         | `rgb(27 23 15 / .10)`   | `rgb(236 227 207 / .09)` | dividers between rows                                                                   |
 | `--edge`         | `#1b170f`               | `#4f4638`                | master card outline and hard shadow, switch on track, selected language segment (light) |

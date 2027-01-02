@@ -51,7 +51,6 @@ function popup(answers = {}, { commands = [], uiLanguage = 'en-US' } = {}) {
         append() {},
         querySelector: () => null,
       }),
-      fonts: { addEventListener() {} },
       documentElement: { classList: { toggle() {} } },
       createElement: () => ({
         set innerHTML(value) {

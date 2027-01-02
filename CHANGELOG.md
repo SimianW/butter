@@ -10,7 +10,8 @@
 - Added more keys on the question rail. Tab stops on it once, PageUp and PageDown go ten questions,
   Home and End go to the ends, and Escape puts the card away. The lines swell around the question you
   are on, as under the pointer.
-- Added Butter's keyboard shortcuts to the popup, with a link to change them.
+- Added Butter's keyboard shortcuts to the popup, with a link to change them, or to set them when they
+  have no key.
 
 ### Changed
 
@@ -24,6 +25,7 @@
 - Changed the popup's main card to say "Partly working in this chat" when a feature has failed, and a
   failed feature to say what you can do, with a link to report it.
 - Changed the popup's main card to turn Butter on or off wherever you click it.
+- Changed the popup to be only as tall as what it shows, with no empty space above its footer.
 - Changed Clear in the popup to say that it clears the bookmarks of every chat, and to start on Cancel.
 - Changed Butter to start in Chinese when your browser is in Chinese. A language you chose stays.
 - Changed how a far jump from the question rail looks. The question you clicked now comes in at once,

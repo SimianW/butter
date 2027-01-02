@@ -16,7 +16,7 @@
   border-style: dashed;
   margin-bottom: 8px;
 }
-/* One 36 px row. Its height never changes, so the popup keeps its height between states. */
+/* One 36 px row in every state of the recorder. */
 .strip {
   display: flex;
   align-items: center;

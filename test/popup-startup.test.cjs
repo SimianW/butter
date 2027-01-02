@@ -174,7 +174,7 @@ const keys = [
 ];
 const strip = (html) =>
   html
-    .match(/<div class="keys"( hidden)?>(.*?)<\/div>/)?.[2]
+    .match(/<div class="keys">(.*?)<\/div>/)[1]
     .replace(/<[^>]+>/g, '|')
     .split('|')
     .map((x) => x.trim())
@@ -192,26 +192,28 @@ test("the shortcuts strip shows Chrome's keys as Chrome writes them, and Change 
   assert.deepEqual(strip(f.html()), ['加书签', 'Alt+Shift+M', '新聊天', '⌥⇧O', '修改']);
 });
 
-test('a command with no key is left out of the strip, and no keys at all leave no strip', async () => {
-  const shown = async (commands) => {
+test('a command with no key says so in the strip, and with no keys at all the button says Set', async () => {
+  const shown = async (commands, lang) => {
     const f = popup({}, { commands });
-    f.finish({ butter: {} }, {});
+    f.finish({ butter: { lang } }, {});
     await tick();
     return strip(f.html());
   };
   const [, bookmark, newChat] = keys;
   const unset = { ...newChat, shortcut: '' };
-  assert.deepEqual(await shown([bookmark, unset]), ['Bookmark', 'Alt+Shift+M', 'Change']);
-  assert.equal(await shown([{ ...bookmark, shortcut: '' }, unset]), undefined);
+  const none = [{ ...bookmark, shortcut: '' }, unset];
+  assert.deepEqual(await shown([bookmark, unset]), [
+    ...['Bookmark', 'Alt+Shift+M', 'New chat', 'not set', 'Change'],
+  ]);
+  assert.deepEqual(await shown(none), ['Bookmark', 'not set', 'New chat', 'not set', 'Set']);
+  assert.deepEqual(await shown(none, 'zh'), ['加书签', '未设置', '新聊天', '未设置', '设置']);
 });
 
-test('the strip gives its place to a fault and comes back after it', async () => {
+test('the strip stays while a feature is faulted', async () => {
   const f = popup({}, { commands: keys });
   f.finish({ butter: {} }, { butterFailures: { rail: { rail: true } } });
   await tick();
-  assert.match(f.html(), /<div class="keys" hidden>/);
-  f.changed({ butterFailures: { newValue: {} } }, 'session');
-  assert.match(f.html(), /<div class="keys">/);
+  assert.deepEqual(strip(f.html()), ['Bookmark', 'Alt+Shift+M', 'New chat', '⌥⇧O', 'Change']);
 });
 
 const faultEn = 'Not working right now. Reload the chat, or report it.';
