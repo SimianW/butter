@@ -1,6 +1,6 @@
 // A ChatGPT tab left open while Butter is updated, in the real extension: its old content script still
 // draws the bookmark button but can no longer store anything. A click says so and offers to reload the
-// page, after which the button saves.
+// page, after which the button saves. The popup over that tab says to reload too.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { launchRail, pause, skip } from './helpers/rail-frame-page.mjs';
@@ -45,6 +45,28 @@ test(
     await t.worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
     await back;
 
+    // The popup in a tab of its own, which has it look at the ChatGPT tab as if it were opened there.
+    const popup = await t.page.context().newPage();
+    await popup.addInitScript(() => {
+      const query = chrome.tabs.query.bind(chrome.tabs);
+      chrome.tabs.query = async () => {
+        const tabs = await query({});
+        return tabs.filter((tab) => tab.url?.startsWith('https://') === !globalThis.elsewhere);
+      };
+    });
+    await popup.goto(new URL('/popup/popup.html', t.worker.url()).href);
+    const says = (text) =>
+      popup.waitForFunction(
+        (text) => document.querySelector('#d-master')?.textContent === text,
+        text,
+      );
+    await says('Reload this page');
+    await popup.evaluate(() => (globalThis.elsewhere = true));
+    await says('Open a ChatGPT chat to start');
+    await popup.evaluate(() => (globalThis.elsewhere = false));
+    await says('Reload this page');
+    await t.page.bringToFront();
+
     const failed = await save();
     assert.equal(failed?.title, 'Bookmark not saved');
     assert.equal(failed.hint, 'Butter was updated. Reload this page first.');
@@ -56,5 +78,6 @@ test(
       document.querySelector('chatgpt-butter-nav')?.shadowRoot.querySelector('.tick'),
     );
     assert.equal((await save())?.title, 'Bookmark saved');
+    await says('Working in this chat');
   },
 );

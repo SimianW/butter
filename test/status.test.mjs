@@ -119,6 +119,8 @@ test('the broken groups are the switched-on ones with a failure, in the popup or
 test('with no failures, master status depends on connection and pause only', () => {
   assert.equal(status.masterState({}, true), 'ok');
   assert.equal(status.masterState({}, false), 'away');
+  assert.equal(status.masterState({}, false, {}, true), 'reload', 'a ChatGPT tab cut off');
+  assert.equal(status.masterState({ enabled: false }, false, {}, true), 'paused');
   assert.equal(status.masterState({ enabled: false }, true), 'paused');
   assert.equal(status.masterState({ enabled: false }, false), 'paused');
   assert.ok(!Object.values(status.classify()).includes('wait'));

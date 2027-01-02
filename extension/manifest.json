@@ -73,6 +73,7 @@
     }
   ],
   "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": ["https://chatgpt.com/*"],
   "commands": {
     "bookmark": {
       "suggested_key": { "default": "Alt+Shift+M", "mac": "Alt+Shift+M" },
